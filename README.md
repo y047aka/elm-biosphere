@@ -91,7 +91,8 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | モジュール | 主な型 |
 |---|---|
 | `Calendar` | `Date`（不透明型）, `Season` |
-| `Pond` | `Terrain = Land \| Embankment \| Water`, `Shore = DamShore \| NaturalShore \| Offshore`, `Zone`, `Footing = Submerged Float \| Exposed` |
+| `Pond` | `Cell`・`WaterCell`（不透明型：盤面のマス・池の中のマス）, `water : Cell -> Maybe WaterCell`, `Terrain = Land \| Embankment \| Water`, `Shore = DamShore \| NaturalShore \| Offshore`, `Zone`, `Footing = Submerged Float \| Exposed` |
+| `WaterMap` / `WaterDict` | 池の中のマスごとの値の入れ物（全マスに必ず値がある／一部のマスだけ） |
 | `Crayfish` | `Crayfish`（稚ザリ/成体/巣穴）, `Habitat`, `Stage` |
 | `Natives` | `Native`（7種）, `Group`, `Mobility = Swimmer \| Flier \| Crawler` |
 | `Management` | `Method = Catch Tool \| SetTrap TrapKind \| Derby \| Kaibori`, `Tool = Hands \| DipNet \| Seine`, `Technique = Picking Float \| Dragging`, `Usage = Unlimited \| Charged Charged \| TrapSlots \| OncePerSeason`, `Crew`, `Command`, `Refusal` |
@@ -110,6 +111,10 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 - **届かないことを値で表す**：`reach : Tool -> Footing -> Maybe Efficiency` は、道具が届かない足場では `Nothing` を返します（効率0の値で代用しない）。
 - **ワイルドカードに頼らない**：捕獲数の記録（`tally`）や使用制限（`usage`）、アンロック条件は方法ごとに漏れなく場合分けしています。方法を1つ増やすと、決め忘れた箇所がコンパイルエラーで分かります。
 - **フラグや関数フィールドの代わりに意味のある型を使う**：罠の誘い方は `Lure = Bait | Shelter`、大型個体がいるときの小型個体の反応は `Crowding` で表し、`Bool` や匿名関数を持たせていません。
+- **マスを番号で指さない**：マスは不透明型の `Cell`（盤面）と `WaterCell`（池の中）で指します。陸か池かは `water : Cell -> Maybe WaterCell` で一度だけ判定し、
+  ザリガニ・水草・罠・捕獲の操作はすべて `WaterCell` しか受け取りません（陸のクリックは画面の側で扱います）。
+  ザリガニと水草の記録は `WaterMap`（池の全マスに必ず値がある）に入れるので、取り出しに `Maybe` が要りません。
+  Elm の `Dict` のキーには不透明型を使えないため、罠の位置などは `WaterDict` という小さな入れ物で包んでいます。
 - **内部の表現を隠す**：濁り（`Clarity`）と警戒（`Disturbance`）は不透明型で、外からは「1日進める」「かいぼりで底泥を締める」「探した」など、意味のある操作だけができます。
 
 ### バランス調整用のヘッドレス実行

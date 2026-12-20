@@ -33,7 +33,6 @@ module Domain.World exposing
 
 -}
 
-import Array exposing (Array)
 import Dict exposing (Dict)
 import Domain.Calendar as Calendar exposing (Date)
 import Domain.Crayfish as Crayfish exposing (Crayfish)
@@ -201,9 +200,9 @@ init seedValue =
 -- QUERIES
 
 
-patchAt : Int -> World -> Maybe Patch
-patchAt i w =
-    Pond.tile i |> Maybe.andThen .water |> Maybe.map (\c -> WaterMap.get c w.patches)
+patchAt : WaterCell -> World -> Patch
+patchAt c w =
+    WaterMap.get c w.patches
 
 
 drawdownNow : World -> Float

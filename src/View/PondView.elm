@@ -9,7 +9,7 @@ import Domain.Calendar as Calendar exposing (Season(..))
 import Domain.Crayfish as Crayfish
 import Domain.Management exposing (TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..))
-import Domain.Pond as Pond exposing (Footing(..), Terrain(..), Tile, WaterCell)
+import Domain.Pond as Pond exposing (Cell, Footing(..), Terrain(..), Tile, WaterCell)
 import Domain.WaterDict as WaterDict
 import Domain.World as World exposing (World)
 import Svg exposing (Svg)
@@ -33,14 +33,14 @@ height =
 
 
 type alias Popup =
-    { cell : Int, text : String, age : Float }
+    { cell : Cell, text : String, age : Float }
 
 
 type alias Config msg =
-    { onClick : Int -> msg
-    , onHover : Maybe Int -> msg
-    , highlight : List Int
-    , selected : Maybe Int
+    { onClick : Cell -> msg
+    , onHover : Maybe Cell -> msg
+    , highlight : List Cell
+    , selected : Maybe Cell
     , popups : List Popup
     }
 
@@ -70,7 +70,7 @@ view config world =
             unitFor 250 totals.burrowed
 
         tilesList =
-            Array.toList Pond.tiles
+            Pond.allTiles
     in
     Svg.svg
         [ A.viewBox ("0 0 " ++ String.fromFloat width ++ " " ++ String.fromFloat (height + 26))
@@ -219,18 +219,18 @@ decoration : Season -> Tile -> List (Svg msg)
 decoration season t =
     case t.terrain of
         Land ->
-            if t.y < Pond.rows - 2 && hash (t.index * 3) < 0.5 then
+            if t.y < Pond.rows - 2 && hash (t.seed * 3) < 0.5 then
                 let
                     cx =
-                        cellX t + 6 + 18 * hash (t.index * 7)
+                        cellX t + 6 + 18 * hash (t.seed * 7)
 
                     cy =
-                        cellY t + 6 + 18 * hash (t.index * 11)
+                        cellY t + 6 + 18 * hash (t.seed * 11)
 
                     color =
                         case season of
                             Autumn ->
-                                if hash t.index < 0.5 then
+                                if hash t.seed < 0.5 then
                                     "#d9822b"
 
                                 else
@@ -242,7 +242,7 @@ decoration season t =
                             _ ->
                                 "#3f7d3a"
                 in
-                [ Svg.circle [ A.cx (f cx), A.cy (f cy), A.r (f (7 + 5 * hash t.index)), A.fill color, A.opacity "0.9" ] [] ]
+                [ Svg.circle [ A.cx (f cx), A.cy (f cy), A.r (f (7 + 5 * hash t.seed)), A.fill color, A.opacity "0.9" ] [] ]
 
             else
                 []
@@ -284,9 +284,16 @@ seasonTint season =
 -- LIVING THINGS
 
 
+{-| 池の中のマスならザリガニと水草の記録
+-}
+patchOf : World -> Tile -> Maybe World.Patch
+patchOf world t =
+    Maybe.map (\c -> World.patchAt c world) t.water
+
+
 plants : World -> Tile -> List (Svg msg)
 plants world t =
-    case World.patchAt t.index world of
+    case patchOf world t of
         Just p ->
             let
                 n =
@@ -297,7 +304,7 @@ plants world t =
                     (\k ->
                         let
                             seed =
-                                t.index * 31 + k * 7
+                                t.seed * 31 + k * 7
                         in
                         Svg.ellipse
                             [ A.cx (f (cellX t + 3 + 24 * hash seed))
@@ -322,7 +329,7 @@ plants world t =
 
 crayfishDots : World -> Float -> Int -> Int -> Int -> Tile -> List (Svg msg)
 crayfishDots world dd day adultUnit juvenileUnit t =
-    case World.patchAt t.index world of
+    case patchOf world t of
         Just p ->
             let
                 c =
@@ -340,14 +347,14 @@ crayfishDots world dd day adultUnit juvenileUnit t =
                         0
 
                 adults =
-                    dotCount (t.index * 101 + day) c.adults adultUnit
+                    dotCount (t.seed * 101 + day) c.adults adultUnit
 
                 juveniles =
-                    dotCount (t.index * 211 + day) c.juveniles juvenileUnit
+                    dotCount (t.seed * 211 + day) c.juveniles juvenileUnit
 
                 place salt k =
-                    ( cellX t + 3 + 24 * hash (t.index * 997 + k * 13 + jitterDay * 7 + salt)
-                    , cellY t + 3 + 24 * hash (t.index * 991 + k * 17 + jitterDay * 5 + salt)
+                    ( cellX t + 3 + 24 * hash (t.seed * 997 + k * 13 + jitterDay * 7 + salt)
+                    , cellY t + 3 + 24 * hash (t.seed * 991 + k * 17 + jitterDay * 5 + salt)
                     )
 
                 adultDot k =
@@ -356,7 +363,7 @@ crayfishDots world dd day adultUnit juvenileUnit t =
                             place 0 k
 
                         angle =
-                            360 * hash (t.index + k * 3 + jitterDay)
+                            360 * hash (t.seed + k * 3 + jitterDay)
                     in
                     Svg.g [ A.transform ("translate(" ++ f x ++ "," ++ f y ++ ") rotate(" ++ f angle ++ ")") ]
                         [ Svg.ellipse [ A.cx "0", A.cy "0", A.rx "3.4", A.ry "2", A.fill "#c62828", A.stroke "#6d1010", A.strokeWidth "0.5" ] []
@@ -398,18 +405,18 @@ dotCount seed count unit =
 
 burrows : World -> Int -> Tile -> List (Svg msg)
 burrows world unit t =
-    case World.patchAt t.index world of
+    case patchOf world t of
         Just p ->
             let
                 n =
-                    dotCount (t.index * 7) p.crayfish.burrowed unit
+                    dotCount (t.seed * 7) p.crayfish.burrowed unit
             in
             List.range 1 n
                 |> List.map
                     (\k ->
                         Svg.circle
-                            [ A.cx (f (cellX t + 4 + 22 * hash (t.index * 3 + k * 19)))
-                            , A.cy (f (cellY t + 4 + 22 * hash (t.index * 5 + k * 23)))
+                            [ A.cx (f (cellX t + 4 + 22 * hash (t.seed * 3 + k * 19)))
+                            , A.cy (f (cellY t + 4 + 22 * hash (t.seed * 5 + k * 23)))
                             , A.r "2.4"
                             , A.fill "#2e1f12"
                             , A.stroke "#b33"
@@ -461,8 +468,8 @@ natives : World -> Float -> Int -> List (Svg msg)
 natives world dd day =
     let
         wet =
-            Pond.waterIndices
-                |> List.filterMap Pond.tile
+            Pond.waterCells
+                |> List.map Pond.waterTile
                 |> List.filter (\t -> Pond.footing dd t /= Exposed)
                 |> Array.fromList
 
@@ -620,22 +627,21 @@ wariness world t =
         Nothing
 
 
-highlightCell : String -> Int -> Svg msg
-highlightCell cls i =
-    case Pond.tile i of
-        Just t ->
-            Svg.rect
-                [ A.x (f (cellX t))
-                , A.y (f (cellY t))
-                , A.width (f cellSize)
-                , A.height (f cellSize)
-                , A.class cls
-                , A.pointerEvents "none"
-                ]
-                []
-
-        Nothing ->
-            Svg.text ""
+highlightCell : String -> Cell -> Svg msg
+highlightCell cls cell =
+    let
+        t =
+            Pond.tileAt cell
+    in
+    Svg.rect
+        [ A.x (f (cellX t))
+        , A.y (f (cellY t))
+        , A.width (f cellSize)
+        , A.height (f cellSize)
+        , A.class cls
+        , A.pointerEvents "none"
+        ]
+        []
 
 
 hitArea : Config msg -> Tile -> Svg msg
@@ -653,27 +659,26 @@ hitArea config t =
              else
                 ""
             )
-        , E.onClick (config.onClick t.index)
-        , E.onMouseOver (config.onHover (Just t.index))
+        , E.onClick (config.onClick t.cell)
+        , E.onMouseOver (config.onHover (Just t.cell))
         ]
         []
 
 
 popup : Popup -> Svg msg
 popup p =
-    case Pond.tile p.cell of
-        Just t ->
-            Svg.text_
-                [ A.x (f (cellX t + 15))
-                , A.y (f (cellY t - p.age * 0.02))
-                , A.textAnchor "middle"
-                , A.class "popup"
-                , A.opacity (f (clamp 0 1 (1 - p.age / 1500)))
-                ]
-                [ Svg.text p.text ]
-
-        Nothing ->
-            Svg.text ""
+    let
+        t =
+            Pond.tileAt p.cell
+    in
+    Svg.text_
+        [ A.x (f (cellX t + 15))
+        , A.y (f (cellY t - p.age * 0.02))
+        , A.textAnchor "middle"
+        , A.class "popup"
+        , A.opacity (f (clamp 0 1 (1 - p.age / 1500)))
+        ]
+        [ Svg.text p.text ]
 
 
 legend : Int -> Int -> Int -> Svg msg

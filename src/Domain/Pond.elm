@@ -24,9 +24,7 @@ module Domain.Pond exposing
     , neighbors
     , plantCeiling
     , rows
-    , tile
-    , tiles
-    , waterIndices
+    , allTiles
     , waterTileCount
     , zone
     , zoneLabel
@@ -118,8 +116,11 @@ type WaterCell
     = WaterCell Int
 
 
+{-| マスの地形情報。`seed` は描画の乱数のたね（見た目を毎回同じにするため）で、
+マスを指すのには使わない（マスは `Cell`・`WaterCell` で指す）
+-}
 type alias Tile =
-    { index : Int
+    { seed : Int
     , cell : Cell
     , water : Maybe WaterCell
     , x : Int
@@ -232,22 +233,16 @@ waterCellAt k =
         Nothing
 
 
-tile : Int -> Maybe Tile
-tile i =
-    Array.get i tiles
+{-| 盤面のすべてのマス（描画用。左上から右下の順）
+-}
+allTiles : List Tile
+allTiles =
+    Array.toList tiles
 
 
 isWater : Tile -> Bool
 isWater t =
     t.terrain == Water
-
-
-waterIndices : List Int
-waterIndices =
-    tiles
-        |> Array.toList
-        |> List.filter isWater
-        |> List.map .index
 
 
 waterTileCount : Int
@@ -350,7 +345,7 @@ makeTile terrainArray i =
             else
                 Offshore
     in
-    { index = i
+    { seed = i
     , cell = Cell i
     , water = Array.get i ordinalOfGrid |> Maybe.andThen identity |> Maybe.map WaterCell
     , x = x

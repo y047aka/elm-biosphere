@@ -188,7 +188,7 @@ integrated day w =
                     (\i acc ->
                         try
                             (PlaceTrap
-                                (if M.unlocked (World.totalCaught acc) (SetTrap NettedAnagoTrap) && modBy 2 (Pond.waterTile i).index == 0 then
+                                (if M.unlocked (World.totalCaught acc) (SetTrap NettedAnagoTrap) && modBy 2 (Pond.waterTile i).seed == 0 then
                                     NettedAnagoTrap
 
                                  else

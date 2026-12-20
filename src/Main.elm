@@ -12,7 +12,7 @@ import Domain.Management as M exposing (Command(..), Method(..), Tool(..), TrapK
 import Domain.Water as Water
 import Domain.WaterDict as WaterDict
 import Domain.Natives as Natives exposing (Native(..))
-import Domain.Pond as Pond exposing (Footing(..), WaterCell)
+import Domain.Pond as Pond exposing (Cell, Footing(..), WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
 import Domain.Story as Story exposing (Story(..))
 import Domain.World as World exposing (World)
@@ -87,8 +87,8 @@ type alias Model =
     , dialog : List Story
     , log : List LogEntry
     , toast : Maybe { text : String, age : Float }
-    , hover : Maybe Int
-    , selected : Maybe Int
+    , hover : Maybe Cell
+    , selected : Maybe Cell
     , popups : List PondView.Popup
     }
 
@@ -121,8 +121,8 @@ type Msg
     | Frame Float
     | SetSpeed Speed
     | SelectMode Mode
-    | ClickCell Int
-    | HoverCell (Maybe Int)
+    | ClickCell Cell
+    | HoverCell (Maybe Cell)
     | Issue Command
     | CloseDialog
     | Restart
@@ -146,10 +146,10 @@ update msg model =
         HoverCell cell ->
             ( { model | hover = cell }, Cmd.none )
 
-        ClickCell i ->
-            case ( model.mode, Pond.tile i |> Maybe.andThen .water ) of
+        ClickCell cell ->
+            case ( model.mode, Pond.water cell ) of
                 ( Inspecting, _ ) ->
-                    ( { model | selected = Just i }, Cmd.none )
+                    ( { model | selected = Just cell }, Cmd.none )
 
                 ( _, Nothing ) ->
                     ( { model | toast = Just { text = "池の中を選んでください", age = 0 } }, Cmd.none )
@@ -204,7 +204,7 @@ command cmd popupCell model =
                 popups =
                     case popupCell of
                         Just cell ->
-                            { cell = (Pond.waterTile cell).index
+                            { cell = Pond.cellOf cell
                             , text =
                                 if gained >= 0.5 then
                                     "+" ++ String.fromInt (round gained) ++ "匹"
@@ -457,24 +457,24 @@ phaseClass phase =
             "eradicated"
 
 
-highlightFor : Model -> List Int
+highlightFor : Model -> List Cell
 highlightFor model =
     case model.hover of
         Nothing ->
             []
 
-        Just i ->
+        Just cell ->
             case model.mode of
                 Catching tool ->
-                    case Pond.tile i |> Maybe.andThen .water of
+                    case Pond.water cell of
                         Just c ->
-                            World.footprint tool c |> List.map (Pond.waterTile >> .index)
+                            World.footprint tool c |> List.map Pond.cellOf
 
                         Nothing ->
                             []
 
                 _ ->
-                    [ i ]
+                    [ cell ]
 
 
 toastView : Model -> Html Msg
@@ -766,64 +766,66 @@ inspectPanel model =
     let
         target =
             case model.selected of
-                Just i ->
-                    Just i
+                Just cell ->
+                    Just cell
 
                 Nothing ->
                     model.hover
     in
-    case target |> Maybe.andThen (\i -> Maybe.map2 Tuple.pair (Pond.tile i) (World.patchAt i model.world)) of
-        Just ( t, patch ) ->
-            if Pond.isWater t then
-                let
-                    dd =
-                        World.drawdownNow model.world
+    case target |> Maybe.andThen Pond.water of
+        Just wc ->
+            let
+                t =
+                    Pond.waterTile wc
 
-                    row label value =
-                        div [ class "row" ] [ span [] [ text label ], span [ class "num" ] [ text value ] ]
+                patch =
+                    World.patchAt wc model.world
 
-                    depthText =
-                        case Pond.footing dd t of
-                            Exposed ->
-                                "干上がっている"
+                dd =
+                    World.drawdownNow model.world
 
-                            Submerged d ->
-                                String.fromInt (round (d * 100)) ++ "cm（" ++ Pond.zoneLabel (Pond.zone d) ++ "）"
+                row label value =
+                    div [ class "row" ] [ span [] [ text label ], span [ class "num" ] [ text value ] ]
 
-                    shoreText =
-                        case t.shore of
-                            Pond.DamShore ->
-                                "堤のそば（巣穴が多い）"
+                depthText =
+                    case Pond.footing dd t of
+                        Exposed ->
+                            "干上がっている"
 
-                            Pond.NaturalShore ->
-                                "岸辺"
+                        Submerged d ->
+                            String.fromInt (round (d * 100)) ++ "cm（" ++ Pond.zoneLabel (Pond.zone d) ++ "）"
 
-                            Pond.Offshore ->
-                                "沖"
+                shoreText =
+                    case t.shore of
+                        Pond.DamShore ->
+                            "堤のそば（巣穴が多い）"
 
-                    c =
-                        patch.crayfish
-                in
-                div [ class "panel" ]
-                    [ h3 [] [ text "🔍 この場所" ]
-                    , row "水深" depthText
-                    , row "場所" shoreText
-                    , row "水草" (String.fromInt (round (patch.plant * 100)) ++ "%")
-                    , row "成体（活動中）" (String.fromFloat (toFloat (round (c.adults * 10)) / 10))
-                    , row "成体（巣穴）" (String.fromFloat (toFloat (round (c.burrowed * 10)) / 10))
-                    , row "稚ザリ" (String.fromFloat (toFloat (round (c.juveniles * 10)) / 10))
-                    , row "罠"
-                        (case t.water |> Maybe.andThen (\wc -> WaterDict.get wc model.world.traps) of
-                            Just kind ->
-                                M.trapLabel kind
+                        Pond.NaturalShore ->
+                            "岸辺"
 
-                            Nothing ->
-                                "なし"
-                        )
-                    ]
+                        Pond.Offshore ->
+                            "沖"
 
-            else
-                text ""
+                c =
+                    patch.crayfish
+            in
+            div [ class "panel" ]
+                [ h3 [] [ text "🔍 この場所" ]
+                , row "水深" depthText
+                , row "場所" shoreText
+                , row "水草" (String.fromInt (round (patch.plant * 100)) ++ "%")
+                , row "成体（活動中）" (String.fromFloat (toFloat (round (c.adults * 10)) / 10))
+                , row "成体（巣穴）" (String.fromFloat (toFloat (round (c.burrowed * 10)) / 10))
+                , row "稚ザリ" (String.fromFloat (toFloat (round (c.juveniles * 10)) / 10))
+                , row "罠"
+                    (case WaterDict.get wc model.world.traps of
+                        Just kind ->
+                            M.trapLabel kind
+
+                        Nothing ->
+                            "なし"
+                    )
+                ]
 
         Nothing ->
             div [ class "panel hint-panel" ] [ text "池の上にマウスを置くと、その場所の様子が表示されます。" ]
