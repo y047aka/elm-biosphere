@@ -1,0 +1,315 @@
+module Domain.Management exposing
+    ( Command(..)
+    , Crew
+    , Gear(..)
+    , Refusal(..)
+    , TrapKind(..)
+    , WaterRegime(..)
+    , allGear
+    , drawdown
+    , gearDescription
+    , gearLabel
+    , initialCrew
+    , kaiboriCost
+    , kaiboriSeason
+    , laborCap
+    , nextLockedGear
+    , refillLabor
+    , refusalText
+    , trapLabel
+    , trapLimit
+    , unlockAt
+    , unlocked
+    , waterLabel
+    )
+
+{-| 駆除活動（人・道具・水管理）のモデル。
+
+ゲーミフィケーション：最初は「手づかみ」だけ。
+ザリガニの累計捕獲数に応じて、より効率のよい道具や活動が順にアンロックされる。
+
+-}
+
+import Domain.Calendar as Calendar exposing (Date)
+import Domain.Pond as Pond
+
+
+
+-- GEAR / UNLOCKS
+
+
+type Gear
+    = Hands
+    | DipNet
+    | FishingDerby
+    | CageTraps
+    | Drawdown
+    | FineMeshTraps
+
+
+allGear : List Gear
+allGear =
+    [ Hands, DipNet, FishingDerby, CageTraps, Drawdown, FineMeshTraps ]
+
+
+{-| アンロックに必要な累計捕獲数
+-}
+unlockAt : Gear -> Int
+unlockAt gear =
+    case gear of
+        Hands ->
+            0
+
+        DipNet ->
+            40
+
+        FishingDerby ->
+            150
+
+        CageTraps ->
+            400
+
+        Drawdown ->
+            1500
+
+        FineMeshTraps ->
+            3000
+
+
+unlocked : Float -> Gear -> Bool
+unlocked caught gear =
+    caught >= toFloat (unlockAt gear)
+
+
+nextLockedGear : Float -> Maybe Gear
+nextLockedGear caught =
+    allGear |> List.filter (not << unlocked caught) |> List.head
+
+
+gearLabel : Gear -> String
+gearLabel gear =
+    case gear of
+        Hands ->
+            "手づかみ"
+
+        DipNet ->
+            "たも網"
+
+        FishingDerby ->
+            "ザリガニ釣り大会"
+
+        CageTraps ->
+            "かご罠"
+
+        Drawdown ->
+            "池干し(かいぼり)"
+
+        FineMeshTraps ->
+            "稚ザリ用の細目トラップ"
+
+
+gearDescription : Gear -> String
+gearDescription gear =
+    case gear of
+        Hands ->
+            "岸近くの浅瀬で、石や落ち葉の下に隠れたザリガニを手で捕まえる。深い所には届かない。"
+
+        DipNet ->
+            "網で浅場〜中深の水草ぎわをすくう。稚ザリもまとめて捕れる。"
+
+        FishingDerby ->
+            "地域の子どもたちとザリガニ釣り。岸辺の大きな個体がよく釣れ、参加者が仲間に加わることも。水温が低い時期は釣れない。"
+
+        CageTraps ->
+            "餌で誘い込むかご罠。置いておくだけで毎日捕れるが、大きな個体ばかり入り、稚ザリはすり抜ける。"
+
+        Drawdown ->
+            "秋〜冬の農閑期に池の水を抜いて干す。浅場のザリガニは干上がり、残った水たまりで一網打尽にできる。ただし巣穴に潜った個体は生き残る。コイも回収される。"
+
+        FineMeshTraps ->
+            "網目の細かい小型トラップ。稚ザリも逃さない。大型個体を減らした後の「補償的な増加」を抑える。"
+
+
+
+-- TRAPS
+
+
+type TrapKind
+    = CageTrap
+    | FineMeshTrap
+
+
+trapLabel : TrapKind -> String
+trapLabel kind =
+    case kind of
+        CageTrap ->
+            "かご罠"
+
+        FineMeshTrap ->
+            "細目トラップ"
+
+
+
+-- PEOPLE
+
+
+{-| 協力者と、その週に使える「人手」（作業量）
+-}
+type alias Crew =
+    { volunteers : Int
+    , labor : Int
+    }
+
+
+initialCrew : Crew
+initialCrew =
+    { volunteers = 3, labor = 6 }
+
+
+laborCap : Crew -> Int
+laborCap crew =
+    6 + 2 * crew.volunteers
+
+
+{-| 毎週、協力者1人につき2の人手が補充される
+-}
+refillLabor : Crew -> Crew
+refillLabor crew =
+    { crew | labor = min (laborCap crew) (crew.labor + 2 * crew.volunteers) }
+
+
+{-| 協力者が多いほど、たくさんの罠を見回れる
+-}
+trapLimit : Crew -> Int
+trapLimit crew =
+    2 + 2 * crew.volunteers
+
+
+
+-- WATER
+
+
+{-| ため池の水管理の状態（日数は経過日数）
+-}
+type WaterRegime
+    = Full
+    | Draining Int
+    | Dry Int
+    | Refilling Int
+
+
+drainDays : Int
+drainDays =
+    10
+
+
+dryDays : Int
+dryDays =
+    21
+
+
+refillDays : Int
+refillDays =
+    25
+
+
+kaiboriCost : Int
+kaiboriCost =
+    12
+
+
+{-| 池干しができるのは農業用水を使わない10月中旬〜2月
+-}
+kaiboriSeason : Date -> Bool
+kaiboriSeason date =
+    Calendar.within ( 288, 59 ) date
+
+
+{-| 現在の水位低下量（m）
+-}
+drawdown : WaterRegime -> Float
+drawdown regime =
+    case regime of
+        Full ->
+            0
+
+        Draining d ->
+            Pond.maxDrawdown * toFloat d / toFloat drainDays
+
+        Dry _ ->
+            Pond.maxDrawdown
+
+        Refilling d ->
+            Pond.maxDrawdown * (1 - toFloat d / toFloat refillDays)
+
+
+waterLabel : WaterRegime -> String
+waterLabel regime =
+    case regime of
+        Full ->
+            "満水"
+
+        Draining d ->
+            "水抜き中 (" ++ String.fromInt d ++ "/" ++ String.fromInt drainDays ++ "日)"
+
+        Dry d ->
+            "池干し中 (" ++ String.fromInt d ++ "/" ++ String.fromInt dryDays ++ "日)"
+
+        Refilling d ->
+            "注水中 (" ++ String.fromInt d ++ "/" ++ String.fromInt refillDays ++ "日)"
+
+
+
+-- COMMANDS
+
+
+{-| プレイヤーの操作
+-}
+type Command
+    = CatchAt Gear Int
+    | PlaceTrap TrapKind Int
+    | RemoveTrap Int
+    | HoldFishingDerby
+    | StartKaibori
+    | ReleaseCarp
+
+
+{-| 操作が実行できない理由
+-}
+type Refusal
+    = Locked Gear
+    | NeedLabor Int
+    | OutOfSeason String
+    | WaterBusy
+    | TrapLimitReached Int
+    | NotSubmerged
+    | NotWater
+    | OutOfReach
+
+
+refusalText : Refusal -> String
+refusalText r =
+    case r of
+        Locked gear ->
+            gearLabel gear ++ "はまだ使えません（累計" ++ String.fromInt (unlockAt gear) ++ "匹でアンロック）"
+
+        NeedLabor n ->
+            "人手が足りません（必要: " ++ String.fromInt n ++ "）。来週の補充を待ちましょう"
+
+        OutOfSeason why ->
+            why
+
+        WaterBusy ->
+            "池干しの最中はできません"
+
+        TrapLimitReached n ->
+            "今の協力者数で見回れる罠は" ++ String.fromInt n ++ "個までです"
+
+        NotSubmerged ->
+            "水がない場所には罠を置けません"
+
+        NotWater ->
+            "池の中を選んでください"
+
+        OutOfReach ->
+            "ここは深すぎて届きません"

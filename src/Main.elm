@@ -1,0 +1,882 @@
+module Main exposing (main)
+
+{-| ため池よみがえり大作戦 〜アメリカザリガニ駆除シミュレーション〜
+-}
+
+import Browser
+import Browser.Events
+import Dict
+import Domain.Calendar as Calendar
+import Domain.Crayfish as Crayfish
+import Domain.Management as M exposing (Command(..), Gear(..), TrapKind(..))
+import Domain.Natives as Natives exposing (Native(..))
+import Domain.Pond as Pond exposing (Footing(..))
+import Domain.Progress as Progress exposing (Phase(..))
+import Domain.Story as Story exposing (Story(..))
+import Domain.World as World exposing (World)
+import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
+import Html.Attributes exposing (class, classList, disabled, style, title)
+import Html.Events exposing (onClick)
+import View.Charts as Charts
+import View.PondView as PondView
+
+
+main : Program Int Model Msg
+main =
+    Browser.element
+        { init = init
+        , update = update
+        , view = view
+        , subscriptions = subscriptions
+        }
+
+
+
+-- MODEL
+
+
+type Screen
+    = TitleScreen
+    | Playing
+
+
+type Speed
+    = Paused
+    | Slow
+    | Normal
+    | Fast
+
+
+daysPerSecond : Speed -> Float
+daysPerSecond speed =
+    case speed of
+        Paused ->
+            0
+
+        Slow ->
+            1
+
+        Normal ->
+            3
+
+        Fast ->
+            8
+
+
+type Tool
+    = GearTool Gear
+    | TrapTool TrapKind
+    | InspectTool
+
+
+type alias LogEntry =
+    { date : String, story : Story }
+
+
+type alias Model =
+    { world : World
+    , seed : Int
+    , screen : Screen
+    , speed : Speed
+    , tool : Tool
+    , accumulator : Float
+    , dialog : List Story
+    , log : List LogEntry
+    , toast : Maybe { text : String, age : Float }
+    , hover : Maybe Int
+    , selected : Maybe Int
+    , popups : List PondView.Popup
+    }
+
+
+init : Int -> ( Model, Cmd Msg )
+init seed =
+    ( { world = World.init seed
+      , seed = seed
+      , screen = TitleScreen
+      , speed = Normal
+      , tool = GearTool Hands
+      , accumulator = 0
+      , dialog = []
+      , log = []
+      , toast = Nothing
+      , hover = Nothing
+      , selected = Nothing
+      , popups = []
+      }
+    , Cmd.none
+    )
+
+
+
+-- UPDATE
+
+
+type Msg
+    = StartGame
+    | Frame Float
+    | SetSpeed Speed
+    | SelectTool Tool
+    | ClickCell Int
+    | HoverCell (Maybe Int)
+    | Issue Command
+    | CloseDialog
+    | Restart
+
+
+update : Msg -> Model -> ( Model, Cmd Msg )
+update msg model =
+    case msg of
+        StartGame ->
+            ( receive [ Welcome ] { model | screen = Playing }, Cmd.none )
+
+        Frame dt ->
+            ( model |> age dt |> advance dt, Cmd.none )
+
+        SetSpeed speed ->
+            ( { model | speed = speed, accumulator = 0 }, Cmd.none )
+
+        SelectTool tool ->
+            ( { model | tool = tool }, Cmd.none )
+
+        HoverCell cell ->
+            ( { model | hover = cell }, Cmd.none )
+
+        ClickCell i ->
+            case model.tool of
+                GearTool gear ->
+                    ( command (CatchAt gear i) (Just i) model, Cmd.none )
+
+                TrapTool kind ->
+                    if Dict.member i model.world.traps then
+                        ( command (RemoveTrap i) Nothing model, Cmd.none )
+
+                    else
+                        ( command (PlaceTrap kind i) Nothing model, Cmd.none )
+
+                InspectTool ->
+                    ( { model | selected = Just i }, Cmd.none )
+
+        Issue cmd ->
+            ( command cmd Nothing model, Cmd.none )
+
+        CloseDialog ->
+            ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
+
+        Restart ->
+            let
+                ( fresh, _ ) =
+                    init (model.seed + 1)
+            in
+            ( receive [ Welcome ] { fresh | screen = Playing }, Cmd.none )
+
+
+command : Command -> Maybe Int -> Model -> Model
+command cmd popupCell model =
+    case World.apply cmd model.world of
+        Ok ( world, stories ) ->
+            let
+                gained =
+                    World.totalCaught world - World.totalCaught model.world
+
+                popups =
+                    case popupCell of
+                        Just cell ->
+                            { cell = cell
+                            , text =
+                                if gained >= 0.5 then
+                                    "+" ++ String.fromInt (round gained) ++ "匹"
+
+                                else
+                                    "逃げられた…"
+                            , age = 0
+                            }
+                                :: model.popups
+
+                        Nothing ->
+                            model.popups
+
+                toast =
+                    case cmd of
+                        HoldFishingDerby ->
+                            Just { text = "🎣 釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました", age = 0 }
+
+                        _ ->
+                            model.toast
+            in
+            receive stories { model | world = world, popups = popups, toast = toast }
+
+        Err refusal ->
+            { model | toast = Just { text = M.refusalText refusal, age = 0 } }
+
+
+receive : List Story -> Model -> Model
+receive stories model =
+    let
+        date =
+            Calendar.format model.world.date
+    in
+    { model
+        | dialog = model.dialog ++ List.filter Story.isImportant stories
+        , log = List.take 40 (List.map (LogEntry date) (List.reverse stories) ++ model.log)
+    }
+
+
+age : Float -> Model -> Model
+age dt model =
+    { model
+        | popups =
+            model.popups
+                |> List.map (\p -> { p | age = p.age + dt })
+                |> List.filter (\p -> p.age < 1500)
+        , toast =
+            model.toast
+                |> Maybe.map (\t -> { t | age = t.age + dt })
+                |> Maybe.andThen
+                    (\t ->
+                        if t.age > 3500 then
+                            Nothing
+
+                        else
+                            Just t
+                    )
+    }
+
+
+running : Model -> Bool
+running model =
+    model.screen == Playing && List.isEmpty model.dialog && model.speed /= Paused
+
+
+advance : Float -> Model -> Model
+advance dt model =
+    if running model then
+        let
+            acc =
+                model.accumulator + min 250 dt / 1000 * daysPerSecond model.speed
+
+            loop n m =
+                if n <= 0 || not (List.isEmpty m.dialog) then
+                    m
+
+                else
+                    let
+                        ( world, stories ) =
+                            World.step m.world
+                    in
+                    loop (n - 1) (receive stories { m | world = world })
+
+            steps =
+                floor acc
+        in
+        loop steps { model | accumulator = acc - toFloat steps }
+
+    else
+        model
+
+
+
+-- SUBSCRIPTIONS
+
+
+subscriptions : Model -> Sub Msg
+subscriptions model =
+    if running model || not (List.isEmpty model.popups) || model.toast /= Nothing then
+        Browser.Events.onAnimationFrameDelta Frame
+
+    else
+        Sub.none
+
+
+
+-- VIEW
+
+
+view : Model -> Html Msg
+view model =
+    case model.screen of
+        TitleScreen ->
+            titleScreen
+
+        Playing ->
+            div [ class "game" ]
+                [ header model
+                , div [ class "main" ]
+                    [ div [ class "left" ]
+                        [ div [ class "pond-wrap" ]
+                            [ PondView.view
+                                { onClick = ClickCell
+                                , onHover = HoverCell
+                                , highlight = highlightFor model
+                                , selected = model.selected
+                                , popups = model.popups
+                                }
+                                model.world
+                            , toastView model
+                            ]
+                        , toolbar model
+                        ]
+                    , div [ class "right" ]
+                        [ statusPanel model.world
+                        , goalsPanel model.world
+                        , chartsPanel model.world
+                        , inspectPanel model
+                        ]
+                    ]
+                , logView model
+                , dialogView model
+                ]
+
+
+titleScreen : Html Msg
+titleScreen =
+    div [ class "title-screen" ]
+        [ div [ class "title-card" ]
+            [ div [ class "title-icon" ] [ text "🦞🏞️🌿" ]
+            , h1 [] [ text "ため池よみがえり大作戦" ]
+            , p [ class "subtitle" ] [ text "アメリカザリガニ駆除シミュレーション" ]
+            , p []
+                [ text "里山のため池で、特定外来生物アメリカザリガニが大繁殖しています。水草は食べ尽くされ、メダカやゲンゴロウ、トンボのヤゴが姿を消しつつあります。" ]
+            , p []
+                [ text "地域の仲間と力を合わせてザリガニを減らし、ため池の生きものを取り戻しましょう。はじめは手づかみだけ。捕まえた数に応じて、網・釣り大会・罠・池干しが使えるようになります。" ]
+            , div [ class "howto" ]
+                [ div [] [ text "🖱️ 池をクリックして捕獲・罠の設置" ]
+                , div [] [ text "👥 人手は毎週補充。協力者が増えると活動の幅が広がる" ]
+                , div [] [ text "📈 右のパネルで生きものの増減を確認" ]
+                , div [] [ text "🏁 生態系の回復、または根絶でクリア" ]
+                ]
+            , button [ class "start", onClick StartGame ] [ text "はじめる" ]
+            ]
+        ]
+
+
+header : Model -> Html Msg
+header model =
+    let
+        w =
+            model.world
+
+        temperature =
+            World.waterTemperature w
+
+        act =
+            Crayfish.activity temperature
+
+        activityText =
+            if act > 0.8 then
+                "活発"
+
+            else if act > 0.3 then
+                "やや鈍い"
+
+            else
+                "ほぼ休眠"
+
+        phase =
+            World.currentPhase w
+
+        speedButton speed label =
+            button
+                [ classList [ ( "speed", True ), ( "active", model.speed == speed ) ]
+                , onClick (SetSpeed speed)
+                ]
+                [ text label ]
+    in
+    div [ class "header" ]
+        [ div [ class "brand" ] [ text "🏞️ ため池よみがえり大作戦" ]
+        , div [ class "stat" ] [ text ("📅 " ++ Calendar.format w.date ++ "（" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "）") ]
+        , div [ class "stat", title "表層水温。ザリガニの活性を左右します" ]
+            [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃ ・ ザリガニ: " ++ activityText) ]
+        , div [ class "stat" ] [ text ("💧 " ++ M.waterLabel w.water) ]
+        , div [ class ("phase phase-" ++ phaseClass phase), title (Progress.phaseDescription phase) ]
+            [ text ("駆除段階: " ++ Progress.phaseLabel phase) ]
+        , div [ class "speeds" ]
+            [ speedButton Paused "⏸"
+            , speedButton Slow "▶"
+            , speedButton Normal "▶▶"
+            , speedButton Fast "▶▶▶"
+            ]
+        ]
+
+
+phaseClass : Phase -> String
+phaseClass phase =
+    case phase of
+        HighDensity ->
+            "high"
+
+        Declining ->
+            "declining"
+
+        LowDensity ->
+            "low"
+
+        Eradicated ->
+            "eradicated"
+
+
+highlightFor : Model -> List Int
+highlightFor model =
+    case model.hover of
+        Nothing ->
+            []
+
+        Just i ->
+            case model.tool of
+                GearTool _ ->
+                    case Pond.tile i of
+                        Just t ->
+                            List.concatMap (\dy -> List.map (\dx -> ( t.x + dx, t.y + dy )) [ -1, 0, 1 ]) [ -1, 0, 1 ]
+                                |> List.filter (\( x, y ) -> x >= 0 && y >= 0 && x < Pond.cols && y < Pond.rows)
+                                |> List.map (\( x, y ) -> y * Pond.cols + x)
+                                |> List.filter (\j -> Pond.tile j |> Maybe.map Pond.isWater |> Maybe.withDefault False)
+
+                        Nothing ->
+                            []
+
+                _ ->
+                    [ i ]
+
+
+toastView : Model -> Html Msg
+toastView model =
+    case model.toast of
+        Just t ->
+            div [ class "toast" ] [ text t.text ]
+
+        Nothing ->
+            text ""
+
+
+
+-- TOOLBAR
+
+
+toolbar : Model -> Html Msg
+toolbar model =
+    let
+        w =
+            model.world
+
+        caught =
+            World.totalCaught w
+
+        crew =
+            w.crew
+
+        toolButton tool gear icon extra =
+            let
+                isUnlocked =
+                    M.unlocked caught gear
+            in
+            button
+                [ classList [ ( "tool", True ), ( "active", model.tool == tool ), ( "locked", not isUnlocked ) ]
+                , onClick (SelectTool tool)
+                , disabled (not isUnlocked)
+                , title (M.gearDescription gear)
+                ]
+                [ span [ class "tool-icon" ] [ text (lockIcon isUnlocked icon) ]
+                , span [ class "tool-name" ] [ text (M.gearLabel gear) ]
+                , span [ class "tool-cost" ] [ text (lockText isUnlocked gear extra) ]
+                ]
+
+        actionButton cmd gear icon cost =
+            let
+                isUnlocked =
+                    M.unlocked caught gear
+            in
+            button
+                [ classList [ ( "tool", True ), ( "action", True ), ( "locked", not isUnlocked ) ]
+                , onClick (Issue cmd)
+                , disabled (not isUnlocked)
+                , title (M.gearDescription gear)
+                ]
+                [ span [ class "tool-icon" ] [ text (lockIcon isUnlocked icon) ]
+                , span [ class "tool-name" ] [ text (M.gearLabel gear) ]
+                , span [ class "tool-cost" ] [ text (lockText isUnlocked gear ("人手 " ++ String.fromInt cost)) ]
+                ]
+    in
+    div [ class "toolbar" ]
+        [ div [ class "crew" ]
+            [ span [ title "毎週、協力者1人につき2ずつ補充されます" ] [ text ("💪 人手 " ++ String.fromInt crew.labor ++ " / " ++ String.fromInt (M.laborCap crew)) ]
+            , span [] [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人") ]
+            , span [] [ text ("🪤 罠 " ++ String.fromInt (Dict.size w.traps) ++ " / " ++ String.fromInt (M.trapLimit crew)) ]
+            , unlockProgress caught
+            ]
+        , div [ class "tools" ]
+            [ toolButton (GearTool Hands) Hands "✋" "人手 1"
+            , toolButton (GearTool DipNet) DipNet "🥅" "人手 1"
+            , actionButton HoldFishingDerby FishingDerby "🎣" 3
+            , toolButton (TrapTool CageTrap) CageTraps "🪤" "設置/回収"
+            , actionButton StartKaibori Drawdown "🚰" M.kaiboriCost
+            , toolButton (TrapTool FineMeshTrap) FineMeshTraps "🕸️" "設置/回収"
+            ]
+        , div [ class "tools secondary" ]
+            [ button
+                [ classList [ ( "tool", True ), ( "small", True ), ( "active", model.tool == InspectTool ) ]
+                , onClick (SelectTool InspectTool)
+                ]
+                [ text "🔍 調べる" ]
+            , button
+                [ class "tool small carp", onClick (Issue ReleaseCarp), title "コイを3匹放流します（国内外来種）" ]
+                [ text "🐟 コイを放流する" ]
+            ]
+        ]
+
+
+lockIcon : Bool -> String -> String
+lockIcon isUnlocked icon =
+    if isUnlocked then
+        icon
+
+    else
+        "🔒"
+
+
+lockText : Bool -> Gear -> String -> String
+lockText isUnlocked gear extra =
+    if isUnlocked then
+        extra
+
+    else
+        "累計" ++ String.fromInt (M.unlockAt gear) ++ "匹"
+
+
+unlockProgress : Float -> Html Msg
+unlockProgress caught =
+    case M.nextLockedGear caught of
+        Just gear ->
+            let
+                previous =
+                    M.allGear
+                        |> List.filter (M.unlocked caught)
+                        |> List.map M.unlockAt
+                        |> List.maximum
+                        |> Maybe.withDefault 0
+
+                ratio =
+                    (caught - toFloat previous) / toFloat (M.unlockAt gear - previous)
+            in
+            div [ class "unlock" ]
+                [ span [] [ text ("次のアンロック: " ++ M.gearLabel gear ++ " (" ++ String.fromInt (round caught) ++ "/" ++ String.fromInt (M.unlockAt gear) ++ ")") ]
+                , div [ class "bar" ] [ div [ class "fill", style "width" (pct ratio) ] [] ]
+                ]
+
+        Nothing ->
+            div [ class "unlock" ] [ text "すべての方法がアンロック済み" ]
+
+
+pct : Float -> String
+pct ratio =
+    String.fromFloat (100 * clamp 0 1 ratio) ++ "%"
+
+
+
+-- PANELS
+
+
+statusPanel : World -> Html Msg
+statusPanel w =
+    let
+        t =
+            World.crayfishTotals w
+
+        c =
+            w.caught
+
+        area =
+            toFloat Pond.waterTileCount * Pond.cellArea
+
+        row label value =
+            div [ class "row" ] [ span [] [ text label ], span [ class "num" ] [ text value ] ]
+    in
+    div [ class "panel" ]
+        [ h3 [] [ text "🦞 アメリカザリガニ" ]
+        , row "成体（活動中）" (int t.active)
+        , row "成体（巣穴の中）" (int t.burrowed)
+        , row "稚ザリ" (int t.juveniles)
+        , row "成体の密度" (String.fromFloat (toFloat (round (t.adults / area * 100)) / 100) ++ " 匹/m²")
+        , row "当初の成体数との比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
+        , div [ class "divider" ] []
+        , row "累計捕獲数" (int (World.totalCaught w))
+        , div [ class "catch-breakdown" ]
+            [ text
+                ("手 " ++ int c.hands ++ " ・ 網 " ++ int c.net ++ " ・ 釣り " ++ int c.fishing ++ " ・ 罠 " ++ int c.traps ++ " ・ 池干し " ++ int c.kaibori)
+            ]
+        , row "罠1個1日あたりの捕獲(CPUE)"
+            (case w.cpue of
+                Just v ->
+                    String.fromFloat (toFloat (round (v * 10)) / 10) ++ " 匹"
+
+                Nothing ->
+                    "―"
+            )
+        , row "コイ" (String.fromInt w.carp ++ " 匹")
+        ]
+
+
+int : Float -> String
+int x =
+    String.fromInt (round x)
+
+
+goalsPanel : World -> Html Msg
+goalsPanel w =
+    let
+        goals =
+            World.goals w
+
+        goalRow g =
+            div [ classList [ ( "goal", True ), ( "met", g.current >= g.target ) ] ]
+                [ div [ class "row" ]
+                    [ span []
+                        [ text
+                            ((if g.current >= g.target then
+                                "✅ "
+
+                              else
+                                "⬜ "
+                             )
+                                ++ g.label
+                            )
+                        ]
+                    , span [ class "num" ] [ text (int g.current ++ " / " ++ int g.target ++ g.unit) ]
+                    ]
+                , div [ class "bar" ] [ div [ class "fill", style "width" (pct (g.current / g.target)) ] [] ]
+                ]
+    in
+    div [ class "panel" ]
+        [ h3 [] [ text "🏁 生態系回復の目標" ]
+        , div [] (List.map goalRow goals)
+        , p [ class "hint" ] [ text "すべて達成、またはザリガニ根絶でクリア" ]
+        ]
+
+
+chartsPanel : World -> Html Msg
+chartsPanel w =
+    let
+        history =
+            List.reverse w.history
+
+        series label color pick current =
+            div [ class "series" ]
+                [ div [ class "series-label" ] [ span [] [ text label ], span [ class "num" ] [ text current ] ]
+                , Charts.sparkline { color = color, w = 200, h = 30, label = label } (List.map pick history)
+                ]
+
+        t =
+            World.crayfishTotals w
+
+        native n color =
+            series (Natives.label n) color (\s -> Natives.get n s.natives) (int (Natives.get n w.natives))
+    in
+    div [ class "panel" ]
+        [ h3 [] [ text "📈 生きものの推移（週ごと）" ]
+        , series "ザリガニ成体" "#c62828" .adults (int t.adults)
+        , series "稚ザリ" "#e57368" .juveniles (int t.juveniles)
+        , series "水草の被度" "#3f8f3a" (\s -> s.plantCover * 100) (int (World.plantCover w * 100) ++ "%")
+        , native Medaka "#2a6f97"
+        , native Funa "#2a6f97"
+        , native Loach "#2a6f97"
+        , native DivingBeetle "#2a6f97"
+        , native WaterScorpion "#2a6f97"
+        , native Dragonfly "#2a6f97"
+        , native Snail "#2a6f97"
+        , series "コイ" "#b26a1e" (\s -> toFloat s.carp) (String.fromInt w.carp)
+        ]
+
+
+inspectPanel : Model -> Html Msg
+inspectPanel model =
+    let
+        target =
+            case model.selected of
+                Just i ->
+                    Just i
+
+                Nothing ->
+                    model.hover
+    in
+    case target |> Maybe.andThen (\i -> Maybe.map2 Tuple.pair (Pond.tile i) (World.patchAt i model.world)) of
+        Just ( t, patch ) ->
+            if Pond.isWater t then
+                let
+                    dd =
+                        World.drawdownNow model.world
+
+                    row label value =
+                        div [ class "row" ] [ span [] [ text label ], span [ class "num" ] [ text value ] ]
+
+                    depthText =
+                        case Pond.footing dd t of
+                            Exposed ->
+                                "干上がっている"
+
+                            Submerged d ->
+                                String.fromInt (round (d * 100)) ++ "cm（" ++ Pond.zoneLabel (Pond.zone d) ++ "）"
+
+                    shoreText =
+                        case t.shore of
+                            Pond.DamShore ->
+                                "堤のそば（巣穴が多い）"
+
+                            Pond.NaturalShore ->
+                                "岸辺"
+
+                            Pond.Offshore ->
+                                "沖"
+
+                    c =
+                        patch.crayfish
+                in
+                div [ class "panel" ]
+                    [ h3 [] [ text "🔍 この場所" ]
+                    , row "水深" depthText
+                    , row "場所" shoreText
+                    , row "水草" (String.fromInt (round (patch.plant * 100)) ++ "%")
+                    , row "成体（活動中）" (String.fromFloat (toFloat (round (c.adults * 10)) / 10))
+                    , row "成体（巣穴）" (String.fromFloat (toFloat (round (c.burrowed * 10)) / 10))
+                    , row "稚ザリ" (String.fromFloat (toFloat (round (c.juveniles * 10)) / 10))
+                    , row "罠"
+                        (case Dict.get t.index model.world.traps of
+                            Just kind ->
+                                M.trapLabel kind
+
+                            Nothing ->
+                                "なし"
+                        )
+                    ]
+
+            else
+                text ""
+
+        Nothing ->
+            div [ class "panel hint-panel" ] [ text "池の上にマウスを置くと、その場所の様子が表示されます。" ]
+
+
+logView : Model -> Html Msg
+logView model =
+    div [ class "log" ]
+        [ h3 [] [ text "📜 できごと" ]
+        , div [ class "log-entries" ]
+            (List.map
+                (\e ->
+                    div [ class "log-entry" ]
+                        [ span [ class "log-date" ] [ text e.date ]
+                        , text (Story.icon e.story ++ " " ++ Story.title e.story)
+                        ]
+                )
+                model.log
+            )
+        ]
+
+
+dialogView : Model -> Html Msg
+dialogView model =
+    case model.dialog of
+        story :: _ ->
+            let
+                paragraphs =
+                    String.split "\n\n" (Story.body story)
+                        |> List.map (\para -> p [] (List.intersperse (Html.br [] []) (List.map text (String.split "\n" para))))
+
+                final =
+                    case story of
+                        YearEnded r ->
+                            if r.year == 5 then
+                                [ finalEvaluation model.world ]
+
+                            else
+                                []
+
+                        _ ->
+                            []
+
+                restart =
+                    case story of
+                        YearEnded r ->
+                            r.year == 5
+
+                        EradicationAchieved ->
+                            True
+
+                        EcosystemRecovered ->
+                            True
+
+                        _ ->
+                            False
+            in
+            div [ class "overlay" ]
+                [ div [ class "dialog" ]
+                    ([ div [ class "dialog-icon" ] [ text (Story.icon story) ]
+                     , h2 [] [ text (Story.title story) ]
+                     ]
+                        ++ paragraphs
+                        ++ final
+                        ++ [ div [ class "dialog-buttons" ]
+                                ([ button [ class "start", onClick CloseDialog ] [ text "続ける" ] ]
+                                    ++ (if restart then
+                                            [ button [ class "secondary-button", onClick Restart ] [ text "最初からやり直す" ] ]
+
+                                        else
+                                            []
+                                       )
+                                )
+                           ]
+                    )
+                ]
+
+        [] ->
+            text ""
+
+
+finalEvaluation : World -> Html Msg
+finalEvaluation w =
+    let
+        goals =
+            World.goals w
+
+        met =
+            List.length (List.filter (\g -> g.current >= g.target) goals)
+
+        phase =
+            World.currentPhase w
+
+        stars =
+            case phase of
+                Eradicated ->
+                    3
+
+                LowDensity ->
+                    if met >= 4 then
+                        3
+
+                    else
+                        2
+
+                Declining ->
+                    1
+
+                HighDensity ->
+                    0
+
+        message =
+            case stars of
+                3 ->
+                    "すばらしい！ため池はよみがえりました。"
+
+                2 ->
+                    "ザリガニを低密度に抑えられています。この調子で続けましょう。"
+
+                1 ->
+                    "ザリガニは減ってきましたが、まだ回復には届きません。稚ザリ対策や池干しを組み合わせてみましょう。"
+
+                _ ->
+                    "ザリガニの勢いは衰えていません。繁殖力の高さを上回る捕獲が必要です。"
+    in
+    div [ class "evaluation" ]
+        [ div [ class "stars" ] [ text (String.repeat stars "★" ++ String.repeat (3 - stars) "☆") ]
+        , p [] [ text ("5年間の活動お疲れさまでした。" ++ message) ]
+        , p [] [ text ("駆除段階: " ++ Progress.phaseLabel phase ++ " ／ 回復目標 " ++ String.fromInt met ++ "/" ++ String.fromInt (List.length goals) ++ " 達成") ]
+        , p [ class "hint" ] [ text "「続ける」でこのまま遊び続けることもできます。" ]
+        ]

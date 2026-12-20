@@ -1,0 +1,277 @@
+module Domain.Story exposing
+    ( Story(..)
+    , YearReview
+    , body
+    , icon
+    , isImportant
+    , title
+    )
+
+{-| ゲーム中に起こる出来事と、そこから学べること（教材としての解説文）。
+-}
+
+import Domain.Management as Management exposing (Gear)
+import Domain.Natives as Natives exposing (Native)
+
+
+type alias YearReview =
+    { year : Int
+    , adultsBefore : Int
+    , adultsAfter : Int
+    , caught : Int
+    , plantCover : Int
+    }
+
+
+type Story
+    = Welcome
+    | GearUnlocked Gear
+    | WinterDormancy
+    | SpringAwakening
+    | BroodingInBurrows
+    | JuvenileRelease
+    | Compensation
+    | LowDensityReached
+    | KaiboriStarted
+    | KaiboriHarvest { caught : Int, hidden : Int, carp : Int }
+    | SeedBankSprouts
+    | CarpReleased
+    | PlantsReturning
+    | DragonflyBoom
+    | NativeReturned Native
+    | NativeLost Native
+    | VolunteersJoined Int String
+    | EradicationAchieved
+    | EcosystemRecovered
+    | YearEnded YearReview
+
+
+{-| 重要な出来事はゲームを一時停止して解説を表示する
+-}
+isImportant : Story -> Bool
+isImportant story =
+    case story of
+        VolunteersJoined _ _ ->
+            False
+
+        NativeReturned _ ->
+            False
+
+        _ ->
+            True
+
+
+icon : Story -> String
+icon story =
+    case story of
+        Welcome ->
+            "🏞️"
+
+        GearUnlocked _ ->
+            "🔓"
+
+        WinterDormancy ->
+            "❄️"
+
+        SpringAwakening ->
+            "🌸"
+
+        BroodingInBurrows ->
+            "🕳️"
+
+        JuvenileRelease ->
+            "🥚"
+
+        Compensation ->
+            "⚖️"
+
+        LowDensityReached ->
+            "📉"
+
+        KaiboriStarted ->
+            "🚰"
+
+        KaiboriHarvest _ ->
+            "🪣"
+
+        SeedBankSprouts ->
+            "🌱"
+
+        CarpReleased ->
+            "🐟"
+
+        PlantsReturning ->
+            "🌿"
+
+        DragonflyBoom ->
+            "🪽"
+
+        NativeReturned _ ->
+            "✨"
+
+        NativeLost _ ->
+            "🥀"
+
+        VolunteersJoined _ _ ->
+            "🙋"
+
+        EradicationAchieved ->
+            "🏆"
+
+        EcosystemRecovered ->
+            "🎉"
+
+        YearEnded _ ->
+            "📅"
+
+
+title : Story -> String
+title story =
+    case story of
+        Welcome ->
+            "ため池にアメリカザリガニが大繁殖！"
+
+        GearUnlocked gear ->
+            "新しい方法が使えるようになりました：" ++ Management.gearLabel gear
+
+        WinterDormancy ->
+            "冬が来た：ザリガニは巣穴へ"
+
+        SpringAwakening ->
+            "春：ザリガニが動き出す"
+
+        BroodingInBurrows ->
+            "繁殖期：メスが巣穴で抱卵中"
+
+        JuvenileRelease ->
+            "稚ザリが巣穴から出てきた"
+
+        Compensation ->
+            "大きな個体が減ると、稚ザリが増える？"
+
+        LowDensityReached ->
+            "低密度化を達成！"
+
+        KaiboriStarted ->
+            "池干し（かいぼり）開始"
+
+        KaiboriHarvest _ ->
+            "かいぼりの成果"
+
+        SeedBankSprouts ->
+            "干した池底から水草が芽吹いた"
+
+        CarpReleased ->
+            "コイを放流しました"
+
+        PlantsReturning ->
+            "水草が戻ってきた"
+
+        DragonflyBoom ->
+            "ヤゴが増えている！"
+
+        NativeReturned n ->
+            Natives.label n ++ "が飛来した！"
+
+        NativeLost n ->
+            Natives.label n ++ "が池からいなくなった"
+
+        VolunteersJoined n _ ->
+            "協力者が" ++ String.fromInt n ++ "人増えました"
+
+        EradicationAchieved ->
+            "根絶達成！"
+
+        EcosystemRecovered ->
+            "ため池の生態系が回復しました！"
+
+        YearEnded r ->
+            String.fromInt r.year ++ "年目のふりかえり"
+
+
+body : Story -> String
+body story =
+    case story of
+        Welcome ->
+            "このため池では、特定外来生物アメリカザリガニが増えすぎて、水草が食べ尽くされ、メダカやゲンゴロウなどの在来の生きものが姿を消しつつあります。\n\n最初は「手づかみ」しかできません。浅瀬をクリックしてザリガニを捕まえましょう。捕まえた数が増えると、たも網・ザリガニ釣り大会・罠・池干しなど、より効率のよい方法がアンロックされます。\n\n目標は、ザリガニを根絶するか、低密度に抑えて水草と在来生物を回復させることです。"
+
+        GearUnlocked gear ->
+            Management.gearDescription gear
+
+        WinterDormancy ->
+            "水温が10℃を下回ると、アメリカザリガニは活動が鈍り、岸の巣穴や泥の中でじっと冬を越します。この季節は罠にも入らず、釣りでも釣れません。\n\n逆に言えば、ザリガニが動かない冬は池干し（かいぼり）のチャンス。ただし巣穴に潜った個体は残ってしまいます。"
+
+        SpringAwakening ->
+            "水温が上がるとザリガニは巣穴から出て、活発にエサを探し始めます。夜間、水際の浅い場所で特によく活動します。\n\n罠は浅場や岸辺、特に堤の近くに置くと効果的です。"
+
+        BroodingInBurrows ->
+            "秋はアメリカザリガニの主な繁殖期です。交尾を終えたメスは巣穴にこもり、200〜500個ほどの卵をお腹に抱えて守ります。\n\n巣穴の中のメスは罠にかかりません。この時期までにどれだけ成体を減らせたかが、来年の数を左右します。"
+
+        JuvenileRelease ->
+            "孵化した稚ザリは、しばらく母親のお腹につかまって過ごした後、独り立ちします。1匹のメスから100匹以上の稚ザリが出てくることも。\n\nこれが「繁殖能力が高い」と言われる理由です。"
+
+        Compensation ->
+            "大きなザリガニは、小さな稚ザリを食べてしまいます（共食い）。そのため、罠や釣りで大きな個体ばかりを捕ると、共食いが減って稚ザリが生き残りやすくなる「補償作用」が起こることがあります。\n\n稚ザリも捕れる「たも網」や、細目のトラップを組み合わせることが大切です。"
+
+        LowDensityReached ->
+            "ザリガニの成体が最初の1割以下になりました。\n\n数が少なくなると、メスが交尾相手に出会えない「アリー効果」が働き、繁殖が追いつかなくなります。ここで手を緩めず駆除を続けることが根絶への近道です。水草や在来生物の回復にも注目しましょう。"
+
+        KaiboriStarted ->
+            "池の水を抜き始めました。水位が下がると、浅場が干上がり、ザリガニや魚は残った水たまりに集まります。\n\nザリガニの一部は乾燥を避けて巣穴に逃げ込みます。水がなくても湿った巣穴の中で生き延びられるのが、アメリカザリガニの手強いところです。"
+
+        KaiboriHarvest r ->
+            "地域のみんなで一斉に捕獲し、ザリガニを"
+                ++ String.fromInt r.caught
+                ++ "匹捕まえました。"
+                ++ (if r.carp > 0 then
+                        "コイ" ++ String.fromInt r.carp ++ "匹も回収しました。"
+
+                    else
+                        ""
+                   )
+                ++ "\n\nしかし、まだおよそ"
+                ++ String.fromInt r.hidden
+                ++ "匹が巣穴や泥の中に潜んでいます。池干しの間に、干上がった池底や水たまりを網で探しましょう。在来の魚は一時的に保護して、注水後に池へ戻します。"
+
+        SeedBankSprouts ->
+            "池底を干して日光に当てると、泥の中で眠っていた水草のタネ（埋土種子）が目を覚まします。かいぼりには水草を復活させる効果もあるのです。"
+
+        CarpReleased ->
+            "コイはザリガニの稚ザリを食べるので、ザリガニを減らす効果があります。しかしコイ自身も「国内外来種」で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせます。\n\n本当にコイに頼ってよいか、在来生物の変化を見ながら考えてみましょう。"
+
+        PlantsReturning ->
+            "ザリガニの食害が減り、水草が池に戻ってきました。水草はメダカの産卵場所、ゲンゴロウやミズカマキリの足場、稚魚の隠れ家になります。\n\n池の変化を見た地域の人たちが、活動に加わってくれました。"
+
+        DragonflyBoom ->
+            "ザリガニを減らしたため池では、真っ先にトンボのヤゴが増えることが知られています。トンボは飛んでやってきて卵を産むので、捕食者がいなくなると素早く回復するのです。"
+
+        NativeReturned n ->
+            Natives.label n ++ "が周辺の池から飛んできました。" ++ Natives.note n
+
+        NativeLost n ->
+            case Natives.mobility n of
+                Natives.Swimmer ->
+                    Natives.label n ++ "がこの池から姿を消しました。魚は自力で他の池から移ってくることができないため、一度いなくなると戻りません。"
+
+                _ ->
+                    Natives.label n ++ "がこの池から姿を消しました。環境が良くなれば、周辺から戻ってくるかもしれません。"
+
+        VolunteersJoined n why ->
+            why ++ " 協力者が" ++ String.fromInt n ++ "人増え、使える人手と見回れる罠の数が増えました。"
+
+        EradicationAchieved ->
+            "池の中のアメリカザリガニがいなくなりました！\n\n実際の駆除では、捕獲がゼロの状態が何年も続くことを確認して初めて「根絶」と判断します。また、近くの水路や池からの再侵入を防ぐことも大切です。"
+
+        EcosystemRecovered ->
+            "水草が茂り、メダカやヤゴ、水生昆虫が戻ってきました。ザリガニを完全にゼロにできなくても、低密度に抑え続けることで生態系は回復できるのです。\n\nこのまま遊び続けて、根絶を目指すこともできます。"
+
+        YearEnded r ->
+            "成体のザリガニ：約"
+                ++ String.fromInt r.adultsBefore
+                ++ "匹 → 約"
+                ++ String.fromInt r.adultsAfter
+                ++ "匹\nこの1年の捕獲数："
+                ++ String.fromInt r.caught
+                ++ "匹\n水草の被度："
+                ++ String.fromInt r.plantCover
+                ++ "%"

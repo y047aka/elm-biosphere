@@ -1,0 +1,643 @@
+module View.PondView exposing (Config, Popup, cellSize, height, view, width)
+
+{-| ため池の俯瞰図（SVG）。
+-}
+
+import Array
+import Dict
+import Domain.Calendar as Calendar exposing (Season(..))
+import Domain.Crayfish as Crayfish
+import Domain.Management exposing (TrapKind(..))
+import Domain.Natives as Natives exposing (Native(..))
+import Domain.Pond as Pond exposing (Footing(..), Terrain(..), Tile)
+import Domain.World as World exposing (World)
+import Svg exposing (Svg)
+import Svg.Attributes as A
+import Svg.Events as E
+
+
+cellSize : Float
+cellSize =
+    30
+
+
+width : Float
+width =
+    toFloat Pond.cols * cellSize
+
+
+height : Float
+height =
+    toFloat Pond.rows * cellSize
+
+
+type alias Popup =
+    { cell : Int, text : String, age : Float }
+
+
+type alias Config msg =
+    { onClick : Int -> msg
+    , onHover : Maybe Int -> msg
+    , highlight : List Int
+    , selected : Maybe Int
+    , popups : List Popup
+    }
+
+
+view : Config msg -> World -> Svg msg
+view config world =
+    let
+        dd =
+            World.drawdownNow world
+
+        day =
+            Calendar.daysElapsed world.date
+
+        season =
+            Calendar.season world.date
+
+        totals =
+            World.crayfishTotals world
+
+        adultUnit =
+            unitFor 700 totals.active
+
+        juvenileUnit =
+            unitFor 500 totals.juveniles
+
+        burrowUnit =
+            unitFor 250 totals.burrowed
+
+        tilesList =
+            Array.toList Pond.tiles
+    in
+    Svg.svg
+        [ A.viewBox ("0 0 " ++ String.fromFloat width ++ " " ++ String.fromFloat (height + 26))
+        , A.class "pond-svg"
+        , E.onMouseOut (config.onHover Nothing)
+        ]
+        [ Svg.defs []
+            [ Svg.radialGradient [ A.id "shine" ]
+                [ Svg.stop [ A.offset "0%", A.stopColor "#ffffff", A.stopOpacity "0.25" ] []
+                , Svg.stop [ A.offset "100%", A.stopColor "#ffffff", A.stopOpacity "0" ] []
+                ]
+            ]
+        , Svg.g [] (List.map (groundTile season) tilesList)
+        , Svg.g [] (List.map (waterTile dd) tilesList)
+        , Svg.g [] (List.concatMap (decoration season) tilesList)
+        , Svg.g [] (List.concatMap (plants world) tilesList)
+        , Svg.g [] (List.concatMap (burrows world burrowUnit) tilesList)
+        , Svg.g [] (natives world dd day)
+        , Svg.g [] (List.concatMap (crayfishDots world dd day adultUnit juvenileUnit) tilesList)
+        , Svg.g [] (List.filterMap (trap world) (Dict.toList world.traps))
+        , Svg.g [] (volunteers world)
+        , seasonTint season
+        , Svg.g [] (List.map (highlightCell "hl") config.highlight)
+        , Svg.g [] (List.map (highlightCell "sel") (List.filterMap identity [ config.selected ]))
+        , Svg.g [] (List.map (hitArea config) tilesList)
+        , Svg.g [] (List.map popup config.popups)
+        , legend adultUnit juvenileUnit burrowUnit
+        ]
+
+
+unitFor : Float -> Float -> Int
+unitFor maxDots count =
+    max 1 (ceiling (count / maxDots))
+
+
+{-| 0〜1の擬似乱数（描画位置の揺らぎ用）
+-}
+hash : Int -> Float
+hash n =
+    let
+        x =
+            sin (toFloat n * 12.9898 + 78.233) * 43758.5453
+    in
+    x - toFloat (floor x)
+
+
+cellX : Tile -> Float
+cellX t =
+    toFloat t.x * cellSize
+
+
+cellY : Tile -> Float
+cellY t =
+    toFloat t.y * cellSize
+
+
+f : Float -> String
+f =
+    String.fromFloat
+
+
+
+-- TERRAIN
+
+
+groundTile : Season -> Tile -> Svg msg
+groundTile season t =
+    let
+        fill =
+            case t.terrain of
+                Land ->
+                    if t.y == Pond.rows - 1 then
+                        "#b9a98a"
+
+                    else
+                        case season of
+                            Autumn ->
+                                "#b5b56a"
+
+                            Winter ->
+                                "#a9b08a"
+
+                            _ ->
+                                "#8fbf6a"
+
+                Embankment ->
+                    "#c7b47a"
+
+                Water ->
+                    "#7a5a3a"
+    in
+    Svg.rect
+        [ A.x (f (cellX t))
+        , A.y (f (cellY t))
+        , A.width (f (cellSize + 0.6))
+        , A.height (f (cellSize + 0.6))
+        , A.fill fill
+        ]
+        []
+
+
+depthColor : Float -> String
+depthColor depth =
+    let
+        k =
+            clamp 0 1 (depth / 1.6)
+
+        mix a b =
+            String.fromInt (round (a + (b - a) * k))
+    in
+    "rgb(" ++ mix 150 30 ++ "," ++ mix 205 100 ++ "," ++ mix 215 150 ++ ")"
+
+
+waterTile : Float -> Tile -> Svg msg
+waterTile dd t =
+    if Pond.isWater t then
+        let
+            fill =
+                case Pond.footing dd t of
+                    Exposed ->
+                        if t.baseDepth - dd > -0.3 then
+                            "#6e5233"
+
+                        else
+                            "#8f7250"
+
+                    Submerged d ->
+                        depthColor d
+        in
+        Svg.rect
+            [ A.x (f (cellX t))
+            , A.y (f (cellY t))
+            , A.width (f (cellSize + 0.6))
+            , A.height (f (cellSize + 0.6))
+            , A.fill fill
+            ]
+            []
+
+    else
+        Svg.text ""
+
+
+decoration : Season -> Tile -> List (Svg msg)
+decoration season t =
+    case t.terrain of
+        Land ->
+            if t.y < Pond.rows - 2 && hash (t.index * 3) < 0.5 then
+                let
+                    cx =
+                        cellX t + 6 + 18 * hash (t.index * 7)
+
+                    cy =
+                        cellY t + 6 + 18 * hash (t.index * 11)
+
+                    color =
+                        case season of
+                            Autumn ->
+                                if hash t.index < 0.5 then
+                                    "#d9822b"
+
+                                else
+                                    "#c9a227"
+
+                            Winter ->
+                                "#6d7f5e"
+
+                            _ ->
+                                "#3f7d3a"
+                in
+                [ Svg.circle [ A.cx (f cx), A.cy (f cy), A.r (f (7 + 5 * hash t.index)), A.fill color, A.opacity "0.9" ] [] ]
+
+            else
+                []
+
+        Embankment ->
+            [ Svg.line
+                [ A.x1 (f (cellX t + 4))
+                , A.y1 (f (cellY t + 22))
+                , A.x2 (f (cellX t + 8))
+                , A.y2 (f (cellY t + 16))
+                , A.stroke "#7d9a4a"
+                , A.strokeWidth "1.5"
+                ]
+                []
+            ]
+                ++ (if t.x == 12 then
+                        -- 取水施設（斜樋）
+                        [ Svg.rect [ A.x (f (cellX t + 9)), A.y (f (cellY t - 6)), A.width "12", A.height "20", A.fill "#8d8d8d", A.stroke "#555", A.rx "2" ] [] ]
+
+                    else
+                        []
+                   )
+
+        Water ->
+            []
+
+
+seasonTint : Season -> Svg msg
+seasonTint season =
+    case season of
+        Winter ->
+            Svg.rect [ A.x "0", A.y "0", A.width (f width), A.height (f height), A.fill "#e8f0ff", A.opacity "0.18", A.pointerEvents "none" ] []
+
+        _ ->
+            Svg.text ""
+
+
+
+-- LIVING THINGS
+
+
+plants : World -> Tile -> List (Svg msg)
+plants world t =
+    case World.patchAt t.index world of
+        Just p ->
+            let
+                n =
+                    round (p.plant * 6)
+            in
+            List.range 1 n
+                |> List.map
+                    (\k ->
+                        let
+                            seed =
+                                t.index * 31 + k * 7
+                        in
+                        Svg.ellipse
+                            [ A.cx (f (cellX t + 3 + 24 * hash seed))
+                            , A.cy (f (cellY t + 3 + 24 * hash (seed + 1)))
+                            , A.rx (f (3 + 3 * hash (seed + 2)))
+                            , A.ry (f (2 + 2 * hash (seed + 3)))
+                            , A.fill
+                                (if modBy 2 k == 0 then
+                                    "#3f8f3a"
+
+                                 else
+                                    "#64a84a"
+                                )
+                            , A.opacity "0.85"
+                            ]
+                            []
+                    )
+
+        Nothing ->
+            []
+
+
+crayfishDots : World -> Float -> Int -> Int -> Int -> Tile -> List (Svg msg)
+crayfishDots world dd day adultUnit juvenileUnit t =
+    case World.patchAt t.index world of
+        Just p ->
+            let
+                c =
+                    p.crayfish
+
+                act =
+                    Crayfish.activity (World.waterTemperature world)
+
+                -- 活発な季節は日ごとに位置が変わる
+                jitterDay =
+                    if act > 0.3 then
+                        day
+
+                    else
+                        0
+
+                adults =
+                    dotCount (t.index * 101 + day) c.adults adultUnit
+
+                juveniles =
+                    dotCount (t.index * 211 + day) c.juveniles juvenileUnit
+
+                place salt k =
+                    ( cellX t + 3 + 24 * hash (t.index * 997 + k * 13 + jitterDay * 7 + salt)
+                    , cellY t + 3 + 24 * hash (t.index * 991 + k * 17 + jitterDay * 5 + salt)
+                    )
+
+                adultDot k =
+                    let
+                        ( x, y ) =
+                            place 0 k
+
+                        angle =
+                            360 * hash (t.index + k * 3 + jitterDay)
+                    in
+                    Svg.g [ A.transform ("translate(" ++ f x ++ "," ++ f y ++ ") rotate(" ++ f angle ++ ")") ]
+                        [ Svg.ellipse [ A.cx "0", A.cy "0", A.rx "3.4", A.ry "2", A.fill "#c62828", A.stroke "#6d1010", A.strokeWidth "0.5" ] []
+                        , Svg.circle [ A.cx "3.6", A.cy "-1.4", A.r "1.1", A.fill "#c62828" ] []
+                        , Svg.circle [ A.cx "3.6", A.cy "1.4", A.r "1.1", A.fill "#c62828" ] []
+                        ]
+
+                juvenileDot k =
+                    let
+                        ( x, y ) =
+                            place 5 k
+                    in
+                    Svg.circle [ A.cx (f x), A.cy (f y), A.r "1.2", A.fill "#ef6c5a" ] []
+            in
+            List.map juvenileDot (List.range 1 juveniles)
+                ++ List.map adultDot (List.range 1 adults)
+
+        Nothing ->
+            []
+
+
+{-| 端数は確率的に丸める（小数の個体も、時々1つの点として見える）
+-}
+dotCount : Int -> Float -> Int -> Int
+dotCount seed count unit =
+    let
+        x =
+            count / toFloat unit
+
+        whole =
+            floor x
+    in
+    if hash seed < x - toFloat whole then
+        whole + 1
+
+    else
+        whole
+
+
+burrows : World -> Int -> Tile -> List (Svg msg)
+burrows world unit t =
+    case World.patchAt t.index world of
+        Just p ->
+            let
+                n =
+                    dotCount (t.index * 7) p.crayfish.burrowed unit
+            in
+            List.range 1 n
+                |> List.map
+                    (\k ->
+                        Svg.circle
+                            [ A.cx (f (cellX t + 4 + 22 * hash (t.index * 3 + k * 19)))
+                            , A.cy (f (cellY t + 4 + 22 * hash (t.index * 5 + k * 23)))
+                            , A.r "2.4"
+                            , A.fill "#2e1f12"
+                            , A.stroke "#b33"
+                            , A.strokeWidth "0.8"
+                            ]
+                            []
+                    )
+
+        Nothing ->
+            []
+
+
+trap : World -> ( Int, TrapKind ) -> Maybe (Svg msg)
+trap _ ( i, kind ) =
+    Pond.tile i
+        |> Maybe.map
+            (\t ->
+                let
+                    color =
+                        case kind of
+                            CageTrap ->
+                                "#f2c14e"
+
+                            FineMeshTrap ->
+                                "#7fd1ae"
+                in
+                Svg.g [ A.transform ("translate(" ++ f (cellX t + 8) ++ "," ++ f (cellY t + 9) ++ ")") ]
+                    [ Svg.rect [ A.x "0", A.y "0", A.width "14", A.height "11", A.rx "3", A.fill color, A.stroke "#5a4300", A.strokeWidth "1.2" ] []
+                    , Svg.line [ A.x1 "4.5", A.y1 "0", A.x2 "4.5", A.y2 "11", A.stroke "#5a4300", A.strokeWidth "0.8" ] []
+                    , Svg.line [ A.x1 "9.5", A.y1 "0", A.x2 "9.5", A.y2 "11", A.stroke "#5a4300", A.strokeWidth "0.8" ] []
+                    , Svg.line [ A.x1 "7", A.y1 "0", A.x2 "7", A.y2 "-6", A.stroke "#fff", A.strokeWidth "1" ] []
+                    , Svg.circle [ A.cx "7", A.cy "-7", A.r "2", A.fill "#ff7043" ] []
+                    ]
+            )
+
+
+natives : World -> Float -> Int -> List (Svg msg)
+natives world dd day =
+    let
+        wet =
+            Pond.waterIndices
+                |> List.filterMap Pond.tile
+                |> List.filter (\t -> Pond.footing dd t /= Exposed)
+                |> Array.fromList
+
+        n =
+            Array.length wet
+
+        icon species unit maxIcons draw =
+            let
+                count =
+                    min maxIcons (ceiling (Natives.get species world.natives / unit))
+
+                salt =
+                    case species of
+                        Medaka ->
+                            1
+
+                        Funa ->
+                            2
+
+                        Loach ->
+                            3
+
+                        DivingBeetle ->
+                            4
+
+                        WaterScorpion ->
+                            5
+
+                        Dragonfly ->
+                            6
+
+                        Snail ->
+                            7
+            in
+            if n == 0 then
+                []
+
+            else
+                List.range 1 count
+                    |> List.filterMap
+                        (\k ->
+                            Array.get (floor (hash (salt * 1000 + k * 37 + (day // 3)) * toFloat n)) wet
+                                |> Maybe.map
+                                    (\t ->
+                                        draw
+                                            (cellX t + 4 + 22 * hash (k * 3 + day))
+                                            (cellY t + 4 + 22 * hash (k * 5 + day))
+                                            (360 * hash (k + salt + day // 2))
+                                    )
+                        )
+
+        fish color len x y angle =
+            Svg.g [ A.transform ("translate(" ++ f x ++ "," ++ f y ++ ") rotate(" ++ f angle ++ ")") ]
+                [ Svg.ellipse [ A.cx "0", A.cy "0", A.rx (f len), A.ry (f (len * 0.38)), A.fill color, A.opacity "0.9" ] []
+                , Svg.polygon [ A.points (f -len ++ ",0 " ++ f (-len * 1.6) ++ "," ++ f (-len * 0.5) ++ " " ++ f (-len * 1.6) ++ "," ++ f (len * 0.5)), A.fill color ] []
+                ]
+
+        emoji size symbol x y _ =
+            Svg.text_ [ A.x (f x), A.y (f y), A.fontSize (f size), A.textAnchor "middle" ] [ Svg.text symbol ]
+
+        loach x y angle =
+            Svg.g [ A.transform ("translate(" ++ f x ++ "," ++ f y ++ ") rotate(" ++ f angle ++ ")") ]
+                [ Svg.path [ A.d "M -6 0 Q -3 -2 0 0 T 6 0", A.stroke "#8d6e4f", A.strokeWidth "2.2", A.fill "none", A.strokeLinecap "round" ] [] ]
+
+        carp =
+            List.range 1 world.carp
+                |> List.filterMap
+                    (\k ->
+                        Array.get (floor (hash (9000 + k * 41 + day) * toFloat (max 1 n))) wet
+                            |> Maybe.map (\t -> fish "#e08a3c" 9 (cellX t + 15) (cellY t + 15) (360 * hash (k + day)))
+                    )
+    in
+    List.concat
+        [ icon Snail 40 12 (emoji 9 "🐌")
+        , icon Loach 15 12 loach
+        , icon Funa 12 12 (fish "#7c8c6e" 6)
+        , icon Medaka 25 20 (fish "#d8e6f0" 3)
+        , icon Dragonfly 120 14 (\x y a -> fish "#6b8e23" 2.5 x y a)
+        , icon WaterScorpion 4 10 (emoji 11 "🦗")
+        , icon DivingBeetle 2 10 (emoji 11 "🪲")
+        , carp
+        ]
+
+
+volunteers : World -> List (Svg msg)
+volunteers world =
+    List.range 0 (world.crew.volunteers - 1)
+        |> List.map
+            (\k ->
+                Svg.text_
+                    [ A.x (f (30 + toFloat k * 42))
+                    , A.y (f (height - 6))
+                    , A.fontSize "18"
+                    , A.textAnchor "middle"
+                    ]
+                    [ Svg.text "🧑\u{200D}🌾" ]
+            )
+
+
+
+-- OVERLAYS
+
+
+highlightCell : String -> Int -> Svg msg
+highlightCell cls i =
+    case Pond.tile i of
+        Just t ->
+            Svg.rect
+                [ A.x (f (cellX t))
+                , A.y (f (cellY t))
+                , A.width (f cellSize)
+                , A.height (f cellSize)
+                , A.class cls
+                , A.pointerEvents "none"
+                ]
+                []
+
+        Nothing ->
+            Svg.text ""
+
+
+hitArea : Config msg -> Tile -> Svg msg
+hitArea config t =
+    Svg.rect
+        [ A.x (f (cellX t))
+        , A.y (f (cellY t))
+        , A.width (f cellSize)
+        , A.height (f cellSize)
+        , A.fill "transparent"
+        , A.class
+            (if Pond.isWater t then
+                "hit"
+
+             else
+                ""
+            )
+        , E.onClick (config.onClick t.index)
+        , E.onMouseOver (config.onHover (Just t.index))
+        ]
+        []
+
+
+popup : Popup -> Svg msg
+popup p =
+    case Pond.tile p.cell of
+        Just t ->
+            Svg.text_
+                [ A.x (f (cellX t + 15))
+                , A.y (f (cellY t - p.age * 0.02))
+                , A.textAnchor "middle"
+                , A.class "popup"
+                , A.opacity (f (clamp 0 1 (1 - p.age / 1500)))
+                ]
+                [ Svg.text p.text ]
+
+        Nothing ->
+            Svg.text ""
+
+
+legend : Int -> Int -> Int -> Svg msg
+legend adultUnit juvenileUnit burrowUnit =
+    let
+        y =
+            height + 17
+
+        unitText u =
+            if u == 1 then
+                "1匹"
+
+            else
+                String.fromInt u ++ "匹"
+    in
+    Svg.g [ A.class "legend" ]
+        [ Svg.rect [ A.x "0", A.y (f height), A.width (f width), A.height "26", A.fill "#fbf8f1" ] []
+        , Svg.ellipse [ A.cx "14", A.cy (f (y - 4)), A.rx "4", A.ry "2.4", A.fill "#c62828" ] []
+        , Svg.text_ [ A.x "24", A.y (f y) ] [ Svg.text ("成体 = " ++ unitText adultUnit) ]
+        , Svg.circle [ A.cx "134", A.cy (f (y - 4)), A.r "1.6", A.fill "#ef6c5a" ] []
+        , Svg.text_ [ A.x "142", A.y (f y) ] [ Svg.text ("稚ザリ = " ++ unitText juvenileUnit) ]
+        , Svg.circle [ A.cx "262", A.cy (f (y - 4)), A.r "2.6", A.fill "#2e1f12", A.stroke "#b33" ] []
+        , Svg.text_ [ A.x "272", A.y (f y) ] [ Svg.text ("巣穴 = " ++ unitText burrowUnit) ]
+        , Svg.rect [ A.x "380", A.y (f (y - 9)), A.width "10", A.height "8", A.rx "2", A.fill "#f2c14e", A.stroke "#5a4300" ] []
+        , Svg.text_ [ A.x "396", A.y (f y) ] [ Svg.text "罠" ]
+        , Svg.ellipse [ A.cx "432", A.cy (f (y - 4)), A.rx "4", A.ry "2.6", A.fill "#64a84a" ] []
+        , Svg.text_ [ A.x "440", A.y (f y) ] [ Svg.text "水草" ]
+        , Svg.text_ [ A.x "490", A.y (f y) ] [ Svg.text "浅" ]
+        , Svg.rect [ A.x "506", A.y (f (y - 10)), A.width "14", A.height "10", A.fill (depthColor 0.1) ] []
+        , Svg.rect [ A.x "520", A.y (f (y - 10)), A.width "14", A.height "10", A.fill (depthColor 0.8) ] []
+        , Svg.rect [ A.x "534", A.y (f (y - 10)), A.width "14", A.height "10", A.fill (depthColor 1.6) ] []
+        , Svg.text_ [ A.x "552", A.y (f y) ] [ Svg.text "深" ]
+        , Svg.rect [ A.x "580", A.y (f (y - 10)), A.width "14", A.height "10", A.fill "#6e5233" ] []
+        , Svg.text_ [ A.x "598", A.y (f y) ] [ Svg.text "干上がった池底" ]
+        ]
