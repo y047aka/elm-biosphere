@@ -430,7 +430,7 @@ trap _ ( i, kind ) =
                             CageTrap ->
                                 "#f2c14e"
 
-                            FineMeshTrap ->
+                            NettedAnagoTrap ->
                                 "#7fd1ae"
                 in
                 Svg.g [ A.transform ("translate(" ++ f (cellX t + 8) ++ "," ++ f (cellY t + 9) ++ ")") ]

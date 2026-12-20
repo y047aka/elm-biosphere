@@ -6,6 +6,8 @@ module Domain.Management exposing
     , TrapKind(..)
     , WaterRegime(..)
     , allGear
+    , catchLabor
+    , catchOffsets
     , drawdown
     , gearDescription
     , gearLabel
@@ -43,13 +45,14 @@ type Gear
     | DipNet
     | FishingDerby
     | CageTraps
+    | Seine
     | Drawdown
-    | FineMeshTraps
+    | NettedAnagoTraps
 
 
 allGear : List Gear
 allGear =
-    [ Hands, DipNet, FishingDerby, CageTraps, Drawdown, FineMeshTraps ]
+    [ Hands, DipNet, FishingDerby, CageTraps, Seine, Drawdown, NettedAnagoTraps ]
 
 
 {-| アンロックに必要な累計捕獲数
@@ -69,10 +72,13 @@ unlockAt gear =
         CageTraps ->
             400
 
+        Seine ->
+            800
+
         Drawdown ->
             1500
 
-        FineMeshTraps ->
+        NettedAnagoTraps ->
             3000
 
 
@@ -101,11 +107,14 @@ gearLabel gear =
         CageTraps ->
             "かご罠"
 
+        Seine ->
+            "目の細かい曳き網"
+
         Drawdown ->
             "池干し(かいぼり)"
 
-        FineMeshTraps ->
-            "稚ザリ用の細目トラップ"
+        NettedAnagoTraps ->
+            "入口ネット付きアナゴカゴ"
 
 
 gearDescription : Gear -> String
@@ -121,13 +130,45 @@ gearDescription gear =
             "地域の子どもたちとザリガニ釣り。岸辺の大きな個体がよく釣れ、参加者が仲間に加わることも。水温が低い時期は釣れない。"
 
         CageTraps ->
-            "餌で誘い込むかご罠。置いておくだけで毎日捕れるが、大きな個体ばかり入り、稚ザリはすり抜ける。"
+            "餌で誘い込むかご罠。置いておくだけで毎日捕れるが、大きな個体ばかり入る。中に大きな個体がいると、小さな個体は怖がって入らない。"
+
+        Seine ->
+            "目の細かい網を数人で横に引いて、浅場〜中深の一帯（横7×縦3マス）をさらう。罠に入りにくい稚ザリをまとめて捕れる。水草が茂っていると網が引っかかって効率が落ちる。"
 
         Drawdown ->
             "秋〜冬の農閑期に池の水を抜いて干す。浅場のザリガニは干上がり、残った水たまりで一網打尽にできる。ただし巣穴に潜った個体は生き残る。コイも回収される。"
 
-        FineMeshTraps ->
-            "網目の細かい小型トラップ。稚ザリも逃さない。大型個体を減らした後の「補償的な増加」を抑える。"
+        NettedAnagoTraps ->
+            "アナゴカゴの入口に17〜22mm程度のネットを張り、大きな個体を入れないようにした小型個体用の罠。大きな個体を怖がらずに稚ザリが入るので、成体を減らした後の「補償的な増加」を抑えられる。"
+
+
+
+{-| 手づかみ・網で1回に捕獲する範囲（クリックしたマスからの相対位置）
+-}
+catchOffsets : Gear -> List ( Int, Int )
+catchOffsets gear =
+    let
+        box w h =
+            List.concatMap (\dy -> List.map (\dx -> ( dx, dy )) (List.range -w w)) (List.range -h h)
+    in
+    case gear of
+        Seine ->
+            box 3 1
+
+        _ ->
+            box 1 1
+
+
+{-| 手づかみ・網で1回に使う人手
+-}
+catchLabor : Gear -> Int
+catchLabor gear =
+    case gear of
+        Seine ->
+            2
+
+        _ ->
+            1
 
 
 
@@ -136,7 +177,7 @@ gearDescription gear =
 
 type TrapKind
     = CageTrap
-    | FineMeshTrap
+    | NettedAnagoTrap
 
 
 trapLabel : TrapKind -> String
@@ -145,8 +186,8 @@ trapLabel kind =
         CageTrap ->
             "かご罠"
 
-        FineMeshTrap ->
-            "細目トラップ"
+        NettedAnagoTrap ->
+            "小型個体用アナゴカゴ"
 
 
 

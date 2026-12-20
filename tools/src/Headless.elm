@@ -104,7 +104,10 @@ act strategy w =
             List.foldl (\k acc -> try (CatchAt gear (spotFor k)) acc) w0 (List.range 0 (w0.crew.labor - 1))
 
         bestGear =
-            if M.unlocked (World.totalCaught w) DipNet then
+            if M.unlocked (World.totalCaught w) Seine && modBy 2 (day // 7) == 0 then
+                Seine
+
+            else if M.unlocked (World.totalCaught w) DipNet then
                 DipNet
 
             else
@@ -143,7 +146,7 @@ act strategy w =
                 w
                     |> try StartKaibori
                     |> try HoldFishingDerby
-                    |> placeTraps (if M.unlocked (World.totalCaught w) FineMeshTraps && modBy 2 day == 0 then FineMeshTrap else CageTrap)
+                    |> placeTraps (if M.unlocked (World.totalCaught w) NettedAnagoTraps && modBy 2 day == 0 then NettedAnagoTrap else CageTrap)
                     |> (\w1 -> if w1.crew.labor > 2 then useLabor bestGear w1 else w1)
 
             else

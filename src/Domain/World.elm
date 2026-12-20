@@ -49,6 +49,7 @@ type alias Patch =
 type alias Catches =
     { hands : Float
     , net : Float
+    , seine : Float
     , fishing : Float
     , traps : Float
     , kaibori : Float
@@ -93,7 +94,7 @@ type alias World =
 
 noCatch : Catches
 noCatch =
-    { hands = 0, net = 0, fishing = 0, traps = 0, kaibori = 0 }
+    { hands = 0, net = 0, seine = 0, fishing = 0, traps = 0, kaibori = 0 }
 
 
 totalCaught : World -> Float
@@ -102,7 +103,7 @@ totalCaught w =
         c =
             w.caught
     in
-    c.hands + c.net + c.fishing + c.traps + c.kaibori
+    c.hands + c.net + c.seine + c.fishing + c.traps + c.kaibori
 
 
 {-| 侵入から何年も経ち、ザリガニが池を支配している状態から始める。
@@ -765,14 +766,19 @@ move act dd traps patches =
 -- TRAPS
 
 
-trapSpec : TrapKind -> { adultQ : Float, juvenileQ : Float, adultCap : Float, juvenileCap : Float }
+{-| 罠の捕獲特性。
+かご罠は大型個体に偏り、中に大きな個体がいると小さな個体が入らなくなる
+（農林水産省・自治体の防除手引きより）。
+-}
+trapSpec : TrapKind -> { adultQ : Float, juvenileQ : Float, adultCap : Float, juvenileCap : Float, deterredByAdults : Bool }
 trapSpec kind =
     case kind of
         CageTrap ->
-            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10 }
+            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, deterredByAdults = True }
 
-        FineMeshTrap ->
-            { adultQ = 0.35, juvenileQ = 0.45, adultCap = 12, juvenileCap = 40 }
+        -- 入口のネットで大型個体を締め出す
+        NettedAnagoTrap ->
+            { adultQ = 0.1, juvenileQ = 0.45, adultCap = 3, juvenileCap = 40, deterredByAdults = False }
 
 
 activeTrapCount : Float -> Dict Int TrapKind -> Int
@@ -811,8 +817,15 @@ runTraps act dd traps patches =
                             ca =
                                 min spec.adultCap (c.adults * (1 - e ^ (-spec.adultQ * act)))
 
+                            deterrence =
+                                if spec.deterredByAdults then
+                                    e ^ (-ca / 3)
+
+                                else
+                                    1
+
                             cj =
-                                min spec.juvenileCap (c.juveniles * (1 - e ^ (-spec.juvenileQ * act)))
+                                min spec.juvenileCap (c.juveniles * (1 - e ^ (-spec.juvenileQ * act)) * deterrence)
                         in
                         ( Array.set i { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
                         , total + ca + cj
@@ -1109,9 +1122,9 @@ applyCommand cmd w =
     case cmd of
         CatchAt gear i ->
             requireUnlocked gear w
-                |> Result.andThen (\_ -> requireLabor 1 w)
+                |> Result.andThen (\_ -> requireLabor (M.catchLabor gear) w)
                 |> Result.andThen (\_ -> catchAround gear i w)
-                |> Result.map (\w_ -> ( spendLabor 1 w_, [] ))
+                |> Result.map (\w_ -> ( spendLabor (M.catchLabor gear) w_, [] ))
 
         PlaceTrap kind i ->
             let
@@ -1120,8 +1133,8 @@ applyCommand cmd w =
                         CageTrap ->
                             CageTraps
 
-                        FineMeshTrap ->
-                            FineMeshTraps
+                        NettedAnagoTrap ->
+                            NettedAnagoTraps
             in
             requireUnlocked gear w
                 |> Result.andThen
@@ -1203,39 +1216,52 @@ requireWaterFull w =
         Err WaterBusy
 
 
-{-| 手づかみ・たも網の捕獲効率
+{-| 手づかみ・網の捕獲効率（成体・稚ザリ別）。
+目の細かい曳き網は稚ザリをよく捕るが、大きな個体は逃げやすい
+（曳き網は罠の約8倍の効率で当歳個体を捕獲：KMAE 2020）。
 -}
-catchEfficiency : Gear -> Footing -> Float
+catchEfficiency : Gear -> Footing -> { adult : Float, juvenile : Float }
 catchEfficiency gear foot =
+    let
+        both x =
+            { adult = x, juvenile = x }
+    in
     case ( gear, foot ) of
         ( Hands, Exposed ) ->
-            0.25
+            { adult = 0.25, juvenile = 0.15 }
 
         ( Hands, Submerged d ) ->
             if d < 0.4 then
-                0.06
+                { adult = 0.06, juvenile = 0.036 }
 
             else
-                0
+                both 0
 
         ( DipNet, Exposed ) ->
-            0.4
+            both 0.4
 
         ( DipNet, Submerged d ) ->
             if d < 0.5 then
-                0.1
+                both 0.1
 
             else if d < 1.0 then
-                0.04
+                both 0.04
 
             else
-                0.01
+                both 0.01
+
+        ( Seine, Submerged d ) ->
+            if d < 1.0 then
+                { adult = 0.06, juvenile = 0.3 }
+
+            else
+                { adult = 0.02, juvenile = 0.1 }
 
         _ ->
-            0
+            both 0
 
 
-{-| クリックしたマスとその周囲8マスで捕獲する
+{-| クリックしたマスの周囲（道具ごとの範囲）で捕獲する
 -}
 catchAround : Gear -> Int -> World -> Result Refusal World
 catchAround gear center w =
@@ -1252,7 +1278,8 @@ catchAround gear center w =
                     Crayfish.activity (waterTemperature w)
 
                 area =
-                    List.concatMap (\dy -> List.map (\dx -> ( ct.x + dx, ct.y + dy )) [ -1, 0, 1 ]) [ -1, 0, 1 ]
+                    M.catchOffsets gear
+                        |> List.map (\( dx, dy ) -> ( ct.x + dx, ct.y + dy ))
                         |> List.filterMap
                             (\( x, y ) ->
                                 if x < 0 || y < 0 || x >= Pond.cols || y >= Pond.rows then
@@ -1266,18 +1293,11 @@ catchAround gear center w =
                 effs =
                     List.map (\t -> ( t, catchEfficiency gear (Pond.footing dd t) )) area
 
-                juvenileFactor =
-                    case gear of
-                        Hands ->
-                            0.6
-
-                        _ ->
-                            1
             in
             if not (Pond.isWater ct) then
                 Err NotWater
 
-            else if List.all (\( _, e ) -> e <= 0) effs then
+            else if List.all (\( _, e ) -> e.adult <= 0 && e.juvenile <= 0) effs then
                 Err OutOfReach
 
             else
@@ -1291,14 +1311,22 @@ catchAround gear center w =
                                             c =
                                                 p.crayfish
 
-                                            e_ =
-                                                eff * (1 - 0.5 * p.plant) * (0.5 + 0.5 * act)
+                                            snag =
+                                                case gear of
+                                                    Seine ->
+                                                        1 - 0.6 * p.plant
+
+                                                    _ ->
+                                                        1 - 0.5 * p.plant
+
+                                            k =
+                                                snag * (0.5 + 0.5 * act)
 
                                             ca =
-                                                c.adults * e_
+                                                c.adults * eff.adult * k
 
                                             cj =
-                                                c.juveniles * e_ * juvenileFactor
+                                                c.juveniles * eff.juvenile * k
                                         in
                                         ( Array.set t.index { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
                                         , total + ca + cj
@@ -1317,6 +1345,9 @@ catchAround gear center w =
                         case gear of
                             Hands ->
                                 { caught | hands = caught.hands + got }
+
+                            Seine ->
+                                { caught | seine = caught.seine + got }
 
                             _ ->
                                 { caught | net = caught.net + got }

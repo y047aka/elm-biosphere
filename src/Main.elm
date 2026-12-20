@@ -423,10 +423,11 @@ highlightFor model =
 
         Just i ->
             case model.tool of
-                GearTool _ ->
+                GearTool gear ->
                     case Pond.tile i of
                         Just t ->
-                            List.concatMap (\dy -> List.map (\dx -> ( t.x + dx, t.y + dy )) [ -1, 0, 1 ]) [ -1, 0, 1 ]
+                            M.catchOffsets gear
+                                |> List.map (\( dx, dy ) -> ( t.x + dx, t.y + dy ))
                                 |> List.filter (\( x, y ) -> x >= 0 && y >= 0 && x < Pond.cols && y < Pond.rows)
                                 |> List.map (\( x, y ) -> y * Pond.cols + x)
                                 |> List.filter (\j -> Pond.tile j |> Maybe.map Pond.isWater |> Maybe.withDefault False)
@@ -508,8 +509,9 @@ toolbar model =
             , toolButton (GearTool DipNet) DipNet "🥅" "人手 1"
             , actionButton HoldFishingDerby FishingDerby "🎣" 3
             , toolButton (TrapTool CageTrap) CageTraps "🪤" "設置/回収"
+            , toolButton (GearTool Seine) Seine "🪢" "人手 2"
             , actionButton StartKaibori Drawdown "🚰" M.kaiboriCost
-            , toolButton (TrapTool FineMeshTrap) FineMeshTraps "🕸️" "設置/回収"
+            , toolButton (TrapTool NettedAnagoTrap) NettedAnagoTraps "🕸️" "設置/回収"
             ]
         , div [ class "tools secondary" ]
             [ button
@@ -601,7 +603,7 @@ statusPanel w =
         , row "累計捕獲数" (int (World.totalCaught w))
         , div [ class "catch-breakdown" ]
             [ text
-                ("手 " ++ int c.hands ++ " ・ 網 " ++ int c.net ++ " ・ 釣り " ++ int c.fishing ++ " ・ 罠 " ++ int c.traps ++ " ・ 池干し " ++ int c.kaibori)
+                ("手 " ++ int c.hands ++ " ・ 網 " ++ int c.net ++ " ・ 曳き網 " ++ int c.seine ++ " ・ 釣り " ++ int c.fishing ++ " ・ 罠 " ++ int c.traps ++ " ・ 池干し " ++ int c.kaibori)
             ]
         , row "罠1個1日あたりの捕獲(CPUE)"
             (case w.cpue of
