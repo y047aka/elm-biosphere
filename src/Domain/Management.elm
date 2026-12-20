@@ -242,17 +242,12 @@ type alias ChargeSpec =
     }
 
 
-{-| チャージ制の道具。罠（置ける数の上限）と池干し（年1回）は対象外
+{-| チャージ制の道具。手づかみ・たも網は回数制限なし（一時停止中は捕獲できない）。
+罠（置ける数の上限）と池干し（年1回）も対象外
 -}
 chargeSpec : Gear -> Maybe ChargeSpec
 chargeSpec gear =
     case gear of
-        Hands ->
-            Just { max = 4, rechargeDays = 1 }
-
-        DipNet ->
-            Just { max = 3, rechargeDays = 2 }
-
         Seine ->
             Just { max = 2, rechargeDays = 5 }
 

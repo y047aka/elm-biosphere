@@ -145,7 +145,7 @@ update msg model =
         ClickCell i ->
             case model.tool of
                 GearTool gear ->
-                    ( command (CatchAt gear i) (Just i) model, Cmd.none )
+                    ( whileRunning (command (CatchAt gear i) (Just i)) model, Cmd.none )
 
                 TrapTool kind ->
                     if Dict.member i model.world.traps then
@@ -156,6 +156,9 @@ update msg model =
 
                 InspectTool ->
                     ( { model | selected = Just i }, Cmd.none )
+
+        Issue HoldFishingDerby ->
+            ( whileRunning (command HoldFishingDerby Nothing) model, Cmd.none )
 
         Issue cmd ->
             ( command cmd Nothing model, Cmd.none )
@@ -169,6 +172,18 @@ update msg model =
                     init (model.seed + 1)
             in
             ( receive [ Welcome ] { fresh | screen = Playing }, Cmd.none )
+
+
+{-| 捕獲は時間が流れているときだけ。一時停止中の連打で捕り放題にならないようにする
+（罠の設置・撤去やかいぼりの開始などの計画は一時停止中もできる）
+-}
+whileRunning : (Model -> Model) -> Model -> Model
+whileRunning act model =
+    if model.speed == Paused then
+        { model | toast = Just { text = "⏸ 一時停止中は捕獲できません。▶で時間を進めてください", age = 0 } }
+
+    else
+        act model
 
 
 command : Command -> Maybe Int -> Model -> Model
