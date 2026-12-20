@@ -258,7 +258,7 @@ step world =
             stepEcology world
 
         w2 =
-            weekly w1
+            weekly { w1 | crew = M.recharge w1.crew }
     in
     narrate before w2 ecoStories
 
@@ -887,8 +887,7 @@ weekly w =
                     Nothing
         in
         { w
-            | crew = M.refillLabor w.crew
-            , cpue = cpue
+            | cpue = cpue
             , trapWeek = { catch = 0, trapDays = 0 }
         }
             |> recordSnapshot
@@ -1132,22 +1131,12 @@ requireUnlocked gear w =
         Err (Locked gear)
 
 
-requireLabor : Int -> World -> Result Refusal ()
-requireLabor n w =
-    if w.crew.labor >= n then
-        Ok ()
-
-    else
-        Err (NeedLabor n)
-
-
-spendLabor : Int -> World -> World
-spendLabor n w =
-    let
-        crew =
-            w.crew
-    in
-    { w | crew = { crew | labor = crew.labor - n } }
+{-| 道具のチャージを1回分使う（チャージ制でない道具はそのまま）
+-}
+withCharge : Gear -> World -> Result Refusal World
+withCharge gear w =
+    M.useCharge gear w.crew
+        |> Result.map (\crew -> { w | crew = crew })
 
 
 applyCommand : Command -> World -> Result Refusal ( World, List Story )
@@ -1155,9 +1144,9 @@ applyCommand cmd w =
     case cmd of
         CatchAt gear i ->
             requireUnlocked gear w
-                |> Result.andThen (\_ -> requireLabor (M.catchLabor gear) w)
-                |> Result.andThen (\_ -> catchAround gear i w)
-                |> Result.map (\w_ -> ( spendLabor (M.catchLabor gear) w_, [] ))
+                |> Result.andThen (\_ -> withCharge gear w)
+                |> Result.andThen (catchAround gear i)
+                |> Result.map (\w_ -> ( w_, [] ))
 
         PlaceTrap kind i ->
             let
@@ -1207,8 +1196,8 @@ applyCommand cmd w =
                         else
                             Ok ()
                     )
-                |> Result.andThen (\_ -> requireLabor 3 w)
-                |> Result.map (\_ -> fishingDerby w)
+                |> Result.andThen (\_ -> withCharge FishingDerby w)
+                |> Result.map fishingDerby
 
         StartKaibori ->
             requireUnlocked Drawdown w
@@ -1229,11 +1218,9 @@ applyCommand cmd w =
                         else
                             Ok ()
                     )
-                |> Result.andThen (\_ -> requireLabor M.kaiboriCost w)
                 |> Result.map
                     (\_ ->
-                        ( spendLabor M.kaiboriCost
-                            { w | water = Draining 0, kaiboriYears = Calendar.gameYear w.date :: w.kaiboriYears }
+                        ( { w | water = Draining 0, kaiboriYears = Calendar.gameYear w.date :: w.kaiboriYears }
                         , [ KaiboriStarted ]
                         )
                     )
@@ -1431,11 +1418,10 @@ fishingDerby w =
             else
                 []
     in
-    ( spendLabor 3
-        { w
-            | patches = patches
-            , caught = { caught | fishing = caught.fishing + got }
-            , derbyYears = year :: w.derbyYears
-        }
+    ( { w
+        | patches = patches
+        , caught = { caught | fishing = caught.fishing + got }
+        , derbyYears = year :: w.derbyYears
+      }
     , joined
     )

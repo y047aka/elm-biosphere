@@ -341,7 +341,7 @@ titleScreen =
                 [ text "地域の仲間と力を合わせてザリガニを減らし、ため池の生きものを取り戻しましょう。はじめは手づかみだけ。捕まえた数に応じて、網・釣り大会・罠・池干しが使えるようになります。" ]
             , div [ class "howto" ]
                 [ div [] [ text "🖱️ 池をクリックして捕獲・罠の設置" ]
-                , div [] [ text "👥 人手は毎週補充。協力者が増えると活動の幅が広がる" ]
+                , div [] [ text "⏳ 道具は使うと準備中に。協力者が増えると準備が速くなる" ]
                 , div [] [ text "📈 右のパネルで生きものの増減を確認" ]
                 , div [] [ text "🏁 生態系の回復、または根絶でクリア" ]
                 ]
@@ -465,53 +465,76 @@ toolbar model =
         crew =
             w.crew
 
-        toolButton tool gear icon extra =
+        -- チャージ制の道具：●●○ と次の1回分までの進み具合
+        chargeView gear extra =
+            case M.chargeOf gear crew of
+                Just c ->
+                    let
+                        maxStock =
+                            M.chargeSpec gear |> Maybe.map .max |> Maybe.withDefault 0
+                    in
+                    span [ class "charge" ]
+                        [ span [ class "pips" ] [ text (String.repeat c.stock "●" ++ String.repeat (maxStock - c.stock) "○") ]
+                        , if c.stock < maxStock then
+                            div [ class "bar charge-bar" ] [ div [ class "fill", style "width" (pct c.progress) ] [] ]
+
+                          else
+                            text ""
+                        ]
+
+                Nothing ->
+                    span [ class "tool-cost" ] [ text extra ]
+
+        gearButton msg isActive isAction gear icon extra =
             let
                 isUnlocked =
                     M.unlocked caught gear
+
+                empty =
+                    M.chargeOf gear crew |> Maybe.map (\c -> c.stock == 0) |> Maybe.withDefault False
             in
             button
-                [ classList [ ( "tool", True ), ( "active", model.tool == tool ), ( "locked", not isUnlocked ) ]
-                , onClick (SelectTool tool)
+                [ classList
+                    [ ( "tool", True )
+                    , ( "active", isActive )
+                    , ( "action", isAction )
+                    , ( "locked", not isUnlocked )
+                    , ( "empty", isUnlocked && empty )
+                    ]
+                , onClick msg
                 , disabled (not isUnlocked)
                 , title (M.gearDescription gear)
                 ]
                 [ span [ class "tool-icon" ] [ text (lockIcon isUnlocked icon) ]
                 , span [ class "tool-name" ] [ text (M.gearLabel gear) ]
-                , span [ class "tool-cost" ] [ text (lockText isUnlocked gear extra) ]
+                , if isUnlocked then
+                    chargeView gear extra
+
+                  else
+                    span [ class "tool-cost" ] [ text (lockText gear) ]
                 ]
 
-        actionButton cmd gear icon cost =
-            let
-                isUnlocked =
-                    M.unlocked caught gear
-            in
-            button
-                [ classList [ ( "tool", True ), ( "action", True ), ( "locked", not isUnlocked ) ]
-                , onClick (Issue cmd)
-                , disabled (not isUnlocked)
-                , title (M.gearDescription gear)
-                ]
-                [ span [ class "tool-icon" ] [ text (lockIcon isUnlocked icon) ]
-                , span [ class "tool-name" ] [ text (M.gearLabel gear) ]
-                , span [ class "tool-cost" ] [ text (lockText isUnlocked gear ("人手 " ++ String.fromInt cost)) ]
-                ]
+        toolButton tool gear icon extra =
+            gearButton (SelectTool tool) (model.tool == tool) False gear icon extra
+
+        actionButton cmd gear icon extra =
+            gearButton (Issue cmd) False True gear icon extra
     in
     div [ class "toolbar" ]
         [ div [ class "crew" ]
-            [ span [ title "毎週、協力者1人につき2ずつ補充されます" ] [ text ("💪 人手 " ++ String.fromInt crew.labor ++ " / " ++ String.fromInt (M.laborCap crew)) ]
-            , span [] [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人") ]
+            [ span [ title "協力者が多いほど、道具の準備（チャージの回復）が速くなり、見回れる罠も増えます" ]
+                [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（準備の速さ ×" ++ String.fromFloat (toFloat (round (M.rechargeSpeed crew * 10)) / 10) ++ "）") ]
             , span [] [ text ("🪤 罠 " ++ String.fromInt (Dict.size w.traps) ++ " / " ++ String.fromInt (M.trapLimit crew)) ]
             , unlockProgress caught
             ]
         , div [ class "tools" ]
-            [ toolButton (GearTool Hands) Hands "✋" "人手 1"
-            , toolButton (GearTool DipNet) DipNet "🥅" "人手 1"
-            , actionButton HoldFishingDerby FishingDerby "🎣" 3
+            [ toolButton (GearTool Hands) Hands "✋" ""
+            , toolButton (GearTool DipNet) DipNet "🥅" ""
+            , actionButton HoldFishingDerby FishingDerby "🎣" ""
             , toolButton (TrapTool CageTrap) CageTraps "🪤" "設置/回収"
-            , toolButton (GearTool Seine) Seine "🪢" "人手 2"
+            , toolButton (GearTool Seine) Seine "🪢" ""
             , toolButton (TrapTool ArtificialBurrow) BurrowTraps "🕳️" "設置/回収"
-            , actionButton StartKaibori Drawdown "🚰" M.kaiboriCost
+            , actionButton StartKaibori Drawdown "🚰" "年1回（10月中旬〜2月）"
             , toolButton (TrapTool NettedAnagoTrap) NettedAnagoTraps "🕸️" "設置/回収"
             ]
         , div [ class "tools secondary" ]
@@ -536,13 +559,9 @@ lockIcon isUnlocked icon =
         "🔒"
 
 
-lockText : Bool -> Gear -> String -> String
-lockText isUnlocked gear extra =
-    if isUnlocked then
-        extra
-
-    else
-        "累計" ++ String.fromInt (M.unlockAt gear) ++ "匹"
+lockText : Gear -> String
+lockText gear =
+    "累計" ++ String.fromInt (M.unlockAt gear) ++ "匹"
 
 
 unlockProgress : Float -> Html Msg

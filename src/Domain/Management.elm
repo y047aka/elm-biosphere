@@ -1,27 +1,30 @@
 module Domain.Management exposing
-    ( Command(..)
+    ( Charge
+    , ChargeSpec
+    , Command(..)
     , Crew
     , Gear(..)
     , Refusal(..)
     , TrapKind(..)
     , WaterRegime(..)
     , allGear
-    , catchLabor
     , catchOffsets
+    , chargeOf
+    , chargeSpec
     , drawdown
     , gearDescription
     , gearLabel
     , initialCrew
-    , kaiboriCost
     , kaiboriSeason
-    , laborCap
     , nextLockedGear
-    , refillLabor
+    , recharge
+    , rechargeSpeed
     , refusalText
     , trapLabel
     , trapLimit
     , unlockAt
     , unlocked
+    , useCharge
     , waterLabel
     )
 
@@ -32,6 +35,7 @@ module Domain.Management exposing
 
 -}
 
+import Dict exposing (Dict)
 import Domain.Calendar as Calendar exposing (Date)
 import Domain.Pond as Pond
 
@@ -169,18 +173,6 @@ catchOffsets gear =
             box 1 1
 
 
-{-| 手づかみ・網で1回に使う人手
--}
-catchLabor : Gear -> Int
-catchLabor gear =
-    case gear of
-        Seine ->
-            2
-
-        _ ->
-            1
-
-
 
 -- TRAPS
 
@@ -208,29 +200,152 @@ trapLabel kind =
 -- PEOPLE
 
 
-{-| 協力者と、その週に使える「人手」（作業量）
+{-| 協力者と、道具ごとのチャージ（使用回数のストック）
 -}
 type alias Crew =
     { volunteers : Int
-    , labor : Int
+    , charges : Dict Int Charge
     }
 
 
 initialCrew : Crew
 initialCrew =
-    { volunteers = 3, labor = 6 }
+    { volunteers = 3, charges = Dict.empty }
 
 
-laborCap : Crew -> Int
-laborCap crew =
-    6 + 2 * crew.volunteers
+
+-- CHARGES
 
 
-{-| 毎週、協力者1人につき2の人手が補充される
+{-| 道具のチャージ。`stock` 回まで続けて使え、`progress` が1に達すると1回分回復する
 -}
-refillLabor : Crew -> Crew
-refillLabor crew =
-    { crew | labor = min (laborCap crew) (crew.labor + 2 * crew.volunteers) }
+type alias Charge =
+    { stock : Int
+    , progress : Float
+    }
+
+
+{-| ためておける回数と、1回分の回復にかかる日数（協力者3人のとき）
+-}
+type alias ChargeSpec =
+    { max : Int
+    , rechargeDays : Float
+    }
+
+
+{-| チャージ制の道具。罠（置ける数の上限）と池干し（年1回）は対象外
+-}
+chargeSpec : Gear -> Maybe ChargeSpec
+chargeSpec gear =
+    case gear of
+        Hands ->
+            Just { max = 4, rechargeDays = 1 }
+
+        DipNet ->
+            Just { max = 3, rechargeDays = 2 }
+
+        Seine ->
+            Just { max = 2, rechargeDays = 5 }
+
+        FishingDerby ->
+            Just { max = 1, rechargeDays = 21 }
+
+        _ ->
+            Nothing
+
+
+gearKey : Gear -> Int
+gearKey gear =
+    case gear of
+        Hands ->
+            0
+
+        DipNet ->
+            1
+
+        FishingDerby ->
+            2
+
+        CageTraps ->
+            3
+
+        Seine ->
+            4
+
+        BurrowTraps ->
+            5
+
+        Drawdown ->
+            6
+
+        NettedAnagoTraps ->
+            7
+
+
+{-| 協力者が多いほどチャージの回復が速い（3人で1倍、10人で約2倍）
+-}
+rechargeSpeed : Crew -> Float
+rechargeSpeed crew =
+    0.55 + 0.15 * toFloat crew.volunteers
+
+
+{-| 現在のチャージ。まだ使っていない道具は満タン
+-}
+chargeOf : Gear -> Crew -> Maybe Charge
+chargeOf gear crew =
+    chargeSpec gear
+        |> Maybe.map
+            (\spec ->
+                Dict.get (gearKey gear) crew.charges
+                    |> Maybe.withDefault { stock = spec.max, progress = 0 }
+            )
+
+
+{-| 1回分使う。チャージがなければ、次の回復までの日数を添えて断る
+-}
+useCharge : Gear -> Crew -> Result Refusal Crew
+useCharge gear crew =
+    case ( chargeSpec gear, chargeOf gear crew ) of
+        ( Just spec, Just c ) ->
+            if c.stock > 0 then
+                Ok { crew | charges = Dict.insert (gearKey gear) { c | stock = c.stock - 1 } crew.charges }
+
+            else
+                Err (NoCharge gear ((1 - c.progress) * spec.rechargeDays / rechargeSpeed crew))
+
+        _ ->
+            Ok crew
+
+
+{-| 1日分の回復
+-}
+recharge : Crew -> Crew
+recharge crew =
+    let
+        speed =
+            rechargeSpeed crew
+
+        step gear charges =
+            case ( chargeSpec gear, chargeOf gear crew ) of
+                ( Just spec, Just c ) ->
+                    if c.stock >= spec.max then
+                        charges
+
+                    else
+                        let
+                            p =
+                                c.progress + speed / spec.rechargeDays
+                        in
+                        if p >= 1 then
+                            Dict.insert (gearKey gear) { stock = c.stock + 1, progress = if c.stock + 1 >= spec.max then 0 else p - 1 } charges
+
+                        else
+                            Dict.insert (gearKey gear) { c | progress = p } charges
+
+                _ ->
+                    charges
+    in
+    { crew | charges = List.foldl step crew.charges allGear }
 
 
 {-| 協力者が多いほど、たくさんの罠を見回れる
@@ -266,11 +381,6 @@ dryDays =
 refillDays : Int
 refillDays =
     25
-
-
-kaiboriCost : Int
-kaiboriCost =
-    12
 
 
 {-| 池干しができるのは農業用水を使わない10月中旬〜2月
@@ -333,7 +443,7 @@ type Command
 -}
 type Refusal
     = Locked Gear
-    | NeedLabor Int
+    | NoCharge Gear Float
     | OutOfSeason String
     | WaterBusy
     | TrapLimitReached Int
@@ -348,8 +458,8 @@ refusalText r =
         Locked gear ->
             gearLabel gear ++ "はまだ使えません（累計" ++ String.fromInt (unlockAt gear) ++ "匹でアンロック）"
 
-        NeedLabor n ->
-            "人手が足りません（必要: " ++ String.fromInt n ++ "）。来週の補充を待ちましょう"
+        NoCharge gear days ->
+            gearLabel gear ++ "は準備中です（あと約" ++ String.fromInt (max 1 (ceiling days)) ++ "日）。協力者が増えると準備が速くなります"
 
         OutOfSeason why ->
             why

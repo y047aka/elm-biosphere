@@ -23,6 +23,7 @@ type Strategy
     | HandsOnly
     | TrapsOnly
     | Integrated
+    | IntegratedWeekly
     | CarpOnly
     | TrapsAndBurrows
 
@@ -42,6 +43,7 @@ strategies =
     , ( "手づかみ・網のみ", HandsOnly )
     , ( "罠中心", TrapsOnly )
     , ( "総合(網+罠+釣り+かいぼり)", Integrated )
+    , ( "総合・週1回だけ操作", IntegratedWeekly )
     , ( "コイ放流のみ", CarpOnly )
     , ( "かご罠＋人工巣穴トラップ", TrapsAndBurrows )
     ]
@@ -102,18 +104,18 @@ act strategy w =
         spotFor k =
             List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault 0
 
-        useLabor gear w0 =
-            List.foldl (\k acc -> try (CatchAt gear (spotFor k)) acc) w0 (List.range 0 (w0.crew.labor - 1))
+        useGears =
+            useGearsAt day
 
-        bestGear =
-            if M.unlocked (World.totalCaught w) Seine && modBy 2 (day // 7) == 0 then
-                Seine
+        daily f =
+            f w
 
-            else if M.unlocked (World.totalCaught w) DipNet then
-                DipNet
+        weeklyOnly f =
+            if Calendar.isWeekStart w.date then
+                f w
 
             else
-                Hands
+                w
 
         placeTraps kind w0 =
             List.foldl (\i acc -> try (PlaceTrap kind i) acc) w0 trapSpots
@@ -130,16 +132,12 @@ act strategy w =
                 w
 
         HandsOnly ->
-            if Calendar.isWeekStart w.date then
-                useLabor bestGear w
-
-            else
-                w
+            daily useGears
 
         TrapsAndBurrows ->
             if Calendar.isWeekStart w.date then
                 w
-                    |> useLabor bestGear
+                    |> useGears
                     |> (\w1 ->
                             if M.unlocked (World.totalCaught w1) BurrowTraps then
                                 w1
@@ -152,25 +150,61 @@ act strategy w =
                        )
 
             else
-                w
+                useGears w
 
         TrapsOnly ->
-            if Calendar.isWeekStart w.date then
-                w |> useLabor bestGear |> placeTraps CageTrap
-
-            else
-                w
+            daily (useGears >> placeTraps CageTrap)
 
         Integrated ->
-            if Calendar.isWeekStart w.date then
-                w
-                    |> try StartKaibori
-                    |> try HoldFishingDerby
-                    |> placeTraps (if M.unlocked (World.totalCaught w) NettedAnagoTraps && modBy 2 day == 0 then NettedAnagoTrap else CageTrap)
-                    |> (\w1 -> if w1.crew.labor > 2 then useLabor bestGear w1 else w1)
+            daily (integrated day)
 
-            else
-                w
+        IntegratedWeekly ->
+            weeklyOnly (integrated day)
+
+
+{-| チャージがある道具を、なくなるまで使う
+-}
+useGearsAt : Int -> World -> World
+useGearsAt day w0 =
+    let
+        spots =
+            shallowSpots
+
+        spotFor k =
+            List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault 0
+    in
+    List.foldl
+        (\gear acc ->
+            List.foldl (\k acc2 -> try (CatchAt gear (spotFor (k + M.unlockAt gear))) acc2) acc (List.range 0 4)
+        )
+        w0
+        [ Seine, DipNet, Hands ]
+
+
+integrated : Int -> World -> World
+integrated day w =
+    w
+        |> try StartKaibori
+        |> try HoldFishingDerby
+        |> (\w1 ->
+                List.foldl
+                    (\i acc ->
+                        try
+                            (PlaceTrap
+                                (if M.unlocked (World.totalCaught acc) NettedAnagoTraps && modBy 2 i == 0 then
+                                    NettedAnagoTrap
+
+                                 else
+                                    CageTrap
+                                )
+                                i
+                            )
+                            acc
+                    )
+                    w1
+                    trapSpots
+           )
+        |> useGearsAt day
 
 
 runStrategy : ( String, Strategy ) -> String
