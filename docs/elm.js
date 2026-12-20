@@ -8012,10 +8012,7 @@ var $author$project$Domain$Management$catchOffsets = function (gear) {
 		case 1:
 			return _List_fromArray(
 				[
-					_Utils_Tuple2(0, 0),
-					_Utils_Tuple2(1, 0),
-					_Utils_Tuple2(0, 1),
-					_Utils_Tuple2(1, 1)
+					_Utils_Tuple2(0, 0)
 				]);
 		case 4:
 			return A2(box, 3, 1);
