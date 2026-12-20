@@ -91,6 +91,7 @@ view config world =
         , Svg.g [] (List.concatMap (crayfishDots world dd day adultUnit juvenileUnit) tilesList)
         , Svg.g [] (List.filterMap (trap world) (Dict.toList world.traps))
         , Svg.g [] (volunteers world)
+        , Svg.g [] (List.filterMap (wariness world) tilesList)
         , seasonTint season
         , Svg.g [] (List.map (highlightCell "hl") config.highlight)
         , Svg.g [] (List.map (highlightCell "sel") (List.filterMap identity [ config.selected ]))
@@ -562,6 +563,32 @@ volunteers world =
 
 
 -- OVERLAYS
+
+
+{-| 探したばかりのマス：水が濁り、ザリガニが隠れている
+-}
+wariness : World -> Tile -> Maybe (Svg msg)
+wariness world t =
+    let
+        w =
+            World.wariness t.index world
+    in
+    if w < 0.95 then
+        Just
+            (Svg.rect
+                [ A.x (f (cellX t))
+                , A.y (f (cellY t))
+                , A.width (f cellSize)
+                , A.height (f cellSize)
+                , A.fill "#8a6a3a"
+                , A.opacity (String.fromFloat (0.7 * (1 - w)))
+                , A.pointerEvents "none"
+                ]
+                []
+            )
+
+    else
+        Nothing
 
 
 highlightCell : String -> Int -> Svg msg

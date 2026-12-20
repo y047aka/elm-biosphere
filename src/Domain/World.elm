@@ -11,6 +11,7 @@ module Domain.World exposing
     , goals
     , init
     , patchAt
+    , wariness
     , plantCover
     , step
     , totalCaught
@@ -85,6 +86,7 @@ type alias World =
     , yearStart : { adults : Float, caught : Float }
     , kaiboriYears : List Int
     , derbyYears : List Int
+    , wary : Dict Int Float
     }
 
 
@@ -142,6 +144,7 @@ init seedValue =
             , yearStart = { adults = 0, caught = 0 }
             , kaiboriYears = []
             , derbyYears = []
+            , wary = Dict.empty
             }
 
         spunUp =
@@ -258,7 +261,7 @@ step world =
             stepEcology world
 
         w2 =
-            weekly { w1 | crew = M.recharge w1.crew }
+            weekly { w1 | crew = M.recharge w1.crew, wary = calmDown w1.wary }
     in
     narrate before w2 ecoStories
 
@@ -1251,27 +1254,27 @@ catchEfficiency gear foot =
     in
     case ( gear, foot ) of
         ( Hands, Exposed ) ->
-            { adult = 0.25, juvenile = 0.15 }
+            { adult = 0.6, juvenile = 0.4 }
 
         ( Hands, Submerged d ) ->
             if d < 0.4 then
-                { adult = 0.06, juvenile = 0.036 }
+                { adult = 0.35, juvenile = 0.2 }
 
             else
                 both 0
 
         ( DipNet, Exposed ) ->
-            both 0.4
+            both 0.7
 
         ( DipNet, Submerged d ) ->
             if d < 0.5 then
-                both 0.1
+                both 0.5
 
             else if d < 1.0 then
-                both 0.04
+                both 0.25
 
             else
-                both 0.01
+                both 0.06
 
         ( Seine, Submerged d ) ->
             if d < 1.0 then
@@ -1345,11 +1348,35 @@ catchAround gear center w =
                                             k =
                                                 snag * (0.5 + 0.5 * act)
 
-                                            ca =
-                                                c.adults * eff.adult * k
+                                            ( ca, cj ) =
+                                                case handlingCap gear of
+                                                    Just cap ->
+                                                        let
+                                                            xa =
+                                                                c.adults * eff.adult * k
 
-                                            cj =
-                                                c.juveniles * eff.juvenile * k
+                                                            xj =
+                                                                c.juveniles * eff.juvenile * k
+
+                                                            x =
+                                                                xa + xj
+
+                                                            got_ =
+                                                                if x <= 0 then
+                                                                    0
+
+                                                                else
+                                                                    -- 警戒は上限の後にかける（多いマスでも2回目から確実に減る）
+                                                                    cap * x / (cap + x) * wariness t.index w
+                                                        in
+                                                        if x <= 0 then
+                                                            ( 0, 0 )
+
+                                                        else
+                                                            ( got_ * xa / x, got_ * xj / x )
+
+                                                    Nothing ->
+                                                        ( c.adults * eff.adult * k, c.juveniles * eff.juvenile * k )
                                         in
                                         ( Array.set t.index { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
                                         , total + ca + cj
@@ -1375,7 +1402,7 @@ catchAround gear center w =
                             _ ->
                                 { caught | net = caught.net + got }
                 in
-                Ok { w | patches = patches, caught = caught_ }
+                Ok { w | patches = patches, caught = caught_, wary = List.foldl (\( t, _ ) acc -> Dict.update t.index (\v -> Just (Maybe.withDefault 0 v + 1)) acc) w.wary effs }
 
 
 fishingDerby : World -> ( World, List Story )
@@ -1425,3 +1452,33 @@ fishingDerby w =
       }
     , joined
     )
+
+
+{-| 手づかみ・たも網は「見つけた個体を1匹ずつ捕る」ので、1回に捕れる数に上限がある
+（飽和型の捕獲。低密度でも1匹あたりの捕れやすさは落ちない）
+-}
+handlingCap : Gear -> Maybe Float
+handlingCap gear =
+    case gear of
+        Hands ->
+            Just 3
+
+        DipNet ->
+            Just 4
+
+        _ ->
+            Nothing
+
+
+{-| そのマスのザリガニの捕れやすさ（警戒）。探すたびに半分になり、1日ごとに警戒が1/4まで薄れる
+-}
+wariness : Int -> World -> Float
+wariness i w =
+    0.5 ^ Maybe.withDefault 0 (Dict.get i w.wary)
+
+
+{-| 1日たつと警戒が1/4まで薄れる（2〜3日でほぼ元通り）
+-}
+calmDown : Dict Int Float -> Dict Int Float
+calmDown =
+    Dict.map (\_ v -> v * 0.25) >> Dict.filter (\_ v -> v > 0.05)

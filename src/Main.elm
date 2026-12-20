@@ -202,6 +202,9 @@ command cmd popupCell model =
                                 if gained >= 0.5 then
                                     "+" ++ String.fromInt (round gained) ++ "匹"
 
+                                else if World.wariness cell model.world < 0.6 then
+                                    "警戒して隠れた…"
+
                                 else
                                     "逃げられた…"
                             , age = 0
