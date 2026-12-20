@@ -9,7 +9,8 @@ import Domain.Calendar as Calendar exposing (Season(..))
 import Domain.Crayfish as Crayfish
 import Domain.Management exposing (TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..))
-import Domain.Pond as Pond exposing (Footing(..), Terrain(..), Tile)
+import Domain.Pond as Pond exposing (Footing(..), Terrain(..), Tile, WaterCell)
+import Domain.WaterDict as WaterDict
 import Domain.World as World exposing (World)
 import Svg exposing (Svg)
 import Svg.Attributes as A
@@ -90,7 +91,7 @@ view config world =
         , Svg.g [] (List.concatMap (burrows world burrowUnit) tilesList)
         , Svg.g [] (natives world dd day)
         , Svg.g [] (List.concatMap (crayfishDots world dd day adultUnit juvenileUnit) tilesList)
-        , Svg.g [] (List.filterMap (trap world) (Dict.toList world.traps))
+        , Svg.g [] (List.map trap (WaterDict.toList world.traps))
         , Svg.g [] (volunteers world)
         , Svg.g [] (List.filterMap (wariness world) tilesList)
         , seasonTint season
@@ -421,11 +422,10 @@ burrows world unit t =
             []
 
 
-trap : World -> ( Int, TrapKind ) -> Maybe (Svg msg)
-trap _ ( i, kind ) =
-    Pond.tile i
-        |> Maybe.map
-            (\t ->
+trap : ( WaterCell, TrapKind ) -> Svg msg
+trap ( c, kind ) =
+    Pond.waterTile c
+        |> (\t ->
                 let
                     color =
                         case kind of
@@ -600,7 +600,7 @@ wariness : World -> Tile -> Maybe (Svg msg)
 wariness world t =
     let
         w =
-            World.wariness t.index world
+            t.water |> Maybe.map (\c -> World.wariness c world) |> Maybe.withDefault 1
     in
     if w < 0.95 then
         Just

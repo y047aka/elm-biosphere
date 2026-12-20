@@ -74,7 +74,7 @@ module Domain.Management exposing
 
 -}
 
-import Domain.Pond exposing (Footing(..))
+import Domain.Pond exposing (Footing(..), WaterCell)
 
 
 
@@ -522,12 +522,13 @@ trapLimit crew =
 -- COMMANDS
 
 
-{-| プレイヤーの操作
+{-| プレイヤーの操作。マスを指す操作は池の中のマス（`WaterCell`）しか受け取らない。
+陸をクリックしたときの扱いは画面の側で決める
 -}
 type Command
-    = CatchAt Tool Int
-    | PlaceTrap TrapKind Int
-    | RemoveTrap Int
+    = CatchAt Tool WaterCell
+    | PlaceTrap TrapKind WaterCell
+    | RemoveTrap WaterCell
     | HoldFishingDerby
     | StartKaibori
     | ReleaseCarp
@@ -542,7 +543,6 @@ type Refusal
     | WaterBusy
     | TrapLimitReached Int
     | NotSubmerged
-    | NotWater
     | OutOfReach
 
 
@@ -566,9 +566,6 @@ refusalText r =
 
         NotSubmerged ->
             "水がない場所には罠を置けません"
-
-        NotWater ->
-            "池の中を選んでください"
 
         OutOfReach ->
             "ここは深すぎて届きません"

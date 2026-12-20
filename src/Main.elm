@@ -10,8 +10,9 @@ import Domain.Calendar as Calendar
 import Domain.Crayfish as Crayfish
 import Domain.Management as M exposing (Command(..), Method(..), Tool(..), TrapKind(..), Usage(..))
 import Domain.Water as Water
+import Domain.WaterDict as WaterDict
 import Domain.Natives as Natives exposing (Native(..))
-import Domain.Pond as Pond exposing (Footing(..))
+import Domain.Pond as Pond exposing (Footing(..), WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
 import Domain.Story as Story exposing (Story(..))
 import Domain.World as World exposing (World)
@@ -146,19 +147,22 @@ update msg model =
             ( { model | hover = cell }, Cmd.none )
 
         ClickCell i ->
-            case model.mode of
-                Catching tool ->
-                    ( whileRunning (command (CatchAt tool i) (Just i)) model, Cmd.none )
+            case ( model.mode, Pond.tile i |> Maybe.andThen .water ) of
+                ( Inspecting, _ ) ->
+                    ( { model | selected = Just i }, Cmd.none )
 
-                Trapping kind ->
-                    if Dict.member i model.world.traps then
-                        ( command (RemoveTrap i) Nothing model, Cmd.none )
+                ( _, Nothing ) ->
+                    ( { model | toast = Just { text = "池の中を選んでください", age = 0 } }, Cmd.none )
+
+                ( Catching tool, Just c ) ->
+                    ( whileRunning (command (CatchAt tool c) (Just c)) model, Cmd.none )
+
+                ( Trapping kind, Just c ) ->
+                    if WaterDict.member c model.world.traps then
+                        ( command (RemoveTrap c) Nothing model, Cmd.none )
 
                     else
-                        ( command (PlaceTrap kind i) Nothing model, Cmd.none )
-
-                Inspecting ->
-                    ( { model | selected = Just i }, Cmd.none )
+                        ( command (PlaceTrap kind c) Nothing model, Cmd.none )
 
         Issue HoldFishingDerby ->
             ( whileRunning (command HoldFishingDerby Nothing) model, Cmd.none )
@@ -189,7 +193,7 @@ whileRunning act model =
         act model
 
 
-command : Command -> Maybe Int -> Model -> Model
+command : Command -> Maybe WaterCell -> Model -> Model
 command cmd popupCell model =
     case World.apply cmd model.world of
         Ok ( world, stories ) ->
@@ -200,7 +204,7 @@ command cmd popupCell model =
                 popups =
                     case popupCell of
                         Just cell ->
-                            { cell = cell
+                            { cell = (Pond.waterTile cell).index
                             , text =
                                 if gained >= 0.5 then
                                     "+" ++ String.fromInt (round gained) ++ "匹"
@@ -462,9 +466,9 @@ highlightFor model =
         Just i ->
             case model.mode of
                 Catching tool ->
-                    case Pond.tile i of
-                        Just t ->
-                            World.footprintTiles tool t |> List.map .index
+                    case Pond.tile i |> Maybe.andThen .water of
+                        Just c ->
+                            World.footprint tool c |> List.map (Pond.waterTile >> .index)
 
                         Nothing ->
                             []
@@ -572,7 +576,7 @@ toolbar model =
         [ div [ class "crew" ]
             [ span [ title "協力者が多いほど、道具の準備（チャージの回復）が速くなり、見回れる罠も増えます" ]
                 [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（準備の速さ ×" ++ String.fromFloat (toFloat (round (M.rechargeSpeed crew * 10)) / 10) ++ "）") ]
-            , span [] [ text ("🪤 罠 " ++ String.fromInt (Dict.size w.traps) ++ " / " ++ String.fromInt (M.trapLimit crew)) ]
+            , span [] [ text ("🪤 罠 " ++ String.fromInt (WaterDict.size w.traps) ++ " / " ++ String.fromInt (M.trapLimit crew)) ]
             , unlockProgress caught
             ]
         , div [ class "tools" ]
@@ -809,7 +813,7 @@ inspectPanel model =
                     , row "成体（巣穴）" (String.fromFloat (toFloat (round (c.burrowed * 10)) / 10))
                     , row "稚ザリ" (String.fromFloat (toFloat (round (c.juveniles * 10)) / 10))
                     , row "罠"
-                        (case Dict.get t.index model.world.traps of
+                        (case t.water |> Maybe.andThen (\wc -> WaterDict.get wc model.world.traps) of
                             Just kind ->
                                 M.trapLabel kind
 

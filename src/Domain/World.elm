@@ -14,7 +14,7 @@ module Domain.World exposing
     , wariness
     , transparency
     , turbidity
-    , footprintTiles
+    , footprint
     , tally
     , plantCover
     , step
@@ -44,6 +44,7 @@ import Domain.Pond as Pond exposing (Footing(..), Shore(..), Tile, WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
 import Domain.Story as Story exposing (Recurrence(..), Story(..))
 import Domain.Water as Water exposing (Clarity, Regime(..))
+import Domain.WaterDict as WaterDict exposing (WaterDict)
 import Domain.WaterMap as WaterMap exposing (WaterMap)
 import Random
 
@@ -109,7 +110,7 @@ type alias World =
     , natives : Natives
     , carp : Int
     , water : Water.Regime
-    , traps : Dict Int TrapKind
+    , traps : WaterDict TrapKind
     , crew : Crew
     , caught : Catches
     , trapWeek : { catch : Float, trapDays : Float }
@@ -163,7 +164,7 @@ init seedValue =
             , natives = Natives.initial
             , carp = 0
             , water = Full
-            , traps = Dict.empty
+            , traps = WaterDict.empty
             , crew = M.initialCrew
             , caught = noCatch
             , trapWeek = { catch = 0, trapDays = 0 }
@@ -641,7 +642,7 @@ shoreBonus s =
             1
 
 
-move : Float -> Float -> Dict Int TrapKind -> WaterMap Patch -> WaterMap Patch
+move : Float -> Float -> WaterDict TrapKind -> WaterMap Patch -> WaterMap Patch
 move act dd traps patches =
     let
         weights =
@@ -659,7 +660,7 @@ move act dd traps patches =
                             zonePreference depth
                                 * (1 + 1.5 * p.plant)
                                 * shoreBonus t.shore
-                                * (case Dict.get t.index traps of
+                                * (case WaterDict.get c traps of
                                     Just kind ->
                                         attraction (trapSpec kind).lure act
 
@@ -813,68 +814,68 @@ readiness lure act =
             0.4 + 0.6 * act
 
 
-activeTrapCount : Float -> Dict Int TrapKind -> Int
+activeTrapCount : Float -> WaterDict TrapKind -> Int
 activeTrapCount dd traps =
-    traps
-        |> Dict.keys
-        |> List.filter
-            (\i ->
-                case Pond.tile i of
-                    Just t ->
-                        Pond.footing dd t /= Exposed
+    WaterDict.foldl
+        (\c _ n ->
+            if Pond.footing dd (Pond.waterTile c) /= Exposed then
+                n + 1
 
-                    Nothing ->
-                        False
-            )
-        |> List.length
+            else
+                n
+        )
+        0
+        traps
 
 
-runTraps : Float -> Float -> Dict Int TrapKind -> WaterMap Patch -> ( WaterMap Patch, List ( TrapKind, Float ) )
+runTraps : Float -> Float -> WaterDict TrapKind -> WaterMap Patch -> ( WaterMap Patch, List ( TrapKind, Float ) )
 runTraps act dd traps patches =
-    Dict.foldl
-        (\i kind ( ps, catches ) ->
-            case Pond.tile i |> Maybe.andThen (\t -> Maybe.map (\c -> ( t, c, WaterMap.get c ps )) t.water) of
-                Just ( t, wc, p ) ->
-                    if Pond.footing dd t == Exposed then
-                        ( ps, catches )
+    WaterDict.foldl
+        (\wc kind ( ps, catches ) ->
+            let
+                t =
+                    Pond.waterTile wc
 
-                    else
-                        let
-                            spec =
-                                trapSpec kind
+                p =
+                    WaterMap.get wc ps
+            in
+            if Pond.footing dd t == Exposed then
+                ( ps, catches )
 
-                            c =
-                                p.crayfish
+            else
+                let
+                    spec =
+                        trapSpec kind
 
-                            k =
-                                readiness spec.lure act
-                                    * (if t.shore /= Offshore then
-                                        spec.shoreBonus
+                    c =
+                        p.crayfish
 
-                                       else
-                                        1
-                                      )
+                    k =
+                        readiness spec.lure act
+                            * (if t.shore /= Offshore then
+                                spec.shoreBonus
 
-                            ca =
-                                min spec.adultCap (c.adults * (1 - e ^ (-spec.adultQ * k)))
+                               else
+                                1
+                              )
 
-                            deterrence =
-                                case spec.crowding of
-                                    SmallOnesAvoid ->
-                                        e ^ (-ca / 3)
+                    ca =
+                        min spec.adultCap (c.adults * (1 - e ^ (-spec.adultQ * k)))
 
-                                    NoEffect ->
-                                        1
+                    deterrence =
+                        case spec.crowding of
+                            SmallOnesAvoid ->
+                                e ^ (-ca / 3)
 
-                            cj =
-                                min spec.juvenileCap (c.juveniles * (1 - e ^ (-spec.juvenileQ * k)) * deterrence)
-                        in
-                        ( WaterMap.set wc { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
-                        , ( kind, ca + cj ) :: catches
-                        )
+                            NoEffect ->
+                                1
 
-                Nothing ->
-                    ( ps, catches )
+                    cj =
+                        min spec.juvenileCap (c.juveniles * (1 - e ^ (-spec.juvenileQ * k)) * deterrence)
+                in
+                ( WaterMap.set wc { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
+                , ( kind, ca + cj ) :: catches
+                )
         )
         ( patches, [] )
         traps
@@ -1147,26 +1148,18 @@ applyCommand cmd w =
             requireUnlocked (SetTrap kind) w
                 |> Result.andThen
                     (\_ ->
-                        case Pond.tile i of
-                            Nothing ->
-                                Err NotWater
+                        if Pond.footing (drawdownNow w) (Pond.waterTile i) == Exposed then
+                            Err NotSubmerged
 
-                            Just t ->
-                                if not (Pond.isWater t) then
-                                    Err NotWater
+                        else if not (WaterDict.member i w.traps) && WaterDict.size w.traps >= M.trapLimit w.crew then
+                            Err (TrapLimitReached (M.trapLimit w.crew))
 
-                                else if Pond.footing (drawdownNow w) t == Exposed then
-                                    Err NotSubmerged
-
-                                else if not (Dict.member i w.traps) && Dict.size w.traps >= M.trapLimit w.crew then
-                                    Err (TrapLimitReached (M.trapLimit w.crew))
-
-                                else
-                                    Ok ( { w | traps = Dict.insert i kind w.traps }, [] )
+                        else
+                            Ok ( { w | traps = WaterDict.insert i kind w.traps }, [] )
                     )
 
         RemoveTrap i ->
-            Ok ( { w | traps = Dict.remove i w.traps }, [] )
+            Ok ( { w | traps = WaterDict.remove i w.traps }, [] )
 
         HoldFishingDerby ->
             requireUnlocked Derby w
@@ -1222,95 +1215,73 @@ requireWaterFull w =
         Err WaterBusy
 
 
-{-| 道具の範囲にある池のマス
+{-| 道具の範囲にある池のマス（盤面の外や陸は含まない）
 -}
-footprintTiles : Tool -> Tile -> List Tile
-footprintTiles tool center =
+footprint : Tool -> WaterCell -> List WaterCell
+footprint tool center =
     M.footprint tool
-        |> List.map (\( dx, dy ) -> ( center.x + dx, center.y + dy ))
-        |> List.filterMap
-            (\( x, y ) ->
-                if x < 0 || y < 0 || x >= Pond.cols || y >= Pond.rows then
-                    Nothing
-
-                else
-                    Pond.tile (y * Pond.cols + x)
-            )
-        |> List.filter Pond.isWater
+        |> List.filterMap (\d -> Pond.offset d (Pond.cellOf center) |> Maybe.andThen Pond.water)
 
 
 {-| クリックしたマスの周囲（道具ごとの範囲）で捕獲する
 -}
-catchAround : Tool -> Int -> World -> Result Refusal World
+catchAround : Tool -> WaterCell -> World -> Result Refusal World
 catchAround tool center w =
-    case Pond.tile center of
-        Nothing ->
-            Err NotWater
+    let
+        dd =
+            drawdownNow w
 
-        Just ct ->
+        act =
+            Crayfish.activity (waterTemperature w)
+
+        -- 道具が届くマスだけ（届かないマスは `reach` が `Nothing` を返して除かれる）
+        reachable =
+            footprint tool center
+                |> List.filterMap (\c -> M.reach tool (Pond.footing dd (Pond.waterTile c)) |> Maybe.map (Tuple.pair c))
+
+        takeFrom ( wc, eff ) ( ps, total ) =
             let
-                dd =
-                    drawdownNow w
+                p =
+                    WaterMap.get wc ps
 
-                act =
-                    Crayfish.activity (waterTemperature w)
+                c =
+                    p.crayfish
 
-                -- 道具が届くマスだけ（届かないマスは型の上で `Nothing` として除かれる）
-                reachable =
-                    footprintTiles tool ct
-                        |> List.filterMap (\t -> M.reach tool (Pond.footing dd t) |> Maybe.map (Tuple.pair t))
+                k =
+                    (1 - M.snagging tool * p.plant) * (0.5 + 0.5 * act)
 
-                takeFrom ( t, eff ) ( ps, total ) =
-                    case t.water of
-                        Just wc ->
-                            let
-                                p =
-                                    WaterMap.get wc ps
+                xa =
+                    c.adults * eff.adult * k
 
-                                c =
-                                    p.crayfish
+                xj =
+                    c.juveniles * eff.juvenile * k
 
-                                k =
-                                    (1 - M.snagging tool * p.plant) * (0.5 + 0.5 * act)
+                ( ca, cj ) =
+                    case M.technique tool of
+                        Picking cap ->
+                            pick cap (Disturbance.catchability wc w.disturbance) xa xj
 
-                                xa =
-                                    c.adults * eff.adult * k
-
-                                xj =
-                                    c.juveniles * eff.juvenile * k
-
-                                ( ca, cj ) =
-                                    case M.technique tool of
-                                        Picking cap ->
-                                            pick cap (Disturbance.catchability t.index w.disturbance) xa xj
-
-                                        Dragging ->
-                                            ( xa, xj )
-                            in
-                            ( WaterMap.set wc { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
-                            , total + ca + cj
-                            )
-
-                        Nothing ->
-                            ( ps, total )
+                        Dragging ->
+                            ( xa, xj )
             in
-            if not (Pond.isWater ct) then
-                Err NotWater
+            ( WaterMap.set wc { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
+            , total + ca + cj
+            )
+    in
+    if List.isEmpty reachable then
+        Err OutOfReach
 
-            else if List.isEmpty reachable then
-                Err OutOfReach
-
-            else
-                let
-                    ( patches, got ) =
-                        List.foldl takeFrom ( w.patches, 0 ) reachable
-                in
-                Ok
-                    { w
-                        | patches = patches
-                        , caught = tally (Catch tool) got w.caught
-                        , disturbance = Disturbance.disturb (List.map (Tuple.first >> .index) reachable) w.disturbance
-                    }
+    else
+        let
+            ( patches, got ) =
+                List.foldl takeFrom ( w.patches, 0 ) reachable
+        in
+        Ok
+            { w
+                | patches = patches
+                , caught = tally (Catch tool) got w.caught
+                , disturbance = Disturbance.disturb (List.map Tuple.first reachable) w.disturbance
+            }
 
 
 {-| 見つけた個体を1匹ずつ捕る（飽和型）。1回に捕れる数は `cap` で頭打ちになり、
@@ -1382,6 +1353,6 @@ fishingDerby w =
 
 {-| そのマスのザリガニの捕れやすさ（警戒）
 -}
-wariness : Int -> World -> Float
-wariness i w =
-    Disturbance.catchability i w.disturbance
+wariness : WaterCell -> World -> Float
+wariness c w =
+    Disturbance.catchability c w.disturbance

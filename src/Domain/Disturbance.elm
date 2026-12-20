@@ -13,34 +13,35 @@ module Domain.Disturbance exposing
 
 -}
 
-import Dict exposing (Dict)
+import Domain.Pond exposing (WaterCell)
+import Domain.WaterDict as WaterDict exposing (WaterDict)
 
 
 type Disturbance
-    = Disturbance (Dict Int Float)
+    = Disturbance (WaterDict Float)
 
 
 none : Disturbance
 none =
-    Disturbance Dict.empty
+    Disturbance WaterDict.empty
 
 
 {-| 探したマスの警戒を1段階強める
 -}
-disturb : List Int -> Disturbance -> Disturbance
+disturb : List WaterCell -> Disturbance -> Disturbance
 disturb cells (Disturbance d) =
-    Disturbance (List.foldl (\i acc -> Dict.update i (\v -> Just (Maybe.withDefault 0 v + 1)) acc) d cells)
+    Disturbance (List.foldl (\c acc -> WaterDict.update c (\v -> Just (Maybe.withDefault 0 v + 1)) acc) d cells)
 
 
 {-| 1日たつと警戒が1/4まで薄れる（2〜3日でほぼ元通り）
 -}
 calmDown : Disturbance -> Disturbance
 calmDown (Disturbance d) =
-    Disturbance (d |> Dict.map (\_ v -> v * 0.25) |> Dict.filter (\_ v -> v > 0.05))
+    Disturbance (d |> WaterDict.map (\v -> v * 0.25) |> WaterDict.filter (\v -> v > 0.05))
 
 
 {-| そのマスのザリガニの捕れやすさ。探すたびに半分になる
 -}
-catchability : Int -> Disturbance -> Float
-catchability i (Disturbance d) =
-    0.5 ^ Maybe.withDefault 0 (Dict.get i d)
+catchability : WaterCell -> Disturbance -> Float
+catchability c (Disturbance d) =
+    0.5 ^ Maybe.withDefault 0 (WaterDict.get c d)

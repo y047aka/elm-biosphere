@@ -10,7 +10,8 @@ import Dict
 import Domain.Calendar as Calendar
 import Domain.Management as M exposing (Command(..), Method(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives
-import Domain.Pond as Pond
+import Domain.Pond as Pond exposing (WaterCell)
+import Domain.WaterDict as WaterDict
 import Domain.Story as Story
 import Domain.World as World exposing (World)
 
@@ -60,12 +61,10 @@ main =
 
 {-| 罠を置く候補：岸辺の浅場
 -}
-trapSpots : List Int
+trapSpots : List WaterCell
 trapSpots =
-    Pond.waterIndices
-        |> List.filterMap Pond.tile
-        |> List.filter (\t -> t.shore /= Pond.Offshore)
-        |> List.map .index
+    Pond.waterCells
+        |> List.filter (\c -> (Pond.waterTile c).shore /= Pond.Offshore)
         |> everyNth 3
 
 
@@ -74,12 +73,10 @@ everyNth n xs =
     xs |> List.indexedMap Tuple.pair |> List.filter (\( i, _ ) -> modBy n i == 0) |> List.map Tuple.second
 
 
-shallowSpots : List Int
+shallowSpots : List WaterCell
 shallowSpots =
-    Pond.waterIndices
-        |> List.filterMap Pond.tile
-        |> List.filter (\t -> t.baseDepth < 0.5)
-        |> List.map .index
+    Pond.waterCells
+        |> List.filter (\c -> (Pond.waterTile c).baseDepth < 0.5)
 
 
 try : Command -> World -> World
@@ -102,7 +99,7 @@ act strategy w =
             shallowSpots
 
         spotFor k =
-            List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault 0
+            List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault Pond.anyWaterCell
 
         useGears =
             useGearsAt day
@@ -171,7 +168,7 @@ useGearsAt day w0 =
             shallowSpots
 
         spotFor k =
-            List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault 0
+            List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault Pond.anyWaterCell
     in
     List.foldl
         (\tool acc ->
@@ -191,7 +188,7 @@ integrated day w =
                     (\i acc ->
                         try
                             (PlaceTrap
-                                (if M.unlocked (World.totalCaught acc) (SetTrap NettedAnagoTrap) && modBy 2 i == 0 then
+                                (if M.unlocked (World.totalCaught acc) (SetTrap NettedAnagoTrap) && modBy 2 (Pond.waterTile i).index == 0 then
                                     NettedAnagoTrap
 
                                  else
@@ -256,6 +253,6 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (Dict.size w.traps)
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps)
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat
