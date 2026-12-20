@@ -46,13 +46,14 @@ type Gear
     | FishingDerby
     | CageTraps
     | Seine
+    | BurrowTraps
     | Drawdown
     | NettedAnagoTraps
 
 
 allGear : List Gear
 allGear =
-    [ Hands, DipNet, FishingDerby, CageTraps, Seine, Drawdown, NettedAnagoTraps ]
+    [ Hands, DipNet, FishingDerby, CageTraps, Seine, BurrowTraps, Drawdown, NettedAnagoTraps ]
 
 
 {-| アンロックに必要な累計捕獲数
@@ -74,6 +75,9 @@ unlockAt gear =
 
         Seine ->
             800
+
+        BurrowTraps ->
+            1000
 
         Drawdown ->
             1500
@@ -110,6 +114,9 @@ gearLabel gear =
         Seine ->
             "目の細かい曳き網"
 
+        BurrowTraps ->
+            "人工巣穴トラップ"
+
         Drawdown ->
             "池干し(かいぼり)"
 
@@ -134,6 +141,9 @@ gearDescription gear =
 
         Seine ->
             "目の細かい網を数人で横に引いて、浅場〜中深の一帯（横7×縦3マス）をさらう。罠に入りにくい稚ザリをまとめて捕れる。水草が茂っていると網が引っかかって効率が落ちる。"
+
+        BurrowTraps ->
+            "ザリガニが隠れ家に使う筒（人工巣穴）を沈めておき、入った個体を回収する。餌を使わないので周りから呼び寄せる力は弱いが、太さの違う筒を組み合わせて大小どちらの個体も捕れる。隠れ家を探す肌寒い時期にもある程度効き、岸辺に置くと効果が高い。"
 
         Drawdown ->
             "秋〜冬の農閑期に池の水を抜いて干す。浅場のザリガニは干上がり、残った水たまりで一網打尽にできる。ただし巣穴に潜った個体は生き残る。コイも回収される。"
@@ -178,6 +188,7 @@ catchLabor gear =
 type TrapKind
     = CageTrap
     | NettedAnagoTrap
+    | ArtificialBurrow
 
 
 trapLabel : TrapKind -> String
@@ -188,6 +199,9 @@ trapLabel kind =
 
         NettedAnagoTrap ->
             "小型個体用アナゴカゴ"
+
+        ArtificialBurrow ->
+            "人工巣穴トラップ"
 
 
 

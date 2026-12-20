@@ -510,6 +510,7 @@ toolbar model =
             , actionButton HoldFishingDerby FishingDerby "🎣" 3
             , toolButton (TrapTool CageTrap) CageTraps "🪤" "設置/回収"
             , toolButton (GearTool Seine) Seine "🪢" "人手 2"
+            , toolButton (TrapTool ArtificialBurrow) BurrowTraps "🕳️" "設置/回収"
             , actionButton StartKaibori Drawdown "🚰" M.kaiboriCost
             , toolButton (TrapTool NettedAnagoTrap) NettedAnagoTraps "🕸️" "設置/回収"
             ]

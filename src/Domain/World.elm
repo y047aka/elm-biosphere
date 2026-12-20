@@ -671,11 +671,12 @@ move act dd traps patches =
                                         zonePreference depth
                                             * (1 + 1.5 * p.plant)
                                             * shoreBonus t.shore
-                                            * (if Dict.member i traps then
-                                                1 + 2.5 * act
+                                            * (case Dict.get i traps of
+                                                Just kind ->
+                                                    (trapSpec kind).attraction act
 
-                                               else
-                                                1
+                                                Nothing ->
+                                                    1
                                               )
 
                             else
@@ -766,19 +767,42 @@ move act dd traps patches =
 -- TRAPS
 
 
+type alias TrapSpec =
+    { adultQ : Float
+    , juvenileQ : Float
+    , adultCap : Float
+    , juvenileCap : Float
+    , deterredByAdults : Bool
+    , attraction : Float -> Float -- 活性 → 周囲から引き寄せる強さ（移動の重み）
+    , readiness : Float -> Float -- 活性 → 入りやすさ
+    , shoreBonus : Float -- 岸辺のマスに置いたときの効率の倍率
+    }
+
+
 {-| 罠の捕獲特性。
-かご罠は大型個体に偏り、中に大きな個体がいると小さな個体が入らなくなる
-（農林水産省・自治体の防除手引きより）。
+
+  - かご罠：餌で誘う。大型個体に偏り、中に大きな個体がいると小さな個体が入らなくなる
+    （農林水産省・自治体の防除手引き）。
+  - 入口ネット付きアナゴカゴ：入口のネットで大型個体を締め出す（同手引き）。
+  - 人工巣穴トラップ：餌を使わず、隠れ家として入った個体を捕る。太さの違う筒で
+    大小の個体を集められ、サイズの偏りが小さい（応用生態工学 18(2) ほか）。
+
 -}
-trapSpec : TrapKind -> { adultQ : Float, juvenileQ : Float, adultCap : Float, juvenileCap : Float, deterredByAdults : Bool }
+trapSpec : TrapKind -> TrapSpec
 trapSpec kind =
+    let
+        baited act =
+            1 + 2.5 * act
+    in
     case kind of
         CageTrap ->
-            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, deterredByAdults = True }
+            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, deterredByAdults = True, attraction = baited, readiness = identity, shoreBonus = 1 }
 
-        -- 入口のネットで大型個体を締め出す
         NettedAnagoTrap ->
-            { adultQ = 0.1, juvenileQ = 0.45, adultCap = 3, juvenileCap = 40, deterredByAdults = False }
+            { adultQ = 0.1, juvenileQ = 0.45, adultCap = 3, juvenileCap = 40, deterredByAdults = False, attraction = baited, readiness = identity, shoreBonus = 1 }
+
+        ArtificialBurrow ->
+            { adultQ = 0.2, juvenileQ = 0.2, adultCap = 8, juvenileCap = 15, deterredByAdults = False, attraction = \_ -> 1.5, readiness = \act -> 0.4 + 0.6 * act, shoreBonus = 1.5 }
 
 
 activeTrapCount : Float -> Dict Int TrapKind -> Int
@@ -814,8 +838,17 @@ runTraps act dd traps patches =
                             c =
                                 p.crayfish
 
+                            k =
+                                spec.readiness act
+                                    * (if t.shore /= Offshore then
+                                        spec.shoreBonus
+
+                                       else
+                                        1
+                                      )
+
                             ca =
-                                min spec.adultCap (c.adults * (1 - e ^ (-spec.adultQ * act)))
+                                min spec.adultCap (c.adults * (1 - e ^ (-spec.adultQ * k)))
 
                             deterrence =
                                 if spec.deterredByAdults then
@@ -825,7 +858,7 @@ runTraps act dd traps patches =
                                     1
 
                             cj =
-                                min spec.juvenileCap (c.juveniles * (1 - e ^ (-spec.juvenileQ * act)) * deterrence)
+                                min spec.juvenileCap (c.juveniles * (1 - e ^ (-spec.juvenileQ * k)) * deterrence)
                         in
                         ( Array.set i { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
                         , total + ca + cj
@@ -1135,6 +1168,9 @@ applyCommand cmd w =
 
                         NettedAnagoTrap ->
                             NettedAnagoTraps
+
+                        ArtificialBurrow ->
+                            BurrowTraps
             in
             requireUnlocked gear w
                 |> Result.andThen

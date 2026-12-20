@@ -24,6 +24,7 @@ type Strategy
     | TrapsOnly
     | Integrated
     | CarpOnly
+    | TrapsAndBurrows
 
 
 pick : List Int -> List ( String, Strategy )
@@ -42,6 +43,7 @@ strategies =
     , ( "罠中心", TrapsOnly )
     , ( "総合(網+罠+釣り+かいぼり)", Integrated )
     , ( "コイ放流のみ", CarpOnly )
+    , ( "かご罠＋人工巣穴トラップ", TrapsAndBurrows )
     ]
 
 
@@ -130,6 +132,24 @@ act strategy w =
         HandsOnly ->
             if Calendar.isWeekStart w.date then
                 useLabor bestGear w
+
+            else
+                w
+
+        TrapsAndBurrows ->
+            if Calendar.isWeekStart w.date then
+                w
+                    |> useLabor bestGear
+                    |> (\w1 ->
+                            if M.unlocked (World.totalCaught w1) BurrowTraps then
+                                w1
+                                    |> (\w2 -> List.foldl (\i acc -> try (RemoveTrap i) acc) w2 (everyNth 2 trapSpots))
+                                    |> (\w2 -> List.foldl (\i acc -> try (PlaceTrap ArtificialBurrow i) acc) w2 (everyNth 2 trapSpots))
+                                    |> placeTraps CageTrap
+
+                            else
+                                placeTraps CageTrap w1
+                       )
 
             else
                 w
