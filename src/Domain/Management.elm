@@ -166,11 +166,20 @@ catchOffsets gear =
             List.concatMap (\dy -> List.map (\dx -> ( dx, dy )) (List.range -w w)) (List.range -h h)
     in
     case gear of
+        -- 手づかみ：クリックしたマスだけ（1×1）
+        Hands ->
+            [ ( 0, 0 ) ]
+
+        -- たも網：クリックしたマスから右下へ2×2
+        DipNet ->
+            [ ( 0, 0 ), ( 1, 0 ), ( 0, 1 ), ( 1, 1 ) ]
+
+        -- 曳き網：横7×縦3
         Seine ->
             box 3 1
 
         _ ->
-            box 1 1
+            [ ( 0, 0 ) ]
 
 
 

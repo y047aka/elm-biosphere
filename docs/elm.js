@@ -5202,7 +5202,7 @@ var $author$project$Main$GearTool = function (a) {
 	return {$: 0, a: a};
 };
 var $author$project$Domain$Management$Hands = 0;
-var $author$project$Main$Normal = 2;
+var $author$project$Main$Slow = 1;
 var $author$project$Main$TitleScreen = 0;
 var $author$project$Domain$Management$Full = {$: 0};
 var $author$project$Domain$Story$Welcome = {$: 0};
@@ -6877,7 +6877,7 @@ var $author$project$Main$init = function (seed) {
 			ac: 0,
 			aW: seed,
 			ad: $elm$core$Maybe$Nothing,
-			af: 2,
+			af: 1,
 			G: $elm$core$Maybe$Nothing,
 			X: $author$project$Main$GearTool(0),
 			e: $author$project$Domain$World$init(seed)
@@ -8008,10 +8008,27 @@ var $author$project$Domain$Management$catchOffsets = function (gear) {
 				},
 				A2($elm$core$List$range, -h, h));
 		});
-	if (gear === 4) {
-		return A2(box, 3, 1);
-	} else {
-		return A2(box, 1, 1);
+	switch (gear) {
+		case 0:
+			return _List_fromArray(
+				[
+					_Utils_Tuple2(0, 0)
+				]);
+		case 1:
+			return _List_fromArray(
+				[
+					_Utils_Tuple2(0, 0),
+					_Utils_Tuple2(1, 0),
+					_Utils_Tuple2(0, 1),
+					_Utils_Tuple2(1, 1)
+				]);
+		case 4:
+			return A2(box, 3, 1);
+		default:
+			return _List_fromArray(
+				[
+					_Utils_Tuple2(0, 0)
+				]);
 	}
 };
 var $author$project$Domain$World$drawdownNow = function (w) {
@@ -9956,10 +9973,10 @@ var $author$project$Main$goalsPanel = function (w) {
 			]));
 };
 var $author$project$Main$Fast = 3;
+var $author$project$Main$Normal = 2;
 var $author$project$Main$SetSpeed = function (a) {
 	return {$: 2, a: a};
 };
-var $author$project$Main$Slow = 1;
 var $author$project$Main$phaseClass = function (phase) {
 	switch (phase) {
 		case 0:
