@@ -86,6 +86,7 @@ view config world =
         , Svg.g [] (List.map (waterTile dd) tilesList)
         , Svg.g [] (List.concatMap (decoration season) tilesList)
         , Svg.g [] (List.concatMap (plants world) tilesList)
+        , Svg.g [] (List.filterMap (murk world dd) tilesList)
         , Svg.g [] (List.concatMap (burrows world burrowUnit) tilesList)
         , Svg.g [] (natives world dd day)
         , Svg.g [] (List.concatMap (crayfishDots world dd day adultUnit juvenileUnit) tilesList)
@@ -563,6 +564,34 @@ volunteers world =
 
 
 -- OVERLAYS
+
+
+{-| 池全体の濁り：泥色の膜で水底（水草）が見えにくくなる。深い所ほど濃い
+-}
+murk : World -> Float -> Tile -> Maybe (Svg msg)
+murk world dd t =
+    case Pond.footing dd t of
+        Submerged d ->
+            if Pond.isWater t then
+                Just
+                    (Svg.rect
+                        [ A.x (f (cellX t))
+                        , A.y (f (cellY t))
+                        , A.width (f (cellSize + 0.6))
+                        , A.height (f (cellSize + 0.6))
+                        , A.fill "#8c7a45"
+                        , A.opacity (String.fromFloat (clamp 0 0.85 (world.turbidity * (0.45 + 0.5 * d))))
+                        , A.pointerEvents "none"
+                        ]
+                        []
+                    )
+
+            else
+                Nothing
+
+        Exposed ->
+            Nothing
+
 
 
 {-| 探したばかりのマス：水が濁り、ザリガニが隠れている

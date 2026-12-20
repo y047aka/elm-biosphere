@@ -255,7 +255,7 @@ report w =
     in
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ ") 稚" ++ r t.juveniles
-        ++ " 草" ++ r (World.plantCover w * 100) ++ "% 捕" ++ r (World.totalCaught w)
+        ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
         ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (Dict.size w.traps)
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat

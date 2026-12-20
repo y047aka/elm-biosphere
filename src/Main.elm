@@ -406,6 +406,8 @@ header model =
         , div [ class "stat", title "表層水温。ザリガニの活性を左右します" ]
             [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃ ・ ザリガニ: " ++ activityText) ]
         , div [ class "stat" ] [ text ("💧 " ++ M.waterLabel w.water) ]
+        , div [ class "stat", title "水の透明度。ザリガニやコイが泥をかき回すと濁り、水草が戻ると澄みます。濁ると光が届かず水草が育ちにくくなります" ]
+            [ text ("🔍 透明度 " ++ String.fromInt (round (World.transparency w)) ++ "cm（" ++ clarityText (World.transparency w) ++ "）") ]
         , div [ class ("phase phase-" ++ phaseClass phase), title (Progress.phaseDescription phase) ]
             [ text ("駆除段階: " ++ Progress.phaseLabel phase) ]
         , div [ class "speeds" ]
@@ -415,6 +417,21 @@ header model =
             , speedButton Fast "▶▶▶"
             ]
         ]
+
+
+clarityText : Float -> String
+clarityText cm =
+    if cm < 30 then
+        "泥色"
+
+    else if cm < 60 then
+        "濁っている"
+
+    else if cm < 100 then
+        "やや澄んでいる"
+
+    else
+        "底まで見える"
 
 
 phaseClass : Phase -> String
@@ -715,6 +732,7 @@ chartsPanel w =
         , series "ザリガニ成体" "#c62828" .adults (int t.adults)
         , series "稚ザリ" "#e57368" .juveniles (int t.juveniles)
         , series "水草の被度" "#3f8f3a" (\s -> s.plantCover * 100) (int (World.plantCover w * 100) ++ "%")
+        , series "透明度" "#4a90b8" .transparency (int (World.transparency w) ++ "cm")
         , native Medaka "#2a6f97"
         , native Funa "#2a6f97"
         , native Loach "#2a6f97"

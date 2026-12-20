@@ -77,7 +77,12 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 - **在来生物**（池全体の個体数）：メダカ・フナ・ドジョウ・ゲンゴロウ・ミズカマキリ・トンボ（ヤゴ）・マルタニシ。
   繁殖期のロジスティック成長、水草への依存度に応じた環境収容力、ザリガニとコイによる捕食（低密度ほど隠れて逃れやすい）。
   魚は一度いなくなると戻れませんが、水生昆虫やトンボは環境が良くなると周辺から飛来します。
-- **コイ**：稚ザリ・成体を捕食する一方、在来の昆虫・貝を食べ、水草を荒らす。
+- **コイ**：稚ザリ・成体を捕食する一方、在来の昆虫・貝を食べ、水草を荒らす。少数でも水を強く濁らせる。
+- **水の濁り（透明度）**：池全体で1つの値。ザリガニが泥をかき回し（数×活性）、コイが底を掘り返すと濁り、水草が泥を押さえて澄ませる。
+  毎日少しずつ目標の値に近づくので、変化には数週間かかる。濁るほど水底に光が届かず、水草が育ちにくい（深い所ほど強く効く）。
+  - 「水草がない → 濁る → 水草が育たない」という **悪循環** があり、ザリガニを減らしてもすぐには澄まない。水草が戻り始めると一気に澄む。
+  - かいぼりは、水を抜く間と入れ直す直後は濁るが、底泥が締まるのでその後数年は濁りにくい（3年かけて元に戻る）。
+  - 画面上部に「透明度 ○cm」を表示し、池の水の色も泥色から澄んだ青へ変わる。透明度の推移はグラフでも見られる。
 
 ### 関数型ドメインモデリング
 
@@ -110,12 +115,13 @@ tools/sim.sh 0 3      # 「何もしない」と「総合」だけ
 
 | 戦略 | 5年間の結果（目安） |
 |---|---|
-| 何もしない | 成体約2000〜2500匹で安定。在来種は低密度で細々と生き残る程度 |
+| 何もしない | 成体約2000〜2500匹で安定。夏の透明度は約30cm。在来種は低密度で細々と生き残る程度 |
 | 手づかみ・網のみ（各1日5回） | 成体は大きく減るが稚ザリが補償的に増え、5年たっても低密度化に届かない |
 | かご罠中心（協力者が少ない） | 成体は4〜6割減るが、補償作用で稚ザリが増えて頭打ち。水草は戻らない |
 | 総合（網＋罠＋釣り＋かいぼり、毎日操作） | 1年目の秋に低密度化、3年目に生態系回復、4年目に根絶 |
 | 総合（週1回だけ操作） | 2年目に低密度化、4年目に根絶（生態系回復の判定は5年以内に届かない） |
-| コイ放流のみ | ザリガニは約2割減るが、在来種はかえって減る |
+| コイ放流のみ | ザリガニは約2割減るが、在来種はかえって減る。夏の透明度は約15cmまで下がる |
+| かご罠＋人工巣穴トラップ | 2年目に低密度化するが、かいぼりをしないと水が澄むのは5年目で、水草の回復は遅い |
 
 ## 参考文献
 
@@ -152,6 +158,26 @@ tools/sim.sh 0 3      # 「何もしない」と「総合」だけ
   https://www.kmae-journal.org/10.1051/kmae/2020031/pdf
 - 人工巣穴トラップ（応用生態工学 18(2)）
   https://www.jstage.jst.go.jp/article/ece/18/2/18_139/_article/-char/en
+
+**水の濁りと水草**
+- Matsuzaki et al. (2009) *Contrasting impacts of invasive engineers on freshwater ecosystems: an experiment and meta-analysis*. Oecologia 158: 673–686
+  https://link.springer.com/doi/10.1007/s00442-008-1180-1
+- 鷲谷いづみ ほか 科研費報告（コイ・ザリガニの導入と湖沼の状態の転換）
+  https://kaken.nii.ac.jp/grant/KAKENHI-PROJECT-17570026
+- オランダの泥炭湖での囲い実験（アメリカザリガニと沈水植物）
+  https://scholarlypublications.universiteitleiden.nl/access/item%3A4212158/download
+- アメリカザリガニの泥のかき回し（bioturbation）が透明な湖に与える影響
+  https://avesis.metu.edu.tr/yayin/affd1bca-f9a2-4af7-941d-b707132479c5/effects-of-the-invasive-red-swamp-crayfish-procambarus-clarkii-on-eelgrass-dominated-clearwater-lakes-the-role-of-bioturbation
+- アメリカザリガニと栄養塩の水槽実験（影響は小さいとする結果）Hydrobiologia (2023)
+  https://doi.org/10.1007/s10750-023-05437-7
+- Scheffer & Carpenter (2003) *Catastrophic regime shifts in ecosystems*（浅い湖の澄んだ状態・濁った状態）
+  https://www.waterboards.ca.gov/waterrights/water_issues/programs/bay_delta/deltaflow/docs/exhibits/swrcb/swrcb_scheffer2003.pdf
+- 浅い湖の代替安定状態の総説（Hydrobiologia 2007）
+  https://link.springer.com/article/10.1007/s10750-007-0616-7
+- 井の頭池のかいぼりで透明度が上がり、埋土種子から水草が復活（JST サイエンスポータル 2014）
+  https://scienceportal.jst.go.jp/newsflash/20141007_02/
+- 東京都 井の頭池の水草の再生に関する資料
+  https://www.kensetsu.metro.tokyo.lg.jp/content/000063161.pdf
 
 **駆除と生態系の回復（日本の事例）**
 - 環境省「アメリカザリガニの問題」

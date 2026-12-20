@@ -12,6 +12,7 @@ module Domain.World exposing
     , init
     , patchAt
     , wariness
+    , transparency
     , plantCover
     , step
     , totalCaught
@@ -65,6 +66,7 @@ type alias Snapshot =
     , natives : Natives
     , carp : Int
     , cpue : Maybe Float
+    , transparency : Float
     }
 
 
@@ -87,6 +89,8 @@ type alias World =
     , kaiboriYears : List Int
     , derbyYears : List Int
     , wary : Dict Int Float
+    , turbidity : Float
+    , settled : Float
     }
 
 
@@ -145,6 +149,8 @@ init seedValue =
             , kaiboriYears = []
             , derbyYears = []
             , wary = Dict.empty
+            , turbidity = 0.5
+            , settled = 0
             }
 
         spunUp =
@@ -341,7 +347,7 @@ stepEcology world =
                     kaiboriHarvest w0
 
                 Just RefillComplete ->
-                    ( { w0 | patches = mapWater sprout w0.patches }, [ SeedBankSprouts ] )
+                    ( { w0 | patches = mapWater sprout w0.patches, settled = 1 }, [ SeedBankSprouts ] )
 
                 Nothing ->
                     ( w0, [] )
@@ -357,14 +363,14 @@ stepEcology world =
                         ( c, _ ) =
                             Crayfish.demography h p.crayfish
                     in
-                    { plant = growPlant temperature act (toFloat afterEvent.carp) t h.footing p
+                    { plant = growPlant temperature act (toFloat afterEvent.carp) world.turbidity t h.footing p
                     , crayfish = c
                     }
                 )
                 afterEvent.patches
 
         w3 =
-            { afterEvent | patches = grown }
+            murkiness act { afterEvent | patches = grown }
 
         -- 6. 在来種
         ( natives, arrived, seed ) =
@@ -587,8 +593,8 @@ sprout t p =
 -- PLANTS
 
 
-growPlant : Float -> Float -> Float -> Tile -> Footing -> Patch -> Float
-growPlant temperature act carp t foot p =
+growPlant : Float -> Float -> Float -> Float -> Tile -> Footing -> Patch -> Float
+growPlant temperature act carp turbidity t foot p =
     let
         v =
             p.plant
@@ -615,7 +621,7 @@ growPlant temperature act carp t foot p =
         Submerged _ ->
             let
                 growth =
-                    0.035 * warmth * v * (1 - v / ceiling) + 0.0006 * warmth * ceiling
+                    light turbidity foot * (0.035 * warmth * v * (1 - v / ceiling) + 0.0006 * warmth * ceiling)
 
                 dieBack =
                     if temperature < 10 then
@@ -625,6 +631,72 @@ growPlant temperature act carp t foot p =
                         0
             in
             clamp 0 ceiling (v + growth - grazing - carpDamage - dieBack)
+
+
+
+{-| 水底に届く光（0〜1）。濁っているほど、深いほど暗い
+-}
+light : Float -> Footing -> Float
+light turbidity foot =
+    case foot of
+        Submerged d ->
+            clamp 0.05 1 (1 - turbidity * (0.4 + 0.9 * d))
+
+        Exposed ->
+            1
+
+
+
+-- WATER CLARITY
+
+
+{-| 濁りを1日分進める。
+ザリガニが泥をかき回し、コイが底を掘り返すと濁る。水草は泥を押さえ、栄養を取り込んで水を澄ませる。
+かいぼりで底泥を干すと、泥が締まって数年は濁りにくくなる（徐々に元に戻る）
+-}
+murkiness : Float -> World -> World
+murkiness act w =
+    let
+        t =
+            crayfishTotals w
+
+        density =
+            (t.active + 0.3 * t.juveniles) / toFloat Pond.waterTileCount
+
+        carp =
+            toFloat w.carp
+
+        target =
+            case w.water of
+                Draining _ ->
+                    0.9
+
+                Dry _ ->
+                    w.turbidity
+
+                Refilling _ ->
+                    0.7
+
+                Full ->
+                    clamp 0.05
+                        1
+                        (0.35 * (1 - 0.6 * w.settled)
+                            + 0.6 * act * density / (density + 4)
+                            + 0.35 * carp / (carp + 3)
+                            - 0.55 * plantCover w
+                        )
+    in
+    { w
+        | turbidity = w.turbidity + 0.04 * (target - w.turbidity)
+        , settled = max 0 (w.settled - 1 / (3 * 365))
+    }
+
+
+{-| 透明度（cm）。池のいちばん深い所は約150cm
+-}
+transparency : World -> Float
+transparency w =
+    15 + 135 * (1 - w.turbidity) ^ 1.5
 
 
 
@@ -914,6 +986,7 @@ recordSnapshot w =
             , natives = w.natives
             , carp = w.carp
             , cpue = w.cpue
+            , transparency = transparency w
             }
                 :: w.history
     }
@@ -974,6 +1047,8 @@ narrate before w extra =
                     Compensation
                 , when (after.phase == LowDensity || after.phase == Progress.Eradicated) LowDensityReached
                 , when (after.plantCover >= 0.15) PlantsReturning
+                , when (Calendar.daysElapsed w.date >= 20 && transparency w < 40) MurkyWater
+                , when (transparency w >= 80 && temperature >= 20 && List.member MurkyWater w.told && w.water == Full) WaterClearing
                 , when (Natives.get Dragonfly after.natives >= 500) DragonflyBoom
                 , when (after.phase == Progress.Eradicated) EradicationAchieved
                 , when after.recovered EcosystemRecovered
@@ -1042,6 +1117,9 @@ volunteerBonus s =
     case s of
         PlantsReturning ->
             [ VolunteersJoined 1 "水草が戻った池の様子が評判になりました。" ]
+
+        WaterClearing ->
+            [ VolunteersJoined 1 "澄んだ池の水を見て、散歩の人が声をかけてくれました。" ]
 
         DragonflyBoom ->
             [ VolunteersJoined 1 "トンボが飛び交う池を見て、近所の人が手伝いに来てくれました。" ]
