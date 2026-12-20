@@ -94,13 +94,41 @@ tools/sim.sh 0 3      # 「何もしない」と「総合」だけ
 | 総合（網＋罠＋釣り＋かいぼり） | 1年目に低密度化、3年目に生態系回復、4年目に根絶 |
 | コイ放流のみ | ザリガニは約2割減るが、在来種はかえって減る |
 
-## 参考にした知見
+## 参考文献
 
-- 環境省「アメリカザリガニ対策の手引き」ほか、低密度管理を続けたため池で水生昆虫・水草・魚類が劇的に回復した事例
-  （例：宮城県大崎市のため池における住民主体の低密度管理、水田ビオトープでの駆除区・対照区比較によるトンボ類の回復）
-- 繁殖・生活史：SRAC Fact Sheet 2403 *Procambarid Crawfish: Life History and Biology*（抱卵数200〜500、巣穴での保育）、
-  中国の個体群研究（PeerJ 2019：年2回の加入ピーク）、日本の個体群の抱卵数（100〜375）
-- 巣穴と温度耐性：Auburn University 修士論文（2024）、KMAE (2025) の冬季の水位低下と巣穴形成の実験、乾燥条件での生存
-- 移動：Anastácio et al. (2015)（平均約9m/日、最大255m）、Scientific Reports (2025) の音響テレメトリー（夜間・水際での活動）
+各文献から得た情報と、ゲームのどのパラメータに反映したかの詳しいメモは [RESEARCH_NOTES.md](RESEARCH_NOTES.md) にまとめています。
 
-数値はゲームとして遊べるよう単純化・調整しています。実際の駆除計画には各地域の手引きや専門家の助言を参照してください。
+**繁殖・生活史**
+- SRAC Fact Sheet 2403 *Procambarid Crawfish: Life History and Biology*（抱卵数200〜500、巣穴での抱卵・保育）
+  https://www.srac.msstate.edu/pdfs/Fact%20Sheets/2403%20Procambarid%20Crawfish-%20Life%20History%20and%20Biology.pdf
+- 中国の個体群の繁殖パターン（PeerJ 2019：抱卵数約430、年2回の加入ピーク）
+  https://peerj.com/articles/6214
+- 日本の個体群の繁殖に関する研究（2024：抱卵数100〜375）
+  https://sciencedaily.com/releases/2024/01/240110115744.htm
+
+**温度・巣穴・乾燥**
+- Thermal Tolerance and Burrowing Behaviors of Red Swamp Crayfish（Auburn University 修士論文, 2024）
+  https://etd.auburn.edu/handle/10415/9522
+- 冬季の水位低下と巣穴形成（Knowledge & Management of Aquatic Ecosystems, 2025）
+  https://www.kmae-journal.org/10.1051/kmae/2025020
+- 乾燥条件での生存と巣穴の大きさ（Scientific Reports）
+  https://link.springer.com/article/10.1038/srep26569
+
+**移動・行動範囲**
+- Movement patterns of invasive red swamp crayfish vary with sex and environmental factors（USGS / Scientific Reports 2025）
+  https://www.usgs.gov/publications/movement-patterns-invasive-red-swamp-crayfish-vary-sex-and-environmental-factors
+- Anastácio et al. (2015)：ラジオテレメトリー（平均8.8m/日、最大255m）
+  https://agris.fao.org/search/en/records/65dfeab40f3e94b9e5dd9a09
+- Society for Freshwater Science 2025 発表要旨（池の大きさと季節による行動圏の違い）
+  https://sfs-2025.p.asnevents.com.au/days/2025-05-19/abstract/116735
+
+**駆除と生態系の回復（日本の事例）**
+- 環境省「アメリカザリガニの問題」
+  https://www.env.go.jp/nature/amezari_mondai.html
+- 宮城県大崎市のため池における住民主体の低密度管理（令和5年度）
+  https://www.biodic.go.jp/biodiversity/activity/local_gov/hozen/r5images/268_r5_shinaimotsugo_amerikazarigani.pdf
+- 水田ビオトープでの駆除によるトンボ類の回復（日本応用動物昆虫学会 講演要旨 PS02-89）
+  https://pub-files.atlas.jp/fs/public/odokon68/ver_2/abstract/ja/PS02-89.pdf
+
+多くは検索で得た要旨・抜粋をもとに確認したもので、全文は読んでいません。数値はゲームとして遊べるよう単純化・調整しています。
+実際の駆除計画には、各地域の手引きや専門家の助言を参照してください。
