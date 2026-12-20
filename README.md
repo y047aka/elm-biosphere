@@ -94,12 +94,23 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | `Pond` | `Terrain = Land \| Embankment \| Water`, `Shore = DamShore \| NaturalShore \| Offshore`, `Zone`, `Footing = Submerged Float \| Exposed` |
 | `Crayfish` | `Crayfish`（稚ザリ/成体/巣穴）, `Habitat`, `Stage` |
 | `Natives` | `Native`（7種）, `Group`, `Mobility = Swimmer \| Flier \| Crawler` |
-| `Management` | `Gear`（アンロック順）, `Charge`, `ChargeSpec`, `TrapKind`, `WaterRegime = Full \| Draining Int \| Dry Int \| Refilling Int`, `Command`, `Refusal` |
+| `Management` | `Method = Catch Tool \| SetTrap TrapKind \| Derby \| Kaibori`, `Tool = Hands \| DipNet \| Seine`, `Technique = Picking Float \| Dragging`, `Usage = Unlimited \| Charged Charged \| TrapSlots \| OncePerSeason`, `Crew`, `Command`, `Refusal` |
+| `Water` | `Regime = Full \| Draining Int \| Dry Int \| Refilling Int`, `Event = DryReached \| RefillComplete`, `Clarity`（不透明型：濁りと底泥の締まり） |
+| `Disturbance` | `Disturbance`（不透明型：マスごとの警戒） |
 | `Progress` | `Phase = HighDensity \| Declining \| LowDensity \| Eradicated`, `Goal` |
-| `Story` | `Story`（出来事と解説文） |
-| `World` | `step : World -> (World, List Story)`, `apply : Command -> World -> Result Refusal (World, List Story)` |
+| `Story` | `Story`（出来事と解説文）, `Recurrence = Once \| EveryTime` |
+| `World` | `step : World -> (World, List Story)`, `apply : Command -> World -> Result Refusal (World, List Story)`, 罠の `Lure = Bait \| Shelter`, `Crowding = SmallOnesAvoid \| NoEffect` |
 
-プレイヤーの操作は `Command` として表現され、実行できない理由は `Refusal` 型で返ります（例：`Locked Gear`、`NoCharge Gear Float`、`OutOfSeason String`）。
+プレイヤーの操作は `Command` として表現され、実行できない理由は `Refusal` 型で返ります（例：`Locked Method`、`NoCharge Method Float`、`OutOfSeason String`）。
+
+型の設計で心がけていること：
+
+- **ありえない組み合わせを書けないようにする**：駆除の方法を `Method = Catch Tool | SetTrap TrapKind | Derby | Kaibori` に分けたので、
+  `CatchAt` には道具（`Tool`）しか、`PlaceTrap` には罠（`TrapKind`）しか渡せません。「池干しをクリックしたマスで使う」といった操作は型の上で書けません。
+- **届かないことを値で表す**：`reach : Tool -> Footing -> Maybe Efficiency` は、道具が届かない足場では `Nothing` を返します（効率0の値で代用しない）。
+- **ワイルドカードに頼らない**：捕獲数の記録（`tally`）や使用制限（`usage`）、アンロック条件は方法ごとに漏れなく場合分けしています。方法を1つ増やすと、決め忘れた箇所がコンパイルエラーで分かります。
+- **フラグや関数フィールドの代わりに意味のある型を使う**：罠の誘い方は `Lure = Bait | Shelter`、大型個体がいるときの小型個体の反応は `Crowding` で表し、`Bool` や匿名関数を持たせていません。
+- **内部の表現を隠す**：濁り（`Clarity`）と警戒（`Disturbance`）は不透明型で、外からは「1日進める」「かいぼりで底泥を締める」「探した」など、意味のある操作だけができます。
 
 ### バランス調整用のヘッドレス実行
 

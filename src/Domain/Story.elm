@@ -1,5 +1,7 @@
 module Domain.Story exposing
     ( Story(..)
+    , Recurrence(..)
+    , recurrence
     , YearReview
     , body
     , icon
@@ -10,7 +12,7 @@ module Domain.Story exposing
 {-| ゲーム中に起こる出来事と、そこから学べること（教材としての解説文）。
 -}
 
-import Domain.Management as Management exposing (Gear)
+import Domain.Management as Management exposing (Method)
 import Domain.Natives as Natives exposing (Native)
 
 
@@ -25,7 +27,7 @@ type alias YearReview =
 
 type Story
     = Welcome
-    | GearUnlocked Gear
+    | MethodUnlocked Method
     | WinterDormancy
     | SpringAwakening
     | BroodingInBurrows
@@ -69,7 +71,7 @@ icon story =
         Welcome ->
             "🏞️"
 
-        GearUnlocked _ ->
+        MethodUnlocked _ ->
             "🔓"
 
         WinterDormancy ->
@@ -139,8 +141,8 @@ title story =
         Welcome ->
             "ため池にアメリカザリガニが大繁殖！"
 
-        GearUnlocked gear ->
-            "新しい方法が使えるようになりました：" ++ Management.gearLabel gear
+        MethodUnlocked method ->
+            "新しい方法が使えるようになりました：" ++ Management.methodLabel method
 
         WinterDormancy ->
             "冬が来た：ザリガニは巣穴へ"
@@ -209,8 +211,8 @@ body story =
         Welcome ->
             "このため池では、特定外来生物アメリカザリガニが増えすぎて、水草が食べ尽くされ、メダカやゲンゴロウなどの在来の生きものが姿を消しつつあります。\n\n最初は「手づかみ」しかできません。浅瀬をクリックしてザリガニを捕まえましょう。捕まえた数が増えると、たも網・ザリガニ釣り大会・罠・池干しなど、より効率のよい方法がアンロックされます。\n\n目標は、ザリガニを根絶するか、低密度に抑えて水草と在来生物を回復させることです。"
 
-        GearUnlocked gear ->
-            Management.gearDescription gear
+        MethodUnlocked method ->
+            Management.methodDescription method
 
         WinterDormancy ->
             "水温が10℃を下回ると、アメリカザリガニは活動が鈍り、岸の巣穴や泥の中でじっと冬を越します。この季節は罠にも入らず、釣りでも釣れません。\n\n逆に言えば、ザリガニが動かない冬は池干し（かいぼり）のチャンス。ただし巣穴に潜った個体は残ってしまいます。"
@@ -295,3 +297,35 @@ body story =
                 ++ "匹\n水草の被度："
                 ++ String.fromInt r.plantCover
                 ++ "%"
+
+
+{-| 同じ出来事が何度も起こりうるか。`Once` の出来事は一度伝えたら繰り返さない
+-}
+type Recurrence
+    = Once
+    | EveryTime
+
+
+recurrence : Story -> Recurrence
+recurrence story =
+    case story of
+        NativeLost _ ->
+            EveryTime
+
+        NativeReturned _ ->
+            EveryTime
+
+        VolunteersJoined _ _ ->
+            EveryTime
+
+        KaiboriHarvest _ ->
+            EveryTime
+
+        SeedBankSprouts ->
+            EveryTime
+
+        YearEnded _ ->
+            EveryTime
+
+        _ ->
+            Once

@@ -8,7 +8,8 @@ import Browser.Events
 import Dict
 import Domain.Calendar as Calendar
 import Domain.Crayfish as Crayfish
-import Domain.Management as M exposing (Command(..), Gear(..), TrapKind(..))
+import Domain.Management as M exposing (Command(..), Method(..), Tool(..), TrapKind(..), Usage(..))
+import Domain.Water as Water
 import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Footing(..))
 import Domain.Progress as Progress exposing (Phase(..))
@@ -63,10 +64,12 @@ daysPerSecond speed =
             8
 
 
-type Tool
-    = GearTool Gear
-    | TrapTool TrapKind
-    | InspectTool
+{-| クリックしたマスに何をするか
+-}
+type Mode
+    = Catching Tool
+    | Trapping TrapKind
+    | Inspecting
 
 
 type alias LogEntry =
@@ -78,7 +81,7 @@ type alias Model =
     , seed : Int
     , screen : Screen
     , speed : Speed
-    , tool : Tool
+    , mode : Mode
     , accumulator : Float
     , dialog : List Story
     , log : List LogEntry
@@ -95,7 +98,7 @@ init seed =
       , seed = seed
       , screen = TitleScreen
       , speed = Slow
-      , tool = GearTool Hands
+      , mode = Catching Hands
       , accumulator = 0
       , dialog = []
       , log = []
@@ -116,7 +119,7 @@ type Msg
     = StartGame
     | Frame Float
     | SetSpeed Speed
-    | SelectTool Tool
+    | SelectMode Mode
     | ClickCell Int
     | HoverCell (Maybe Int)
     | Issue Command
@@ -136,25 +139,25 @@ update msg model =
         SetSpeed speed ->
             ( { model | speed = speed, accumulator = 0 }, Cmd.none )
 
-        SelectTool tool ->
-            ( { model | tool = tool }, Cmd.none )
+        SelectMode mode ->
+            ( { model | mode = mode }, Cmd.none )
 
         HoverCell cell ->
             ( { model | hover = cell }, Cmd.none )
 
         ClickCell i ->
-            case model.tool of
-                GearTool gear ->
-                    ( whileRunning (command (CatchAt gear i) (Just i)) model, Cmd.none )
+            case model.mode of
+                Catching tool ->
+                    ( whileRunning (command (CatchAt tool i) (Just i)) model, Cmd.none )
 
-                TrapTool kind ->
+                Trapping kind ->
                     if Dict.member i model.world.traps then
                         ( command (RemoveTrap i) Nothing model, Cmd.none )
 
                     else
                         ( command (PlaceTrap kind i) Nothing model, Cmd.none )
 
-                InspectTool ->
+                Inspecting ->
                     ( { model | selected = Just i }, Cmd.none )
 
         Issue HoldFishingDerby ->
@@ -405,7 +408,7 @@ header model =
         , div [ class "stat" ] [ text ("📅 " ++ Calendar.format w.date ++ "（" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "）") ]
         , div [ class "stat", title "表層水温。ザリガニの活性を左右します" ]
             [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃ ・ ザリガニ: " ++ activityText) ]
-        , div [ class "stat" ] [ text ("💧 " ++ M.waterLabel w.water) ]
+        , div [ class "stat" ] [ text ("💧 " ++ Water.label w.water) ]
         , div [ class "stat", title "水の透明度。ザリガニやコイが泥をかき回すと濁り、水草が戻ると澄みます。濁ると光が届かず水草が育ちにくくなります" ]
             [ text ("🔍 透明度 " ++ String.fromInt (round (World.transparency w)) ++ "cm（" ++ clarityText (World.transparency w) ++ "）") ]
         , div [ class ("phase phase-" ++ phaseClass phase), title (Progress.phaseDescription phase) ]
@@ -457,15 +460,11 @@ highlightFor model =
             []
 
         Just i ->
-            case model.tool of
-                GearTool gear ->
+            case model.mode of
+                Catching tool ->
                     case Pond.tile i of
                         Just t ->
-                            M.catchOffsets gear
-                                |> List.map (\( dx, dy ) -> ( t.x + dx, t.y + dy ))
-                                |> List.filter (\( x, y ) -> x >= 0 && y >= 0 && x < Pond.cols && y < Pond.rows)
-                                |> List.map (\( x, y ) -> y * Pond.cols + x)
-                                |> List.filter (\j -> Pond.tile j |> Maybe.map Pond.isWater |> Maybe.withDefault False)
+                            World.footprintTiles tool t |> List.map .index
 
                         Nothing ->
                             []
@@ -500,13 +499,16 @@ toolbar model =
         crew =
             w.crew
 
-        -- チャージ制の道具：●●○ と次の1回分までの進み具合
-        chargeView gear extra =
-            case M.chargeOf gear crew of
-                Just c ->
+        -- チャージ制のもの：●●○ と次の1回分までの進み具合
+        usageView method extra =
+            case M.usage method of
+                Charged charged ->
                     let
+                        c =
+                            M.chargeOf charged crew
+
                         maxStock =
-                            M.chargeSpec gear |> Maybe.map .max |> Maybe.withDefault 0
+                            (M.chargeSpec charged).max
                     in
                     span [ class "charge" ]
                         [ span [ class "pips" ] [ text (String.repeat c.stock "●" ++ String.repeat (maxStock - c.stock) "○") ]
@@ -517,16 +519,21 @@ toolbar model =
                             text ""
                         ]
 
-                Nothing ->
+                _ ->
                     span [ class "tool-cost" ] [ text extra ]
 
-        gearButton msg isActive isAction gear icon extra =
+        isEmpty method =
+            case M.usage method of
+                Charged charged ->
+                    (M.chargeOf charged crew).stock == 0
+
+                _ ->
+                    False
+
+        methodButton msg isActive isAction method icon extra =
             let
                 isUnlocked =
-                    M.unlocked caught gear
-
-                empty =
-                    M.chargeOf gear crew |> Maybe.map (\c -> c.stock == 0) |> Maybe.withDefault False
+                    M.unlocked caught method
             in
             button
                 [ classList
@@ -534,26 +541,32 @@ toolbar model =
                     , ( "active", isActive )
                     , ( "action", isAction )
                     , ( "locked", not isUnlocked )
-                    , ( "empty", isUnlocked && empty )
+                    , ( "empty", isUnlocked && isEmpty method )
                     ]
                 , onClick msg
                 , disabled (not isUnlocked)
-                , title (M.gearDescription gear)
+                , title (M.methodDescription method)
                 ]
                 [ span [ class "tool-icon" ] [ text (lockIcon isUnlocked icon) ]
-                , span [ class "tool-name" ] [ text (M.gearLabel gear) ]
+                , span [ class "tool-name" ] [ text (M.methodLabel method) ]
                 , if isUnlocked then
-                    chargeView gear extra
+                    usageView method extra
 
                   else
-                    span [ class "tool-cost" ] [ text (lockText gear) ]
+                    span [ class "tool-cost" ] [ text (lockText method) ]
                 ]
 
-        toolButton tool gear icon extra =
-            gearButton (SelectTool tool) (model.tool == tool) False gear icon extra
+        modeButton mode method icon extra =
+            methodButton (SelectMode mode) (model.mode == mode) False method icon extra
 
-        actionButton cmd gear icon extra =
-            gearButton (Issue cmd) False True gear icon extra
+        catchButton tool icon =
+            modeButton (Catching tool) (Catch tool) icon ""
+
+        trapButton kind icon =
+            modeButton (Trapping kind) (SetTrap kind) icon "設置/回収"
+
+        actionButton cmd method icon extra =
+            methodButton (Issue cmd) False True method icon extra
     in
     div [ class "toolbar" ]
         [ div [ class "crew" ]
@@ -563,19 +576,19 @@ toolbar model =
             , unlockProgress caught
             ]
         , div [ class "tools" ]
-            [ toolButton (GearTool Hands) Hands "✋" ""
-            , toolButton (GearTool DipNet) DipNet "🥅" ""
-            , actionButton HoldFishingDerby FishingDerby "🎣" ""
-            , toolButton (TrapTool CageTrap) CageTraps "🪤" "設置/回収"
-            , toolButton (GearTool Seine) Seine "🪢" ""
-            , toolButton (TrapTool ArtificialBurrow) BurrowTraps "🕳️" "設置/回収"
-            , actionButton StartKaibori Drawdown "🚰" "年1回（10月中旬〜2月）"
-            , toolButton (TrapTool NettedAnagoTrap) NettedAnagoTraps "🕸️" "設置/回収"
+            [ catchButton Hands "✋"
+            , catchButton DipNet "🥅"
+            , actionButton HoldFishingDerby Derby "🎣" ""
+            , trapButton CageTrap "🪤"
+            , catchButton Seine "🪢"
+            , trapButton ArtificialBurrow "🕳️"
+            , actionButton StartKaibori Kaibori "🚰" "年1回（10月中旬〜2月）"
+            , trapButton NettedAnagoTrap "🕸️"
             ]
         , div [ class "tools secondary" ]
             [ button
-                [ classList [ ( "tool", True ), ( "small", True ), ( "active", model.tool == InspectTool ) ]
-                , onClick (SelectTool InspectTool)
+                [ classList [ ( "tool", True ), ( "small", True ), ( "active", model.mode == Inspecting ) ]
+                , onClick (SelectMode Inspecting)
                 ]
                 [ text "🔍 調べる" ]
             , button
@@ -594,28 +607,28 @@ lockIcon isUnlocked icon =
         "🔒"
 
 
-lockText : Gear -> String
-lockText gear =
-    "累計" ++ String.fromInt (M.unlockAt gear) ++ "匹"
+lockText : Method -> String
+lockText method =
+    "累計" ++ String.fromInt (M.unlockAt method) ++ "匹"
 
 
 unlockProgress : Float -> Html Msg
 unlockProgress caught =
-    case M.nextLockedGear caught of
-        Just gear ->
+    case M.nextLocked caught of
+        Just method ->
             let
                 previous =
-                    M.allGear
+                    M.allMethods
                         |> List.filter (M.unlocked caught)
                         |> List.map M.unlockAt
                         |> List.maximum
                         |> Maybe.withDefault 0
 
                 ratio =
-                    (caught - toFloat previous) / toFloat (M.unlockAt gear - previous)
+                    (caught - toFloat previous) / toFloat (M.unlockAt method - previous)
             in
             div [ class "unlock" ]
-                [ span [] [ text ("次のアンロック: " ++ M.gearLabel gear ++ " (" ++ String.fromInt (round caught) ++ "/" ++ String.fromInt (M.unlockAt gear) ++ ")") ]
+                [ span [] [ text ("次のアンロック: " ++ M.methodLabel method ++ " (" ++ String.fromInt (round caught) ++ "/" ++ String.fromInt (M.unlockAt method) ++ ")") ]
                 , div [ class "bar" ] [ div [ class "fill", style "width" (pct ratio) ] [] ]
                 ]
 

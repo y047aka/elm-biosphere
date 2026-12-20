@@ -8,7 +8,7 @@ port module Headless exposing (main)
 
 import Dict
 import Domain.Calendar as Calendar
-import Domain.Management as M exposing (Command(..), Gear(..), TrapKind(..))
+import Domain.Management as M exposing (Command(..), Method(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives
 import Domain.Pond as Pond
 import Domain.Story as Story
@@ -139,7 +139,7 @@ act strategy w =
                 w
                     |> useGears
                     |> (\w1 ->
-                            if M.unlocked (World.totalCaught w1) BurrowTraps then
+                            if M.unlocked (World.totalCaught w1) (SetTrap ArtificialBurrow) then
                                 w1
                                     |> (\w2 -> List.foldl (\i acc -> try (RemoveTrap i) acc) w2 (everyNth 2 trapSpots))
                                     |> (\w2 -> List.foldl (\i acc -> try (PlaceTrap ArtificialBurrow i) acc) w2 (everyNth 2 trapSpots))
@@ -174,8 +174,8 @@ useGearsAt day w0 =
             List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault 0
     in
     List.foldl
-        (\gear acc ->
-            List.foldl (\k acc2 -> try (CatchAt gear (spotFor (k + M.unlockAt gear))) acc2) acc (List.range 0 4)
+        (\tool acc ->
+            List.foldl (\k acc2 -> try (CatchAt tool (spotFor (k + M.unlockAt (Catch tool)))) acc2) acc (List.range 0 4)
         )
         w0
         [ Seine, DipNet, Hands ]
@@ -191,7 +191,7 @@ integrated day w =
                     (\i acc ->
                         try
                             (PlaceTrap
-                                (if M.unlocked (World.totalCaught acc) NettedAnagoTraps && modBy 2 i == 0 then
+                                (if M.unlocked (World.totalCaught acc) (SetTrap NettedAnagoTrap) && modBy 2 i == 0 then
                                     NettedAnagoTrap
 
                                  else

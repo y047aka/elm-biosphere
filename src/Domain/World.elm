@@ -13,6 +13,9 @@ module Domain.World exposing
     , patchAt
     , wariness
     , transparency
+    , turbidity
+    , footprintTiles
+    , tally
     , plantCover
     , step
     , totalCaught
@@ -34,11 +37,13 @@ import Array exposing (Array)
 import Dict exposing (Dict)
 import Domain.Calendar as Calendar exposing (Date)
 import Domain.Crayfish as Crayfish exposing (Crayfish)
-import Domain.Management as M exposing (Command(..), Crew, Gear(..), Refusal(..), TrapKind(..), WaterRegime(..))
+import Domain.Disturbance as Disturbance exposing (Disturbance)
+import Domain.Management as M exposing (Command(..), Crew, Method(..), Refusal(..), Technique(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..), Natives)
 import Domain.Pond as Pond exposing (Footing(..), Shore(..), Tile)
 import Domain.Progress as Progress exposing (Phase(..))
-import Domain.Story as Story exposing (Story(..))
+import Domain.Story as Story exposing (Recurrence(..), Story(..))
+import Domain.Water as Water exposing (Clarity, Regime(..))
 import Random
 
 
@@ -48,6 +53,8 @@ type alias Patch =
     }
 
 
+{-| 方法ごとの累計捕獲数（表示用に、罠は種類をまとめる）
+-}
 type alias Catches =
     { hands : Float
     , net : Float
@@ -56,6 +63,31 @@ type alias Catches =
     , traps : Float
     , kaibori : Float
     }
+
+
+{-| 捕獲数を記録する。方法の型に対して漏れなく場合分けするので、
+新しい方法を増やしたときに記録先を決め忘れるとコンパイルエラーになる
+-}
+tally : Method -> Float -> Catches -> Catches
+tally method n c =
+    case method of
+        Catch Hands ->
+            { c | hands = c.hands + n }
+
+        Catch DipNet ->
+            { c | net = c.net + n }
+
+        Catch Seine ->
+            { c | seine = c.seine + n }
+
+        Derby ->
+            { c | fishing = c.fishing + n }
+
+        SetTrap _ ->
+            { c | traps = c.traps + n }
+
+        Kaibori ->
+            { c | kaibori = c.kaibori + n }
 
 
 type alias Snapshot =
@@ -75,7 +107,7 @@ type alias World =
     , patches : Array Patch
     , natives : Natives
     , carp : Int
-    , water : WaterRegime
+    , water : Water.Regime
     , traps : Dict Int TrapKind
     , crew : Crew
     , caught : Catches
@@ -88,9 +120,8 @@ type alias World =
     , yearStart : { adults : Float, caught : Float }
     , kaiboriYears : List Int
     , derbyYears : List Int
-    , wary : Dict Int Float
-    , turbidity : Float
-    , settled : Float
+    , disturbance : Disturbance
+    , clarity : Clarity
     }
 
 
@@ -148,9 +179,8 @@ init seedValue =
             , yearStart = { adults = 0, caught = 0 }
             , kaiboriYears = []
             , derbyYears = []
-            , wary = Dict.empty
-            , turbidity = 0.5
-            , settled = 0
+            , disturbance = Disturbance.none
+            , clarity = Water.initialClarity
             }
 
         spunUp =
@@ -181,7 +211,7 @@ patchAt i w =
 
 drawdownNow : World -> Float
 drawdownNow w =
-    M.drawdown w.water
+    Water.drawdown w.water
 
 
 waterTemperature : World -> Float
@@ -267,7 +297,7 @@ step world =
             stepEcology world
 
         w2 =
-            weekly { w1 | crew = M.recharge w1.crew, wary = calmDown w1.wary }
+            weekly { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance }
     in
     narrate before w2 ecoStories
 
@@ -289,22 +319,14 @@ stepEcology world =
         doy =
             Calendar.dayOfYear date
 
-        ( water, waterStories, waterEvent ) =
-            advanceWater world.water
+        ( water, waterEvent ) =
+            Water.advance world.water
 
         dd =
-            M.drawdown water
+            Water.drawdown water
 
         draining =
-            case water of
-                Draining _ ->
-                    True
-
-                Dry _ ->
-                    True
-
-                _ ->
-                    False
+            Water.isLowered water
 
         pondAdults =
             (crayfishTotals world).adults
@@ -334,8 +356,11 @@ stepEcology world =
             move act dd world.traps burrowed
 
         -- 3. 罠
-        ( trapped, trapCatch ) =
+        ( trapped, trapCatches ) =
             runTraps act dd world.traps moved
+
+        trapCatch =
+            List.sum (List.map Tuple.second trapCatches)
 
         -- 4. 池干しの一斉捕獲など
         w0 =
@@ -343,11 +368,11 @@ stepEcology world =
 
         ( afterEvent, eventStories ) =
             case waterEvent of
-                Just DryReached ->
+                Just Water.DryReached ->
                     kaiboriHarvest w0
 
-                Just RefillComplete ->
-                    ( { w0 | patches = mapWater sprout w0.patches, settled = 1 }, [ SeedBankSprouts ] )
+                Just Water.RefillComplete ->
+                    ( { w0 | patches = mapWater sprout w0.patches, clarity = Water.consolidate w0.clarity }, [ SeedBankSprouts ] )
 
                 Nothing ->
                     ( w0, [] )
@@ -363,7 +388,7 @@ stepEcology world =
                         ( c, _ ) =
                             Crayfish.demography h p.crayfish
                     in
-                    { plant = growPlant temperature act (toFloat afterEvent.carp) world.turbidity t h.footing p
+                    { plant = growPlant temperature act (toFloat afterEvent.carp) world.clarity t h.footing p
                     , crayfish = c
                     }
                 )
@@ -403,13 +428,13 @@ stepEcology world =
         | natives = natives
         , seed = seed
         , patches = patches
-        , caught = { caught | traps = caught.traps + trapCatch }
+        , caught = List.foldl (\( kind, n ) acc -> tally (SetTrap kind) n acc) caught trapCatches
         , trapWeek =
             { catch = w3.trapWeek.catch + trapCatch
             , trapDays = w3.trapWeek.trapDays + toFloat (activeTrapCount dd world.traps)
             }
       }
-    , waterStories ++ eventStories ++ List.map NativeReturned arrived
+    , eventStories ++ List.map NativeReturned arrived
     )
 
 
@@ -435,46 +460,13 @@ mapWater f patches =
 -- WATER MANAGEMENT
 
 
-type WaterEvent
-    = DryReached
-    | RefillComplete
-
-
-advanceWater : WaterRegime -> ( WaterRegime, List Story, Maybe WaterEvent )
-advanceWater regime =
-    case regime of
-        Full ->
-            ( Full, [], Nothing )
-
-        Draining d ->
-            if d + 1 >= 10 then
-                ( Dry 0, [], Just DryReached )
-
-            else
-                ( Draining (d + 1), [], Nothing )
-
-        Dry d ->
-            if d + 1 >= 21 then
-                ( Refilling 0, [], Nothing )
-
-            else
-                ( Dry (d + 1), [], Nothing )
-
-        Refilling d ->
-            if d + 1 >= 25 then
-                ( Full, [], Just RefillComplete )
-
-            else
-                ( Refilling (d + 1), [], Nothing )
-
-
 {-| 水が抜けきった日：地域総出で水たまりと池底を捜索する
 -}
 kaiboriHarvest : World -> ( World, List Story )
 kaiboriHarvest w =
     let
         dd =
-            M.drawdown w.water
+            Water.drawdown w.water
 
         results =
             mapWaterWithCatch
@@ -537,7 +529,7 @@ kaiboriHarvest w =
                 | patches = patches
                 , natives = natives
                 , carp = 0
-                , caught = { caught | kaibori = caught.kaibori + harvested }
+                , caught = tally Kaibori harvested caught
             }
 
         hidden =
@@ -593,8 +585,8 @@ sprout t p =
 -- PLANTS
 
 
-growPlant : Float -> Float -> Float -> Float -> Tile -> Footing -> Patch -> Float
-growPlant temperature act carp turbidity t foot p =
+growPlant : Float -> Float -> Float -> Clarity -> Tile -> Footing -> Patch -> Float
+growPlant temperature act carp clarity t foot p =
     let
         v =
             p.plant
@@ -621,7 +613,7 @@ growPlant temperature act carp turbidity t foot p =
         Submerged _ ->
             let
                 growth =
-                    light turbidity foot * (0.035 * warmth * v * (1 - v / ceiling) + 0.0006 * warmth * ceiling)
+                    Water.light clarity foot * (0.035 * warmth * v * (1 - v / ceiling) + 0.0006 * warmth * ceiling)
 
                 dieBack =
                     if temperature < 10 then
@@ -634,69 +626,33 @@ growPlant temperature act carp turbidity t foot p =
 
 
 
-{-| 水底に届く光（0〜1）。濁っているほど、深いほど暗い
--}
-light : Float -> Footing -> Float
-light turbidity foot =
-    case foot of
-        Submerged d ->
-            clamp 0.05 1 (1 - turbidity * (0.4 + 0.9 * d))
-
-        Exposed ->
-            1
-
-
-
--- WATER CLARITY
-
-
-{-| 濁りを1日分進める。
-ザリガニが泥をかき回し、コイが底を掘り返すと濁る。水草は泥を押さえ、栄養を取り込んで水を澄ませる。
-かいぼりで底泥を干すと、泥が締まって数年は濁りにくくなる（徐々に元に戻る）
+{-| 濁りを1日分進める（仕組みは `Water.stepClarity`）
 -}
 murkiness : Float -> World -> World
 murkiness act w =
-    let
-        t =
-            crayfishTotals w
-
-        density =
-            (t.active + 0.3 * t.juveniles) / toFloat Pond.waterTileCount
-
-        carp =
-            toFloat w.carp
-
-        target =
-            case w.water of
-                Draining _ ->
-                    0.9
-
-                Dry _ ->
-                    w.turbidity
-
-                Refilling _ ->
-                    0.7
-
-                Full ->
-                    clamp 0.05
-                        1
-                        (0.35 * (1 - 0.6 * w.settled)
-                            + 0.6 * act * density / (density + 4)
-                            + 0.35 * carp / (carp + 3)
-                            - 0.55 * plantCover w
-                        )
-    in
     { w
-        | turbidity = w.turbidity + 0.04 * (target - w.turbidity)
-        , settled = max 0 (w.settled - 1 / (3 * 365))
+        | clarity =
+            Water.stepClarity
+                { regime = w.water
+                , activity = act
+                , crayfishDensity = crayfishDensity w
+                , carp = toFloat w.carp
+                , plantCover = plantCover w
+                }
+                w.clarity
     }
 
 
-{-| 透明度（cm）。池のいちばん深い所は約150cm
+{-| 透明度（cm）
 -}
 transparency : World -> Float
 transparency w =
-    15 + 135 * (1 - w.turbidity) ^ 1.5
+    Water.transparency w.clarity
+
+
+turbidity : World -> Float
+turbidity w =
+    Water.turbidity w.clarity
 
 
 
@@ -748,7 +704,7 @@ move act dd traps patches =
                                             * shoreBonus t.shore
                                             * (case Dict.get i traps of
                                                 Just kind ->
-                                                    (trapSpec kind).attraction act
+                                                    attraction (trapSpec kind).lure act
 
                                                 Nothing ->
                                                     1
@@ -842,14 +798,27 @@ move act dd traps patches =
 -- TRAPS
 
 
+{-| 罠が周りのザリガニを引き寄せる仕組み
+-}
+type Lure
+    = Bait -- 餌のにおいで誘う。活発な時期ほど強く効く
+    | Shelter -- 隠れ家として入る。誘う力は弱いが、肌寒い時期にもある程度入る
+
+
+{-| 中に大きな個体がいるとき、小さな個体がどうするか
+-}
+type Crowding
+    = SmallOnesAvoid -- 怖がって入らない
+    | NoEffect
+
+
 type alias TrapSpec =
     { adultQ : Float
     , juvenileQ : Float
     , adultCap : Float
     , juvenileCap : Float
-    , deterredByAdults : Bool
-    , attraction : Float -> Float -- 活性 → 周囲から引き寄せる強さ（移動の重み）
-    , readiness : Float -> Float -- 活性 → 入りやすさ
+    , lure : Lure
+    , crowding : Crowding
     , shoreBonus : Float -- 岸辺のマスに置いたときの効率の倍率
     }
 
@@ -865,19 +834,39 @@ type alias TrapSpec =
 -}
 trapSpec : TrapKind -> TrapSpec
 trapSpec kind =
-    let
-        baited act =
-            1 + 2.5 * act
-    in
     case kind of
         CageTrap ->
-            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, deterredByAdults = True, attraction = baited, readiness = identity, shoreBonus = 1 }
+            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, lure = Bait, crowding = SmallOnesAvoid, shoreBonus = 1 }
 
         NettedAnagoTrap ->
-            { adultQ = 0.1, juvenileQ = 0.45, adultCap = 3, juvenileCap = 40, deterredByAdults = False, attraction = baited, readiness = identity, shoreBonus = 1 }
+            { adultQ = 0.1, juvenileQ = 0.45, adultCap = 3, juvenileCap = 40, lure = Bait, crowding = NoEffect, shoreBonus = 1 }
 
         ArtificialBurrow ->
-            { adultQ = 0.2, juvenileQ = 0.2, adultCap = 8, juvenileCap = 15, deterredByAdults = False, attraction = \_ -> 1.5, readiness = \act -> 0.4 + 0.6 * act, shoreBonus = 1.5 }
+            { adultQ = 0.2, juvenileQ = 0.2, adultCap = 8, juvenileCap = 15, lure = Shelter, crowding = NoEffect, shoreBonus = 1.5 }
+
+
+{-| 活性 → 周囲から引き寄せる強さ（移動の重み）
+-}
+attraction : Lure -> Float -> Float
+attraction lure act =
+    case lure of
+        Bait ->
+            1 + 2.5 * act
+
+        Shelter ->
+            1.5
+
+
+{-| 活性 → 罠への入りやすさ
+-}
+readiness : Lure -> Float -> Float
+readiness lure act =
+    case lure of
+        Bait ->
+            act
+
+        Shelter ->
+            0.4 + 0.6 * act
 
 
 activeTrapCount : Float -> Dict Int TrapKind -> Int
@@ -896,14 +885,14 @@ activeTrapCount dd traps =
         |> List.length
 
 
-runTraps : Float -> Float -> Dict Int TrapKind -> Array Patch -> ( Array Patch, Float )
+runTraps : Float -> Float -> Dict Int TrapKind -> Array Patch -> ( Array Patch, List ( TrapKind, Float ) )
 runTraps act dd traps patches =
     Dict.foldl
-        (\i kind ( ps, total ) ->
+        (\i kind ( ps, catches ) ->
             case ( Pond.tile i, Array.get i ps ) of
                 ( Just t, Just p ) ->
                     if Pond.footing dd t == Exposed then
-                        ( ps, total )
+                        ( ps, catches )
 
                     else
                         let
@@ -914,7 +903,7 @@ runTraps act dd traps patches =
                                 p.crayfish
 
                             k =
-                                spec.readiness act
+                                readiness spec.lure act
                                     * (if t.shore /= Offshore then
                                         spec.shoreBonus
 
@@ -926,23 +915,24 @@ runTraps act dd traps patches =
                                 min spec.adultCap (c.adults * (1 - e ^ (-spec.adultQ * k)))
 
                             deterrence =
-                                if spec.deterredByAdults then
-                                    e ^ (-ca / 3)
+                                case spec.crowding of
+                                    SmallOnesAvoid ->
+                                        e ^ (-ca / 3)
 
-                                else
-                                    1
+                                    NoEffect ->
+                                        1
 
                             cj =
                                 min spec.juvenileCap (c.juveniles * (1 - e ^ (-spec.juvenileQ * k)) * deterrence)
                         in
                         ( Array.set i { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
-                        , total + ca + cj
+                        , ( kind, ca + cj ) :: catches
                         )
 
                 _ ->
-                    ( ps, total )
+                    ( ps, catches )
         )
-        ( patches, 0 )
+        ( patches, [] )
         traps
 
 
@@ -1059,27 +1049,7 @@ narrate before w extra =
                 ]
 
         repeatable s =
-            case s of
-                NativeLost _ ->
-                    True
-
-                NativeReturned _ ->
-                    True
-
-                VolunteersJoined _ _ ->
-                    True
-
-                KaiboriHarvest _ ->
-                    True
-
-                SeedBankSprouts ->
-                    True
-
-                YearEnded _ ->
-                    True
-
-                _ ->
-                    False
+            Story.recurrence s == EveryTime
 
         fresh =
             (extra ++ candidates)
@@ -1107,9 +1077,9 @@ when cond s =
 
 unlockStories : Float -> Float -> List Story
 unlockStories before after =
-    M.allGear
-        |> List.filter (\g -> not (M.unlocked before g) && M.unlocked after g)
-        |> List.map GearUnlocked
+    M.allMethods
+        |> List.filter (\m -> not (M.unlocked before m) && M.unlocked after m)
+        |> List.map MethodUnlocked
 
 
 volunteerBonus : Story -> List Story
@@ -1203,46 +1173,34 @@ narrateCommand before w stories =
     )
 
 
-requireUnlocked : Gear -> World -> Result Refusal ()
-requireUnlocked gear w =
-    if M.unlocked (totalCaught w) gear then
+requireUnlocked : Method -> World -> Result Refusal ()
+requireUnlocked method w =
+    if M.unlocked (totalCaught w) method then
         Ok ()
 
     else
-        Err (Locked gear)
+        Err (Locked method)
 
 
-{-| 道具のチャージを1回分使う（チャージ制でない道具はそのまま）
+{-| チャージ制の方法なら1回分使う（それ以外はそのまま）
 -}
-withCharge : Gear -> World -> Result Refusal World
-withCharge gear w =
-    M.useCharge gear w.crew
+withCharge : Method -> World -> Result Refusal World
+withCharge method w =
+    M.useCharge method w.crew
         |> Result.map (\crew -> { w | crew = crew })
 
 
 applyCommand : Command -> World -> Result Refusal ( World, List Story )
 applyCommand cmd w =
     case cmd of
-        CatchAt gear i ->
-            requireUnlocked gear w
-                |> Result.andThen (\_ -> withCharge gear w)
-                |> Result.andThen (catchAround gear i)
+        CatchAt tool i ->
+            requireUnlocked (Catch tool) w
+                |> Result.andThen (\_ -> withCharge (Catch tool) w)
+                |> Result.andThen (catchAround tool i)
                 |> Result.map (\w_ -> ( w_, [] ))
 
         PlaceTrap kind i ->
-            let
-                gear =
-                    case kind of
-                        CageTrap ->
-                            CageTraps
-
-                        NettedAnagoTrap ->
-                            NettedAnagoTraps
-
-                        ArtificialBurrow ->
-                            BurrowTraps
-            in
-            requireUnlocked gear w
+            requireUnlocked (SetTrap kind) w
                 |> Result.andThen
                     (\_ ->
                         case Pond.tile i of
@@ -1267,7 +1225,7 @@ applyCommand cmd w =
             Ok ( { w | traps = Dict.remove i w.traps }, [] )
 
         HoldFishingDerby ->
-            requireUnlocked FishingDerby w
+            requireUnlocked Derby w
                 |> Result.andThen (\_ -> requireWaterFull w)
                 |> Result.andThen
                     (\_ ->
@@ -1277,15 +1235,15 @@ applyCommand cmd w =
                         else
                             Ok ()
                     )
-                |> Result.andThen (\_ -> withCharge FishingDerby w)
+                |> Result.andThen (\_ -> withCharge Derby w)
                 |> Result.map fishingDerby
 
         StartKaibori ->
-            requireUnlocked Drawdown w
+            requireUnlocked Kaibori w
                 |> Result.andThen (\_ -> requireWaterFull w)
                 |> Result.andThen
                     (\_ ->
-                        if M.kaiboriSeason w.date then
+                        if Water.kaiboriSeason w.date then
                             Ok ()
 
                         else
@@ -1320,55 +1278,27 @@ requireWaterFull w =
         Err WaterBusy
 
 
-{-| 手づかみ・網の捕獲効率（成体・稚ザリ別）。
-目の細かい曳き網は稚ザリをよく捕るが、大きな個体は逃げやすい
-（曳き網は罠の約8倍の効率で当歳個体を捕獲：KMAE 2020）。
+{-| 道具の範囲にある池のマス
 -}
-catchEfficiency : Gear -> Footing -> { adult : Float, juvenile : Float }
-catchEfficiency gear foot =
-    let
-        both x =
-            { adult = x, juvenile = x }
-    in
-    case ( gear, foot ) of
-        ( Hands, Exposed ) ->
-            { adult = 0.6, juvenile = 0.4 }
+footprintTiles : Tool -> Tile -> List Tile
+footprintTiles tool center =
+    M.footprint tool
+        |> List.map (\( dx, dy ) -> ( center.x + dx, center.y + dy ))
+        |> List.filterMap
+            (\( x, y ) ->
+                if x < 0 || y < 0 || x >= Pond.cols || y >= Pond.rows then
+                    Nothing
 
-        ( Hands, Submerged d ) ->
-            if d < 0.4 then
-                { adult = 0.35, juvenile = 0.2 }
-
-            else
-                both 0
-
-        ( DipNet, Exposed ) ->
-            both 0.7
-
-        ( DipNet, Submerged d ) ->
-            if d < 0.5 then
-                both 0.5
-
-            else if d < 1.0 then
-                both 0.25
-
-            else
-                both 0.06
-
-        ( Seine, Submerged d ) ->
-            if d < 1.0 then
-                { adult = 0.06, juvenile = 0.3 }
-
-            else
-                { adult = 0.02, juvenile = 0.1 }
-
-        _ ->
-            both 0
+                else
+                    Pond.tile (y * Pond.cols + x)
+            )
+        |> List.filter Pond.isWater
 
 
 {-| クリックしたマスの周囲（道具ごとの範囲）で捕獲する
 -}
-catchAround : Gear -> Int -> World -> Result Refusal World
-catchAround gear center w =
+catchAround : Tool -> Int -> World -> Result Refusal World
+catchAround tool center w =
     case Pond.tile center of
         Nothing ->
             Err NotWater
@@ -1381,106 +1311,80 @@ catchAround gear center w =
                 act =
                     Crayfish.activity (waterTemperature w)
 
-                area =
-                    M.catchOffsets gear
-                        |> List.map (\( dx, dy ) -> ( ct.x + dx, ct.y + dy ))
-                        |> List.filterMap
-                            (\( x, y ) ->
-                                if x < 0 || y < 0 || x >= Pond.cols || y >= Pond.rows then
-                                    Nothing
+                -- 道具が届くマスだけ（届かないマスは型の上で `Nothing` として除かれる）
+                reachable =
+                    footprintTiles tool ct
+                        |> List.filterMap (\t -> M.reach tool (Pond.footing dd t) |> Maybe.map (Tuple.pair t))
 
-                                else
-                                    Pond.tile (y * Pond.cols + x)
+                takeFrom ( t, eff ) ( ps, total ) =
+                    case Array.get t.index ps of
+                        Just p ->
+                            let
+                                c =
+                                    p.crayfish
+
+                                k =
+                                    (1 - M.snagging tool * p.plant) * (0.5 + 0.5 * act)
+
+                                xa =
+                                    c.adults * eff.adult * k
+
+                                xj =
+                                    c.juveniles * eff.juvenile * k
+
+                                ( ca, cj ) =
+                                    case M.technique tool of
+                                        Picking cap ->
+                                            pick cap (Disturbance.catchability t.index w.disturbance) xa xj
+
+                                        Dragging ->
+                                            ( xa, xj )
+                            in
+                            ( Array.set t.index { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
+                            , total + ca + cj
                             )
-                        |> List.filter Pond.isWater
 
-                effs =
-                    List.map (\t -> ( t, catchEfficiency gear (Pond.footing dd t) )) area
-
+                        Nothing ->
+                            ( ps, total )
             in
             if not (Pond.isWater ct) then
                 Err NotWater
 
-            else if List.all (\( _, e ) -> e.adult <= 0 && e.juvenile <= 0) effs then
+            else if List.isEmpty reachable then
                 Err OutOfReach
 
             else
                 let
                     ( patches, got ) =
-                        List.foldl
-                            (\( t, eff ) ( ps, total ) ->
-                                case Array.get t.index ps of
-                                    Just p ->
-                                        let
-                                            c =
-                                                p.crayfish
-
-                                            snag =
-                                                case gear of
-                                                    Seine ->
-                                                        1 - 0.6 * p.plant
-
-                                                    _ ->
-                                                        1 - 0.5 * p.plant
-
-                                            k =
-                                                snag * (0.5 + 0.5 * act)
-
-                                            ( ca, cj ) =
-                                                case handlingCap gear of
-                                                    Just cap ->
-                                                        let
-                                                            xa =
-                                                                c.adults * eff.adult * k
-
-                                                            xj =
-                                                                c.juveniles * eff.juvenile * k
-
-                                                            x =
-                                                                xa + xj
-
-                                                            got_ =
-                                                                if x <= 0 then
-                                                                    0
-
-                                                                else
-                                                                    -- 警戒は上限の後にかける（多いマスでも2回目から確実に減る）
-                                                                    cap * x / (cap + x) * wariness t.index w
-                                                        in
-                                                        if x <= 0 then
-                                                            ( 0, 0 )
-
-                                                        else
-                                                            ( got_ * xa / x, got_ * xj / x )
-
-                                                    Nothing ->
-                                                        ( c.adults * eff.adult * k, c.juveniles * eff.juvenile * k )
-                                        in
-                                        ( Array.set t.index { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
-                                        , total + ca + cj
-                                        )
-
-                                    Nothing ->
-                                        ( ps, total )
-                            )
-                            ( w.patches, 0 )
-                            effs
-
-                    caught =
-                        w.caught
-
-                    caught_ =
-                        case gear of
-                            Hands ->
-                                { caught | hands = caught.hands + got }
-
-                            Seine ->
-                                { caught | seine = caught.seine + got }
-
-                            _ ->
-                                { caught | net = caught.net + got }
+                        List.foldl takeFrom ( w.patches, 0 ) reachable
                 in
-                Ok { w | patches = patches, caught = caught_, wary = List.foldl (\( t, _ ) acc -> Dict.update t.index (\v -> Just (Maybe.withDefault 0 v + 1)) acc) w.wary effs }
+                Ok
+                    { w
+                        | patches = patches
+                        , caught = tally (Catch tool) got w.caught
+                        , disturbance = Disturbance.disturb (List.map (Tuple.first >> .index) reachable) w.disturbance
+                    }
+
+
+{-| 見つけた個体を1匹ずつ捕る（飽和型）。1回に捕れる数は `cap` で頭打ちになり、
+警戒（`catchability`）は上限の後にかける（多いマスでも2回目から確実に減る）。
+成体と稚ザリには、見つけやすさの比で配分する
+-}
+pick : Float -> Float -> Float -> Float -> ( Float, Float )
+pick cap catchability xa xj =
+    let
+        x =
+            xa + xj
+    in
+    if x <= 0 then
+        ( 0, 0 )
+
+    else
+        let
+            got =
+                cap * x / (cap + x) * catchability
+        in
+        ( got * xa / x, got * xj / x )
 
 
 fishingDerby : World -> ( World, List Story )
@@ -1510,9 +1414,6 @@ fishingDerby w =
                 )
                 w.patches
 
-        caught =
-            w.caught
-
         year =
             Calendar.gameYear w.date
 
@@ -1525,38 +1426,15 @@ fishingDerby w =
     in
     ( { w
         | patches = patches
-        , caught = { caught | fishing = caught.fishing + got }
+        , caught = tally Derby got w.caught
         , derbyYears = year :: w.derbyYears
       }
     , joined
     )
 
 
-{-| 手づかみ・たも網は「見つけた個体を1匹ずつ捕る」ので、1回に捕れる数に上限がある
-（飽和型の捕獲。低密度でも1匹あたりの捕れやすさは落ちない）
--}
-handlingCap : Gear -> Maybe Float
-handlingCap gear =
-    case gear of
-        Hands ->
-            Just 3
-
-        DipNet ->
-            Just 4
-
-        _ ->
-            Nothing
-
-
-{-| そのマスのザリガニの捕れやすさ（警戒）。探すたびに半分になり、1日ごとに警戒が1/4まで薄れる
+{-| そのマスのザリガニの捕れやすさ（警戒）
 -}
 wariness : Int -> World -> Float
 wariness i w =
-    0.5 ^ Maybe.withDefault 0 (Dict.get i w.wary)
-
-
-{-| 1日たつと警戒が1/4まで薄れる（2〜3日でほぼ元通り）
--}
-calmDown : Dict Int Float -> Dict Int Float
-calmDown =
-    Dict.map (\_ v -> v * 0.25) >> Dict.filter (\_ v -> v > 0.05)
+    Disturbance.catchability i w.disturbance

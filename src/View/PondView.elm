@@ -580,7 +580,7 @@ murk world dd t =
                         , A.width (f (cellSize + 0.6))
                         , A.height (f (cellSize + 0.6))
                         , A.fill "#8c7a45"
-                        , A.opacity (String.fromFloat (clamp 0 0.85 (world.turbidity * (0.45 + 0.5 * d))))
+                        , A.opacity (String.fromFloat (clamp 0 0.85 (World.turbidity world * (0.45 + 0.5 * d))))
                         , A.pointerEvents "none"
                         ]
                         []
