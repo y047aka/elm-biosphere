@@ -40,10 +40,11 @@ import Domain.Crayfish as Crayfish exposing (Crayfish)
 import Domain.Disturbance as Disturbance exposing (Disturbance)
 import Domain.Management as M exposing (Command(..), Crew, Method(..), Refusal(..), Technique(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..), Natives)
-import Domain.Pond as Pond exposing (Footing(..), Shore(..), Tile)
+import Domain.Pond as Pond exposing (Footing(..), Shore(..), Tile, WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
 import Domain.Story as Story exposing (Recurrence(..), Story(..))
 import Domain.Water as Water exposing (Clarity, Regime(..))
+import Domain.WaterMap as WaterMap exposing (WaterMap)
 import Random
 
 
@@ -104,7 +105,7 @@ type alias Snapshot =
 
 type alias World =
     { date : Date
-    , patches : Array Patch
+    , patches : WaterMap Patch
     , natives : Natives
     , carp : Int
     , water : Water.Regime
@@ -153,17 +154,12 @@ init seedValue =
         blank =
             { date = Calendar.start
             , patches =
-                Array.map
-                    (\t ->
-                        if Pond.isWater t then
-                            { plant = 0.05 * Pond.plantCeiling t
-                            , crayfish = { juveniles = 4, adults = 6, burrowed = 0 }
-                            }
-
-                        else
-                            { plant = 0, crayfish = Crayfish.empty }
+                WaterMap.initialize
+                    (\c ->
+                        { plant = 0.05 * Pond.plantCeiling (Pond.waterTile c)
+                        , crayfish = { juveniles = 4, adults = 6, burrowed = 0 }
+                        }
                     )
-                    Pond.tiles
             , natives = Natives.initial
             , carp = 0
             , water = Full
@@ -206,7 +202,7 @@ init seedValue =
 
 patchAt : Int -> World -> Maybe Patch
 patchAt i w =
-    Array.get i w.patches
+    Pond.tile i |> Maybe.andThen .water |> Maybe.map (\c -> WaterMap.get c w.patches)
 
 
 drawdownNow : World -> Float
@@ -223,7 +219,7 @@ crayfishTotals : World -> { juveniles : Float, adults : Float, active : Float, b
 crayfishTotals w =
     let
         sum =
-            Array.foldl (\p acc -> Crayfish.add p.crayfish acc) Crayfish.empty w.patches
+            WaterMap.foldl (\_ p acc -> Crayfish.add p.crayfish acc) Crayfish.empty w.patches
     in
     { juveniles = sum.juveniles
     , adults = Crayfish.adultsTotal sum
@@ -246,25 +242,7 @@ crayfishDensity w =
 
 plantCover : World -> Float
 plantCover w =
-    let
-        ( sum, n ) =
-            List.foldl
-                (\i ( s, c ) ->
-                    case Array.get i w.patches of
-                        Just p ->
-                            ( s + p.plant, c + 1 )
-
-                        Nothing ->
-                            ( s, c )
-                )
-                ( 0, 0 )
-                Pond.waterIndices
-    in
-    if n == 0 then
-        0
-
-    else
-        sum / n
+    WaterMap.sum .plant w.patches / toFloat Pond.waterTileCount
 
 
 currentPhase : World -> Phase
@@ -416,7 +394,7 @@ stepEcology world =
 
         patches =
             if totals.total < 0.5 then
-                Array.map (\p -> { p | crayfish = Crayfish.empty }) w3.patches
+                WaterMap.map (\p -> { p | crayfish = Crayfish.empty }) w3.patches
 
             else
                 w3.patches
@@ -438,22 +416,11 @@ stepEcology world =
     )
 
 
-mapWater : (Tile -> Patch -> Patch) -> Array Patch -> Array Patch
-mapWater f patches =
-    Array.indexedMap
-        (\i p ->
-            case Pond.tile i of
-                Just t ->
-                    if Pond.isWater t then
-                        f t p
-
-                    else
-                        p
-
-                Nothing ->
-                    p
-        )
-        patches
+{-| 池の中のマスごとに更新する（マスの地形情報つき）
+-}
+mapWater : (Tile -> Patch -> Patch) -> WaterMap Patch -> WaterMap Patch
+mapWater f =
+    WaterMap.indexedMap (\c p -> f (Pond.waterTile c) p)
 
 
 
@@ -542,27 +509,16 @@ kaiboriHarvest w =
     )
 
 
-mapWaterWithCatch : (Tile -> Patch -> ( Patch, Float )) -> Array Patch -> ( Array Patch, Float )
+{-| 池の中のマスごとに捕獲し、更新後の記録と捕獲数の合計を返す
+-}
+mapWaterWithCatch : (Tile -> Patch -> ( Patch, Float )) -> WaterMap Patch -> ( WaterMap Patch, Float )
 mapWaterWithCatch f patches =
     let
         pairs =
-            Array.indexedMap
-                (\i p ->
-                    case Pond.tile i of
-                        Just t ->
-                            if Pond.isWater t then
-                                f t p
-
-                            else
-                                ( p, 0 )
-
-                        Nothing ->
-                            ( p, 0 )
-                )
-                patches
+            WaterMap.indexedMap (\c p -> f (Pond.waterTile c) p) patches
     in
-    ( Array.map Tuple.first pairs
-    , Array.foldl (\( _, c ) s -> s + c) 0 pairs
+    ( WaterMap.map Tuple.first pairs
+    , WaterMap.sum Tuple.second pairs
     )
 
 
@@ -685,83 +641,77 @@ shoreBonus s =
             1
 
 
-move : Float -> Float -> Dict Int TrapKind -> Array Patch -> Array Patch
+move : Float -> Float -> Dict Int TrapKind -> WaterMap Patch -> WaterMap Patch
 move act dd traps patches =
     let
         weights =
-            Array.indexedMap
-                (\i p ->
-                    case Pond.tile i of
-                        Just t ->
-                            if Pond.isWater t then
-                                case Pond.footing dd t of
-                                    Exposed ->
-                                        0
-
-                                    Submerged depth ->
-                                        zonePreference depth
-                                            * (1 + 1.5 * p.plant)
-                                            * shoreBonus t.shore
-                                            * (case Dict.get i traps of
-                                                Just kind ->
-                                                    attraction (trapSpec kind).lure act
-
-                                                Nothing ->
-                                                    1
-                                              )
-
-                            else
-                                0
-
-                        Nothing ->
+            WaterMap.indexedMap
+                (\c p ->
+                    let
+                        t =
+                            Pond.waterTile c
+                    in
+                    case Pond.footing dd t of
+                        Exposed ->
                             0
+
+                        Submerged depth ->
+                            zonePreference depth
+                                * (1 + 1.5 * p.plant)
+                                * shoreBonus t.shore
+                                * (case Dict.get t.index traps of
+                                    Just kind ->
+                                        attraction (trapSpec kind).lure act
+
+                                    Nothing ->
+                                        1
+                                  )
                 )
                 patches
 
-        weightOf i =
-            Array.get i weights |> Maybe.withDefault 0
+        weightOf c =
+            WaterMap.get c weights
 
         neighborWeight =
-            Array.initialize (Array.length patches)
-                (\j -> List.sum (List.map weightOf (Pond.neighbors j)))
+            WaterMap.initialize (\c -> List.sum (List.map weightOf (Pond.neighbors c)))
 
-        exposedAt i =
-            weightOf i == 0
+        exposedAt c =
+            weightOf c == 0
 
-        fraction base j =
-            if exposedAt j then
+        fraction base c =
+            if exposedAt c then
                 0.9
 
             else
                 base * act
 
         diffuse base field =
-            Array.initialize (Array.length patches)
-                (\i ->
+            WaterMap.initialize
+                (\c ->
                     let
                         here =
-                            Array.get i field |> Maybe.withDefault 0
+                            WaterMap.get c field
 
                         wSum =
-                            Array.get i neighborWeight |> Maybe.withDefault 0
+                            WaterMap.get c neighborWeight
 
                         out =
                             if wSum > 0 then
-                                fraction base i * here
+                                fraction base c * here
 
                             else
                                 0
 
                         inflow =
-                            Pond.neighbors i
+                            Pond.neighbors c
                                 |> List.map
-                                    (\j ->
+                                    (\n ->
                                         let
-                                            wj =
-                                                Array.get j neighborWeight |> Maybe.withDefault 0
+                                            wn =
+                                                WaterMap.get n neighborWeight
                                         in
-                                        if wj > 0 then
-                                            fraction base j * (Array.get j field |> Maybe.withDefault 0) * weightOf i / wj
+                                        if wn > 0 then
+                                            fraction base n * WaterMap.get n field * weightOf c / wn
 
                                         else
                                             0
@@ -772,24 +722,18 @@ move act dd traps patches =
                 )
 
         adults =
-            diffuse 0.6 (Array.map (.crayfish >> .adults) patches)
+            diffuse 0.6 (WaterMap.map (.crayfish >> .adults) patches)
 
         juveniles =
-            diffuse 0.2 (Array.map (.crayfish >> .juveniles) patches)
+            diffuse 0.2 (WaterMap.map (.crayfish >> .juveniles) patches)
     in
-    Array.indexedMap
-        (\i p ->
+    WaterMap.indexedMap
+        (\c p ->
             let
-                c =
+                cf =
                     p.crayfish
             in
-            { p
-                | crayfish =
-                    { c
-                        | adults = Array.get i adults |> Maybe.withDefault c.adults
-                        , juveniles = Array.get i juveniles |> Maybe.withDefault c.juveniles
-                    }
-            }
+            { p | crayfish = { cf | adults = WaterMap.get c adults, juveniles = WaterMap.get c juveniles } }
         )
         patches
 
@@ -885,12 +829,12 @@ activeTrapCount dd traps =
         |> List.length
 
 
-runTraps : Float -> Float -> Dict Int TrapKind -> Array Patch -> ( Array Patch, List ( TrapKind, Float ) )
+runTraps : Float -> Float -> Dict Int TrapKind -> WaterMap Patch -> ( WaterMap Patch, List ( TrapKind, Float ) )
 runTraps act dd traps patches =
     Dict.foldl
         (\i kind ( ps, catches ) ->
-            case ( Pond.tile i, Array.get i ps ) of
-                ( Just t, Just p ) ->
+            case Pond.tile i |> Maybe.andThen (\t -> Maybe.map (\c -> ( t, c, WaterMap.get c ps )) t.water) of
+                Just ( t, wc, p ) ->
                     if Pond.footing dd t == Exposed then
                         ( ps, catches )
 
@@ -925,11 +869,11 @@ runTraps act dd traps patches =
                             cj =
                                 min spec.juvenileCap (c.juveniles * (1 - e ^ (-spec.juvenileQ * k)) * deterrence)
                         in
-                        ( Array.set i { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
+                        ( WaterMap.set wc { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
                         , ( kind, ca + cj ) :: catches
                         )
 
-                _ ->
+                Nothing ->
                     ( ps, catches )
         )
         ( patches, [] )
@@ -1317,9 +1261,12 @@ catchAround tool center w =
                         |> List.filterMap (\t -> M.reach tool (Pond.footing dd t) |> Maybe.map (Tuple.pair t))
 
                 takeFrom ( t, eff ) ( ps, total ) =
-                    case Array.get t.index ps of
-                        Just p ->
+                    case t.water of
+                        Just wc ->
                             let
+                                p =
+                                    WaterMap.get wc ps
+
                                 c =
                                     p.crayfish
 
@@ -1340,7 +1287,7 @@ catchAround tool center w =
                                         Dragging ->
                                             ( xa, xj )
                             in
-                            ( Array.set t.index { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
+                            ( WaterMap.set wc { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
                             , total + ca + cj
                             )
 

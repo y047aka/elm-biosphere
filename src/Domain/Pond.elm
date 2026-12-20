@@ -1,5 +1,17 @@
 module Domain.Pond exposing
-    ( Footing(..)
+    ( Cell
+    , WaterCell
+    , cellAt
+    , offset
+    , tileAt
+    , water
+    , cellOf
+    , waterTile
+    , waterCells
+    , anyWaterCell
+    , ordinal
+    , waterCellAt
+    , Footing(..)
     , Shore(..)
     , Terrain(..)
     , Tile
@@ -27,6 +39,20 @@ module Domain.Pond exposing
 深さは堤の近くが最も深く（約1.5m）、上流へ向かって浅くなる。
 
 1マス = 2.5m × 2.5m。池全体で約2000m²の小さなため池。
+
+
+# マス
+
+盤面のマスは不透明型で表し、生の番号はこのモジュールの外に出さない。
+
+  - `Cell`：盤面（24×16）のどこか。描画やクリックに使う。
+  - `WaterCell`：池の中のマス。ザリガニ・水草・罠・捕獲の対象はすべてこちら。
+
+`Cell` から `WaterCell` へは `water : Cell -> Maybe WaterCell` で一度だけ判定し、
+以後は「池の中である」ことが型に残る（検証ではなく解析：parse, don't validate）。
+
+`WaterCell` の中身は、池の中のマスだけに左上から右下の順で振った通し番号。
+`Domain.WaterMap` などの入れ物は、この番号を `ordinal` で読んで配列の位置に使う。
 
 -}
 
@@ -80,8 +106,22 @@ type Footing
     | Exposed
 
 
+{-| 盤面のマス
+-}
+type Cell
+    = Cell Int
+
+
+{-| 池の中のマス（池の中だけの通し番号）
+-}
+type WaterCell
+    = WaterCell Int
+
+
 type alias Tile =
     { index : Int
+    , cell : Cell
+    , water : Maybe WaterCell
     , x : Int
     , y : Int
     , terrain : Terrain
@@ -90,13 +130,106 @@ type alias Tile =
     }
 
 
+terrains : Array Terrain
+terrains =
+    Array.initialize (cols * rows) terrainAt
+
+
+{-| 池の中のマスの盤面番号（池の中の通し番号の順）
+-}
+waterGrid : Array Int
+waterGrid =
+    List.range 0 (cols * rows - 1)
+        |> List.filter (\i -> terrainAt i == Water)
+        |> Array.fromList
+
+
+{-| 盤面番号 → 池の中の通し番号
+-}
+ordinalOfGrid : Array (Maybe Int)
+ordinalOfGrid =
+    Array.foldl
+        (\g ( k, acc ) -> ( k + 1, Array.set g (Just k) acc ))
+        ( 0, Array.repeat (cols * rows) Nothing )
+        waterGrid
+        |> Tuple.second
+
+
 tiles : Array Tile
 tiles =
-    let
-        terrains =
-            Array.initialize (cols * rows) terrainAt
-    in
     Array.initialize (cols * rows) (makeTile terrains)
+
+
+{-| 盤面の座標からマスを得る（盤面の外なら `Nothing`）
+-}
+cellAt : Int -> Int -> Maybe Cell
+cellAt x y =
+    if x < 0 || y < 0 || x >= cols || y >= rows then
+        Nothing
+
+    else
+        Just (Cell (y * cols + x))
+
+
+{-| ずらした位置のマス（盤面の外なら `Nothing`）
+-}
+offset : ( Int, Int ) -> Cell -> Maybe Cell
+offset ( dx, dy ) (Cell i) =
+    cellAt (modBy cols i + dx) (i // cols + dy)
+
+
+{-| マスの情報。`Cell` は盤面の中でしか作れないので必ずある
+-}
+tileAt : Cell -> Tile
+tileAt (Cell i) =
+    Array.get i tiles |> Maybe.withDefault (makeTile terrains 0)
+
+
+{-| 池の中かどうかを判定する
+-}
+water : Cell -> Maybe WaterCell
+water cell =
+    (tileAt cell).water
+
+
+cellOf : WaterCell -> Cell
+cellOf (WaterCell k) =
+    Cell (Array.get k waterGrid |> Maybe.withDefault 0)
+
+
+waterTile : WaterCell -> Tile
+waterTile =
+    cellOf >> tileAt
+
+
+{-| 池の中のすべてのマス（左上から右下の順）
+-}
+waterCells : List WaterCell
+waterCells =
+    List.range 0 (Array.length waterGrid - 1) |> List.map WaterCell
+
+
+{-| 池の中のマスの1つ（池には必ず水域がある）。入れ物の既定値を作るのに使う
+-}
+anyWaterCell : WaterCell
+anyWaterCell =
+    WaterCell 0
+
+
+{-| 池の中の通し番号（入れ物の実装用。番号から `WaterCell` を作り直すには `waterCellAt`）
+-}
+ordinal : WaterCell -> Int
+ordinal (WaterCell k) =
+    k
+
+
+waterCellAt : Int -> Maybe WaterCell
+waterCellAt k =
+    if k >= 0 && k < Array.length waterGrid then
+        Just (WaterCell k)
+
+    else
+        Nothing
 
 
 tile : Int -> Maybe Tile
@@ -119,7 +252,7 @@ waterIndices =
 
 waterTileCount : Int
 waterTileCount =
-    List.length waterIndices
+    Array.length waterGrid
 
 
 {-| 池干しで下げられる水位の最大値（m）。
@@ -184,7 +317,7 @@ depthAt x y =
 
 
 makeTile : Array Terrain -> Int -> Tile
-makeTile terrains i =
+makeTile terrainArray i =
     let
         x =
             modBy cols i
@@ -193,7 +326,7 @@ makeTile terrains i =
             i // cols
 
         terrain =
-            Array.get i terrains |> Maybe.withDefault Land
+            Array.get i terrainArray |> Maybe.withDefault Land
 
         around =
             List.concatMap (\dy -> List.map (\dx -> ( x + dx, y + dy )) [ -1, 0, 1 ]) [ -1, 0, 1 ]
@@ -204,7 +337,7 @@ makeTile terrains i =
                             Land
 
                         else
-                            Array.get (ay * cols + ax) terrains |> Maybe.withDefault Land
+                            Array.get (ay * cols + ax) terrainArray |> Maybe.withDefault Land
                     )
 
         shore =
@@ -218,6 +351,8 @@ makeTile terrains i =
                 Offshore
     in
     { index = i
+    , cell = Cell i
+    , water = Array.get i ordinalOfGrid |> Maybe.andThen identity |> Maybe.map WaterCell
     , x = x
     , y = y
     , terrain = terrain
@@ -235,47 +370,23 @@ makeTile terrains i =
 -- NEIGHBORHOOD
 
 
-neighborTable : Array (List Int)
+{-| 4近傍の水域マス（池の中の通し番号の表）
+-}
+neighborTable : Array (List WaterCell)
 neighborTable =
-    Array.map
-        (\t ->
-            if isWater t then
+    waterGrid
+        |> Array.map
+            (\g ->
                 [ ( 0, -1 ), ( 0, 1 ), ( -1, 0 ), ( 1, 0 ) ]
-                    |> List.filterMap
-                        (\( dx, dy ) ->
-                            let
-                                nx =
-                                    t.x + dx
-
-                                ny =
-                                    t.y + dy
-                            in
-                            if nx < 0 || ny < 0 || nx >= cols || ny >= rows then
-                                Nothing
-
-                            else
-                                Array.get (ny * cols + nx) tiles
-                                    |> Maybe.andThen
-                                        (\n ->
-                                            if isWater n then
-                                                Just n.index
-
-                                            else
-                                                Nothing
-                                        )
-                        )
-
-            else
-                []
-        )
-        tiles
+                    |> List.filterMap (\d -> offset d (Cell g) |> Maybe.andThen water)
+            )
 
 
 {-| 4近傍の水域マス
 -}
-neighbors : Int -> List Int
-neighbors i =
-    Array.get i neighborTable |> Maybe.withDefault []
+neighbors : WaterCell -> List WaterCell
+neighbors (WaterCell k) =
+    Array.get k neighborTable |> Maybe.withDefault []
 
 
 
