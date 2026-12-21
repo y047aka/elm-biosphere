@@ -275,7 +275,35 @@ update msg model =
             ( whileRunning (command PatrolTraps Nothing) model, Cmd.none )
 
         Issue cmd ->
-            ( command cmd Nothing model, Cmd.none )
+            let
+                after =
+                    command cmd Nothing model
+            in
+            case cmd of
+                BuyTrap kind ->
+                    if after.world.owned /= model.world.owned then
+                        ( { after
+                            | toast =
+                                Just
+                                    { text =
+                                        "🛒 "
+                                            ++ M.trapLabel kind
+                                            ++ "を買いました（持っている数 "
+                                            ++ String.fromInt (M.ownedOf kind after.world.owned)
+                                            ++ "個・手持ち "
+                                            ++ String.fromInt (floor (World.wallet after.world))
+                                            ++ "匹分）"
+                                    , age = 0
+                                    }
+                          }
+                        , Cmd.none
+                        )
+
+                    else
+                        ( after, Cmd.none )
+
+                _ ->
+                    ( after, Cmd.none )
 
         CloseDialog ->
             ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
@@ -734,18 +762,44 @@ toolbar model =
         catchButton tool icon =
             modeButton (Catching tool) (Catch tool) icon ""
 
+        -- 罠のボタンと、その下の「＋1個買う」ボタン（値段は捕獲数）
         trapButton kind icon =
-            modeButton (Trapping kind) (SetTrap kind) icon "設置/引き上げ"
+            let
+                owned =
+                    M.ownedOf kind w.owned
+
+                placed =
+                    World.trapsPlaced kind w
+
+                price =
+                    M.trapPrice kind owned
+
+                affordable =
+                    World.wallet w >= toFloat price
+            in
+            if M.unlocked caught (SetTrap kind) then
+                div [ class "tool-group" ]
+                    [ modeButton (Trapping kind) (SetTrap kind) icon ("置いた " ++ String.fromInt placed ++ "/" ++ String.fromInt owned ++ "個")
+                    , button
+                        [ classList [ ( "buy", True ), ( "affordable", affordable ) ]
+                        , onClick (Issue (BuyTrap kind))
+                        , title (M.trapLabel kind ++ "を1個買います（" ++ String.fromInt price ++ "匹分。買うたびに値上がりします）")
+                        ]
+                        [ text ("＋1個 " ++ String.fromInt price ++ "匹分") ]
+                    ]
+
+            else
+                modeButton (Trapping kind) (SetTrap kind) icon ""
 
         actionButton cmd method icon extra =
             methodButton (Issue cmd) False True method icon extra
     in
     div [ class "toolbar" ]
         [ div [ class "crew" ]
-            [ span [ title "協力者が多いほど、道具の準備（チャージの回復）が速くなり、見回れる罠も増えます" ]
+            [ span [ class "wallet", title "捕ったザリガニの数がそのまま手持ちになり、罠を買うのに使えます（アンロックは使った分を引かない累計で決まります）" ]
+                [ text ("🦞 手持ち " ++ String.fromInt (floor (World.wallet w)) ++ "匹分") ]
+            , span [ title "協力者が多いほど、道具の準備（チャージの回復）が速くなります" ]
                 [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（準備 ×" ++ String.fromFloat (toFloat (round (M.rechargeSpeed crew * 10)) / 10) ++ "）") ]
-            , span [ title "置いている罠の数（協力者が多いほど、たくさん見回れます）" ]
-                [ text ("🪤 罠 " ++ String.fromInt (WaterDict.size w.traps) ++ " / " ++ String.fromInt (M.trapLimit crew)) ]
             , unlockProgress caught
             , button
                 [ class "tool small carp", onClick (Issue ReleaseCarp), title "コイを3匹放流します（国内外来種）" ]

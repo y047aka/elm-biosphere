@@ -67,6 +67,22 @@ trapSpots =
         |> everyNth 3
 
 
+{-| 罠を、候補地の数まで、買えるだけ買い足す
+-}
+buyTraps : TrapKind -> World -> World
+buyTraps kind w =
+    if M.ownedOf kind w.owned >= List.length trapSpots then
+        w
+
+    else
+        case World.apply (BuyTrap kind) w of
+            Ok ( w_, _ ) ->
+                buyTraps kind w_
+
+            Err _ ->
+                w
+
+
 {-| 罠がまだ置かれていない候補地（置き直すと引き上げと同じになるので避ける）
 -}
 freeSpots : World -> List WaterCell
@@ -139,7 +155,7 @@ act strategy w =
                 w
 
         placeTraps kind w0 =
-            List.foldl (\i acc -> try (PlaceTrap kind i) acc) w0 (freeSpots w0)
+            List.foldl (\i acc -> try (PlaceTrap kind i) acc) (buyTraps kind w0) (freeSpots w0)
     in
     case strategy of
         DoNothing ->
@@ -192,13 +208,22 @@ integrated day w =
         |> try HoldFishingDerby
         |> (\w1 ->
                 if M.unlocked (World.totalCaught w1) (SetTrap ContinuousTrap) then
-                    -- 連続捕獲装置が使えるようになったら、かご罠を置き換える
+                    -- 連続捕獲装置が使えるようになったら、買えた分からかご罠を置き換える
+                    let
+                        w2 =
+                            buyTraps ContinuousTrap w1
+                    in
                     trapSpots
-                        |> List.filter (\c -> Maybe.map Trap.kind (WaterDict.get c w1.traps) /= Just ContinuousTrap)
-                        |> List.foldl (\c acc -> try (PlaceTrap ContinuousTrap c) acc) w1
+                        |> List.filter (\c -> Maybe.map Trap.kind (WaterDict.get c w2.traps) /= Just ContinuousTrap)
+                        |> List.foldl (\c acc -> try (PlaceTrap ContinuousTrap c) acc) w2
+                        |> (\w3 -> List.foldl (\c acc -> try (PlaceTrap CageTrap c) acc) w3 (freeSpots w3))
 
                 else
-                    List.foldl (\c acc -> try (PlaceTrap CageTrap c) acc) w1 (freeSpots w1)
+                    let
+                        w2 =
+                            buyTraps CageTrap w1
+                    in
+                    List.foldl (\c acc -> try (PlaceTrap CageTrap c) acc) w2 (freeSpots w2)
            )
         |> useGearsAt day
 
@@ -252,6 +277,6 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps)
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ " 手持ち" ++ String.fromInt (floor (World.wallet w))
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat

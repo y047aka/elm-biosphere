@@ -20,6 +20,8 @@ module Domain.World exposing
     , plantCover
     , step
     , totalCaught
+    , wallet
+    , trapsPlaced
     , waterTemperature
     )
 
@@ -124,6 +126,8 @@ type alias World =
     , disturbance : Disturbance
     , clarity : Clarity
     , matedShare : Float
+    , owned : M.Owned -- 買った罠の数
+    , spent : Float -- 罠の購入に使った捕獲数
     }
 
 
@@ -143,6 +147,29 @@ totalCaught w =
             w.caught
     in
     c.hands + c.net + c.fishing + c.traps + c.kaibori
+
+
+{-| 手持ちの捕獲数（通貨）：累計の捕獲数から、罠の購入に使った分を引いたもの
+-}
+wallet : World -> Float
+wallet w =
+    totalCaught w - w.spent
+
+
+{-| 池に置いている罠の数（種類ごと）
+-}
+trapsPlaced : TrapKind -> World -> Int
+trapsPlaced kind w =
+    WaterDict.foldl
+        (\_ t n ->
+            if Trap.kind t == kind then
+                n + 1
+
+            else
+                n
+        )
+        0
+        w.traps
 
 
 {-| 侵入から何年も経ち、ザリガニが池を支配している状態から始める。
@@ -179,6 +206,8 @@ init seedValue =
             , disturbance = Disturbance.none
             , clarity = Water.initialClarity
             , matedShare = Crayfish.matedShare 1000
+            , owned = M.noTraps
+            , spent = 0
             }
 
         spunUp =
@@ -1251,17 +1280,40 @@ applyCommand cmd w =
                             Err NotSubmerged
 
                         else
+                            let
+                                hasSpare =
+                                    trapsPlaced kind w < M.ownedOf kind w.owned
+                            in
                             case WaterDict.get i w.traps of
                                 Just old ->
-                                    -- 別の罠に置き換える：前の罠の中身は回収する
-                                    Ok ( haulAt i old w |> (\w_ -> { w_ | traps = WaterDict.insert i (Trap.set kind) w_.traps }), [] )
+                                    -- 別の罠に置き換える：前の罠の中身は回収し、前の罠は手元に戻す
+                                    if Trap.kind old /= kind && not hasSpare then
+                                        Err (NoSpareTrap kind)
+
+                                    else
+                                        Ok ( haulAt i old w |> (\w_ -> { w_ | traps = WaterDict.insert i (Trap.set kind) w_.traps }), [] )
 
                                 Nothing ->
-                                    if WaterDict.size w.traps >= M.trapLimit w.crew then
-                                        Err (TrapLimitReached (M.trapLimit w.crew))
+                                    if not hasSpare then
+                                        Err (NoSpareTrap kind)
 
                                     else
                                         Ok ( { w | traps = WaterDict.insert i (Trap.set kind) w.traps }, [] )
+                    )
+
+        BuyTrap kind ->
+            requireUnlocked (SetTrap kind) w
+                |> Result.andThen
+                    (\_ ->
+                        let
+                            price =
+                                M.trapPrice kind (M.ownedOf kind w.owned)
+                        in
+                        if wallet w < toFloat price then
+                            Err (CannotAfford price (floor (wallet w)))
+
+                        else
+                            Ok ( { w | owned = M.addOwned kind w.owned, spent = w.spent + toFloat price }, [] )
                     )
 
         HaulTrap i ->

@@ -26,7 +26,11 @@ module Domain.Management exposing
     , useCharge
     , recharge
     , rechargeSpeed
-    , trapLimit
+    , Owned
+    , noTraps
+    , ownedOf
+    , addOwned
+    , trapPrice
     , Command(..)
     , Refusal(..)
     , refusalText
@@ -65,7 +69,16 @@ module Domain.Management exposing
 
 方法ごとに、使える回数の決まり方が違う。
 
-@docs Usage, Charged, ChargeSpec, Charge, usage, chargeSpec, Crew, initialCrew, chargeOf, useCharge, recharge, rechargeSpeed, trapLimit
+@docs Usage, Charged, ChargeSpec, Charge, usage, chargeSpec, Crew, initialCrew, chargeOf, useCharge, recharge, rechargeSpeed
+
+
+# 罠の購入
+
+ザリガニの捕獲数が通貨になる。罠は1個ずつ買い足し、買った数まで池に置ける。
+同じ種類を買うほど値段が上がる（1個ごとに1.2倍）。アンロックは、使った分を
+差し引かない累計の捕獲数で決まる。
+
+@docs Owned, noTraps, ownedOf, addOwned, trapPrice
 
 
 # 操作
@@ -304,7 +317,7 @@ reach tool foot =
 type Usage
     = Unlimited -- 時間が流れている間は何度でも（一時停止中は不可）
     | Charged Charged -- ためておける回数があり、日数で回復する
-    | TrapSlots -- 協力者の数に応じた個数まで置ける
+    | TrapSlots -- 買った個数まで置ける
     | OncePerSeason -- 年1回
 
 
@@ -471,11 +484,54 @@ recharge crew =
     List.foldl step crew [ DerbyDays, TrapRounds ]
 
 
-{-| 協力者が多いほど、たくさんの罠を見回れる
+{-| 持っている罠の数（種類ごと）
 -}
-trapLimit : Crew -> Int
-trapLimit crew =
-    3 + 2 * crew.volunteers
+type alias Owned =
+    { cage : Int
+    , continuous : Int
+    }
+
+
+noTraps : Owned
+noTraps =
+    { cage = 0, continuous = 0 }
+
+
+ownedOf : TrapKind -> Owned -> Int
+ownedOf kind owned =
+    case kind of
+        CageTrap ->
+            owned.cage
+
+        ContinuousTrap ->
+            owned.continuous
+
+
+addOwned : TrapKind -> Owned -> Owned
+addOwned kind owned =
+    case kind of
+        CageTrap ->
+            { owned | cage = owned.cage + 1 }
+
+        ContinuousTrap ->
+            { owned | continuous = owned.continuous + 1 }
+
+
+{-| すでに `n` 個持っているときの、次の1個の値段（捕獲数）。
+最初の1個の値段に、1個ごとに1.2倍がかかる
+-}
+trapPrice : TrapKind -> Int -> Int
+trapPrice kind n =
+    let
+        base =
+            case kind of
+                CageTrap ->
+                    25
+
+                ContinuousTrap ->
+                    250
+    in
+    round (base * 1.2 ^ toFloat n)
 
 
 
@@ -488,6 +544,7 @@ trapLimit crew =
 type Command
     = CatchAt Tool WaterCell
     | PlaceTrap TrapKind WaterCell
+    | BuyTrap TrapKind -- 捕獲数を使って罠を1個買う
     | HaulTrap WaterCell -- 引き上げて中身を回収し、餌を入れ替える
     | PatrolTraps -- 全部の罠を引き上げる
     | RemoveTrap WaterCell -- 中身を回収して撤去する
@@ -504,7 +561,8 @@ type Refusal
     | NoCharge Method Float
     | OutOfSeason String
     | WaterBusy
-    | TrapLimitReached Int
+    | NoSpareTrap TrapKind
+    | CannotAfford Int Int -- 値段、手持ち
     | NotSubmerged
     | OutOfReach
     | NoTrapHere
@@ -527,8 +585,11 @@ refusalText r =
         WaterBusy ->
             "池干しの最中はできません"
 
-        TrapLimitReached n ->
-            "今の協力者数で見回れる罠は" ++ String.fromInt n ++ "個までです"
+        NoSpareTrap kind ->
+            "持っている" ++ trapLabel kind ++ "はすべて置いています（＋1で買い足せます）"
+
+        CannotAfford price have ->
+            "捕獲数が足りません（値段 " ++ String.fromInt price ++ "匹分、手持ち " ++ String.fromInt have ++ "匹分）"
 
         NotSubmerged ->
             "水がない場所には罠を置けません"
