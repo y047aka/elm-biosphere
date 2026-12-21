@@ -896,7 +896,7 @@ crayfishPanel w =
             , kpi "稚ザリ" (int t.juveniles)
             , kpi "当初比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
             ]
-        , crayfishChart "最近半年（縦軸は平方根目盛り）" 36 (List.take 26 w.history) w
+        , crayfishChart "最近半年" 36 (List.take 26 w.history) w
         ]
 
 
@@ -992,7 +992,7 @@ chartsPanel w =
         [ h3 [] [ text "📈 生きものの推移（週ごと）" ]
         , div [ class "series" ]
             [ div [ class "series-label" ] [ span [] [ text "ザリガニ（積み上げ）" ], span [ class "num" ] [ text (int t.total) ] ]
-            , crayfishChart "これまでの全期間（縦軸は平方根目盛り）" 60 w.history w
+            , crayfishChart "これまでの全期間" 60 w.history w
             ]
         , series "水草の被度" "#3f8f3a" (\s -> s.plantCover * 100) (int (World.plantCover w * 100) ++ "%")
         , series "透明度" "#4a90b8" .transparency (int (World.transparency w) ++ "cm")

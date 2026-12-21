@@ -10896,8 +10896,7 @@ var $author$project$View$Charts$stacked = F2(
 						$elm$core$List$reverse(tops)))));
 		var pad = 2;
 		var y = function (v) {
-			return (h - pad) - ((h - (2 * pad)) * $elm$core$Basics$sqrt(
-				A2($elm$core$Basics$max, 0, v) / top));
+			return (h - pad) - (((h - (2 * pad)) * A2($elm$core$Basics$max, 0, v)) / top);
 		};
 		var n = A2(
 			$elm$core$Maybe$withDefault,
@@ -10982,7 +10981,7 @@ var $author$project$View$Charts$stacked = F2(
 						[
 							$elm$svg$Svg$text(
 							label + ('（最大 ' + ($elm$core$String$fromInt(
-								$elm$core$Basics$round(top)) + '、縦軸は平方根目盛り）')))
+								$elm$core$Basics$round(top)) + '）')))
 						])),
 				A2(
 					$elm$core$List$cons,
@@ -11382,7 +11381,7 @@ var $author$project$Main$chartsPanel = function (w) {
 										$author$project$Main$int(t.cy))
 									]))
 							])),
-						A4($author$project$Main$crayfishChart, 'これまでの全期間（縦軸は平方根目盛り）', 60, w.aX, w)
+						A4($author$project$Main$crayfishChart, 'これまでの全期間', 60, w.aX, w)
 					])),
 				A4(
 				series,
@@ -11549,7 +11548,7 @@ var $author$project$Main$crayfishPanel = function (w) {
 					])),
 				A4(
 				$author$project$Main$crayfishChart,
-				'最近半年（縦軸は平方根目盛り）',
+				'最近半年',
 				36,
 				A2($elm$core$List$take, 26, w.aX),
 				w)

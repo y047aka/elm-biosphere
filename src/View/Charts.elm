@@ -77,8 +77,6 @@ sparkline { color, w, h, label } values =
 
 
 {-| 積み上げ折れ線グラフ。系列は下から順に積む。各系列の値の列（古い順）は同じ長さにする。
-縦軸は平方根目盛り（積み上げた値の平方根）。桁の違う系列（数千の成体と数万の稚ザリ）を
-1つのグラフで見られるようにするため。層の境目の順序は変わらない。
 -}
 stacked : { w : Float, h : Float, label : String } -> List { color : String, values : List Float } -> Svg msg
 stacked { w, h, label } layers =
@@ -115,7 +113,7 @@ stacked { w, h, label } layers =
                 pad + (w - 2 * pad) * toFloat i / toFloat (n - 1)
 
         y v =
-            h - pad - (h - 2 * pad) * sqrt (max 0 v / top)
+            h - pad - (h - 2 * pad) * max 0 v / top
 
         pointsOf values =
             List.indexedMap (\i v -> String.fromFloat (x i) ++ "," ++ String.fromFloat (y v)) values
@@ -146,7 +144,7 @@ stacked { w, h, label } layers =
         , A.preserveAspectRatio "none"
         , A.class "spark stacked"
         ]
-        (Svg.title [] [ Svg.text (label ++ "（最大 " ++ String.fromInt (round top) ++ "、縦軸は平方根目盛り）") ]
+        (Svg.title [] [ Svg.text (label ++ "（最大 " ++ String.fromInt (round top) ++ "）") ]
             :: Svg.line [ A.x1 "0", A.x2 (String.fromFloat w), A.y1 (String.fromFloat (h - pad)), A.y2 (String.fromFloat (h - pad)), A.stroke "#d9d4c7", A.strokeWidth "1" ] []
             :: (if n >= 2 then
                     List.map3 band layers tops bottoms
