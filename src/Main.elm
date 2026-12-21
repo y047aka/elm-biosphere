@@ -69,14 +69,6 @@ daysPerSecond speed =
             8
 
 
-{-| クリックしたマスに何をするか
--}
-type Mode
-    = Catching Tool
-    | Trapping -- 罠を置く・引き上げる
-    | Upgrading -- かご罠を連続捕獲装置に改造する
-
-
 type alias LogEntry =
     { date : String, story : Story }
 
@@ -86,7 +78,6 @@ type alias Model =
     , seed : Int
     , screen : Screen
     , speed : Speed
-    , mode : Mode
     , accumulator : Float
     , dialog : List Story
     , log : List LogEntry
@@ -104,7 +95,6 @@ init seed =
       , seed = seed
       , screen = TitleScreen
       , speed = Slow
-      , mode = Catching Hands
       , accumulator = 0
       , dialog = []
       , log = []
@@ -126,7 +116,6 @@ type Msg
     = StartGame
     | Frame Float
     | SetSpeed Speed
-    | SelectMode Mode
     | ClickCell Cell
     | HoverCell (Maybe Cell)
     | PressCell Cell
@@ -159,41 +148,21 @@ update msg model =
         SetSpeed speed ->
             ( { model | speed = speed, accumulator = 0 }, Cmd.none )
 
-        SelectMode mode ->
-            ( { model | mode = mode }, Cmd.none )
-
         HoverCell cell ->
             ( { model | hover = cell }, Cmd.none )
 
         ClickCell cell ->
-            case ( model.mode, Pond.water cell ) of
-                ( _, Nothing ) ->
+            -- クリックは「探る」だけ。罠のあるマスなら引き上げる
+            case Pond.water cell of
+                Nothing ->
                     ( { model | toast = Just { text = "池の中を選んでください", age = 0 } }, Cmd.none )
 
-                ( Catching tool, Just c ) ->
-                    if model.speed == Paused then
-                        ( { model | toast = Just { text = "⏸ 一時停止中は捕獲できません（▶で時間を進めてください）", age = 0 } }, Cmd.none )
-
-                    else
-                        ( command (CatchAt tool c) (Just c) model, Cmd.none )
-
-                ( Trapping, Just c ) ->
+                Just c ->
                     if WaterDict.member c model.world.traps then
                         ( whileRunning (command (HaulTrap c) (Just c)) model, Cmd.none )
 
                     else
-                        ( command (PlaceTrap c) Nothing model, Cmd.none )
-
-                ( Upgrading, Just c ) ->
-                    case WaterDict.get c model.world.traps |> Maybe.map Trap.kind of
-                        Just CageTrap ->
-                            ( command (UpgradeTrap c) (Just c) model, Cmd.none )
-
-                        Just ContinuousTrap ->
-                            ( whileRunning (command (HaulTrap c) (Just c)) model, Cmd.none )
-
-                        Nothing ->
-                            ( { model | toast = Just { text = "⚙️ 改造するかご罠をクリックしてください", age = 0 } }, Cmd.none )
+                        ( whileRunning (command (Gather c) (Just c)) model, Cmd.none )
 
         PressCell cell ->
             -- 罠のあるマスで押したら、ドラッグを始める（そのまま離せば普通のクリック）
@@ -382,23 +351,15 @@ command cmd popupCell model =
                                 |> Maybe.andThen (List.drop i >> List.head)
                                 |> Maybe.map (\boon -> { text = boonToast boon gained world, age = 0 })
 
+                        PlaceSpare ->
+                            Just { text = "手元の罠を置きました（" ++ String.fromInt (World.spareTraps world) ++ "個残り）", age = 0 }
+
                         PlaceTrap c ->
                             Just
                                 { text =
                                     (WaterDict.get c world.traps |> Maybe.map (Trap.kind >> M.trapLabel) |> Maybe.withDefault "罠")
                                         ++ "を置きました："
                                         ++ sitingAt c model.world
-                                , age = 0
-                                }
-
-                        UpgradeTrap _ ->
-                            Just
-                                { text =
-                                    "⚙️ かご罠を連続捕獲装置に改造しました（連続捕獲装置 "
-                                        ++ String.fromInt world.owned.continuous
-                                        ++ "個・改造券 残り"
-                                        ++ String.fromInt world.conversions
-                                        ++ "枚）"
                                 , age = 0
                                 }
 
@@ -434,17 +395,32 @@ boonToast boon gained world =
             "⭐ Lv." ++ String.fromInt world.claimed ++ " " ++ M.boonIcon boon ++ " "
     in
     case boon of
-        M.ToolCard (M.NewTool extra) ->
-            head ++ M.methodLabel (Catch (M.extraTool extra)) ++ "が使えるようになりました"
+        M.ToolCard (M.Evolve M.ToDipNet) ->
+            head ++ "たも網に持ちかえました。池をクリックすると、たも網ですくいます"
 
-        M.ToolCard (M.ToolLevel tool) ->
-            head ++ M.methodLabel (Catch tool) ++ "が Lv." ++ String.fromInt (World.toolLevel tool world) ++ " になりました"
+        M.ToolCard (M.Evolve M.AddSpade) ->
+            head ++ "シャベルを手に入れました。巣穴のあるマスをクリックすると、先に掘ります"
+
+        M.ToolCard M.Sharpen ->
+            head ++ M.handLabel world.gatherer.hand ++ "が Lv." ++ String.fromInt world.gatherer.level ++ " になりました"
+
+        M.ToolCard M.SharpenSpade ->
+            head ++ "シャベルが Lv." ++ String.fromInt (Maybe.withDefault 1 world.gatherer.spade) ++ " になりました"
 
         M.TrapCard M.MoreTraps ->
-            head ++ "かご罠が増えました（持っている罠 " ++ String.fromInt (world.owned.cage + world.owned.continuous) ++ "個）。罠のボタンを選んで池に置きましょう"
+            head
+                ++ "かご罠が増え、協力者が池に置きました（置いた罠 "
+                ++ String.fromInt (WaterDict.size world.traps)
+                ++ "個）"
+                ++ (if World.spareTraps world > 0 then
+                        "。置ききれなかった " ++ String.fromInt (World.spareTraps world) ++ "個は手元にあります"
+
+                    else
+                        ""
+                   )
 
         M.TrapCard M.Conversion ->
-            head ++ "改造券をもらいました（" ++ String.fromInt world.conversions ++ "枚）。「連続捕獲装置」を選び、かご罠をクリック"
+            head ++ "いちばん捕れているかご罠を、連続捕獲装置に改造しました（" ++ String.fromInt world.owned.continuous ++ "個）"
 
         M.TrapCard (M.GearUp u) ->
             head ++ M.upgradeLabel u ++ "を " ++ String.fromInt (M.upgradeLevel u world.gear) ++ "段目にしました"
@@ -455,8 +431,8 @@ boonToast boon gained world =
         M.EventCard M.DerbyNow ->
             head ++ "釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました"
 
-        M.EventCard M.KaiboriTicket ->
-            head ++ "池干しの段取りがつきました。10月中旬〜2月に「池干し」から始められます"
+        M.EventCard M.KaiboriNow ->
+            head ++ "池干しを始めました。水が抜けるまで数日かかります"
 
         M.EventCard M.CarpStocking ->
             head ++ "コイを3匹放流しました（池のコイ " ++ String.fromInt world.carp ++ "匹）"
@@ -774,85 +750,68 @@ toolbar model =
                 _ ->
                     False
 
-        -- 道具にはレベルを添える
-        nameOf method =
-            case method of
-                Catch tool ->
-                    M.methodLabel method ++ " Lv." ++ String.fromInt (World.toolLevel tool w)
+        g =
+            w.gatherer
 
-                _ ->
-                    M.methodLabel method
-
-        methodButton msg isActive isAction method icon extra =
-            let
-                isUnlocked =
-                    M.unlocked caught method
-            in
-            button
-                [ classList
-                    [ ( "tool", True )
-                    , ( "active", isActive )
-                    , ( "action", isAction )
-                    , ( "locked", not isUnlocked )
-                    , ( "empty", isUnlocked && isEmpty method )
-                    ]
-                , onClick msg
-                , disabled (not isUnlocked)
+        -- 状態を示すチップ（押すものではない）。チャージ制のものは ●●○ を添える
+        chip icon name method extra =
+            div
+                [ classList [ ( "tool", True ), ( "chip", True ), ( "empty", isEmpty method ) ]
                 , title (M.methodDescription method)
                 ]
-                [ span [ class "tool-icon" ] [ text (lockIcon isUnlocked icon) ]
-                , span [ class "tool-name" ] [ text (nameOf method) ]
-                , if isUnlocked then
-                    usageView method extra
-
-                  else
-                    span [ class "tool-cost" ] [ text (lockText method) ]
+                [ span [ class "tool-icon" ] [ text icon ]
+                , span [ class "tool-name" ] [ text name ]
+                , usageView method extra
                 ]
 
-        modeButton mode method icon extra =
-            methodButton (SelectMode mode) (model.mode == mode) False method icon extra
+        -- 探る道具：手に持っているもの（素手 → たも網）
+        handChip =
+            chip (M.handIcon g.hand) (M.handLabel g.hand ++ " Lv." ++ String.fromInt g.level) (Catch (M.handTool g.hand)) "クリックで探る"
 
-        -- 道具はお店で買ったものだけ並べる
-        catchButton tool icon =
-            if World.owns tool w then
-                modeButton (Catching tool) (Catch tool) icon ""
+        spadeChip =
+            case g.spade of
+                Just lv ->
+                    chip "⛏️" ("シャベル Lv." ++ String.fromInt lv) (Catch Spade) ""
 
-            else
-                text ""
+                Nothing ->
+                    text ""
 
-        -- 罠のボタン：置いた数/持っている数。置くときは、改造した罠が手元にあれば先に置く
-        trapButton =
+        -- 罠：置いた数。手元に置ききれない罠があれば、押すと空いている良い場所に置く
+        trapChip =
             let
                 owned =
                     w.owned.cage + w.owned.continuous
 
                 placed =
                     WaterDict.size w.traps
+
+                spare =
+                    World.spareTraps w
             in
-            if owned > 0 then
-                modeButton Trapping (SetTrap CageTrap) "🪤" ("置いた " ++ String.fromInt placed ++ "/" ++ String.fromInt owned ++ "個")
-
-            else
+            if owned == 0 then
                 text ""
 
-        -- 連続捕獲装置：置いてあるかご罠をクリックして改造する
-        upgradeButton =
-            if w.conversions > 0 || w.owned.continuous > 0 then
-                modeButton Upgrading
-                    (SetTrap ContinuousTrap)
-                    "⚙️"
-                    ("改造券 " ++ String.fromInt w.conversions ++ "枚（" ++ String.fromInt w.owned.continuous ++ "個）")
+            else if spare > 0 then
+                button
+                    [ class "tool action"
+                    , onClick (Issue PlaceSpare)
+                    , title "手元に残っている罠を、空いている良い場所に1個置きます。置いた罠はドラッグで動かせます"
+                    ]
+                    [ span [ class "tool-icon" ] [ text "🪤" ]
+                    , span [ class "tool-name" ] [ text ("手元 " ++ String.fromInt spare ++ "個") ]
+                    , span [ class "tool-cost" ] [ text "押して置く" ]
+                    ]
 
             else
-                text ""
+                chip "🪤"
+                    ("罠 " ++ String.fromInt placed ++ "個")
+                    (SetTrap CageTrap)
+                    (if w.owned.continuous > 0 then
+                        "うち連続 " ++ String.fromInt w.owned.continuous
 
-        -- 池干し：レベルアップでもらった券があるときだけ
-        kaiboriButton =
-            if w.kaiboriTickets > 0 then
-                methodButton (Issue StartKaibori) False True Kaibori "🚰" ("券" ++ String.fromInt w.kaiboriTickets ++ "枚・10月中旬〜2月")
-
-            else
-                text ""
+                     else
+                        "ドラッグで動かす"
+                    )
     in
     div [ class "toolbar" ]
         [ div [ class "crew" ]
@@ -862,12 +821,9 @@ toolbar model =
             , roundsView w
             ]
         , div [ class "tools" ]
-            [ catchButton Hands "✋"
-            , catchButton DipNet "🥅"
-            , trapButton
-            , catchButton Spade "⛏️"
-            , upgradeButton
-            , kaiboriButton
+            [ handChip
+            , spadeChip
+            , trapChip
             ]
         ]
 
@@ -919,20 +875,6 @@ roundsView w =
 
     else
         text ""
-
-
-lockIcon : Bool -> String -> String
-lockIcon isUnlocked icon =
-    if isUnlocked then
-        icon
-
-    else
-        "🔒"
-
-
-lockText : Method -> String
-lockText method =
-    "累計" ++ String.fromInt (M.unlockAt method) ++ "匹"
 
 
 {-| レベルと、次のレベルまでの経験値（捕獲数）のバー
@@ -1334,11 +1276,14 @@ levelUpView model =
                             w.owned.cage + w.owned.continuous
                     in
                     case boon of
-                        M.ToolCard (M.NewTool _) ->
+                        M.ToolCard (M.Evolve _) ->
                             isNew
 
-                        M.ToolCard (M.ToolLevel tool) ->
-                            levelBadge (World.toolLevel tool w) M.toolMaxLevel
+                        M.ToolCard M.Sharpen ->
+                            levelBadge w.gatherer.level M.toolMaxLevel
+
+                        M.ToolCard M.SharpenSpade ->
+                            levelBadge (Maybe.withDefault 1 w.gatherer.spade) M.toolMaxLevel
 
                         M.TrapCard M.MoreTraps ->
                             if traps == 0 then
@@ -1348,7 +1293,7 @@ levelUpView model =
                                 note ("持っている " ++ String.fromInt traps ++ "個")
 
                         M.TrapCard M.Conversion ->
-                            if w.owned.continuous + w.conversions == 0 then
+                            if w.owned.continuous == 0 then
                                 isNew
 
                             else
@@ -1363,8 +1308,8 @@ levelUpView model =
                         M.EventCard M.DerbyNow ->
                             note "すぐ開く"
 
-                        M.EventCard M.KaiboriTicket ->
-                            note "券1枚"
+                        M.EventCard M.KaiboriNow ->
+                            note "すぐ始める"
 
                         M.EventCard M.CarpStocking ->
                             note ("池のコイ " ++ String.fromInt w.carp ++ "匹")
@@ -1389,6 +1334,23 @@ levelUpView model =
                         _ ->
                             M.boonDescription boon
 
+                -- 探る道具のレベルアップは、今持っている道具の名前で出す
+                cardName boon =
+                    case boon of
+                        M.ToolCard M.Sharpen ->
+                            M.handLabel w.gatherer.hand ++ "のレベルアップ"
+
+                        _ ->
+                            M.boonLabel boon
+
+                cardIcon boon =
+                    case boon of
+                        M.ToolCard M.Sharpen ->
+                            M.handIcon w.gatherer.hand
+
+                        _ ->
+                            M.boonIcon boon
+
                 -- 種類ごとに色を変える
                 kindClass boon =
                     case boon of
@@ -1411,8 +1373,8 @@ levelUpView model =
                     button [ class "boon-card", class (kindClass boon), onClick (Issue (ChooseBoon i)) ]
                         [ div [ class "card-kind" ] [ text (M.boonKind boon) ]
                         , div [ class "card-head" ]
-                            [ span [ class "card-icon" ] [ text (M.boonIcon boon) ]
-                            , span [ class "card-name" ] [ text (M.boonLabel boon) ]
+                            [ span [ class "card-icon" ] [ text (cardIcon boon) ]
+                            , span [ class "card-name" ] [ text (cardName boon) ]
                             , badge boon
                             ]
                         , p [ class "card-desc" ] [ text (describe boon) ]

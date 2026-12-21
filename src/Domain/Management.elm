@@ -8,9 +8,14 @@ module Domain.Management exposing
     , nextLocked
     , Boon(..)
     , ToolBoon(..)
-    , ExtraTool(..)
-    , allExtraTools
-    , extraTool
+    , Evolution(..)
+    , Hand(..)
+    , Gatherer
+    , initialGatherer
+    , handTool
+    , handLabel
+    , handIcon
+    , gatherLevel
     , TrapBoon(..)
     , Event(..)
     , boonKind
@@ -95,7 +100,7 @@ module Domain.Management exposing
 時間が止まって、ランダムに選ばれた3枚のカード（`Boon`）から1枚を選ぶ。
 新しい道具、道具のレベルアップ、罠、協力者、改良、イベントがカードとして出る。
 
-@docs Boon, ToolBoon, ExtraTool, allExtraTools, extraTool, TrapBoon, Event, boonKind, boonIcon, boonLabel, boonDescription, boonWeight, levelAt, levelOf, toolMaxLevel, toolPower, trapsPerBoon, maxTraps
+@docs Boon, ToolBoon, Evolution, Hand, Gatherer, initialGatherer, handTool, handLabel, handIcon, gatherLevel, TrapBoon, Event, boonKind, boonIcon, boonLabel, boonDescription, boonWeight, levelAt, levelOf, toolMaxLevel, toolPower, trapsPerBoon, maxTraps
 
 
 # 道具の性質
@@ -129,7 +134,7 @@ module Domain.Management exposing
 # 改良と協力者
 
 道具の改良（餌・かごの大きさ）と協力者も、レベルアップのカードで増える。
-連続捕獲装置は、カードで「改造券」を手に入れ、置いてあるかご罠を1個ずつ改造して作る。
+連続捕獲装置は、カードを選んだその場で、置いてあるかご罠のうちいちばん捕れている1個を改造して作る。
 
 @docs Gear, noGear, Upgrade, allUpgrades, upgradeLabel, upgradeIcon, upgradeDescription, upgradeLevel, upgradeMax, raise, maxVolunteers
 
@@ -263,7 +268,7 @@ methodDescription method =
             "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。捕れたザリガニは罠の中にたまるので、罠をクリックして引き上げよう。餌は日がたつと効かなくなり、罠がいっぱいになるとそれ以上入らない。協力者が池のまわりを巡回して、罠を順番に引き上げてくれる。罠が多くて回りきれないときは、自分でも引き上げよう。2〜3日に1回は引き上げるのが目安。"
 
         SetTrap ContinuousTrap ->
-            "置いてあるかご罠を改造して作る（レベルアップでもらう改造券を使い、改造モードでかご罠をクリック）。罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、週1回の引き上げで大量に捕れる。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
+            "置いてあるかご罠を改造して作る（レベルアップのカードで、その場で改造する）。罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、週1回の引き上げで大量に捕れる。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
 
         Kaibori ->
             "秋〜冬の農閑期に池の水を抜いて干す。浅場のザリガニは干上がり、残った水たまりで一網打尽にできる。ただし巣穴に潜った個体は生き残る。コイも回収される。"
@@ -691,15 +696,14 @@ maxVolunteers =
 {-| レベルアップで選ぶカード。何に効くかで5つに分ける。
 
     type Boon
-        = ToolCard ToolBoon -- 道具：新しい道具、道具のレベルアップ
-        | TrapCard TrapBoon -- 罠：かご罠を増やす、改造券、改良
+        = ToolCard ToolBoon -- 道具：探る道具を進化させる・みがく
+        | TrapCard TrapBoon -- 罠：かご罠を増やす、改造、改良
         | CrewCard -- 仲間：観察会を開いて協力者を1人招く
-        | EventCard Event -- 出来事：釣り大会、池干しの段取り、コイの放流
+        | EventCard Event -- 出来事：釣り大会、池干し、コイの放流
         | Rest -- ほかに出せるカードがないとき
 
 種類ごとに型を分けることで、意味のないカードは書けない。
-たとえば「新しい道具」は `ExtraTool`（たも網・巣穴掘り）しか受け取らないので、
-最初から持っている手づかみを「新しい道具」として出すことはできない。
+探る道具は1つだけで（`Gatherer`）、カードで進化する（手づかみ → たも網、シャベルを足す）。
 罠の改良は `Upgrade`（餌・かご）、出来事は `Event` の中からしか選べない。
 
 -}
@@ -711,40 +715,83 @@ type Boon
     | Rest
 
 
-{-| 道具のカード
+{-| 道具のカード：探る道具は1つで、進化させるか、みがく
 -}
 type ToolBoon
-    = NewTool ExtraTool -- 新しい道具が使えるようになる
-    | ToolLevel Tool -- 道具のレベルアップ：1回に捕れる数の上限が増える
+    = Evolve Evolution -- 道具を進化させる
+    | Sharpen -- 探る道具のレベルアップ：1回に捕れる数の上限が増える
+    | SharpenSpade -- シャベルのレベルアップ
 
 
-{-| あとから手に入る道具（手づかみは最初から持っている）
+{-| 探る道具の進化（ヴァンパイアサバイバーの武器の進化のように、同じ道具が育つ）
 -}
-type ExtraTool
-    = ExtraDipNet
-    | ExtraSpade
+type Evolution
+    = ToDipNet -- 手づかみを、たも網に持ちかえる
+    | AddSpade -- シャベルを足し、探るときに巣穴も掘る
 
 
-allExtraTools : List ExtraTool
-allExtraTools =
-    [ ExtraDipNet, ExtraSpade ]
+{-| 手に持って探る道具
+-}
+type Hand
+    = Bare -- 手づかみ
+    | Net -- たも網
 
 
-extraTool : ExtraTool -> Tool
-extraTool extra =
-    case extra of
-        ExtraDipNet ->
+{-| 探る道具。池をクリックすると、これで捕る。
+手（手づかみ・たも網のどちらか一方）とレベル、シャベル（持っていればそのレベル）を持つ。
+「手づかみとたも網を両方持っている」状態は書けない
+-}
+type alias Gatherer =
+    { hand : Hand
+    , level : Int
+    , spade : Maybe Int
+    }
+
+
+initialGatherer : Gatherer
+initialGatherer =
+    { hand = Bare, level = 1, spade = Nothing }
+
+
+{-| 手の道具の、捕り方の性質（届く深さ・捕れやすさなど）を決める `Tool`
+-}
+handTool : Hand -> Tool
+handTool hand =
+    case hand of
+        Bare ->
+            Hands
+
+        Net ->
             DipNet
 
-        ExtraSpade ->
-            Spade
+
+handLabel : Hand -> String
+handLabel hand =
+    methodLabel (Catch (handTool hand))
+
+
+handIcon : Hand -> String
+handIcon hand =
+    toolIcon (handTool hand)
+
+
+{-| 道具ごとのレベル（捕れる数の上限の倍率に使う）
+-}
+gatherLevel : Tool -> Gatherer -> Int
+gatherLevel tool g =
+    case tool of
+        Spade ->
+            Maybe.withDefault 1 g.spade
+
+        _ ->
+            g.level
 
 
 {-| 罠のカード
 -}
 type TrapBoon
-    = MoreTraps -- かご罠が増える
-    | Conversion -- 連続捕獲装置の改造券
+    = MoreTraps -- かご罠が増える（協力者が置く）
+    | Conversion -- かご罠1個を連続捕獲装置に改造する
     | GearUp Upgrade -- 罠の改良（餌・かご）
 
 
@@ -752,7 +799,7 @@ type TrapBoon
 -}
 type Event
     = DerbyNow -- その場で釣り大会を開く
-    | KaiboriTicket -- 池干しの段取り（農閑期に始められる券）
+    | KaiboriNow -- その場で池干しを始める（季節中だけ出る）
     | CarpStocking -- コイを放流する（稚ザリを食べるが、国内外来種）
 
 
@@ -844,11 +891,17 @@ boonKind boon =
 boonIcon : Boon -> String
 boonIcon boon =
     case boon of
-        ToolCard (NewTool extra) ->
-            toolIcon (extraTool extra)
+        ToolCard (Evolve ToDipNet) ->
+            "🥅"
 
-        ToolCard (ToolLevel tool) ->
-            toolIcon tool
+        ToolCard (Evolve AddSpade) ->
+            "⛏️"
+
+        ToolCard Sharpen ->
+            "✋"
+
+        ToolCard SharpenSpade ->
+            "⛏️"
 
         TrapCard MoreTraps ->
             "🪤"
@@ -865,7 +918,7 @@ boonIcon boon =
         EventCard DerbyNow ->
             "🎣"
 
-        EventCard KaiboriTicket ->
+        EventCard KaiboriNow ->
             "🚰"
 
         EventCard CarpStocking ->
@@ -878,17 +931,23 @@ boonIcon boon =
 boonLabel : Boon -> String
 boonLabel boon =
     case boon of
-        ToolCard (NewTool extra) ->
-            methodLabel (Catch (extraTool extra))
+        ToolCard (Evolve ToDipNet) ->
+            "たも網に持ちかえる"
 
-        ToolCard (ToolLevel tool) ->
-            methodLabel (Catch tool) ++ "のレベルアップ"
+        ToolCard (Evolve AddSpade) ->
+            "シャベル（巣穴も掘る）"
+
+        ToolCard Sharpen ->
+            "探る道具のレベルアップ"
+
+        ToolCard SharpenSpade ->
+            "シャベルのレベルアップ"
 
         TrapCard MoreTraps ->
             "かご罠 ＋" ++ String.fromInt trapsPerBoon ++ "個"
 
         TrapCard Conversion ->
-            "連続捕獲装置の改造券"
+            "かご罠を連続捕獲装置に改造"
 
         TrapCard (GearUp u) ->
             upgradeLabel u
@@ -899,8 +958,8 @@ boonLabel boon =
         EventCard DerbyNow ->
             "ザリガニ釣り大会を開く"
 
-        EventCard KaiboriTicket ->
-            "池干し（かいぼり）の段取り"
+        EventCard KaiboriNow ->
+            "池干し（かいぼり）を始める"
 
         EventCard CarpStocking ->
             "コイを放流（3匹）"
@@ -912,17 +971,23 @@ boonLabel boon =
 boonDescription : Boon -> String
 boonDescription boon =
     case boon of
-        ToolCard (NewTool extra) ->
-            methodDescription (Catch (extraTool extra))
+        ToolCard (Evolve ToDipNet) ->
+            "手づかみの代わりに、たも網で探るようになる（レベルはそのまま）。" ++ methodDescription (Catch DipNet) ++ "手づかみより届く深さ・捕れやすさ・1回に捕れる数がすべて上回る（手づかみは大きい個体ほどつかみやすいが、たも網は大きさによらない）。"
 
-        ToolCard (ToolLevel _) ->
-            "慣れて手際がよくなり、1回に捕れる数の上限が増える（1レベルごとに5割増し、Lv." ++ String.fromInt toolMaxLevel ++ "で3倍）。"
+        ToolCard (Evolve AddSpade) ->
+            "シャベルを持っていき、池をクリックしたマスに巣穴の個体がいれば、いっしょに掘る（準備ができているときだけ）。" ++ methodDescription (Catch Spade)
+
+        ToolCard Sharpen ->
+            "慣れて手際がよくなり、手づかみ・たも網で1回に捕れる数の上限が増える（1レベルごとに5割増し、Lv." ++ String.fromInt toolMaxLevel ++ "で3倍）。"
+
+        ToolCard SharpenSpade ->
+            "掘るのがうまくなり、1回に掘り出せる数の上限が増える（1レベルごとに5割増し、Lv." ++ String.fromInt toolMaxLevel ++ "で3倍）。"
 
         TrapCard MoreTraps ->
-            "かご罠が" ++ String.fromInt trapsPerBoon ++ "個増える（" ++ String.fromInt maxTraps ++ "個まで）。持っている数まで池に置ける。罠が多すぎて巡回が1周3日を超えると、餌が切れたり罠がいっぱいになったりするので、協力者も増やそう。"
+            "かご罠が" ++ String.fromInt trapsPerBoon ++ "個増え、協力者が岸辺の空いている所に置いてくれる（" ++ String.fromInt maxTraps ++ "個まで）。罠はドラッグで好きな所へ動かせる。罠が多すぎて巡回が1周3日を超えると、餌が切れたり罠がいっぱいになったりするので、協力者も増やそう。"
 
         TrapCard Conversion ->
-            "改造券を1枚もらう。ツールバーの「連続捕獲装置」を選び、置いてあるかご罠をクリックすると改造できる。" ++ methodDescription (SetTrap ContinuousTrap)
+            "置いてあるかご罠のうち、まわりにザリガニがいちばん多い1個を、その場で連続捕獲装置に改造する（あとからドラッグで動かせる）。" ++ methodDescription (SetTrap ContinuousTrap)
 
         TrapCard (GearUp u) ->
             upgradeDescription u
@@ -933,8 +998,8 @@ boonDescription boon =
         EventCard DerbyNow ->
             "今すぐ開く。" ++ methodDescription Derby
 
-        EventCard KaiboriTicket ->
-            "段取りをつけて、池干しの券を1枚もらう。10月中旬〜2月の農閑期に、ツールバーの「池干し」から始める（1シーズン1回まで）。" ++ methodDescription Kaibori
+        EventCard KaiboriNow ->
+            "今すぐ池の水を抜き始める。農閑期（10月中旬〜2月）にレベルが上がったときだけ出る（1シーズン1回まで）。" ++ methodDescription Kaibori
 
         EventCard CarpStocking ->
             "コイを3匹放す。コイは稚ザリを食べるのでザリガニは減るが、コイ自身も国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。手軽だが、在来生物の回復にはかえって遠回りになる。"
@@ -948,13 +1013,13 @@ boonDescription boon =
 boonWeight : Boon -> Float
 boonWeight boon =
     case boon of
-        ToolCard (NewTool _) ->
+        ToolCard (Evolve _) ->
             4
 
-        ToolCard (ToolLevel Hands) ->
-            1.5
+        ToolCard Sharpen ->
+            2
 
-        ToolCard (ToolLevel _) ->
+        ToolCard SharpenSpade ->
             2
 
         TrapCard MoreTraps ->
@@ -972,8 +1037,8 @@ boonWeight boon =
         EventCard DerbyNow ->
             3
 
-        EventCard KaiboriTicket ->
-            4
+        EventCard KaiboriNow ->
+            5
 
         EventCard CarpStocking ->
             1.5
@@ -990,14 +1055,13 @@ boonWeight boon =
 陸をクリックしたときの扱いは画面の側で決める
 -}
 type Command
-    = CatchAt Tool WaterCell
+    = Gather WaterCell -- 探る道具で捕る（シャベルがあれば巣穴も掘る）
     | PlaceTrap WaterCell -- 手元の罠を置く（連続捕獲装置があればそちらを先に）
-    | UpgradeTrap WaterCell -- 改造券を使い、置いてあるかご罠を連続捕獲装置に改造する
+    | PlaceSpare -- 手元の罠を、岸辺の空いている所に置く
     | ChooseBoon Int -- レベルアップのカードを選ぶ（何枚目か）
     | HaulTrap WaterCell -- 引き上げて中身を回収し、餌を入れ替える
     | RemoveTrap WaterCell -- 中身を回収して撤去する
     | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす（中身と餌はそのまま）
-    | StartKaibori -- 池干しの券を使って始める
     | ReleaseCarp -- コイを3匹放す（画面からはレベルアップのカードで）
 
 
@@ -1013,11 +1077,8 @@ type Refusal
     | OutOfReach
     | NoTrapHere
     | TrapAlreadyThere
-    | NotACageTrap
-    | NotOwned Tool
-    | NoConversion
-    | NoKaiboriTicket
     | NoOffer
+    | NoRoom
 
 
 refusalText : Refusal -> String
@@ -1026,17 +1087,11 @@ refusalText r =
         Locked method ->
             methodLabel method ++ "はまだ使えません（累計" ++ String.fromInt (unlockAt method) ++ "匹からレベルアップのカードに出ます）"
 
-        NotOwned tool ->
-            methodLabel (Catch tool) ++ "はまだ持っていません（レベルアップのカードで手に入ります）"
-
-        NoConversion ->
-            "改造券がありません（レベルアップのカードで手に入ります）"
-
-        NoKaiboriTicket ->
-            "池干しの券がありません（レベルアップのカードで手に入ります）"
-
         NoOffer ->
             "選べるカードがありません"
+
+        NoRoom ->
+            "罠を置ける空いた場所がありません"
 
         NoCharge method days ->
             methodLabel method ++ "は準備中です（あと約" ++ String.fromInt (max 1 (ceiling days)) ++ "日）。協力者が増えると準備が速くなります"
@@ -1058,9 +1113,6 @@ refusalText r =
 
         NoTrapHere ->
             "ここには罠がありません"
-
-        NotACageTrap ->
-            "改造できるのは、置いてあるかご罠だけです"
 
         TrapAlreadyThere ->
             "そこにはすでに罠があります"

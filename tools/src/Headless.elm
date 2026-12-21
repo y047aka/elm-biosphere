@@ -59,15 +59,6 @@ main =
         }
 
 
-{-| 罠を置く候補：岸辺の浅場
--}
-trapSpots : List WaterCell
-trapSpots =
-    Pond.waterCells
-        |> List.filter (\c -> (Pond.waterTile c).shore /= Pond.Offshore)
-        |> everyNth 3
-
-
 {-| レベルアップのカードを、戦略ごとの好みで選ぶ（カードが出ている間くり返す）
 -}
 chooseCards : Strategy -> World -> World
@@ -103,14 +94,11 @@ preference strategy w boon =
             Maybe.withDefault 0 (World.loopDays w) > 2.5
     in
     case ( strategy, boon ) of
-        ( HandsOnly, M.ToolCard (M.NewTool M.ExtraDipNet) ) ->
+        ( HandsOnly, M.ToolCard (M.Evolve M.ToDipNet) ) ->
             10
 
-        ( HandsOnly, M.ToolCard (M.ToolLevel DipNet) ) ->
+        ( HandsOnly, M.ToolCard M.Sharpen ) ->
             8
-
-        ( HandsOnly, M.ToolCard (M.ToolLevel Hands) ) ->
-            6
 
         ( HandsOnly, M.CrewCard ) ->
             1
@@ -127,25 +115,22 @@ preference strategy w boon =
         ( TrapsOnly, M.TrapCard (M.GearUp _) ) ->
             6
 
-        ( TrapsOnly, M.ToolCard (M.NewTool M.ExtraSpade) ) ->
+        ( TrapsOnly, M.ToolCard (M.Evolve M.AddSpade) ) ->
             7
 
-        ( TrapsOnly, M.ToolCard (M.ToolLevel Spade) ) ->
+        ( TrapsOnly, M.ToolCard M.SharpenSpade ) ->
             5
 
-        ( TrapsOnly, M.ToolCard (M.NewTool M.ExtraDipNet) ) ->
+        ( TrapsOnly, M.ToolCard (M.Evolve M.ToDipNet) ) ->
             5
 
-        ( TrapsOnly, M.ToolCard (M.ToolLevel DipNet) ) ->
+        ( TrapsOnly, M.ToolCard M.Sharpen ) ->
             3
-
-        ( TrapsOnly, M.ToolCard (M.ToolLevel Hands) ) ->
-            2
 
         ( TrapsOnly, _ ) ->
             0.5
 
-        ( _, M.EventCard M.KaiboriTicket ) ->
+        ( _, M.EventCard M.KaiboriNow ) ->
             12
 
         ( _, M.TrapCard M.MoreTraps ) ->
@@ -160,20 +145,17 @@ preference strategy w boon =
         ( _, M.EventCard M.DerbyNow ) ->
             8
 
-        ( _, M.ToolCard (M.NewTool _) ) ->
+        ( _, M.ToolCard (M.Evolve _) ) ->
             7
 
         ( _, M.TrapCard (M.GearUp _) ) ->
             6
 
-        ( _, M.ToolCard (M.ToolLevel Spade) ) ->
+        ( _, M.ToolCard M.SharpenSpade ) ->
             5
 
-        ( _, M.ToolCard (M.ToolLevel DipNet) ) ->
+        ( _, M.ToolCard M.Sharpen ) ->
             4
-
-        ( _, M.ToolCard (M.ToolLevel Hands) ) ->
-            2
 
         ( _, M.EventCard M.CarpStocking ) ->
             0.2
@@ -182,21 +164,14 @@ preference strategy w boon =
             0
 
 
-{-| 改造券があれば、置いてあるかご罠を連続捕獲装置に改造する
+{-| 手元に残っている罠を、空いている良い場所に置く（ふだんはカードを選んだ時点で協力者が置く）
 -}
-convert : World -> World
-convert w =
-    WaterDict.toList w.traps
-        |> List.filter (\( _, t ) -> Trap.kind t == CageTrap)
-        |> List.foldl (\( c, _ ) acc -> try (UpgradeTrap c) acc) w
-
-
 placeTraps : World -> World
 placeTraps w =
-    List.foldl (\i acc -> try (PlaceTrap i) acc) w (freeSpots w)
+    List.foldl (\_ acc -> try PlaceSpare acc) w (List.range 1 (World.spareTraps w))
 
 
-{-| 巣穴掘り：巣穴の個体（巣穴にこもった成体・抱卵メス）が多い浅場から、チャージがある分だけ掘る
+{-| 巣穴掘り（シャベルがあるとき）：巣穴の個体（巣穴にこもった成体・抱卵メス）が多い浅場から、チャージがある分だけ掘る
 -}
 dig : World -> World
 dig w =
@@ -206,19 +181,7 @@ dig w =
         |> List.filter (\( _, n ) -> n >= 0.1)
         |> List.sortBy (Tuple.second >> negate)
         |> List.take 3
-        |> List.foldl (\( c, _ ) acc -> try (CatchAt Spade c) acc) w
-
-
-{-| 罠がまだ置かれていない候補地（置き直すと引き上げと同じになるので避ける）
--}
-freeSpots : World -> List WaterCell
-freeSpots w =
-    List.filter (\c -> not (WaterDict.member c w.traps)) trapSpots
-
-
-everyNth : Int -> List a -> List a
-everyNth n xs =
-    xs |> List.indexedMap Tuple.pair |> List.filter (\( i, _ ) -> modBy n i == 0) |> List.map Tuple.second
+        |> List.foldl (\( c, _ ) acc -> try (Gather c) acc) w
 
 
 shallowSpots : List WaterCell
@@ -300,7 +263,7 @@ act strategy w =
             weeklyOnly (integrated day)
 
 
-{-| チャージがある道具を、なくなるまで使う
+{-| 池を探る：1日10回
 -}
 useGearsAt : Int -> World -> World
 useGearsAt day w0 =
@@ -311,20 +274,13 @@ useGearsAt day w0 =
         spotFor k =
             List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault Pond.anyWaterCell
     in
-    List.foldl
-        (\tool acc ->
-            List.foldl (\k acc2 -> try (CatchAt tool (spotFor (k + M.unlockAt (Catch tool)))) acc2) acc (List.range 0 4)
-        )
-        w0
-        [ DipNet, Hands ]
+    List.foldl (\k acc -> try (Gather (spotFor k)) acc) w0 (List.range 0 9)
 
 
 integrated : Int -> World -> World
 integrated day w =
     w
-        |> try StartKaibori
         |> placeTraps
-        |> convert
         |> useGearsAt day
         |> dig
 
@@ -379,7 +335,7 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ String.fromInt w.gear.bait ++ "/" ++ String.fromInt w.gear.cage ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " Lv" ++ String.fromInt (World.level w) ++ " 道具" ++ (w.tools |> List.map (\( _, lv ) -> String.fromInt lv) |> String.join "/")
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ String.fromInt w.gear.bait ++ "/" ++ String.fromInt w.gear.cage ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " Lv" ++ String.fromInt (World.level w) ++ " " ++ M.handIcon w.gatherer.hand ++ String.fromInt w.gatherer.level ++ (w.gatherer.spade |> Maybe.map (\lv -> "⛏" ++ String.fromInt lv) |> Maybe.withDefault "")
         ++ " 1周" ++ (World.loopDays w |> Maybe.map (\d -> String.fromFloat (toFloat (round (d * 10)) / 10) ++ "日") |> Maybe.withDefault "-")
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat

@@ -5,8 +5,6 @@ module Domain.World exposing
     , World
     , apply
     , refusal
-    , owns
-    , toolLevel
     , level
     , crayfishTotals
     , crayfishCensus
@@ -25,6 +23,7 @@ module Domain.World exposing
     , step
     , totalCaught
     , trapsPlaced
+    , spareTraps
     , Rounds
     , loopDays
     , waterTemperature
@@ -135,11 +134,9 @@ type alias World =
     , owned : M.Owned -- 持っている罠の数
     , rounds : Rounds -- 協力者の巡回
     , gear : M.Gear -- 道具の改良の段階
-    , tools : List ( Tool, Int ) -- 持っている道具と、そのレベル
+    , gatherer : M.Gatherer -- 探る道具（池をクリックすると、これで捕る）
     , claimed : Int -- 受け取ったレベル（カードを選び終えたレベル）
     , offer : Maybe (List M.Boon) -- レベルアップで選べるカード（選ぶまで時間は止まる）
-    , conversions : Int -- 連続捕獲装置の改造券
-    , kaiboriTickets : Int -- 池干しの券
     , seen : List M.Boon -- これまでに出たカード（新しく加わったカードを、最初の1回は必ず出すため）
     }
 
@@ -210,6 +207,13 @@ trapsPlaced kind w =
         w.traps
 
 
+{-| 手元に残っている（池に置いていない）罠の数
+-}
+spareTraps : World -> Int
+spareTraps w =
+    max 0 (w.owned.cage + w.owned.continuous - WaterDict.size w.traps)
+
+
 {-| 侵入から何年も経ち、ザリガニが池を支配している状態から始める。
 まず駆除なしで3年分シミュレーションを空回しして、
 自然な分布・季節状態（=5月1日）にしてから在来種を初期値に置く。
@@ -247,11 +251,9 @@ init seedValue =
             , owned = M.noTraps
             , rounds = { bearing = 0, carry = 0, hauled = [], from = Nothing }
             , gear = M.noGear
-            , tools = [ ( Hands, 1 ) ]
+            , gatherer = M.initialGatherer
             , claimed = 1
             , offer = Nothing
-            , conversions = 0
-            , kaiboriTickets = 0
             , seen = []
             }
 
@@ -1413,25 +1415,6 @@ narrateCommand before w stories =
     )
 
 
-{-| 道具を持っているか
--}
-owns : Tool -> World -> Bool
-owns tool w =
-    toolLevel tool w > 0
-
-
-{-| 道具のレベル（持っていなければ0）
--}
-toolLevel : Tool -> World -> Int
-toolLevel tool w =
-    w.tools
-        |> List.filter (\( t, _ ) -> t == tool)
-        |> List.head
-        |> Maybe.map Tuple.second
-        |> Maybe.withDefault 0
-
-
-
 -- LEVEL UP
 
 
@@ -1461,8 +1444,9 @@ refreshOffer w =
         { w
             | offer =
                 Just
-                    (if List.isEmpty cards then
-                        [ M.Rest ]
+                    (-- 選べるカードが1枚しかないときは「ひと休み」も並べて、望まないカード（コイの放流など）を強いない
+                     if List.length cards < 2 then
+                        cards ++ [ M.Rest ]
 
                      else
                         cards
@@ -1480,19 +1464,19 @@ refreshOffer w =
 isDebut : M.Boon -> World -> Bool
 isDebut boon w =
     case boon of
-        M.ToolCard (M.NewTool _) ->
+        M.ToolCard (M.Evolve _) ->
             True
 
         M.TrapCard M.MoreTraps ->
             w.owned.cage + w.owned.continuous == 0
 
         M.TrapCard M.Conversion ->
-            w.owned.continuous + w.conversions == 0
+            w.owned.continuous == 0
 
         M.EventCard M.DerbyNow ->
             True
 
-        M.EventCard M.KaiboriTicket ->
+        M.EventCard M.KaiboriNow ->
             True
 
         _ ->
@@ -1507,7 +1491,7 @@ eligibleBoons w =
         has method =
             M.unlocked (totalCaught w) method
 
-        -- 罠を持っていないうちは、罠の改良や改造券は意味がない
+        -- 罠を持っていないうちは、罠の改良や改造は意味がない
         hasTraps =
             w.owned.cage + w.owned.continuous > 0
 
@@ -1518,20 +1502,21 @@ eligibleBoons w =
             else
                 []
 
+        g =
+            w.gatherer
+
         toolCards =
             List.concat
-                [ M.allExtraTools
-                    |> List.filter (\extra -> has (Catch (M.extraTool extra)) && not (owns (M.extraTool extra) w))
-                    |> List.map M.NewTool
-                , w.tools
-                    |> List.filter (\( _, lv ) -> lv < M.toolMaxLevel)
-                    |> List.map (Tuple.first >> M.ToolLevel)
+                [ onlyIf (has (Catch DipNet) && g.hand == M.Bare) (M.Evolve M.ToDipNet)
+                , onlyIf (has (Catch Spade) && g.spade == Nothing) (M.Evolve M.AddSpade)
+                , onlyIf (g.level < M.toolMaxLevel) M.Sharpen
+                , onlyIf (Maybe.withDefault M.toolMaxLevel g.spade < M.toolMaxLevel) M.SharpenSpade
                 ]
 
         trapCards =
             List.concat
                 [ onlyIf (has (SetTrap CageTrap) && w.owned.cage + w.owned.continuous < M.maxTraps) M.MoreTraps
-                , onlyIf (has (SetTrap ContinuousTrap) && w.owned.cage > w.conversions) M.Conversion
+                , onlyIf (has (SetTrap ContinuousTrap) && conversionTarget w /= Nothing) M.Conversion
                 , if hasTraps then
                     M.allUpgrades
                         |> List.filter (\u -> M.upgradeLevel u w.gear < M.upgradeMax)
@@ -1543,17 +1528,13 @@ eligibleBoons w =
 
         -- 協力者が働くのは、罠の巡回と、釣り大会・巣穴掘りの準備。そのどれかがあるときだけ
         crewCards =
-            onlyIf (w.crew.volunteers < M.maxVolunteers && (hasTraps || has Derby || owns Spade w)) M.CrewCard
+            onlyIf (w.crew.volunteers < M.maxVolunteers && (hasTraps || has Derby || g.spade /= Nothing)) M.CrewCard
 
         eventCards =
             List.concat
                 [ onlyIf (has Derby && Result.toMaybe (derbyReady w) /= Nothing) M.DerbyNow
-                , onlyIf
-                    (has Kaibori
-                        && (w.kaiboriTickets == 0)
-                        && not (List.member (Calendar.gameYear w.date) w.kaiboriYears)
-                    )
-                    M.KaiboriTicket
+                , -- 池干しは、農閑期にレベルが上がったときだけ、その場で始める出来事として出る
+                  onlyIf (has Kaibori && Result.toMaybe (startKaibori w) /= Nothing) M.KaiboriNow
                 , onlyIf (w.water == Full) M.CarpStocking
                 ]
     in
@@ -1608,23 +1589,25 @@ grant boon w =
 
 grantTool : M.ToolBoon -> World -> World
 grantTool card w =
+    let
+        g =
+            w.gatherer
+
+        up lv =
+            min M.toolMaxLevel (lv + 1)
+    in
     case card of
-        M.NewTool extra ->
-            { w | tools = w.tools ++ [ ( M.extraTool extra, 1 ) ] }
+        M.Evolve M.ToDipNet ->
+            { w | gatherer = { g | hand = M.Net } }
 
-        M.ToolLevel tool ->
-            { w
-                | tools =
-                    List.map
-                        (\( t, lv ) ->
-                            if t == tool then
-                                ( t, min M.toolMaxLevel (lv + 1) )
+        M.Evolve M.AddSpade ->
+            { w | gatherer = { g | spade = Just 1 } }
 
-                            else
-                                ( t, lv )
-                        )
-                        w.tools
-            }
+        M.Sharpen ->
+            { w | gatherer = { g | level = up g.level } }
+
+        M.SharpenSpade ->
+            { w | gatherer = { g | spade = Maybe.map up g.spade } }
 
 
 grantTrap : M.TrapBoon -> World -> World
@@ -1639,9 +1622,22 @@ grantTrap card w =
                     M.maxTraps - owned.cage - owned.continuous
             in
             { w | owned = { owned | cage = owned.cage + clamp 0 M.trapsPerBoon room } }
+                |> placeSpares
 
         M.Conversion ->
-            { w | conversions = w.conversions + 1 }
+            case conversionTarget w of
+                Just ( i, trap ) ->
+                    let
+                        owned =
+                            w.owned
+                    in
+                    { w
+                        | traps = WaterDict.insert i (Trap.upgrade trap) w.traps
+                        , owned = { owned | cage = owned.cage - 1, continuous = owned.continuous + 1 }
+                    }
+
+                Nothing ->
+                    w
 
         M.GearUp u ->
             let
@@ -1659,11 +1655,127 @@ grantEvent event w =
                 |> Result.map fishingDerby
                 |> Result.withDefault ( w, [] )
 
-        M.KaiboriTicket ->
-            ( { w | kaiboriTickets = w.kaiboriTickets + 1 }, [] )
+        M.KaiboriNow ->
+            startKaibori w
+                |> Result.withDefault ( w, [] )
 
         M.CarpStocking ->
             ( { w | carp = w.carp + 3 }, [ CarpReleased ] )
+
+
+{-| そのマスの巣穴にいる個体（巣穴にこもった成体と抱卵メス）
+-}
+burrowedAt : WaterCell -> World -> Float
+burrowedAt i w =
+    let
+        c =
+            (patchAt i w).crayfish
+    in
+    Crayfish.burrowed c + Crayfish.brooding c
+
+
+{-| 改造するかご罠：置いてあるかご罠のうち、そのマスの成体がいちばん多いもの
+-}
+conversionTarget : World -> Maybe ( WaterCell, Trap )
+conversionTarget w =
+    WaterDict.toList w.traps
+        |> List.filter (\( _, t ) -> Trap.kind t == CageTrap)
+        |> List.map (\( c, t ) -> ( Crayfish.adultsTotal (patchAt c w).crayfish, ( c, t ) ))
+        |> List.sortBy (Tuple.first >> negate)
+        |> List.head
+        |> Maybe.map Tuple.second
+
+
+{-| 手元の罠を置く場所：水があって罠のない岸辺のマスのうち、置いてある罠からいちばん離れた所。
+岸辺が埋まっていれば沖の浅場も使う
+-}
+spareSpot : World -> Maybe WaterCell
+spareSpot w =
+    let
+        dd =
+            drawdownNow w
+
+        free c =
+            not (WaterDict.member c w.traps) && Pond.footing dd (Pond.waterTile c) /= Exposed
+
+        placed =
+            WaterDict.toList w.traps |> List.map (Tuple.first >> Pond.waterTile)
+
+        distance c =
+            let
+                t =
+                    Pond.waterTile c
+            in
+            placed
+                |> List.map (\p -> toFloat ((p.x - t.x) ^ 2 + (p.y - t.y) ^ 2))
+                |> List.minimum
+                |> Maybe.withDefault 1000
+
+        siting c =
+            case Pond.footing dd (Pond.waterTile c) of
+                Submerged d ->
+                    Trap.siting { shore = (Pond.waterTile c).shore, depth = d }
+
+                Exposed ->
+                    0
+    in
+    Pond.waterCells
+        |> List.filter free
+        |> List.map (\c -> ( ( siting c, distance c ), c ))
+        |> List.sortWith (\( a, _ ) ( b, _ ) -> compare b a)
+        |> List.head
+        |> Maybe.map Tuple.second
+
+
+{-| 手元の罠を、置ける限りすべて置く（協力者が置いてくれる）
+-}
+placeSpares : World -> World
+placeSpares w =
+    case placeSpare w of
+        Ok w_ ->
+            placeSpares w_
+
+        Err _ ->
+            w
+
+
+placeSpare : World -> Result Refusal World
+placeSpare w =
+    case spareSpot w of
+        Just c ->
+            applyCommand (PlaceTrap c) w |> Result.map Tuple.first
+
+        Nothing ->
+            Err NoRoom
+
+
+{-| 池干しを始められるか（始められるなら、水を抜き始めた状態を返す）
+-}
+startKaibori : World -> Result Refusal ( World, List Story )
+startKaibori w =
+    requireWaterFull w
+        |> Result.andThen
+            (\_ ->
+                if Water.kaiboriSeason w.date then
+                    Ok ()
+
+                else
+                    Err (OutOfSeason "池干しは、農業用水を使わない10月中旬〜2月にしかできません")
+            )
+        |> Result.andThen
+            (\_ ->
+                if List.member (Calendar.gameYear w.date) w.kaiboriYears then
+                    Err (OutOfSeason "池干しは1シーズンに1回までです。池の生きものや農業への影響も考えましょう")
+
+                else
+                    Ok ()
+            )
+        |> Result.map
+            (\_ ->
+                ( { w | water = Draining 0, kaiboriYears = Calendar.gameYear w.date :: w.kaiboriYears }
+                , [ KaiboriStarted ]
+                )
+            )
 
 
 {-| 釣り大会を開けるか（開けるなら準備の1回分を使った状態を返す）
@@ -1681,18 +1793,6 @@ derbyReady w =
                     Ok ()
             )
         |> Result.andThen (\_ -> withCharge Derby w)
-
-
-requireOwned : Tool -> World -> Result Refusal ()
-requireOwned tool w =
-    if owns tool w then
-        Ok ()
-
-    else if M.unlocked (totalCaught w) (Catch tool) then
-        Err (NotOwned tool)
-
-    else
-        Err (Locked (Catch tool))
 
 
 {-| 操作が今できないなら、その理由（押せないボタンに理由を出すのに使う）
@@ -1727,10 +1827,38 @@ withCharge method w =
 applyCommand : Command -> World -> Result Refusal ( World, List Story )
 applyCommand cmd w =
     case cmd of
-        CatchAt tool i ->
-            requireOwned tool w
-                |> Result.andThen (\_ -> withCharge (Catch tool) w)
-                |> Result.andThen (catchAround tool i)
+        Gather i ->
+            let
+                -- シャベルがあり、巣穴の個体がいて、準備ができていれば先に掘る
+                ( dug, didDig ) =
+                    case w.gatherer.spade of
+                        Just _ ->
+                            if burrowedAt i w >= 0.5 then
+                                withCharge (Catch Spade) w
+                                    |> Result.andThen (catchAround Spade i)
+                                    |> Result.map (\w_ -> ( w_, True ))
+                                    |> Result.withDefault ( w, False )
+
+                            else
+                                ( w, False )
+
+                        Nothing ->
+                            ( w, False )
+            in
+            case catchAround (M.handTool w.gatherer.hand) i dug of
+                Ok w_ ->
+                    Ok ( w_, [] )
+
+                Err r ->
+                    if didDig then
+                        Ok ( dug, [] )
+
+                    else
+                        Err r
+
+        PlaceSpare ->
+            requireUnlocked (SetTrap CageTrap) w
+                |> Result.andThen (\_ -> placeSpare w)
                 |> Result.map (\w_ -> ( w_, [] ))
 
         PlaceTrap i ->
@@ -1759,38 +1887,6 @@ applyCommand cmd w =
 
                         else
                             Err (NoSpareTrap CageTrap)
-                    )
-
-        UpgradeTrap i ->
-            requireUnlocked (SetTrap ContinuousTrap) w
-                |> Result.andThen
-                    (\_ ->
-                        case WaterDict.get i w.traps of
-                            Just trap ->
-                                if Trap.kind trap /= CageTrap then
-                                    Err NotACageTrap
-
-                                else if w.conversions <= 0 then
-                                    Err NoConversion
-
-                                else
-                                    Ok { w | conversions = w.conversions - 1 }
-                                        |> Result.map
-                                            (\w_ ->
-                                                let
-                                                    owned =
-                                                        w_.owned
-                                                in
-                                                ( { w_
-                                                    | traps = WaterDict.insert i (Trap.upgrade trap) w_.traps
-                                                    , owned = { owned | cage = owned.cage - 1, continuous = owned.continuous + 1 }
-                                                  }
-                                                , []
-                                                )
-                                            )
-
-                            Nothing ->
-                                Err NoTrapHere
                     )
 
         ChooseBoon index ->
@@ -1834,37 +1930,6 @@ applyCommand cmd w =
 
                 Nothing ->
                     Err NoTrapHere
-
-        StartKaibori ->
-            (if w.kaiboriTickets > 0 then
-                Ok ()
-
-             else
-                Err NoKaiboriTicket
-            )
-                |> Result.andThen (\_ -> requireWaterFull w)
-                |> Result.andThen
-                    (\_ ->
-                        if Water.kaiboriSeason w.date then
-                            Ok ()
-
-                        else
-                            Err (OutOfSeason "池干しは、農業用水を使わない10月中旬〜2月にしかできません")
-                    )
-                |> Result.andThen
-                    (\_ ->
-                        if List.member (Calendar.gameYear w.date) w.kaiboriYears then
-                            Err (OutOfSeason "池干しは1シーズンに1回までです。池の生きものや農業への影響も考えましょう")
-
-                        else
-                            Ok ()
-                    )
-                |> Result.map
-                    (\_ ->
-                        ( { w | water = Draining 0, kaiboriYears = Calendar.gameYear w.date :: w.kaiboriYears, kaiboriTickets = w.kaiboriTickets - 1 }
-                        , [ KaiboriStarted ]
-                        )
-                    )
 
         ReleaseCarp ->
             requireWaterFull w
@@ -1927,7 +1992,7 @@ catchAround tool center w =
                             Crayfish.map (\cl v -> v * Crayfish.catchRate (M.bias tool) eff cl * k) c
 
                 caught =
-                    pick (M.pickCap tool * M.toolPower (toolLevel tool w)) (Disturbance.catchability wc w.disturbance) found
+                    pick (M.pickCap tool * M.toolPower (M.gatherLevel tool w.gatherer)) (Disturbance.catchability wc w.disturbance) found
             in
             ( WaterMap.set wc { p | crayfish = Crayfish.sub c caught } ps
             , total + Crayfish.total caught
