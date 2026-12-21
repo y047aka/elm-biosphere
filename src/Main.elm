@@ -18,8 +18,8 @@ import Domain.Pond as Pond exposing (Cell, Footing(..), WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
 import Domain.Story as Story exposing (Story(..))
 import Domain.World as World exposing (World)
-import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
-import Html.Attributes exposing (class, classList, disabled, style, title)
+import Html exposing (Html, a, button, div, h1, h2, h3, p, span, text)
+import Html.Attributes exposing (class, classList, disabled, href, id, style, title)
 import Html.Events exposing (onClick)
 import Json.Decode
 import Task
@@ -136,6 +136,7 @@ type Msg
     | CancelDrag
     | TouchStartCell Cell
     | GotPondRect (Result Browser.Dom.Error Browser.Dom.Element)
+    | NoOp
     | TouchMoveTo Float Float
     | TouchEndAt Float Float
     | Issue Command
@@ -147,7 +148,11 @@ update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
         StartGame ->
-            ( receive [ Welcome ] { model | screen = Playing }, Cmd.none )
+            -- タイトル画面でスクロールした位置が残らないよう、先頭に戻す
+            ( receive [ Welcome ] { model | screen = Playing }, Task.perform (\_ -> NoOp) (Browser.Dom.setViewport 0 0) )
+
+        NoOp ->
+            ( model, Cmd.none )
 
         Frame dt ->
             ( model |> age dt |> advance dt, Cmd.none )
@@ -491,10 +496,12 @@ view model =
 
         Playing ->
             div [ class "game" ]
-                [ header model
-                , div [ class "main" ]
-                    [ div [ class "left" ]
-                        [ div [ class "pond-wrap" ]
+                [ -- 1画面に収める部分：池・駆除手段・最新の情報
+                  div [ class "play" ]
+                    [ header model
+                    , div [ class "stage" ]
+                        [ div [ class "pond-area" ]
+                            [ div [ class "pond-wrap" ]
                             [ PondView.view
                                 { onClick = ClickCell
                                 , onHover = HoverCell
@@ -519,16 +526,24 @@ view model =
                                 model.world
                             , toastView model
                             ]
-                        , toolbar model
+                            ]
+                        , div [ class "side" ]
+                            [ summaryPanel model.world
+                            , latestLog model
+                            , inspectPanel model
+                            , a [ class "more-link", href "#more" ] [ text "📊 くわしい情報・グラフ（下へ） ▼" ]
+                            ]
                         ]
-                    , div [ class "right" ]
-                        [ statusPanel model.world
-                        , goalsPanel model.world
-                        , chartsPanel model.world
-                        , inspectPanel model
-                        ]
+                    , toolbar model
                     ]
-                , logView model
+
+                -- スクロールした先：副次的な情報
+                , div [ class "more", id "more" ]
+                    [ statusPanel model.world
+                    , goalsPanel model.world
+                    , chartsPanel model.world
+                    , logView model
+                    ]
                 , dialogView model
                 ]
 
@@ -588,7 +603,7 @@ header model =
                 [ text label ]
     in
     div [ class "header" ]
-        [ div [ class "brand" ] [ text "🏞️ ため池よみがえり大作戦" ]
+        [ div [ class "brand" ] [ text "🏞️", span [ class "brand-name" ] [ text " ため池よみがえり大作戦" ] ]
         , div [ class "stat" ] [ text ("📅 " ++ Calendar.format w.date ++ "（" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "）") ]
         , div [ class "stat", title "表層水温。ザリガニの活性を左右します" ]
             [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃ ・ ザリガニ: " ++ activityText) ]
@@ -771,9 +786,12 @@ toolbar model =
     div [ class "toolbar" ]
         [ div [ class "crew" ]
             [ span [ title "協力者が多いほど、道具の準備（チャージの回復）が速くなり、見回れる罠も増えます" ]
-                [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（準備の速さ ×" ++ String.fromFloat (toFloat (round (M.rechargeSpeed crew * 10)) / 10) ++ "）") ]
+                [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（準備 ×" ++ String.fromFloat (toFloat (round (M.rechargeSpeed crew * 10)) / 10) ++ "）") ]
             , span [] [ text ("🪤 罠 " ++ String.fromInt (WaterDict.size w.traps) ++ " / " ++ String.fromInt (M.trapLimit crew)) ]
             , unlockProgress caught
+            , button
+                [ class "tool small carp", onClick (Issue ReleaseCarp), title "コイを3匹放流します（国内外来種）" ]
+                [ text "🐟 コイを放流" ]
             ]
         , div [ class "tools" ]
             [ catchButton Hands "✋"
@@ -785,11 +803,6 @@ toolbar model =
             , trapButton ArtificialBurrow "🕳️"
             , actionButton StartKaibori Kaibori "🚰" "年1回（10月中旬〜2月）"
             , trapButton NettedAnagoTrap "🕸️"
-            ]
-        , div [ class "tools secondary" ]
-            [ button
-                [ class "tool small carp", onClick (Issue ReleaseCarp), title "コイを3匹放流します（国内外来種）" ]
-                [ text "🐟 コイを放流する" ]
             ]
         ]
 
@@ -878,6 +891,25 @@ statusPanel w =
                     "―"
             )
         , row "コイ" (String.fromInt w.carp ++ " 匹")
+        ]
+
+
+{-| 常に見えるところに置く、いちばん大事な数字
+-}
+summaryPanel : World -> Html Msg
+summaryPanel w =
+    let
+        t =
+            World.crayfishTotals w
+
+        cell label value =
+            div [ class "kpi" ] [ span [ class "kpi-label" ] [ text label ], span [ class "num" ] [ text value ] ]
+    in
+    div [ class "panel summary" ]
+        [ cell "🦞 成体" (int t.adults)
+        , cell "稚ザリ" (int t.juveniles)
+        , cell "当初比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
+        , cell "累計捕獲" (int (World.totalCaught w))
         ]
 
 
@@ -1057,7 +1089,7 @@ inspectPanel model =
                 )
 
         Nothing ->
-            div [ class "panel hint-panel" ] [ text "池の上にマウスを置く（タッチ操作では池をタップする）と、その場所の様子が表示されます。" ]
+            div [ class "panel hint-panel" ] [ text "🔍 池の上にマウスを置く（タッチ操作ではタップする）と、その場所の様子が表示されます。" ]
 
 
 {-| 罠の置き場所の良し悪し（岸辺のかご罠を基準の1とした倍率）
@@ -1077,20 +1109,35 @@ sitingText s =
         "× ほとんど入らない（沖の深場）"
 
 
+{-| 最近のできごと（全履歴はスクロールした先の `logView`）
+-}
+latestLog : Model -> Html Msg
+latestLog model =
+    div [ class "panel latest" ]
+        [ h3 [] [ text "📜 さいきんのできごと" ]
+        , logEntries (List.take 3 model.log)
+        ]
+
+
+logEntries : List LogEntry -> Html Msg
+logEntries entries =
+    div [ class "log-entries" ]
+        (List.map
+            (\e ->
+                div [ class "log-entry" ]
+                    [ span [ class "log-date" ] [ text e.date ]
+                    , text (Story.icon e.story ++ " " ++ Story.title e.story)
+                    ]
+            )
+            entries
+        )
+
+
 logView : Model -> Html Msg
 logView model =
-    div [ class "log" ]
-        [ h3 [] [ text "📜 できごと" ]
-        , div [ class "log-entries" ]
-            (List.map
-                (\e ->
-                    div [ class "log-entry" ]
-                        [ span [ class "log-date" ] [ text e.date ]
-                        , text (Story.icon e.story ++ " " ++ Story.title e.story)
-                        ]
-                )
-                model.log
-            )
+    div [ class "panel log" ]
+        [ h3 [] [ text "📜 できごと（すべて）" ]
+        , logEntries model.log
         ]
 
 
