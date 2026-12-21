@@ -838,8 +838,12 @@ move act dd traps patches =
                 Adult InBurrow ->
                     Nothing
 
-                Brooding _ ->
+                -- 卵を抱えたメスは巣穴から動かない。子を抱えたメスは水中に出てくるが動きは鈍い
+                Brooding Crayfish.Eggs ->
                     Nothing
+
+                Brooding Crayfish.Hatchlings ->
+                    Just 0.2
 
         moving =
             Crayfish.allClasses

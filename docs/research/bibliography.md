@@ -21,7 +21,7 @@
 | R03 | 日本のアメリカザリガニ個体群の繁殖に関する研究の報道（2024年1月）. ScienceDaily. <br> https://sciencedaily.com/releases/2024/01/240110115744.htm （同内容 https://phys.org/news/2024-01-unveiling-reproductive-secrets-red-swamp.pdf ） | 報道・解説記事 | 要旨 | 01 |
 | R04 | *Journal of Crustacean Biology* 43(4) ruad057 (2023). <br> https://academic.oup.com/jcb/article/43/4/ruad057/7325239 | 論文 | 要約のみ（記述の出典を特定できていない） | 01 |
 | R05 | *Tulane Studies in Zoology* 掲載論文. <br> https://journals.tulane.edu/tsz/article/view/4224/3921 | 論文 | 要約のみ（同上） | 01 |
-| R48 | 中田和義「岡山県に定着したアメリカザリガニの繁殖生態」水辺の自然再生共同シンポジウム 発表要旨 (2023). <br> https://www.jstage.jst.go.jp/article/sscawnrjs/14/0/14_64/_pdf/-char/en <br>（報道発表 https://www.okayama-u.ac.jp/tp/release/release_id1169.html ） | 学会要旨 | 全文（3ページ） | 01 |
+| R48 | 中田和義「岡山県に定着したアメリカザリガニの繁殖生態」水辺の自然再生共同シンポジウム 発表要旨 (2023). <br> https://www.jstage.jst.go.jp/article/sscawnrjs/14/0/14_64/_pdf/-char/en <br>（報道発表 https://www.okayama-u.ac.jp/tp/release/release_id1169.html ） | 学会要旨 | 全文（3ページ） | 01, 08 |
 | R49 | Luong, Q.-T., Shiraishi, R., Kawai, T., Katsuhara, K. R. & Nakata, K. Reproductive biology of the introduced red-swamp crayfish *Procambarus clarkii* in western Japan. *Journal of Crustacean Biology* 43(4) ruad063 (2023). <br> https://academic.oup.com/jcb/article/43/4/ruad063/7334409 | 論文 | 要約のみ（本文は取得できず） | 01 |
 | R50 | Frutiger, A. et al. How to control unwanted populations of *Procambarus clarkii* in Central Europe? *Freshwater Crayfish* 12 (1999). <br> https://www.astacology.org/docs/fc/FC12/0614_Frutiger_etal_1999_FC12.pdf | 論文 | 要約のみ（本文は取得できず） | 01 |
 | R51 | 農林水産省 農村振興局「農村地域におけるアメリカザリガニ防除の手引」(2026). <br> https://www.maff.go.jp/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-40.pdf | 行政資料（手引き） | 要約のみ（PDFが大きく取得できず） | 01 |

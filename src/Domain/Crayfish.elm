@@ -377,7 +377,8 @@ sizeFactor bias size =
 
 
 {-| 道具の捕れやすさ（成体・稚ザリ）を区分ごとの割合にする。
-稚ザリは大きさの偏り（`Bias`）をかける。巣穴の中の個体（抱卵メスを含む）は捕れない
+稚ザリは大きさの偏り（`Bias`）をかける。巣穴の中の個体は捕れない。
+抱卵メスは捕れにくい（`broodingCatch`）
 -}
 catchRate : Bias -> { adult : Float, juvenile : Float } -> Class -> Float
 catchRate bias eff cl =
@@ -391,8 +392,22 @@ catchRate bias eff cl =
         Adult InBurrow ->
             0
 
-        Brooding _ ->
-            0
+        Brooding clutch ->
+            eff.adult * broodingCatch clutch
+
+
+{-| 抱卵メスの捕れやすさ（活動中の成体を1として）。
+卵を抱えたメスは巣穴にこもりがちで動きも鈍く、罠に入りにくい。子を抱えたメスは
+子を付けたまま巣穴から出てくることが多いが、逃げ足は鈍いぶん慎重になる（仮定）。
+-}
+broodingCatch : Clutch -> Float
+broodingCatch clutch =
+    case clutch of
+        Eggs ->
+            0.25
+
+        Hatchlings ->
+            0.5
 
 
 
@@ -433,8 +448,8 @@ broodSize =
 -}
 releaseWindows : List { from : Int, to : Int }
 releaseWindows =
-    [ { from = 270, to = 329 } -- 秋（10月〜11月）が主
-    , { from = 100, to = 170 } -- 春〜初夏が副
+    [ { from = 260, to = 340 } -- 秋（9月中旬〜12月上旬）が主
+    , { from = 60, to = 150 } -- 冬を越した卵が孵る春が副
     ]
 
 
@@ -444,13 +459,11 @@ isBreedingRelease doy =
 
 
 {-| 交尾済みのメスが巣穴にこもって産卵する時期。通日の範囲と、1年の産卵に占める割合。
-秋（8月下旬〜10月上旬）が主（8割）、早春（2月下旬〜3月）が副（2割）。
+7月下旬〜10月（岡山の池で抱卵メスが見られた時期）。遅く産んだ卵は冬を越して春に孵る。
 -}
 spawnWindows : List { from : Int, to : Int, share : Float }
 spawnWindows =
-    [ { from = 240, to = 279, share = 0.8 }
-    , { from = 50, to = 89, share = 0.2 }
-    ]
+    [ { from = 205, to = 300, share = 1 } ]
 
 
 spawnRate : Int -> Float
@@ -461,11 +474,11 @@ spawnRate doy =
         |> List.sum
 
 
-{-| 交尾の時期が終わり、メスが巣穴で抱卵を始める日（通日、8月下旬）。
+{-| 交尾済みのメスの割合を決める日（通日、7月中旬。産卵の時期の直前）。
 -}
 matingSeasonEnd : Int
 matingSeasonEnd =
-    240
+    200
 
 
 {-| 交尾の時期の終わりに、成体のうち「交尾を済ませたメス」の割合。
@@ -720,19 +733,34 @@ demography h c =
         ]
 
 
-{-| 卵や子が育つ速さ（1日あたり）。8℃を下回ると止まり、冬を越す
+{-| 産卵から子が独り立ちするまでの積算温度（℃・日、毎日の平均水温を足したもの）。
+そのうち孵化までが約4割（約23℃で約3週間）。
+-}
+broodDegreeDays : { eggs : Float, hatchlings : Float }
+broodDegreeDays =
+    { eggs = 480, hatchlings = 742 }
+
+
+{-| 卵を抱えたメスのうち、孵化までこぎつける割合（残りは卵を落とす）
+-}
+hatchSuccess : Float
+hatchSuccess =
+    0.25
+
+
+{-| 卵や子が育つ速さ（1日あたり）。低水温でも遅いながら進む
 -}
 development : Float -> Float -> Float
 development degreeDays temperature =
-    clamp 0 0.4 ((temperature - 8) / degreeDays)
+    clamp 0 0.4 (max 0 temperature / degreeDays)
 
 
 {-| 産卵・孵化・稚ザリの放出（1日分）。
 
   - 産卵: 産卵の時期に、交尾済みのメス（成体 × `mated`）が巣穴にこもって卵を抱える。
-  - 孵化: 卵は水温に応じて育ち、8℃を下回ると育たなくなる（遅く産んだ卵は冬を越して
-    春に孵る）。抱卵中に卵を落とす（ひと腹ごと失敗する）ことも多く、孵化までこぎつける
-    のは3分の1ほど。失敗したメスは巣穴の成体に戻る。
+  - 孵化: 卵は積算温度（`broodDegreeDays`）に応じて育つ。低水温では遅く、遅く産んだ卵は
+    冬を越して春に孵る。抱卵中に卵を落とす（ひと腹ごと失敗する）ことも多く、
+    孵化までこぎつけるのは `hatchSuccess`。失敗したメスは巣穴の成体に戻る。
   - 放出: 孵化した子は母親の腹肢につかまってしばらく過ごしたあと独り立ちする。
     母親は巣穴の成体に戻る。
 
@@ -764,15 +792,18 @@ brood h mated c =
         eggs =
             get (Brooding Eggs) c
 
-        hatched =
-            eggs * development 300 h.temperature
+        -- 卵を抱えている期間の平均が積算温度に合うように、孵化と脱落を分ける
+        eggsOut =
+            eggs * development broodDegreeDays.eggs h.temperature
 
-        -- 卵を落とすのは孵化の2倍の速さ（孵化までこぎつけるのは3分の1）
+        hatched =
+            eggsOut * hatchSuccess
+
         dropped =
-            2 * hatched
+            eggsOut - hatched
 
         released =
-            get (Brooding Hatchlings) c * development 200 h.temperature
+            get (Brooding Hatchlings) c * development broodDegreeDays.hatchlings h.temperature
     in
     ( c
         |> update (Adult Active) (\v -> v - fromActive)
