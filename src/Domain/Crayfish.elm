@@ -11,6 +11,8 @@ module Domain.Crayfish exposing
     , broodSize
     , broodSuccess
     , broodsExpected
+    , matedShare
+    , matingSeasonEnd
     , isBreedingRelease
     , mateChance
     , scale
@@ -153,28 +155,46 @@ releaseRate doy =
         |> List.sum
 
 
+{-| 交尾の時期が終わり、メスが巣穴で抱卵を始める日（通日、8月下旬）。
+-}
+matingSeasonEnd : Int
+matingSeasonEnd =
+    240
+
+
+{-| 交尾の時期の終わりに、成体のうち「交尾を済ませたメス」の割合。
+成体の半数がメスで、そのうち相手に出会えた（`mateChance`）ものが交尾済みになる。
+メスは精子や卵を抱えたまま巣穴で過ごすので、この割合は次の交尾の時期の終わりまで
+（秋と翌春の放出に）使われる。交尾のあとでオスを捕っても、抱卵メスは稚ザリを放つ。
+-}
+matedShare : Float -> Float
+matedShare pondAdults =
+    0.5 * mateChance pondAdults
+
+
 {-| この日に稚ザリを放つメスの数の期待値。
-成体の半数がメスで、交尾できた（`mateChance`）メスのうち `broodSuccess` の割合が、
+交尾済みのメス（成体数 × `matedShare`）のうち `broodSuccess` の割合が、
 年に一度（秋7割・春3割の時期のどこか）ひと腹を放つ。
 -}
-broodsExpected : Int -> Float -> Float
-broodsExpected doy pondAdults =
-    0.5 * pondAdults * mateChance pondAdults * broodSuccess * releaseRate doy
+broodsExpected : Int -> Float -> Float -> Float
+broodsExpected doy mated pondAdults =
+    pondAdults * mated * broodSuccess * releaseRate doy
 
 
-{-| 池全体の成体数から、メスが交尾相手に出会える確率（アリー効果）。
-相手になるのは自分以外の成体なので「成体数−1」で数え、1匹以下なら繁殖しない
-（数を平均値で扱うモデルで、最後の1匹が単独で増えないようにする）。
-ため池ほどの広さなら、雌雄が2匹残っていればひと夏のうちに出会えることも多い。
-2匹で約25%（雌雄がそろう確率込み）、4匹で50%、10匹で75%。
+{-| 池全体の成体数 A から、メスが交尾相手に出会える確率（アリー効果）。
+相手になるのは自分以外の A−1 匹で、確率は (A−1)/A。
+ため池ほどの広さなら、雌雄がそろっていればひと夏のうちに出会えることが多い。
+2匹で50%（雌雄がそろう確率込み）、4匹で75%、10匹で90%。
+数は平均値で持っているので、四捨五入して1匹以下（1.5匹未満）なら繁殖しない
+（最後の1匹だけで増えないようにする）。
 -}
 mateChance : Float -> Float
 mateChance pondAdults =
-    let
-        others =
-            max 0 (pondAdults - 1)
-    in
-    others / (others + 3)
+    if pondAdults < 1.5 then
+        0
+
+    else
+        (pondAdults - 1) / pondAdults
 
 
 

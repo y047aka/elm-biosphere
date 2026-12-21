@@ -127,6 +127,7 @@ type alias World =
     , derbyYears : List Int
     , disturbance : Disturbance
     , clarity : Clarity
+    , matedShare : Float
     }
 
 
@@ -181,6 +182,7 @@ init seedValue =
             , derbyYears = []
             , disturbance = Disturbance.none
             , clarity = Water.initialClarity
+            , matedShare = Crayfish.matedShare 1000
             }
 
         spunUp =
@@ -367,9 +369,17 @@ stepEcology world =
                 )
                 afterEvent.patches
 
-        -- 5b. 稚ザリの誕生：ひと腹ずつ、まとめて巣穴のまわりに出てくる
+        -- 5b. 稚ザリの誕生：交尾の時期の終わりに交尾済みのメスの割合を決め、
+        --     ひと腹ずつ、まとめて巣穴のまわりに出てくる
+        mated =
+            if doy == Crayfish.matingSeasonEnd then
+                Crayfish.matedShare pondAdults
+
+            else
+                world.matedShare
+
         ( ( spawned, broods ), spawnSeed ) =
-            Random.step (releaseBroods doy dd pondAdults grown) afterEvent.seed
+            Random.step (releaseBroods doy dd mated pondAdults grown) afterEvent.seed
 
         broodStories =
             if pondAdults < 20 && not (List.isEmpty broods) then
@@ -379,7 +389,7 @@ stepEcology world =
                 []
 
         w3 =
-            murkiness act { afterEvent | patches = spawned, seed = spawnSeed }
+            murkiness act { afterEvent | patches = spawned, seed = spawnSeed, matedShare = mated }
 
         -- 6. 在来種
         ( natives, arrived, seed ) =
@@ -423,11 +433,11 @@ stepEcology world =
 水のあるマス）を選んでひと腹分の稚ザリを加える。ひと腹の半分は母親の巣穴のマスに、
 残りはまわりの水のあるマスに散らばる。戻り値の2番目はそれぞれのひと腹の数。
 -}
-releaseBroods : Int -> Float -> Float -> WaterMap Patch -> Random.Generator ( WaterMap Patch, List Float )
-releaseBroods doy dd pondAdults patches =
+releaseBroods : Int -> Float -> Float -> Float -> WaterMap Patch -> Random.Generator ( WaterMap Patch, List Float )
+releaseBroods doy dd mated pondAdults patches =
     let
         expected =
-            Crayfish.broodsExpected doy pondAdults
+            Crayfish.broodsExpected doy mated pondAdults
 
         whole =
             floor expected
