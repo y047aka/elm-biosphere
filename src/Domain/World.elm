@@ -486,22 +486,27 @@ kaiboriHarvest w =
                 w.natives
                 Natives.all
 
-        caught =
-            w.caught
+        -- 池を干したので、置いてあった罠はすべて引き上げて撤去する
+        withTrapsCleared =
+            WaterDict.foldl haulAt w w.traps
+
+        trapHaul =
+            totalCaught withTrapsCleared - totalCaught w
 
         w_ =
-            { w
+            { withTrapsCleared
                 | patches = patches
                 , natives = natives
                 , carp = 0
-                , caught = tally Kaibori harvested caught
+                , traps = WaterDict.empty
+                , caught = tally Kaibori harvested withTrapsCleared.caught
             }
 
         hidden =
             (crayfishTotals w_).total
     in
     ( w_
-    , [ KaiboriHarvest { caught = round harvested, hidden = round hidden, carp = w.carp }
+    , [ KaiboriHarvest { caught = round harvested, hidden = round hidden, carp = w.carp, traps = WaterDict.size w.traps, trapCatch = round trapHaul }
       , VolunteersJoined 2 "かいぼりは地域のお祭りのような一大イベントになりました。"
       ]
     )

@@ -35,7 +35,7 @@ type Story
     | Compensation
     | LowDensityReached
     | KaiboriStarted
-    | KaiboriHarvest { caught : Int, hidden : Int, carp : Int }
+    | KaiboriHarvest { caught : Int, hidden : Int, carp : Int, traps : Int, trapCatch : Int }
     | SeedBankSprouts
     | CarpReleased
     | PlantsReturning
@@ -241,6 +241,12 @@ body story =
                 ++ "匹捕まえました。"
                 ++ (if r.carp > 0 then
                         "コイ" ++ String.fromInt r.carp ++ "匹も回収しました。"
+
+                    else
+                        ""
+                   )
+                ++ (if r.traps > 0 then
+                        "\n\n池を干したので、置いてあった罠" ++ String.fromInt r.traps ++ "個はすべて引き上げて撤去し、中のザリガニ" ++ String.fromInt r.trapCatch ++ "匹を回収しました。水を入れ直したら、罠を置き直しましょう。"
 
                     else
                         ""
