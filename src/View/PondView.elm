@@ -592,10 +592,25 @@ trap opacity ( c, tr ) =
                             NettedAnagoTrap ->
                                 "#7fd1ae"
 
+                            ContinuousTrap ->
+                                "#e9eef2"
+
                     full =
                         Trap.isFull tr
 
                     body =
+                        case kind of
+                            ContinuousTrap ->
+                                -- 明るい部屋（左）と暗い部屋（右）、水上の自動給餌器
+                                Svg.g [ A.transform ("translate(" ++ f (cellX t + 4) ++ "," ++ f (cellY t + 12) ++ ")") ]
+                                    [ Svg.rect [ A.x "0", A.y "0", A.width "11", A.height "11", A.rx "2", A.fill color, A.stroke (edge "#455a64"), A.strokeWidth "1.2" ] []
+                                    , Svg.rect [ A.x "11", A.y "0", A.width "11", A.height "11", A.rx "2", A.fill "#37474f", A.stroke (edge "#263238"), A.strokeWidth "1.2" ] []
+                                    , Svg.path [ A.d "M9 3 L13 5.5 L9 8", A.fill "none", A.stroke "#90a4ae", A.strokeWidth "1" ] []
+                                    , Svg.line [ A.x1 "5.5", A.y1 "0", A.x2 "5.5", A.y2 "-8", A.stroke "#cfd8dc", A.strokeWidth "1.5" ] []
+                                    , Svg.rect [ A.x "1.5", A.y "-13", A.width "8", A.height "6", A.rx "1.5", A.fill "#4fc3f7", A.stroke "#01579b", A.strokeWidth "0.8" ] []
+                                    ]
+
+                            _ ->
                                 Svg.g [ A.transform ("translate(" ++ f (cellX t + 8) ++ "," ++ f (cellY t + 9) ++ ")") ]
                                     [ Svg.rect [ A.x "0", A.y "0", A.width "14", A.height "11", A.rx "3", A.fill color, A.stroke (edge "#5a4300"), A.strokeWidth "1.2" ] []
                                     , Svg.line [ A.x1 "4.5", A.y1 "0", A.x2 "4.5", A.y2 "11", A.stroke "#5a4300", A.strokeWidth "0.8" ] []
@@ -616,13 +631,16 @@ trap opacity ( c, tr ) =
                     n =
                         round (Trap.count tr)
 
+                    badgeWidth =
+                        toFloat (8 + 5 * String.length (String.fromInt n))
+
                     badge =
                         if n >= 1 then
                             [ Svg.g [ A.transform ("translate(" ++ f (cellX t + 24) ++ "," ++ f (cellY t + 6) ++ ")") ]
                                 [ Svg.rect
-                                    [ A.x "-7"
+                                    [ A.x (f (-badgeWidth / 2))
                                     , A.y "-6"
-                                    , A.width "14"
+                                    , A.width (f badgeWidth)
                                     , A.height "11"
                                     , A.rx "5"
                                     , A.fill
@@ -651,12 +669,7 @@ trap opacity ( c, tr ) =
                                         )
                                     ]
                                     [ Svg.text
-                                        (if n > 99 then
-                                            "99+"
-
-                                         else
-                                            String.fromInt n
-                                        )
+                                        (String.fromInt n)
                                     ]
                                 ]
                             ]

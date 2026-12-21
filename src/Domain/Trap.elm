@@ -9,9 +9,13 @@ module Domain.Trap exposing
     , bait
     , room
     , isFull
+    , autoFed
+    , maxDepth
+    , catchment
     , attraction
     , Siting
     , siting
+    , sitingFor
     , fish
     , soak
     , haul
@@ -52,6 +56,13 @@ type Crowding
     | NoEffect
 
 
+{-| 餌の入れ方
+-}
+type Feeder
+    = ByHand -- 引き上げのときに入れ替える。日がたつと効かなくなる
+    | AutoFeeder -- 水上の給餌器が毎日落とすので、いつも新しい
+
+
 type alias Spec =
     { adultQ : Float
     , juvenileQ : Float
@@ -59,6 +70,10 @@ type alias Spec =
     , juvenileCap : Float -- 1日に入る稚ザリの上限
     , capacity : Float -- 罠に入りきる数（成体換算。稚ザリは0.3匹分）
     , crowding : Crowding
+    , feeder : Feeder
+    , pull : Float -- 周りから呼び寄せる強さ（活発で餌が新しいとき）
+    , maxDepth : Maybe Float -- 置ける水深の上限（m）
+    , reach : Int -- 何マス先の個体まで呼び込んで捕るか（0なら置いたマスだけ）
     }
 
 
@@ -67,16 +82,24 @@ type alias Spec =
   - かご罠：餌で誘う。大型個体に偏り、中に大きな個体がいると小さな個体が入らなくなる
     （農林水産省・自治体の防除手引き）。
   - 入口ネット付きアナゴカゴ：入口のネットで大型個体を締め出す（同手引き）。
+  - 連続捕獲装置：明るい部屋（餌）と暗い部屋をつなぎ、水上の自動給餌器が毎日餌を落とす。
+    餌を食べた個体は暗い部屋へ移って戻れないので、入口の部屋はいつも空いていて、
+    中の成体が稚ザリを遠ざけることもない。高密度の池では1週間で1台50〜200匹、
+    従来の罠の約5倍。呼び寄せる範囲は半径10〜20m。水深1m未満に置く
+    （シナイモツゴ郷の会の発表要旨 2016〜2020）。
 
 -}
 spec : TrapKind -> Spec
 spec k =
     case k of
         CageTrap ->
-            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, capacity = 30, crowding = SmallOnesAvoid }
+            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, capacity = 30, crowding = SmallOnesAvoid, feeder = ByHand, pull = 2.5, maxDepth = Nothing, reach = 0 }
 
         NettedAnagoTrap ->
-            { adultQ = 0.1, juvenileQ = 0.45, adultCap = 3, juvenileCap = 40, capacity = 20, crowding = NoEffect }
+            { adultQ = 0.1, juvenileQ = 0.45, adultCap = 3, juvenileCap = 40, capacity = 20, crowding = NoEffect, feeder = ByHand, pull = 2.5, maxDepth = Nothing, reach = 0 }
+
+        ContinuousTrap ->
+            { adultQ = 0.5, juvenileQ = 0.01, adultCap = 60, juvenileCap = 40, capacity = 200, crowding = NoEffect, feeder = AutoFeeder, pull = 8, maxDepth = Just 1.0, reach = 1 }
 
 
 
@@ -112,11 +135,46 @@ soakDays (Trap t) =
 
 
 {-| 餌の効き（0〜1）。餌を入れた日が1で、1日ごとに0.7倍
-（2日目0.7、3日目0.5、1週間で約0.1）
+（2日目0.7、3日目0.5、1週間で約0.1）。自動給餌の罠は常に1
 -}
 bait : Trap -> Float
 bait (Trap t) =
-    0.7 ^ toFloat t.soak
+    case (spec t.kind).feeder of
+        ByHand ->
+            0.7 ^ toFloat t.soak
+
+        AutoFeeder ->
+            1
+
+
+{-| 自動給餌器で餌が入れ替わる罠か
+-}
+autoFed : Trap -> Bool
+autoFed (Trap t) =
+    (spec t.kind).feeder == AutoFeeder
+
+
+{-| 罠が個体を呼び込んで捕る範囲（置いたマスからの相対位置。置いたマスが先頭）
+-}
+catchment : TrapKind -> List ( Int, Int )
+catchment k =
+    let
+        r =
+            (spec k).reach
+
+        others =
+            List.range -r r
+                |> List.concatMap (\dy -> List.range -r r |> List.map (\dx -> ( dx, dy )))
+                |> List.filter (\d -> d /= ( 0, 0 ))
+    in
+    ( 0, 0 ) :: others
+
+
+{-| その罠を置ける水深の上限（m）。どこでも置けるなら `Nothing`
+-}
+maxDepth : TrapKind -> Maybe Float
+maxDepth k =
+    (spec k).maxDepth
 
 
 {-| 罠の空き（0〜1）。いっぱいなら0
@@ -136,8 +194,8 @@ isFull trap =
 岸際を歩き回る個体を呼び込むので、岸から離れた所ほど弱い
 -}
 attraction : Float -> Siting -> Trap -> Float
-attraction act place trap =
-    1 + 2.5 * act * bait trap * siting place
+attraction act place ((Trap t) as trap) =
+    1 + (spec t.kind).pull * act * bait trap * sitingFor t.kind place
 
 
 {-| 罠への入りやすさ
@@ -179,6 +237,18 @@ siting { shore, depth } =
             1
 
 
+{-| 罠の種類ごとの置き場所の良し悪し。
+広い範囲から呼び込む罠（連続捕獲装置）は、置ける水深であれば岸でも沖でも変わらない
+-}
+sitingFor : TrapKind -> Siting -> Float
+sitingFor k place =
+    if (spec k).reach > 0 then
+        1
+
+    else
+        siting place
+
+
 {-| 1日分の捕獲。マスにいる成体・稚ザリから罠に入った数を返し、罠の中身に足す
 -}
 fish : Float -> Siting -> Held -> Trap -> ( Held, Trap )
@@ -188,7 +258,7 @@ fish activity place here ((Trap t) as trap) =
             spec t.kind
 
         k =
-            readiness activity trap * siting place
+            readiness activity trap * sitingFor t.kind place
 
         ca =
             min (s.adultCap * room trap) (here.adults * (1 - e ^ (-s.adultQ * k)))

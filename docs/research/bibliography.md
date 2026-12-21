@@ -8,7 +8,8 @@
 - **確認範囲**：
   - 要旨＝要旨・抜粋・図表の一部を読んだもの。
   - 要約のみ＝検索結果の要約から得た情報で、原典の該当箇所を確認していないもの。
-  - 全文を通読した文献はありません。ゲーム以外の用途に使う場合は、必ず原典で確認してください。
+  - 全文＝原典を通読したもの（R42〜R46 の短い発表要旨のみ）。
+  - ゲーム以外の用途に使う場合は、必ず原典で確認してください。
 - **章**：その文献を使ったテーマのページ（[01](01-life-history.md) 生活史 ／ [02](02-tolerance-and-burrows.md) 耐性と巣穴 ／ [03](03-movement.md) 移動 ／ [04](04-water-and-plants.md) 水質と水草 ／ [05](05-native-species.md) 在来生物 ／ [06](06-removal-methods.md) 駆除の方法 ／ [07](07-recovery-cases.md) 回復の事例 ／ [08](08-assumptions.md) 仮定とした値）
 
 ## A. 生活史・繁殖
@@ -78,6 +79,12 @@
 | R36 | カリフォルニアでのアメリカザリガニの罠の比較（色・入口径・設置時間）. eScholarship. <br> https://escholarship.org/uc/item/3t1773jj | 論文 | 要旨 | 06 |
 | R37 | ウチダザリガニの人工シェルタートラップ. *Knowledge & Management of Aquatic Ecosystems* (2018). <br> https://www.kmae-journal.org/articles/kmae/full_html/2018/01/kmae170112/kmae170112.html （PDF https://eprints.bournemouth.ac.uk/30336/7/kmae170112.pdf ） | 論文 | 要旨 | 06 |
 | R38 | *The effects of bait type, trap-soak duration, and trap modification on harvest of red swamp crawfish*. Louisiana State University 修士論文. <br> https://repository.lsu.edu/gradschool_theses/3554 | 学位論文 | 要約のみ | 06 |
+| R42 | 高橋清孝・浅野功（NPO法人シナイモツゴ郷の会）「アメリカザリガニ 連続捕獲装置の開発」発表要旨 (2016). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2016_11/2-1takahasi.pdf | 学会要旨 | 全文（4ページ） | 06, 08 |
+| R43 | 高橋清孝・長谷川政智・久保田龍二・藤原侑己「アメリカザリガニ連続捕獲装置による捕獲個体数の変動」発表要旨 (2017). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2017_10/2-2-6taka.pdf | 学会要旨 | 全文（3ページ） | 06, 08 |
+| R44 | 高橋清孝・長谷川政智・久保田龍二「アメリカザリガニ連続捕獲装置の改良」発表要旨 (2018). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2018_10/231.pdf | 学会要旨 | 全文（4ページ） | 06 |
+| R45 | 高橋清孝・長谷川政智・内藤朝陽「アメリカザリガニ捕獲ツールの開発と防除戦略」発表要旨 (2019). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2019_10/42_taka.pdf | 学会要旨 | 全文（6ページ） | 06, 08 |
+| R46 | 高橋清孝・長谷川政智「ザリガニ連続捕獲装置の構造と使い方」発表要旨 (2020). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2020_10/222.pdf | 学会要旨 | 全文（3ページ） | 06, 08 |
+| R47 | シナイモツゴ郷の会「アメリカザリガニ防除技術開発と実践」（動画）. YouTube. <br> https://www.youtube.com/watch?v=OmxW7ILql5k | 報道・解説記事 | タイトルのみ（内容は R42〜R46 で確認） | 06 |
 
 ## G. 駆除と回復の事例
 

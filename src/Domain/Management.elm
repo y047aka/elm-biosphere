@@ -27,6 +27,8 @@ module Domain.Management exposing
     , useCharge
     , recharge
     , rechargeSpeed
+    , TrapGroup(..)
+    , trapGroup
     , trapLimit
     , Command(..)
     , Refusal(..)
@@ -66,7 +68,7 @@ module Domain.Management exposing
 
 方法ごとに、使える回数の決まり方が違う。
 
-@docs Usage, Charged, ChargeSpec, Charge, usage, chargeSpec, Crew, initialCrew, chargeOf, useCharge, recharge, rechargeSpeed, trapLimit
+@docs Usage, Charged, ChargeSpec, Charge, usage, chargeSpec, Crew, initialCrew, chargeOf, useCharge, recharge, rechargeSpeed, TrapGroup, trapGroup, trapLimit
 
 
 # 操作
@@ -93,6 +95,7 @@ type Tool
 type TrapKind
     = CageTrap
     | NettedAnagoTrap
+    | ContinuousTrap -- 自動給餌器つきの連続捕獲装置
 
 
 type Method
@@ -114,6 +117,7 @@ allMethods =
     , Patrol
     , Catch Seine
     , Kaibori
+    , SetTrap ContinuousTrap
     , SetTrap NettedAnagoTrap
     ]
 
@@ -143,6 +147,9 @@ unlockAt method =
 
         Kaibori ->
             1500
+
+        SetTrap ContinuousTrap ->
+            2000
 
         SetTrap NettedAnagoTrap ->
             3000
@@ -182,6 +189,9 @@ methodLabel method =
         SetTrap NettedAnagoTrap ->
             "入口ネット付きアナゴカゴ"
 
+        SetTrap ContinuousTrap ->
+            "連続捕獲装置"
+
         Kaibori ->
             "池干し(かいぼり)"
 
@@ -207,6 +217,9 @@ methodDescription method =
         Patrol ->
             "協力者と手分けして、置いてある罠を全部まとめて引き上げ、餌を入れ替える。数日に1回しかできないが、1個ずつクリックする手間が省ける。"
 
+        SetTrap ContinuousTrap ->
+            "明るい部屋と暗い部屋をつないだ罠に、水上の自動給餌器から毎日餌を落とす。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空き、餌も切れない。週1回の引き上げで大量に捕れる。成体がよく入り、成体が減ると小さな個体も入るようになる。水深1m未満に置き、池全体で4台まで。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
+
         SetTrap NettedAnagoTrap ->
             "アナゴカゴの入口に17〜22mm程度のネットを張り、大きな個体を入れないようにした小型個体用の罠。大きな個体を怖がらずに稚ザリが入るので、成体を減らした後の「補償的な増加」を抑えられる。"
 
@@ -222,6 +235,9 @@ trapLabel kind =
 
         NettedAnagoTrap ->
             "小型個体用アナゴカゴ"
+
+        ContinuousTrap ->
+            "連続捕獲装置"
 
 
 
@@ -523,11 +539,36 @@ recharge crew =
     List.foldl step crew [ SeineHauls, DerbyDays, TrapRounds ]
 
 
-{-| 協力者が多いほど、たくさんの罠を見回れる
+{-| 罠を数える枠。
+
+  - `HandTended`：かご罠・アナゴカゴ。協力者が多いほど、たくさん見回れる
+  - `Installed`：連続捕獲装置。架台と給餌器を据え付けるので、池の広さで台数が決まる
+    （20〜30aの池に4〜5台が目安：シナイモツゴ郷の会）
+
 -}
-trapLimit : Crew -> Int
-trapLimit crew =
-    3 + 2 * crew.volunteers
+type TrapGroup
+    = HandTended
+    | Installed
+
+
+trapGroup : TrapKind -> TrapGroup
+trapGroup kind =
+    case kind of
+        ContinuousTrap ->
+            Installed
+
+        _ ->
+            HandTended
+
+
+trapLimit : Crew -> TrapGroup -> Int
+trapLimit crew group =
+    case group of
+        HandTended ->
+            3 + 2 * crew.volunteers
+
+        Installed ->
+            4
 
 
 
@@ -556,7 +597,8 @@ type Refusal
     | NoCharge Method Float
     | OutOfSeason String
     | WaterBusy
-    | TrapLimitReached Int
+    | TrapLimitReached TrapGroup Int
+    | TooDeep Float -- 置ける水深の上限（m）
     | NotSubmerged
     | OutOfReach
     | NoTrapHere
@@ -579,8 +621,14 @@ refusalText r =
         WaterBusy ->
             "池干しの最中はできません"
 
-        TrapLimitReached n ->
+        TrapLimitReached HandTended n ->
             "今の協力者数で見回れる罠は" ++ String.fromInt n ++ "個までです"
+
+        TrapLimitReached Installed n ->
+            "この池に置ける連続捕獲装置は" ++ String.fromInt n ++ "台までです"
+
+        TooDeep limit ->
+            "ここは深すぎます（水深" ++ String.fromInt (round (limit * 100)) ++ "cm未満に置きます。深い池底は酸素が少なく、ザリガニがいません）"
 
         NotSubmerged ->
             "水がない場所には罠を置けません"

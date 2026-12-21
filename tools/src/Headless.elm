@@ -79,6 +79,29 @@ everyNth n xs =
     xs |> List.indexedMap Tuple.pair |> List.filter (\( i, _ ) -> modBy n i == 0) |> List.map Tuple.second
 
 
+{-| 連続捕獲装置を置く場所：水深1m未満の沖のマスから、間を空けて4か所
+-}
+deviceSpots : List WaterCell
+deviceSpots =
+    let
+        candidates =
+            Pond.waterCells
+                |> List.filter (\c -> (Pond.waterTile c).shore == Pond.Offshore && (Pond.waterTile c).baseDepth < 0.9)
+
+        n =
+            List.length candidates
+    in
+    List.map (\k -> List.drop ((2 * k + 1) * n // 8) candidates |> List.head) (List.range 0 3)
+        |> List.filterMap identity
+
+
+placeDevices : World -> World
+placeDevices w =
+    deviceSpots
+        |> List.filter (\c -> not (WaterDict.member c w.traps))
+        |> List.foldl (\c acc -> try (PlaceTrap ContinuousTrap c) acc) w
+
+
 shallowSpots : List WaterCell
 shallowSpots =
     Pond.waterCells
@@ -105,7 +128,11 @@ tend days w0 =
             try PatrolTraps w0
     in
     WaterDict.toList w.traps
-        |> List.filter (\( _, tr ) -> Trap.soakDays tr >= days)
+        |> List.filter
+            (\( _, tr ) ->
+                -- 連続捕獲装置は週1回
+                Trap.soakDays tr >= (if Trap.kind tr == ContinuousTrap then 7 else days)
+            )
         |> List.foldl (\( c, _ ) acc -> try (HaulTrap c) acc) w
 
 
@@ -186,6 +213,7 @@ integrated day w =
     w
         |> try StartKaibori
         |> try HoldFishingDerby
+        |> placeDevices
         |> (\w1 ->
                 List.foldl
                     (\i acc ->
