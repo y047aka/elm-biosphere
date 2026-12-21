@@ -12056,6 +12056,7 @@ var $author$project$Main$chartsPanel = function (w) {
 				$elm$core$String$fromInt(w.ba))
 			]));
 };
+var $author$project$Domain$Pond$cellArea = 6.25;
 var $author$project$Main$crayfishPanel = function (w) {
 	var today = $author$project$Domain$Calendar$daysElapsed(w.j);
 	var weekAgo = $elm$core$List$head(
@@ -12137,6 +12138,20 @@ var $author$project$Main$crayfishPanel = function (w) {
 							]))
 					]));
 		});
+	var cpue = function () {
+		var _v0 = w.af;
+		if (!_v0.$) {
+			var v = _v0.a;
+			return $elm$core$String$fromFloat(
+				$elm$core$Basics$round(v * 10) / 10) + '匹';
+		} else {
+			return '―';
+		}
+	}();
+	var c = w.bb;
+	var area = $author$project$Domain$Pond$waterTileCount * $author$project$Domain$Pond$cellArea;
+	var density = $elm$core$String$fromFloat(
+		$elm$core$Basics$round((t.b8 / area) * 100) / 100) + '匹/m²';
 	return A2(
 		$elm$html$Html$div,
 		_List_fromArray(
@@ -12184,6 +12199,33 @@ var $author$project$Main$crayfishPanel = function (w) {
 						$elm$core$String$fromInt(
 							$elm$core$Basics$round(
 								(100 * t.b8) / A2($elm$core$Basics$max, 1, w.cj))) + '%')
+					])),
+				A2(
+				$elm$html$Html$div,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('summary sub')
+					]),
+				_List_fromArray(
+					[
+						A2(kpi, '成体の密度', density),
+						A2(
+						kpi,
+						'累計捕獲',
+						$author$project$Main$int(
+							$author$project$Domain$World$totalCaught(w))),
+						A2(kpi, '罠1個1日(CPUE)', cpue)
+					])),
+				A2(
+				$elm$html$Html$div,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('catch-breakdown')
+					]),
+				_List_fromArray(
+					[
+						$elm$html$Html$text(
+						'捕獲の内訳：手 ' + ($author$project$Main$int(c.az) + ('・網 ' + ($author$project$Main$int(c.aE) + ('・釣り ' + ($author$project$Main$int(c.ay) + ('・罠 ' + ($author$project$Main$int(c.b0) + ('・池干し ' + $author$project$Main$int(c.aA))))))))))
 					])),
 				A4(
 				$author$project$Main$crayfishChart,
@@ -13102,122 +13144,6 @@ var $author$project$Main$logView = function (model) {
 						$elm$html$Html$text('📜 できごと（すべて）')
 					])),
 				$author$project$Main$logEntries(model.aj)
-			]));
-};
-var $author$project$Domain$Pond$cellArea = 6.25;
-var $author$project$Main$statusPanel = function (w) {
-	var t = $author$project$Domain$World$crayfishTotals(w);
-	var row = F2(
-		function (label, value) {
-			return A2(
-				$elm$html$Html$div,
-				_List_fromArray(
-					[
-						$elm$html$Html$Attributes$class('row')
-					]),
-				_List_fromArray(
-					[
-						A2(
-						$elm$html$Html$span,
-						_List_Nil,
-						_List_fromArray(
-							[
-								$elm$html$Html$text(label)
-							])),
-						A2(
-						$elm$html$Html$span,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('num')
-							]),
-						_List_fromArray(
-							[
-								$elm$html$Html$text(value)
-							]))
-					]));
-		});
-	var census = $author$project$Domain$World$crayfishCensus(w);
-	var c = w.bb;
-	var area = $author$project$Domain$Pond$waterTileCount * $author$project$Domain$Pond$cellArea;
-	return A2(
-		$elm$html$Html$div,
-		_List_fromArray(
-			[
-				$elm$html$Html$Attributes$class('panel')
-			]),
-		_List_fromArray(
-			[
-				A2(
-				$elm$html$Html$h3,
-				_List_Nil,
-				_List_fromArray(
-					[
-						$elm$html$Html$text('🦞 アメリカザリガニ（くわしく）')
-					])),
-				A2(
-				$elm$html$Html$div,
-				_List_Nil,
-				A2(
-					$elm$core$List$map,
-					function (cl) {
-						return A2(
-							row,
-							$author$project$Main$classLabel(cl),
-							$author$project$Main$int(
-								A2($author$project$Domain$Crayfish$get, cl, census)));
-					},
-					$author$project$Domain$Crayfish$allClasses)),
-				A2(
-				row,
-				'成体の密度',
-				$elm$core$String$fromFloat(
-					$elm$core$Basics$round((t.b8 / area) * 100) / 100) + ' 匹/m²'),
-				A2(
-				row,
-				'当初の成体数との比',
-				$elm$core$String$fromInt(
-					$elm$core$Basics$round(
-						(100 * t.b8) / A2($elm$core$Basics$max, 1, w.cj))) + '%'),
-				A2(
-				$elm$html$Html$div,
-				_List_fromArray(
-					[
-						$elm$html$Html$Attributes$class('divider')
-					]),
-				_List_Nil),
-				A2(
-				row,
-				'累計捕獲数',
-				$author$project$Main$int(
-					$author$project$Domain$World$totalCaught(w))),
-				A2(
-				$elm$html$Html$div,
-				_List_fromArray(
-					[
-						$elm$html$Html$Attributes$class('catch-breakdown')
-					]),
-				_List_fromArray(
-					[
-						$elm$html$Html$text(
-						'手 ' + ($author$project$Main$int(c.az) + (' ・ 網 ' + ($author$project$Main$int(c.aE) + (' ・ 釣り ' + ($author$project$Main$int(c.ay) + (' ・ 罠 ' + ($author$project$Main$int(c.b0) + (' ・ 池干し ' + $author$project$Main$int(c.aA))))))))))
-					])),
-				A2(
-				row,
-				'罠1個1日あたりの捕獲(CPUE)',
-				function () {
-					var _v0 = w.af;
-					if (!_v0.$) {
-						var v = _v0.a;
-						return $elm$core$String$fromFloat(
-							$elm$core$Basics$round(v * 10) / 10) + ' 匹';
-					} else {
-						return '―';
-					}
-				}()),
-				A2(
-				row,
-				'コイ',
-				$elm$core$String$fromInt(w.ba) + ' 匹')
 			]));
 };
 var $author$project$Main$StartGame = {$: 0};
@@ -15449,7 +15375,6 @@ var $author$project$Main$view = function (model) {
 						]),
 					_List_fromArray(
 						[
-							$author$project$Main$statusPanel(model.b),
 							$author$project$Main$goalsPanel(model.b),
 							$author$project$Main$chartsPanel(model.b),
 							$author$project$Main$logView(model)

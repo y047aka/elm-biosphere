@@ -528,8 +528,7 @@ view model =
 
                 -- スクロールした先：副次的な情報
                 , div [ class "more", id "more" ]
-                    [ statusPanel model.world
-                    , goalsPanel model.world
+                    [ goalsPanel model.world
                     , chartsPanel model.world
                     , logView model
                     ]
@@ -811,49 +810,8 @@ pct ratio =
 -- PANELS
 
 
-statusPanel : World -> Html Msg
-statusPanel w =
-    let
-        t =
-            World.crayfishTotals w
-
-        census =
-            World.crayfishCensus w
-
-        c =
-            w.caught
-
-        area =
-            toFloat Pond.waterTileCount * Pond.cellArea
-
-        row label value =
-            div [ class "row" ] [ span [] [ text label ], span [ class "num" ] [ text value ] ]
-    in
-    div [ class "panel" ]
-        [ h3 [] [ text "🦞 アメリカザリガニ（くわしく）" ]
-        , div [] (List.map (\cl -> row (classLabel cl) (int (Crayfish.get cl census))) Crayfish.allClasses)
-        , row "成体の密度" (String.fromFloat (toFloat (round (t.adults / area * 100)) / 100) ++ " 匹/m²")
-        , row "当初の成体数との比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
-        , div [ class "divider" ] []
-        , row "累計捕獲数" (int (World.totalCaught w))
-        , div [ class "catch-breakdown" ]
-            [ text
-                ("手 " ++ int c.hands ++ " ・ 網 " ++ int c.net ++ " ・ 釣り " ++ int c.fishing ++ " ・ 罠 " ++ int c.traps ++ " ・ 池干し " ++ int c.kaibori)
-            ]
-        , row "罠1個1日あたりの捕獲(CPUE)"
-            (case w.cpue of
-                Just v ->
-                    String.fromFloat (toFloat (round (v * 10)) / 10) ++ " 匹"
-
-                Nothing ->
-                    "―"
-            )
-        , row "コイ" (String.fromInt w.carp ++ " 匹")
-        ]
-
-
 {-| 常に見えるところに置く、最新のザリガニの状況。
-数・先週からの増減・最近半年の推移（稚ザリ・成体・抱卵メスの積み上げ）
+数・先週からの増減・密度・捕獲の実績・最近半年の推移（区分ごとの積み上げ）
 -}
 crayfishPanel : World -> Html Msg
 crayfishPanel w =
@@ -889,6 +847,23 @@ crayfishPanel w =
 
         kpi label value =
             div [ class "kpi" ] [ span [ class "kpi-label" ] [ text label ], span [ class "num" ] [ text value ] ]
+
+        c =
+            w.caught
+
+        area =
+            toFloat Pond.waterTileCount * Pond.cellArea
+
+        density =
+            String.fromFloat (toFloat (round (t.adults / area * 100)) / 100) ++ "匹/m²"
+
+        cpue =
+            case w.cpue of
+                Just v ->
+                    String.fromFloat (toFloat (round (v * 10)) / 10) ++ "匹"
+
+                Nothing ->
+                    "―"
     in
     div [ class "panel crayfish" ]
         [ div [ class "panel-head" ] [ h3 [] [ text "🦞 ザリガニの状況" ], trend ]
@@ -897,6 +872,13 @@ crayfishPanel w =
             , kpi "稚ザリ" (int t.juveniles)
             , kpi "当初比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
             ]
+        , div [ class "summary sub" ]
+            [ kpi "成体の密度" density
+            , kpi "累計捕獲" (int (World.totalCaught w))
+            , kpi "罠1個1日(CPUE)" cpue
+            ]
+        , div [ class "catch-breakdown" ]
+            [ text ("捕獲の内訳：手 " ++ int c.hands ++ "・網 " ++ int c.net ++ "・釣り " ++ int c.fishing ++ "・罠 " ++ int c.traps ++ "・池干し " ++ int c.kaibori) ]
         , crayfishChart "最近半年" 36 (List.take 26 w.history) w
         ]
 
