@@ -253,7 +253,7 @@ technique : Tool -> Technique
 technique tool =
     case tool of
         Hands ->
-            Picking 3
+            Picking 1
 
         DipNet ->
             Picking 4

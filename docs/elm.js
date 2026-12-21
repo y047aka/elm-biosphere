@@ -8861,7 +8861,7 @@ var $author$project$Domain$Management$Picking = function (a) {
 var $author$project$Domain$Management$technique = function (tool) {
 	switch (tool) {
 		case 0:
-			return $author$project$Domain$Management$Picking(3);
+			return $author$project$Domain$Management$Picking(1);
 		case 1:
 			return $author$project$Domain$Management$Picking(4);
 		default:
