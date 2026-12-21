@@ -112,9 +112,6 @@
     .tool.empty { opacity: .7; }
     .tool-group { flex: 1 0 86px; display: flex; flex-direction: column; gap: 2px; }
     .tool-group .tool { flex: 1 1 auto; }
-    .buy { border: 1px solid var(--line); background: #f1ede3; color: var(--muted); border-radius: 6px; font-size: 10px; padding: 1px 2px; white-space: nowrap; }
-    .buy.affordable { background: #fff3c4; border-color: #e0b84a; color: var(--ink); font-weight: bold; }
-    .buy.affordable:hover { background: #ffe58a; }
     .wallet { font-weight: bold; }
     .rounds.slow { color: #b3261e; font-weight: bold; }
     .pond-svg .crew-walker { pointer-events: none; }
@@ -183,27 +180,21 @@
     .dialog p { line-height: 1.8; margin: 8px 0; }
     .dialog-icon { font-size: 40px; text-align: center; }
     .dialog-buttons { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
-    .buy.inline { font-size: 11px; padding: 1px 6px; }
-    .shop-wallet { font-weight: bold; text-align: center; }
-    .shop-items { display: flex; flex-direction: column; gap: 10px; }
-    .shop-item { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
-    .shop-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .shop-name { font-weight: bold; }
-    .shop-level { color: #c48a00; white-space: nowrap; }
-    .dialog p.shop-desc { font-size: 13px; line-height: 1.6; margin: 4px 0 6px; }
-    .shop-buy { font-size: 13px; padding: 4px 12px; }
-    .shop-buy:disabled { opacity: .45; cursor: default; }
-    .shop-done { font-size: 12px; color: var(--muted); }
-    .dialog p.shop-note { font-size: 12px; color: var(--muted); line-height: 1.6; }
-    .dialog.shop { max-width: 600px; }
-    .shop-section { margin-top: 12px; }
-    .dialog h3.shop-heading { font-size: 14px; margin: 0 0 6px; color: var(--muted); border-bottom: 1px solid var(--line); padding-bottom: 2px; }
-    .shop-item.new { border-color: #e0a100; background: #fffaea; }
-    .shop-item.locked { opacity: .5; padding: 4px 12px; }
-    .dialog p.shop-lead { text-align: center; margin: 0; }
-    .shop-item.locked .shop-level { color: var(--muted); }
-    .shop-new { margin-left: 6px; font-size: 10px; background: #e05a2a; color: #fff; border-radius: 4px; padding: 1px 5px; vertical-align: 2px; }
-    .shop-why { font-size: 12px; color: #b4532a; margin-top: 3px; }
+    .level .lv { font-weight: bold; color: #c48a00; font-size: 12px; }
+    .dialog.level-up { max-width: 720px; text-align: center; }
+    .dialog.level-up h2 { color: #c48a00; font-size: 24px; }
+    .dialog p.level-lead { margin: 0 0 12px; color: var(--muted); }
+    .boon-cards { display: flex; gap: 10px; align-items: stretch; }
+    .boon-card { flex: 1 1 0; min-width: 0; text-align: left; font: inherit; color: inherit; background: #fffdf6; border: 2px solid var(--line);
+      border-radius: 12px; padding: 10px 12px; cursor: pointer; transition: transform .08s, border-color .08s; display: flex; flex-direction: column; }
+    .boon-card:hover, .boon-card:focus-visible { border-color: #e0a100; transform: translateY(-2px); background: #fff7dc; }
+    .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+    .card-icon { font-size: 26px; }
+    .card-name { font-weight: bold; font-size: 15px; }
+    .card-new { font-size: 10px; background: #e05a2a; color: #fff; border-radius: 4px; padding: 1px 5px; }
+    .card-level { font-size: 11px; color: #c48a00; white-space: nowrap; }
+    .dialog p.card-desc { font-size: 12px; line-height: 1.6; margin: 6px 0 0; max-height: 11em; overflow-y: auto; }
+    @media (max-width: 640px) { .boon-cards { flex-direction: column; } .dialog p.card-desc { max-height: 7em; } }
     .year-review table { border-collapse: collapse; margin: 4px auto 6px; font-size: 14px; }
     .year-review th, .year-review td { padding: 2px 10px; text-align: right; }
     .year-review thead th { font-size: 12px; color: var(--muted); font-weight: normal; }

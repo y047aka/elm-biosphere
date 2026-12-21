@@ -68,92 +68,124 @@ trapSpots =
         |> everyNth 3
 
 
-{-| かご罠を、候補地の数まで、買えるだけ買い足す
+{-| レベルアップのカードを、戦略ごとの好みで選ぶ（カードが出ている間くり返す）
 -}
-buyTraps : World -> World
-buyTraps w =
-    if w.owned.cage + w.owned.continuous >= List.length trapSpots then
-        w
+chooseCards : Strategy -> World -> World
+chooseCards strategy w =
+    case w.offer of
+        Just cards ->
+            let
+                best =
+                    cards
+                        |> List.indexedMap (\i b -> ( preference strategy w b, i ))
+                        |> List.maximum
+                        |> Maybe.map Tuple.second
+                        |> Maybe.withDefault 0
+            in
+            case World.apply (ChooseBoon best) w of
+                Ok ( w_, _ ) ->
+                    chooseCards strategy w_
 
-    else
-        case World.apply BuyTrap w of
-            Ok ( w_, _ ) ->
-                buyTraps w_
+                Err _ ->
+                    w
 
-            Err _ ->
-                w
-
-
-{-| 失敗するまで同じ操作をくり返す
--}
-repeat : Command -> World -> World
-repeat cmd w =
-    case World.apply cmd w of
-        Ok ( w_, _ ) ->
-            repeat cmd w_
-
-        Err _ ->
+        Nothing ->
             w
 
 
-{-| 巡回が1周 `days` 日より長くかかるあいだ、協力者を招く
+{-| カードの好み（大きいほど選ぶ）
 -}
-inviteWhileSlow : Float -> World -> World
-inviteWhileSlow days w =
-    if Maybe.withDefault 0 (World.loopDays w) > days then
-        case World.apply InviteVolunteer w of
-            Ok ( w_, _ ) ->
-                inviteWhileSlow days w_
-
-            Err _ ->
-                w
-
-    else
-        w
-
-
-{-| 捕獲数の使いみち：巡回が回りきれなければ協力者を招き、罠を買い、
-（`continuous` なら）かご罠を連続捕獲装置に改造し、道具を改良する
--}
-spend : Bool -> World -> World
-spend continuous w =
-    w
-        |> inviteWhileSlow 3
-        |> buyTraps
-        |> (\w1 ->
-                if continuous then
-                    WaterDict.toList w1.traps
-                        |> List.filter (\( _, t ) -> Trap.kind t == CageTrap)
-                        |> List.foldl (\( c, _ ) acc -> try (UpgradeTrap c) acc) w1
-
-                else
-                    w1
-           )
-        |> repeat (BuyUpgrade M.BetterBait)
-        |> repeat (BuyUpgrade M.BiggerCage)
-        |> inviteWhileSlow 2
-
-
-{-| 池干しがお店に並んでいて、今シーズンまだ行っていなければ、その費用を残しておく
--}
-kaiboriReserve : World -> Int
-kaiboriReserve w =
-    if M.unlocked (World.totalCaught w) Kaibori && not (List.member (Calendar.gameYear w.date) w.kaiboriYears) then
-        M.kaiboriPrice
-
-    else
-        0
-
-
-{-| 手持ちのうち `reserve` 匹分を残して、`f` で使う
--}
-keeping : Int -> (World -> World) -> World -> World
-keeping reserve f w =
+preference : Strategy -> World -> M.Boon -> Float
+preference strategy w boon =
     let
-        w_ =
-            f { w | spent = w.spent + toFloat reserve }
+        -- 罠を増やすと巡回が回りきれなくなりそうなら、先に協力者を増やす
+        slow =
+            Maybe.withDefault 0 (World.loopDays w) > 2.5
     in
-    { w_ | spent = w_.spent - toFloat reserve }
+    case ( strategy, boon ) of
+        ( HandsOnly, M.NewTool DipNet ) ->
+            10
+
+        ( HandsOnly, M.ToolLevel DipNet ) ->
+            8
+
+        ( HandsOnly, M.ToolLevel Hands ) ->
+            6
+
+        ( HandsOnly, M.Volunteer ) ->
+            1
+
+        ( HandsOnly, _ ) ->
+            0
+
+        ( TrapsOnly, M.MoreTraps ) ->
+            if slow then 3 else 10
+
+        ( TrapsOnly, M.Volunteer ) ->
+            if slow then 9 else 4
+
+        ( TrapsOnly, M.GearUp _ ) ->
+            6
+
+        ( TrapsOnly, M.NewTool Spade ) ->
+            7
+
+        ( TrapsOnly, M.ToolLevel Spade ) ->
+            5
+
+        ( TrapsOnly, M.NewTool DipNet ) ->
+            5
+
+        ( TrapsOnly, M.ToolLevel DipNet ) ->
+            3
+
+        ( TrapsOnly, M.ToolLevel Hands ) ->
+            2
+
+        ( TrapsOnly, _ ) ->
+            0.5
+
+        ( _, M.KaiboriTicket ) ->
+            12
+
+        ( _, M.MoreTraps ) ->
+            if slow then 3 else 10
+
+        ( _, M.Volunteer ) ->
+            if slow then 9 else 4
+
+        ( _, M.Conversion ) ->
+            9
+
+        ( _, M.DerbyNow ) ->
+            8
+
+        ( _, M.NewTool _ ) ->
+            7
+
+        ( _, M.GearUp _ ) ->
+            6
+
+        ( _, M.ToolLevel Spade ) ->
+            5
+
+        ( _, M.ToolLevel DipNet ) ->
+            4
+
+        ( _, M.ToolLevel Hands ) ->
+            2
+
+        ( _, M.Rest ) ->
+            0
+
+
+{-| 改造券があれば、置いてあるかご罠を連続捕獲装置に改造する
+-}
+convert : World -> World
+convert w =
+    WaterDict.toList w.traps
+        |> List.filter (\( _, t ) -> Trap.kind t == CageTrap)
+        |> List.foldl (\( c, _ ) acc -> try (UpgradeTrap c) acc) w
 
 
 placeTraps : World -> World
@@ -164,11 +196,7 @@ placeTraps w =
 {-| 巣穴掘り：巣穴の個体（巣穴にこもった成体・抱卵メス）が多い浅場から、チャージがある分だけ掘る
 -}
 dig : World -> World
-dig w0 =
-    let
-        w =
-            try (BuyTool Spade) w0
-    in
+dig w =
     shallowSpots
         |> List.map (\c -> ( c, (World.patchAt c w).crayfish ))
         |> List.map (\( c, cf ) -> ( c, Crayfish.burrowed cf + Crayfish.brooding cf ))
@@ -259,7 +287,7 @@ act strategy w =
             daily useGears
 
         TrapsOnly ->
-            daily (useGears >> spend False >> placeTraps >> dig >> tend 2)
+            daily (useGears >> placeTraps >> dig >> tend 2)
 
         Integrated ->
             daily (integrated day >> tend 2)
@@ -284,7 +312,7 @@ useGearsAt day w0 =
         (\tool acc ->
             List.foldl (\k acc2 -> try (CatchAt tool (spotFor (k + M.unlockAt (Catch tool)))) acc2) acc (List.range 0 4)
         )
-        (try (BuyTool DipNet) w0)
+        w0
         [ DipNet, Hands ]
 
 
@@ -292,9 +320,8 @@ integrated : Int -> World -> World
 integrated day w =
     w
         |> try StartKaibori
-        |> try HoldFishingDerby
-        |> keeping (kaiboriReserve w) (spend True)
         |> placeTraps
+        |> convert
         |> useGearsAt day
         |> dig
 
@@ -309,7 +336,8 @@ runStrategy ( name, strategy ) =
             else
                 let
                     ( w1, stories ) =
-                        World.step (act strategy w)
+                        World.step (chooseCards strategy (act strategy w))
+                            |> Tuple.mapFirst (chooseCards strategy)
 
                     storyLog =
                         stories
@@ -348,7 +376,7 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ String.fromInt w.gear.bait ++ "/" ++ String.fromInt w.gear.cage ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 手持ち" ++ String.fromInt (floor (World.wallet w))
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ String.fromInt w.gear.bait ++ "/" ++ String.fromInt w.gear.cage ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " Lv" ++ String.fromInt (World.level w) ++ " 道具" ++ (w.tools |> List.map (\( _, lv ) -> String.fromInt lv) |> String.join "/")
         ++ " 1周" ++ (World.loopDays w |> Maybe.map (\d -> String.fromFloat (toFloat (round (d * 10)) / 10) ++ "日") |> Maybe.withDefault "-")
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat

@@ -6,12 +6,18 @@ module Domain.Management exposing
     , unlockAt
     , unlocked
     , nextLocked
-    , toolPrice
-    , derbyPrice
-    , kaiboriPrice
-    , milestones
-    , nextMilestone
-    , milestoneCrossed
+    , Boon(..)
+    , boonIcon
+    , boonLabel
+    , boonDescription
+    , boonWeight
+    , toolIcon
+    , levelAt
+    , levelOf
+    , toolMaxLevel
+    , toolPower
+    , trapsPerBoon
+    , maxTraps
     , methodLabel
     , methodDescription
     , trapLabel
@@ -37,7 +43,6 @@ module Domain.Management exposing
     , noTraps
     , ownedOf
     , addOwned
-    , trapPrice
     , Gear
     , noGear
     , Upgrade(..)
@@ -47,10 +52,8 @@ module Domain.Management exposing
     , upgradeDescription
     , upgradeLevel
     , upgradeMax
-    , upgradePrice
     , raise
     , maxVolunteers
-    , invitePrice
     , Command(..)
     , Refusal(..)
     , refusalText
@@ -74,18 +77,18 @@ module Domain.Management exposing
 `CatchAt` には道具しか、`PlaceTrap` には罠しか渡せないようにしている。
 
 ゲーミフィケーション：最初は「手づかみ」だけ。
-ザリガニの累計捕獲数に応じて、より効率のよい方法が順にお店に並ぶ（アンロック）。
+ザリガニの累計捕獲数に応じて、より効率のよい方法が順にレベルアップのカードに加わる（アンロック）。
 
 @docs Method, Tool, TrapKind, allMethods, unlockAt, unlocked, nextLocked, methodLabel, methodDescription, trapLabel
 
 
-# お店
+# レベルアップ（ヴァンパイアサバイバー風）
 
-累計捕獲数が節目（`milestones`）に達するとお店が開き、そのとき並んでいる品物から選んで、
-手持ちの捕獲数で買う。道具（たも網・巣穴掘り）は1回買えばずっと使え、
-釣り大会と池干しは開くたびに費用がかかるイベントとして並ぶ。
+捕まえたザリガニの数が経験値になる。累計捕獲数が `levelAt` に達するたびにレベルが上がり、
+時間が止まって、ランダムに選ばれた3枚のカード（`Boon`）から1枚を選ぶ。
+新しい道具、道具のレベルアップ、罠、協力者、改良、イベントがカードとして出る。
 
-@docs toolPrice, derbyPrice, kaiboriPrice, milestones, nextMilestone, milestoneCrossed
+@docs Boon, boonIcon, boonLabel, boonDescription, boonWeight, levelAt, levelOf, toolMaxLevel, toolPower, trapsPerBoon, maxTraps
 
 
 # 道具の性質
@@ -104,26 +107,24 @@ module Domain.Management exposing
 
 かご罠が使えるようになると、協力者が池のまわりを時計回りに歩き、置いてある罠を
 順番に引き上げる。1日に引き上げられる罠の数は協力者の人数で決まる。
-罠を買いすぎると1周に時間がかかり、餌が切れたり罠がいっぱいになったりする。
+罠を増やしすぎると1周に時間がかかり、餌が切れたり罠がいっぱいになったりする。
 
 @docs roundsPerDay
 
 
-# 罠の購入
+# 持っている罠
 
-ザリガニの捕獲数が通貨になる。罠は1個ずつ買い足し、買った数まで池に置ける。
-同じ種類を買うほど値段が上がる（1個ごとに1.2倍）。アンロックは、使った分を
-差し引かない累計の捕獲数で決まる。
+罠はレベルアップのカードで増え、持っている数まで池に置ける。
 
-@docs Owned, noTraps, ownedOf, addOwned, trapPrice
+@docs Owned, noTraps, ownedOf, addOwned
 
 
 # 改良と協力者
 
-捕獲数は、罠を買うほかに、道具の改良（餌・かごの大きさ）と、協力者を招くこと（観察会）にも使える。
-連続捕獲装置は買うのではなく、置いてあるかご罠を1個ずつ改造して作る。
+道具の改良（餌・かごの大きさ）と協力者も、レベルアップのカードで増える。
+連続捕獲装置は、カードで「改造券」を手に入れ、置いてあるかご罠を1個ずつ改造して作る。
 
-@docs Gear, noGear, Upgrade, allUpgrades, upgradeLabel, upgradeIcon, upgradeDescription, upgradeLevel, upgradeMax, upgradePrice, raise, maxVolunteers, invitePrice
+@docs Gear, noGear, Upgrade, allUpgrades, upgradeLabel, upgradeIcon, upgradeDescription, upgradeLevel, upgradeMax, raise, maxVolunteers
 
 
 # 操作
@@ -211,75 +212,6 @@ nextLocked caught =
     allMethods |> List.filter (not << unlocked caught) |> List.head
 
 
-{-| 道具の値段（捕獲数）。1回買えばずっと使える
--}
-toolPrice : Tool -> Int
-toolPrice tool =
-    case tool of
-        Hands ->
-            0
-
-        DipNet ->
-            30
-
-        Spade ->
-            200
-
-
-{-| 釣り大会を1回開く費用（捕獲数）。餌や道具、参加者へのお礼
--}
-derbyPrice : Int
-derbyPrice =
-    30
-
-
-{-| 池干しを1回行う費用（捕獲数）。人手と、水を抜く段取り
--}
-kaiboriPrice : Int
-kaiboriPrice =
-    300
-
-
-{-| お店が開く累計捕獲数の節目。新しい品物が入荷する数と、その間を埋める数。2000匹からあとは1000匹ごと
--}
-milestones : List Int
-milestones =
-    [ 40, 150, 300, 500, 750, 1000, 1500, 2000 ]
-
-
-milestoneAfter : Int -> Int
-milestoneAfter n =
-    milestones
-        |> List.filter (\m -> m > n)
-        |> List.head
-        |> Maybe.withDefault ((n // 1000 + 1) * 1000)
-
-
-{-| 次の節目（累計捕獲数）
--}
-nextMilestone : Float -> Int
-nextMilestone caught =
-    milestoneAfter (floor caught)
-
-
-{-| 累計捕獲数が `before` から `after` に増えたとき、越えた節目（いちばん大きいもの）
--}
-milestoneCrossed : Float -> Float -> Maybe Int
-milestoneCrossed before after =
-    let
-        go m found =
-            if toFloat m > after then
-                found
-
-            else
-                go (milestoneAfter m) (Just m)
-
-        first =
-            nextMilestone before
-    in
-    go first Nothing
-
-
 methodLabel : Method -> String
 methodLabel method =
     case method of
@@ -324,7 +256,7 @@ methodDescription method =
             "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。捕れたザリガニは罠の中にたまるので、罠をクリックして引き上げよう。餌は日がたつと効かなくなり、罠がいっぱいになるとそれ以上入らない。協力者が池のまわりを巡回して、罠を順番に引き上げてくれる。罠が多くて回りきれないときは、自分でも引き上げよう。2〜3日に1回は引き上げるのが目安。"
 
         SetTrap ContinuousTrap ->
-            "置いてあるかご罠を改造して作る（捕獲数を払い、改造モードでかご罠をクリック）。罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、週1回の引き上げで大量に捕れる。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
+            "置いてあるかご罠を改造して作る（レベルアップでもらう改造券を使い、改造モードでかご罠をクリック）。罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、週1回の引き上げで大量に捕れる。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
 
         Kaibori ->
             "秋〜冬の農閑期に池の水を抜いて干す。浅場のザリガニは干上がり、残った水たまりで一網打尽にできる。ただし巣穴に潜った個体は生き残る。コイも回収される。"
@@ -453,7 +385,7 @@ reach tool foot =
 type Usage
     = Unlimited -- 時間が流れている間は何度でも（一時停止中は不可）
     | Charged Charged -- ためておける回数があり、日数で回復する
-    | TrapSlots -- 買った個数まで置ける
+    | TrapSlots -- 持っている個数まで置ける
     | OncePerSeason -- 年1回
 
 
@@ -660,24 +592,6 @@ addOwned kind owned =
             { owned | continuous = owned.continuous + 1 }
 
 
-{-| すでに `n` 個持っているときの、次の1個の値段（捕獲数）。
-最初の1個の値段に、1個ごとに1.2倍がかかる
--}
-trapPrice : TrapKind -> Int -> Int
-trapPrice kind n =
-    let
-        base =
-            case kind of
-                CageTrap ->
-                    25
-
-                ContinuousTrap ->
-                    250
-    in
-    round (base * 1.2 ^ toFloat n)
-
-
-
 -- UPGRADES
 
 
@@ -747,22 +661,6 @@ upgradeLevel u gear =
             gear.cage
 
 
-{-| 今の段階から1段上げる値段（捕獲数）。1段ごとに3倍
--}
-upgradePrice : Upgrade -> Gear -> Int
-upgradePrice u gear =
-    let
-        base =
-            case u of
-                BetterBait ->
-                    100
-
-                BiggerCage ->
-                    150
-    in
-    base * 3 ^ upgradeLevel u gear
-
-
 raise : Upgrade -> Gear -> Gear
 raise u gear =
     case u of
@@ -780,11 +678,214 @@ maxVolunteers =
     24
 
 
-{-| 観察会を開いて協力者を1人招く値段（捕獲数）。すでに `n` 人招いたとき。1人ごとに1.3倍
+-- LEVEL UP
+
+
+{-| レベルアップで選ぶカード
 -}
-invitePrice : Int -> Int
-invitePrice n =
-    round (100 * 1.3 ^ toFloat n)
+type Boon
+    = NewTool Tool -- 新しい道具（たも網・巣穴掘り）
+    | ToolLevel Tool -- 道具のレベルアップ：1回に捕れる数の上限が増える
+    | MoreTraps -- かご罠が増える
+    | Conversion -- 連続捕獲装置の改造券
+    | GearUp Upgrade -- 罠の改良（餌・かご）
+    | Volunteer -- 観察会を開いて協力者を1人招く
+    | DerbyNow -- その場で釣り大会を開く
+    | KaiboriTicket -- 池干しの段取り（農閑期に始められる券）
+    | Rest -- ほかに出せるカードがないとき
+
+
+{-| レベル `level` になるのに必要な累計捕獲数。
+レベル1は0匹。次のレベルまでに要る数は10匹から始まり、1レベルごとに1.15倍
+-}
+levelAt : Int -> Int
+levelAt level =
+    List.range 1 (level - 1)
+        |> List.map (\k -> round (10 * 1.15 ^ toFloat (k - 1)))
+        |> List.sum
+
+
+{-| 累計捕獲数から決まるレベル
+-}
+levelOf : Float -> Int
+levelOf caught =
+    let
+        go level =
+            if toFloat (levelAt (level + 1)) <= caught then
+                go (level + 1)
+
+            else
+                level
+    in
+    go 1
+
+
+toolMaxLevel : Int
+toolMaxLevel =
+    5
+
+
+{-| 道具のレベルによる、1回に捕れる数の上限の倍率（Lv.1で1倍、1レベルごとに＋0.5倍、Lv.5で3倍）
+-}
+toolPower : Int -> Float
+toolPower level =
+    1 + 0.5 * toFloat (level - 1)
+
+
+{-| カード1枚で増えるかご罠の数
+-}
+trapsPerBoon : Int
+trapsPerBoon =
+    3
+
+
+{-| 持てる罠の上限（かご罠と連続捕獲装置の合計）
+-}
+maxTraps : Int
+maxTraps =
+    30
+
+
+toolIcon : Tool -> String
+toolIcon tool =
+    case tool of
+        Hands ->
+            "✋"
+
+        DipNet ->
+            "🥅"
+
+        Spade ->
+            "⛏️"
+
+
+boonIcon : Boon -> String
+boonIcon boon =
+    case boon of
+        NewTool tool ->
+            toolIcon tool
+
+        ToolLevel tool ->
+            toolIcon tool
+
+        MoreTraps ->
+            "🪤"
+
+        Conversion ->
+            "⚙️"
+
+        GearUp u ->
+            upgradeIcon u
+
+        Volunteer ->
+            "👥"
+
+        DerbyNow ->
+            "🎣"
+
+        KaiboriTicket ->
+            "🚰"
+
+        Rest ->
+            "🍙"
+
+
+boonLabel : Boon -> String
+boonLabel boon =
+    case boon of
+        NewTool tool ->
+            methodLabel (Catch tool)
+
+        ToolLevel tool ->
+            methodLabel (Catch tool) ++ "のレベルアップ"
+
+        MoreTraps ->
+            "かご罠 ＋" ++ String.fromInt trapsPerBoon ++ "個"
+
+        Conversion ->
+            "連続捕獲装置の改造券"
+
+        GearUp u ->
+            upgradeLabel u
+
+        Volunteer ->
+            "観察会（協力者 ＋1人）"
+
+        DerbyNow ->
+            "ザリガニ釣り大会を開く"
+
+        KaiboriTicket ->
+            "池干し（かいぼり）の段取り"
+
+        Rest ->
+            "ひと休み"
+
+
+boonDescription : Boon -> String
+boonDescription boon =
+    case boon of
+        NewTool tool ->
+            methodDescription (Catch tool)
+
+        ToolLevel _ ->
+            "慣れて手際がよくなり、1回に捕れる数の上限が増える（1レベルごとに5割増し、Lv." ++ String.fromInt toolMaxLevel ++ "で3倍）。"
+
+        MoreTraps ->
+            "かご罠が" ++ String.fromInt trapsPerBoon ++ "個増える（" ++ String.fromInt maxTraps ++ "個まで）。持っている数まで池に置ける。罠が多すぎて巡回が1周3日を超えると、餌が切れたり罠がいっぱいになったりするので、協力者も増やそう。"
+
+        Conversion ->
+            "改造券を1枚もらう。ツールバーの「連続捕獲装置」を選び、置いてあるかご罠をクリックすると改造できる。" ++ methodDescription (SetTrap ContinuousTrap)
+
+        GearUp u ->
+            upgradeDescription u
+
+        Volunteer ->
+            "池の生きもの観察会を開いて、協力者を1人招く。協力者が増えると、巡回で1日に引き上げられる罠が1.2個増え、釣り大会や巣穴掘りの準備も速くなる。"
+
+        DerbyNow ->
+            "今すぐ開く。" ++ methodDescription Derby
+
+        KaiboriTicket ->
+            "段取りをつけて、池干しの券を1枚もらう。10月中旬〜2月の農閑期に、ツールバーの「池干し」から始める（1シーズン1回まで）。" ++ methodDescription Kaibori
+
+        Rest ->
+            "差し入れのおにぎりで一服。何も変わらない。"
+
+
+{-| カードの出やすさ（重み）
+-}
+boonWeight : Boon -> Float
+boonWeight boon =
+    case boon of
+        NewTool _ ->
+            4
+
+        ToolLevel Hands ->
+            1.5
+
+        ToolLevel _ ->
+            2
+
+        MoreTraps ->
+            4
+
+        Conversion ->
+            3
+
+        GearUp _ ->
+            2
+
+        Volunteer ->
+            2.5
+
+        DerbyNow ->
+            3
+
+        KaiboriTicket ->
+            4
+
+        Rest ->
+            1
 
 
 
@@ -797,16 +898,12 @@ invitePrice n =
 type Command
     = CatchAt Tool WaterCell
     | PlaceTrap WaterCell -- 手元の罠を置く（連続捕獲装置があればそちらを先に）
-    | BuyTrap -- 捕獲数を使ってかご罠を1個買う
-    | BuyTool Tool -- 捕獲数を使って道具を買う（1回買えばずっと使える）
-    | UpgradeTrap WaterCell -- 置いてあるかご罠を連続捕獲装置に改造する
-    | BuyUpgrade Upgrade -- 道具を改良する（すべての罠に効く）
-    | InviteVolunteer -- 観察会を開いて協力者を1人招く
+    | UpgradeTrap WaterCell -- 改造券を使い、置いてあるかご罠を連続捕獲装置に改造する
+    | ChooseBoon Int -- レベルアップのカードを選ぶ（何枚目か）
     | HaulTrap WaterCell -- 引き上げて中身を回収し、餌を入れ替える
     | RemoveTrap WaterCell -- 中身を回収して撤去する
     | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす（中身と餌はそのまま）
-    | HoldFishingDerby
-    | StartKaibori
+    | StartKaibori -- 池干しの券を使って始める
     | ReleaseCarp
 
 
@@ -818,29 +915,34 @@ type Refusal
     | OutOfSeason String
     | WaterBusy
     | NoSpareTrap TrapKind
-    | CannotAfford Int Int -- 値段、手持ち
     | NotSubmerged
     | OutOfReach
     | NoTrapHere
     | TrapAlreadyThere
     | NotACageTrap
-    | FullyUpgraded Upgrade
-    | CrewFull
     | NotOwned Tool
-    | AlreadyOwned Tool
+    | NoConversion
+    | NoKaiboriTicket
+    | NoOffer
 
 
 refusalText : Refusal -> String
 refusalText r =
     case r of
         Locked method ->
-            methodLabel method ++ "はまだお店に並んでいません（累計" ++ String.fromInt (unlockAt method) ++ "匹で入荷）"
+            methodLabel method ++ "はまだ使えません（累計" ++ String.fromInt (unlockAt method) ++ "匹からレベルアップのカードに出ます）"
 
         NotOwned tool ->
-            methodLabel (Catch tool) ++ "はまだ持っていません（🛒お店で" ++ String.fromInt (toolPrice tool) ++ "匹分で買えます）"
+            methodLabel (Catch tool) ++ "はまだ持っていません（レベルアップのカードで手に入ります）"
 
-        AlreadyOwned tool ->
-            methodLabel (Catch tool) ++ "はもう持っています"
+        NoConversion ->
+            "改造券がありません（レベルアップのカードで手に入ります）"
+
+        NoKaiboriTicket ->
+            "池干しの券がありません（レベルアップのカードで手に入ります）"
+
+        NoOffer ->
+            "選べるカードがありません"
 
         NoCharge method days ->
             methodLabel method ++ "は準備中です（あと約" ++ String.fromInt (max 1 (ceiling days)) ++ "日）。協力者が増えると準備が速くなります"
@@ -852,10 +954,7 @@ refusalText r =
             "池干しの最中はできません"
 
         NoSpareTrap kind ->
-            "持っている" ++ trapLabel kind ++ "はすべて置いています（＋1で買い足せます）"
-
-        CannotAfford price have ->
-            "捕獲数が足りません（値段 " ++ String.fromInt price ++ "匹分、手持ち " ++ String.fromInt have ++ "匹分）"
+            "持っている" ++ trapLabel kind ++ "はすべて置いています（レベルアップのカードで増やせます）"
 
         NotSubmerged ->
             "水がない場所には罠を置けません"
@@ -868,12 +967,6 @@ refusalText r =
 
         NotACageTrap ->
             "改造できるのは、置いてあるかご罠だけです"
-
-        FullyUpgraded u ->
-            upgradeLabel u ++ "はこれ以上改良できません"
-
-        CrewFull ->
-            "協力者はこれ以上増やせません（" ++ String.fromInt maxVolunteers ++ "人まで）"
 
         TrapAlreadyThere ->
             "そこにはすでに罠があります"
