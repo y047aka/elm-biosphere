@@ -5,6 +5,7 @@ module Domain.World exposing
     , World
     , apply
     , crayfishTotals
+    , breakdown
     , crayfishDensity
     , currentPhase
     , drawdownNow
@@ -95,6 +96,8 @@ type alias Snapshot =
     { day : Int
     , adults : Float
     , juveniles : Float
+    , burrowed : Float -- 巣穴の成体（抱卵メスを除く）
+    , brooding : Float -- 抱卵メス（期待値）
     , plantCover : Float
     , natives : Natives
     , carp : Int
@@ -228,6 +231,35 @@ crayfishTotals w =
     , active = sum.adults
     , burrowed = sum.burrowed
     , total = Crayfish.total sum
+    }
+
+
+{-| グラフ用の重ならない内訳：稚ザリ・活動中の成体・巣穴の成体・抱卵メス。
+抱卵メスは個体として追っていないので、交尾済みのメスのうち、まだ稚ザリを
+放っていない数の期待値（成体数 × 交尾済みの割合 × 独り立ちまでこぎつける割合 ×
+残りの放出の割合）。抱卵メスは巣穴にこもるので、巣穴の成体から先に割り当てる。
+-}
+breakdown : World -> { juveniles : Float, active : Float, burrowed : Float, brooding : Float }
+breakdown w =
+    let
+        t =
+            crayfishTotals w
+
+        brooding =
+            min t.adults
+                (t.adults
+                    * w.matedShare
+                    * Crayfish.broodSuccess
+                    * Crayfish.broodsPending (Calendar.dayOfYear w.date)
+                )
+
+        burrowed =
+            max 0 (t.burrowed - brooding)
+    in
+    { juveniles = t.juveniles
+    , active = max 0 (t.adults - brooding - burrowed)
+    , burrowed = burrowed
+    , brooding = brooding
     }
 
 
@@ -949,12 +981,17 @@ recordSnapshot w =
     let
         t =
             crayfishTotals w
+
+        b =
+            breakdown w
     in
     { w
         | history =
             { day = Calendar.daysElapsed w.date
             , adults = t.adults
             , juveniles = t.juveniles
+            , burrowed = b.burrowed
+            , brooding = b.brooding
             , plantCover = plantCover w
             , natives = w.natives
             , carp = w.carp

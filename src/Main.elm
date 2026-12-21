@@ -852,7 +852,7 @@ statusPanel w =
 
 
 {-| 常に見えるところに置く、最新のザリガニの状況。
-数・先週からの増減・最近半年の推移（成体と稚ザリ）
+数・先週からの増減・最近半年の推移（稚ザリ・成体・抱卵メスの積み上げ）
 -}
 crayfishPanel : World -> Html Msg
 crayfishPanel w =
@@ -886,30 +886,50 @@ crayfishPanel w =
                 Nothing ->
                     text ""
 
-        recent =
-            List.reverse (List.take 26 w.history)
-
         kpi label value =
             div [ class "kpi" ] [ span [ class "kpi-label" ] [ text label ], span [ class "num" ] [ text value ] ]
-
-        spark label color pick =
-            div [ class "mini-series" ]
-                [ span [ class "kpi-label" ] [ text label ]
-                , Charts.sparkline { color = color, w = 120, h = 22, label = label } (List.map pick recent)
-                ]
     in
     div [ class "panel crayfish" ]
         [ div [ class "panel-head" ] [ h3 [] [ text "🦞 ザリガニの状況" ], trend ]
         , div [ class "summary" ]
             [ kpi "成体" (int t.adults)
-            , kpi "うち巣穴" (int t.burrowed)
             , kpi "稚ザリ" (int t.juveniles)
             , kpi "当初比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
             ]
-        , div [ class "mini-charts" ]
-            [ spark "成体（半年）" "#c62828" .adults
-            , spark "稚ザリ（半年）" "#e57368" .juveniles
+        , crayfishChart "最近半年（縦軸は平方根目盛り）" 36 (List.take 26 w.history) w
+        ]
+
+
+{-| ザリガニの内訳の積み上げ折れ線グラフ（下から抱卵メス・巣穴の成体・活動中の成体・稚ザリ）と凡例
+-}
+crayfishChart : String -> Float -> List World.Snapshot -> World -> Html Msg
+crayfishChart caption height history w =
+    let
+        snaps =
+            List.reverse history
+
+        now =
+            World.breakdown w
+
+        layers =
+            [ { label = "抱卵メス", color = "#7b3fa0", values = List.map .brooding snaps, current = now.brooding }
+            , { label = "巣穴の成体", color = "#8d6e63", values = List.map .burrowed snaps, current = now.burrowed }
+            , { label = "活動中の成体", color = "#c62828", values = List.map (\s -> max 0 (s.adults - s.burrowed - s.brooding)) snaps, current = now.active }
+            , { label = "稚ザリ", color = "#f0a093", values = List.map .juveniles snaps, current = now.juveniles }
             ]
+
+        legendItem l =
+            span [ class "legend-item" ]
+                [ span [ class "swatch", style "background" l.color ] []
+                , text (l.label ++ " ")
+                , span [ class "num" ] [ text (int l.current) ]
+                ]
+    in
+    div [ class "crayfish-chart" ]
+        [ span [ class "kpi-label" ] [ text caption ]
+        , div [ style "height" (String.fromFloat height ++ "px") ]
+            [ Charts.stacked { w = 240, h = height, label = "ザリガニの内訳" } (List.map (\l -> { color = l.color, values = l.values }) layers) ]
+        , div [ class "chart-legend" ] (List.map legendItem (List.reverse layers))
         ]
 
 
@@ -970,8 +990,10 @@ chartsPanel w =
     in
     div [ class "panel" ]
         [ h3 [] [ text "📈 生きものの推移（週ごと）" ]
-        , series "ザリガニ成体" "#c62828" .adults (int t.adults)
-        , series "稚ザリ" "#e57368" .juveniles (int t.juveniles)
+        , div [ class "series" ]
+            [ div [ class "series-label" ] [ span [] [ text "ザリガニ（積み上げ）" ], span [ class "num" ] [ text (int t.total) ] ]
+            , crayfishChart "これまでの全期間（縦軸は平方根目盛り）" 60 w.history w
+            ]
         , series "水草の被度" "#3f8f3a" (\s -> s.plantCover * 100) (int (World.plantCover w * 100) ++ "%")
         , series "透明度" "#4a90b8" .transparency (int (World.transparency w) ++ "cm")
         , native Medaka "#2a6f97"

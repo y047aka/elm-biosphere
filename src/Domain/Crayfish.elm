@@ -11,6 +11,7 @@ module Domain.Crayfish exposing
     , broodSize
     , broodSuccess
     , broodsExpected
+    , broodsPending
     , matedShare
     , matingSeasonEnd
     , isBreedingRelease
@@ -179,6 +180,36 @@ matedShare pondAdults =
 broodsExpected : Int -> Float -> Float -> Float
 broodsExpected doy mated pondAdults =
     pondAdults * mated * broodSuccess * releaseRate doy
+
+
+{-| 今年の交尾で決まった稚ザリの放出のうち、まだ残っている割合（0〜1）。
+交尾の時期の終わり（`matingSeasonEnd`）に1になり、秋と春の放出の時期が進むにつれて減り、
+春の放出が終わると0になる。
+-}
+broodsPending : Int -> Float
+broodsPending doy =
+    let
+        -- 交尾の時期の終わりからの日数
+        offset d =
+            modBy 365 (d - matingSeasonEnd)
+
+        x =
+            offset doy
+
+        remaining w =
+            let
+                from =
+                    offset w.from
+
+                to =
+                    offset w.to
+
+                len =
+                    toFloat (to - from + 1)
+            in
+            w.share * clamp 0 1 (toFloat (to - max x from + 1) / len)
+    in
+    releaseWindows |> List.map remaining |> List.sum
 
 
 {-| 池全体の成体数 A から、メスが交尾相手に出会える確率（アリー効果）。
