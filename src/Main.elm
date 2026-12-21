@@ -4,6 +4,7 @@ module Main exposing (main)
 -}
 
 import Browser
+import Browser.Dom
 import Browser.Events
 import Dict
 import Domain.Calendar as Calendar
@@ -21,6 +22,7 @@ import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
 import Html.Attributes exposing (class, classList, disabled, style, title)
 import Html.Events exposing (onClick)
 import Json.Decode
+import Task
 import View.Charts as Charts
 import View.PondView as PondView
 
@@ -92,6 +94,7 @@ type alias Model =
     , hover : Maybe Cell
     , selected : Maybe Cell
     , dragging : Maybe WaterCell -- ドラッグで動かしている罠
+    , pondRect : Maybe { x : Float, y : Float, width : Float } -- タッチの座標からマスを求めるための池の位置
     , popups : List PondView.Popup
     }
 
@@ -110,6 +113,7 @@ init seed =
       , hover = Nothing
       , selected = Nothing
       , dragging = Nothing
+      , pondRect = Nothing
       , popups = []
       }
     , Cmd.none
@@ -130,6 +134,10 @@ type Msg
     | PressCell Cell
     | DropOnCell Cell
     | EndDrag
+    | TouchStartCell Cell
+    | GotPondRect (Result Browser.Dom.Error Browser.Dom.Element)
+    | TouchMoveTo Float Float
+    | TouchEndAt Float Float
     | Issue Command
     | CloseDialog
     | Restart
@@ -204,6 +212,47 @@ update msg model =
 
         EndDrag ->
             ( { model | dragging = Nothing }, Cmd.none )
+
+        TouchStartCell cell ->
+            -- 指で罠に触れた：ドラッグを始め、指の座標をマスに直すために池の位置を測る
+            let
+                ( m, _ ) =
+                    update (PressCell cell) model
+            in
+            ( { m | hover = Just cell }, Task.attempt GotPondRect (Browser.Dom.getElement "pond-svg") )
+
+        GotPondRect result ->
+            case result of
+                Ok el ->
+                    ( { model | pondRect = Just { x = el.element.x, y = el.element.y, width = el.element.width } }, Cmd.none )
+
+                Err _ ->
+                    ( model, Cmd.none )
+
+        TouchMoveTo px py ->
+            ( { model | hover = touchedCell model ( px, py ) }, Cmd.none )
+
+        TouchEndAt px py ->
+            case ( model.dragging, touchedCell model ( px, py ) ) of
+                ( Just from, Just cell ) ->
+                    if Pond.cellOf from == cell then
+                        -- 指を動かさずに離した：タップ（クリックと同じ）
+                        update (ClickCell cell) { model | dragging = Nothing }
+
+                    else
+                        update (DropOnCell cell) model
+
+                ( Just from, Nothing ) ->
+                    if model.pondRect == Nothing then
+                        -- 池の位置をまだ測れていない（すばやいタップ）：タップとして扱う
+                        update (ClickCell (Pond.cellOf from)) { model | dragging = Nothing }
+
+                    else
+                        -- 池の外で離した
+                        ( { model | dragging = Nothing }, Cmd.none )
+
+                _ ->
+                    ( { model | dragging = Nothing }, Cmd.none )
 
         Issue HoldFishingDerby ->
             ( whileRunning (command HoldFishingDerby Nothing) model, Cmd.none )
@@ -426,6 +475,10 @@ view model =
                                 , onPress = PressCell
                                 , onRelease = DropOnCell
                                 , dragging = Maybe.map Pond.cellOf model.dragging
+                                , onTouchStart = TouchStartCell
+                                , onTouchMove = TouchMoveTo
+                                , onTouchEnd = TouchEndAt
+                                , onTouchCancel = EndDrag
                                 , hover = model.hover
                                 , highlight = highlightFor model
                                 , selected = model.selected
@@ -550,6 +603,11 @@ phaseClass phase =
 
         Eradicated ->
             "eradicated"
+
+
+touchedCell : Model -> ( Float, Float ) -> Maybe Cell
+touchedCell model point =
+    model.pondRect |> Maybe.andThen (\rect -> PondView.cellAtPoint rect point)
 
 
 highlightFor : Model -> List Cell

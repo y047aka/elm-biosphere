@@ -1,4 +1,4 @@
-module View.PondView exposing (Config, Popup, cellSize, height, view, width)
+module View.PondView exposing (Config, Popup, cellAtPoint, cellSize, height, view, width)
 
 {-| ため池の俯瞰図（SVG）。
 -}
@@ -16,6 +16,7 @@ import Domain.World as World exposing (World)
 import Svg exposing (Svg)
 import Svg.Attributes as A
 import Svg.Events as E
+import Json.Decode as Decode
 
 
 cellSize : Float
@@ -43,6 +44,10 @@ type alias Config msg =
     , onPress : Cell -> msg -- マウスボタンを押した（罠のドラッグ開始）
     , onRelease : Cell -> msg -- マウスボタンを離した（罠のドロップ）
     , dragging : Maybe Cell -- ドラッグ中の罠があるマス
+    , onTouchStart : Cell -> msg -- 罠のあるマスに指で触れた
+    , onTouchMove : Float -> Float -> msg -- ドラッグ中に指が動いた（ページ上の座標）
+    , onTouchEnd : Float -> Float -> msg -- 指を離した（ページ上の座標）
+    , onTouchCancel : msg
     , hover : Maybe Cell
     , highlight : List Cell
     , selected : Maybe Cell
@@ -78,7 +83,7 @@ view config world =
             Pond.allTiles
     in
     Svg.svg
-        [ A.viewBox ("0 0 " ++ String.fromFloat width ++ " " ++ String.fromFloat (height + 26))
+        ([ A.viewBox ("0 0 " ++ String.fromFloat width ++ " " ++ String.fromFloat (height + 26))
         , A.class
             (if config.dragging == Nothing then
                 "pond-svg"
@@ -87,7 +92,10 @@ view config world =
                 "pond-svg dragging"
             )
         , E.onMouseOut (config.onHover Nothing)
+        , A.id "pond-svg"
         ]
+            ++ touchDragEvents config
+        )
         [ Svg.defs []
             [ Svg.radialGradient [ A.id "shine" ]
                 [ Svg.stop [ A.offset "0%", A.stopColor "#ffffff", A.stopOpacity "0.25" ] []
@@ -113,6 +121,46 @@ view config world =
         , Svg.g [] (List.map popup config.popups)
         , legend adultUnit juvenileUnit burrowUnit
         ]
+
+
+{-| ドラッグ中だけ、指の動きを池全体で受け取る。
+タッチでは指を動かしても別のマスに mouseover が届かないので、座標からマスを求める
+-}
+touchDragEvents : Config msg -> List (Svg.Attribute msg)
+touchDragEvents config =
+    let
+        point toMsg =
+            Decode.map2 toMsg
+                (Decode.at [ "changedTouches", "0", "pageX" ] Decode.float)
+                (Decode.at [ "changedTouches", "0", "pageY" ] Decode.float)
+                |> Decode.map (\m -> ( m, True ))
+    in
+    case config.dragging of
+        Just _ ->
+            [ E.preventDefaultOn "touchmove" (point config.onTouchMove)
+            , E.preventDefaultOn "touchend" (point config.onTouchEnd)
+            , E.on "touchcancel" (Decode.succeed config.onTouchCancel)
+            ]
+
+        Nothing ->
+            []
+
+
+{-| 画面上の池の位置・大きさ（ページ座標）から、指の下のマスを求める
+-}
+cellAtPoint : { x : Float, y : Float, width : Float } -> ( Float, Float ) -> Maybe Cell
+cellAtPoint rect ( px, py ) =
+    let
+        scale =
+            rect.width / width
+
+        col =
+            floor ((px - rect.x) / scale / cellSize)
+
+        row =
+            floor ((py - rect.y) / scale / cellSize)
+    in
+    Pond.cellAt col row
 
 
 unitFor : Float -> Float -> Int
@@ -807,7 +855,7 @@ hitArea config world t =
                     False
     in
     Svg.rect
-        [ A.x (f (cellX t))
+        ([ A.x (f (cellX t))
         , A.y (f (cellY t))
         , A.width (f cellSize)
         , A.height (f cellSize)
@@ -827,6 +875,14 @@ hitArea config world t =
         , E.onMouseUp (config.onRelease t.cell)
         , E.onMouseOver (config.onHover (Just t.cell))
         ]
+            ++ (if hasTrap then
+                    -- 罠に触れたらドラッグを始める。画面のスクロールと、後から来るマウスイベントを止める
+                    [ E.preventDefaultOn "touchstart" (Decode.succeed ( config.onTouchStart t.cell, True )) ]
+
+                else
+                    []
+               )
+        )
         []
 
 
