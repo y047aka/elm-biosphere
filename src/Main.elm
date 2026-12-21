@@ -20,6 +20,7 @@ import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
 import Html.Attributes exposing (class, classList, disabled, style, title)
 import Html.Events exposing (onClick)
+import Json.Decode
 import View.Charts as Charts
 import View.PondView as PondView
 
@@ -90,6 +91,7 @@ type alias Model =
     , toast : Maybe { text : String, age : Float }
     , hover : Maybe Cell
     , selected : Maybe Cell
+    , dragging : Maybe WaterCell -- ドラッグで動かしている罠
     , popups : List PondView.Popup
     }
 
@@ -107,6 +109,7 @@ init seed =
       , toast = Nothing
       , hover = Nothing
       , selected = Nothing
+      , dragging = Nothing
       , popups = []
       }
     , Cmd.none
@@ -124,6 +127,9 @@ type Msg
     | SelectMode Mode
     | ClickCell Cell
     | HoverCell (Maybe Cell)
+    | PressCell Cell
+    | DropOnCell Cell
+    | EndDrag
     | Issue Command
     | CloseDialog
     | Restart
@@ -164,6 +170,40 @@ update msg model =
 
                     else
                         ( command (PlaceTrap kind c) Nothing model, Cmd.none )
+
+        PressCell cell ->
+            -- 罠のあるマスで押したら、ドラッグを始める（そのまま離せば普通のクリック）
+            case Pond.water cell of
+                Just c ->
+                    if WaterDict.member c model.world.traps then
+                        ( { model | dragging = Just c }, Cmd.none )
+
+                    else
+                        ( model, Cmd.none )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        DropOnCell cell ->
+            case model.dragging of
+                Just from ->
+                    if Pond.cellOf from == cell then
+                        -- 同じマスで離した：クリックとして扱う（click イベントが続いて届く）
+                        ( { model | dragging = Nothing }, Cmd.none )
+
+                    else
+                        case Pond.water cell of
+                            Just to ->
+                                ( command (MoveTrap from to) Nothing { model | dragging = Nothing, selected = Just cell }, Cmd.none )
+
+                            Nothing ->
+                                ( { model | dragging = Nothing, toast = Just { text = "罠は池の中に置いてください", age = 0 } }, Cmd.none )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        EndDrag ->
+            ( { model | dragging = Nothing }, Cmd.none )
 
         Issue HoldFishingDerby ->
             ( whileRunning (command HoldFishingDerby Nothing) model, Cmd.none )
@@ -349,11 +389,19 @@ advance dt model =
 
 subscriptions : Model -> Sub Msg
 subscriptions model =
-    if running model || not (List.isEmpty model.popups) || model.toast /= Nothing then
-        Browser.Events.onAnimationFrameDelta Frame
+    Sub.batch
+        [ if running model || not (List.isEmpty model.popups) || model.toast /= Nothing then
+            Browser.Events.onAnimationFrameDelta Frame
 
-    else
-        Sub.none
+          else
+            Sub.none
+        , if model.dragging /= Nothing then
+            -- 池の外で離したらドラッグをやめる
+            Browser.Events.onMouseUp (Json.Decode.succeed EndDrag)
+
+          else
+            Sub.none
+        ]
 
 
 
@@ -375,6 +423,10 @@ view model =
                             [ PondView.view
                                 { onClick = ClickCell
                                 , onHover = HoverCell
+                                , onPress = PressCell
+                                , onRelease = DropOnCell
+                                , dragging = Maybe.map Pond.cellOf model.dragging
+                                , hover = model.hover
                                 , highlight = highlightFor model
                                 , selected = model.selected
                                 , popups = model.popups
@@ -502,7 +554,18 @@ phaseClass phase =
 
 highlightFor : Model -> List Cell
 highlightFor model =
-    case model.hover of
+    case ( model.dragging, model.hover ) of
+        ( Just _, _ ) ->
+            -- ドラッグ中は移動先の枠を PondView が描く
+            []
+
+        ( Nothing, hover ) ->
+            highlightHover model hover
+
+
+highlightHover : Model -> Maybe Cell -> List Cell
+highlightHover model hover =
+    case hover of
         Nothing ->
             []
 
@@ -862,6 +925,13 @@ inspectPanel model =
                 , row "成体（巣穴）" (String.fromFloat (toFloat (round (c.burrowed * 10)) / 10))
                 , row "稚ザリ" (String.fromFloat (toFloat (round (c.juveniles * 10)) / 10))
                 ]
+                    ++ (case ( model.mode, Pond.footing dd t ) of
+                            ( Trapping kind, Submerged d ) ->
+                                [ row ("ここに" ++ M.trapLabel kind ++ "を置くと") (sitingText (Trap.siting kind { shore = t.shore, depth = d })) ]
+
+                            _ ->
+                                []
+                       )
                     ++ (case WaterDict.get wc model.world.traps of
                             Just tr ->
                                 let
@@ -894,6 +964,23 @@ inspectPanel model =
 
         Nothing ->
             div [ class "panel hint-panel" ] [ text "池の上にマウスを置くと、その場所の様子が表示されます。" ]
+
+
+{-| 罠の置き場所の良し悪し（岸辺のかご罠を基準の1とした倍率）
+-}
+sitingText : Float -> String
+sitingText s =
+    if s >= 1 then
+        "◎ よく入る（岸際）"
+
+    else if s >= 0.5 then
+        "○ まあまあ（沖の浅場）"
+
+    else if s >= 0.3 then
+        "△ 入りにくい（沖の中深）"
+
+    else
+        "× ほとんど入らない（沖の深場）"
 
 
 logView : Model -> Html Msg

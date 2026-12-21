@@ -40,6 +40,10 @@ type alias Popup =
 type alias Config msg =
     { onClick : Cell -> msg
     , onHover : Maybe Cell -> msg
+    , onPress : Cell -> msg -- マウスボタンを押した（罠のドラッグ開始）
+    , onRelease : Cell -> msg -- マウスボタンを離した（罠のドロップ）
+    , dragging : Maybe Cell -- ドラッグ中の罠があるマス
+    , hover : Maybe Cell
     , highlight : List Cell
     , selected : Maybe Cell
     , popups : List Popup
@@ -75,7 +79,13 @@ view config world =
     in
     Svg.svg
         [ A.viewBox ("0 0 " ++ String.fromFloat width ++ " " ++ String.fromFloat (height + 26))
-        , A.class "pond-svg"
+        , A.class
+            (if config.dragging == Nothing then
+                "pond-svg"
+
+             else
+                "pond-svg dragging"
+            )
         , E.onMouseOut (config.onHover Nothing)
         ]
         [ Svg.defs []
@@ -92,13 +102,14 @@ view config world =
         , Svg.g [] (List.concatMap (burrows world burrowUnit) tilesList)
         , Svg.g [] (natives world dd day)
         , Svg.g [] (List.concatMap (crayfishDots world dd day adultUnit juvenileUnit) tilesList)
-        , Svg.g [] (List.map trap (WaterDict.toList world.traps))
+        , Svg.g [] (List.map (\( c, tr ) -> trap (dimIf (config.dragging == Just (Pond.cellOf c))) ( c, tr )) (WaterDict.toList world.traps))
+        , Svg.g [] (dragGhost config world dd)
         , Svg.g [] (volunteers world)
         , Svg.g [] (List.filterMap (wariness world) tilesList)
         , seasonTint season
         , Svg.g [] (List.map (highlightCell "hl") config.highlight)
         , Svg.g [] (List.map (highlightCell "sel") (List.filterMap identity [ config.selected ]))
-        , Svg.g [] (List.map (hitArea config) tilesList)
+        , Svg.g [] (List.map (hitArea config world) tilesList)
         , Svg.g [] (List.map popup config.popups)
         , legend adultUnit juvenileUnit burrowUnit
         ]
@@ -430,8 +441,77 @@ burrows world unit t =
             []
 
 
-trap : ( WaterCell, Trap ) -> Svg msg
-trap ( c, tr ) =
+dimIf : Bool -> Float
+dimIf b =
+    if b then
+        0.35
+
+    else
+        1
+
+
+{-| ドラッグ中：マウスの下のマスに、罠の影と置けるかどうかの枠を描く
+-}
+dragGhost : Config msg -> World -> Float -> List (Svg msg)
+dragGhost config world dd =
+    case ( config.dragging |> Maybe.andThen Pond.water, config.hover ) of
+        ( Just from, Just over ) ->
+            if Pond.cellOf from == over then
+                []
+
+            else
+                let
+                    t =
+                        Pond.tileAt over
+
+                    target =
+                        Pond.water over
+
+                    ok =
+                        case target of
+                            Just wc ->
+                                not (WaterDict.member wc world.traps)
+                                    && Pond.footing dd (Pond.waterTile wc) /= Exposed
+
+                            Nothing ->
+                                False
+
+                    frame =
+                        Svg.rect
+                            [ A.x (f (cellX t + 1))
+                            , A.y (f (cellY t + 1))
+                            , A.width (f (cellSize - 2))
+                            , A.height (f (cellSize - 2))
+                            , A.class
+                                (if ok then
+                                    "drop-ok"
+
+                                 else
+                                    "drop-ng"
+                                )
+                            ]
+                            []
+
+                    ghost =
+                        case ( target, WaterDict.get from world.traps ) of
+                            ( Just wc, Just tr ) ->
+                                if ok then
+                                    [ trap 0.6 ( wc, tr ) ]
+
+                                else
+                                    []
+
+                            _ ->
+                                []
+                in
+                frame :: ghost
+
+        _ ->
+            []
+
+
+trap : Float -> ( WaterCell, Trap ) -> Svg msg
+trap opacity ( c, tr ) =
     Pond.waterTile c
         |> (\t ->
                 let
@@ -531,7 +611,7 @@ trap ( c, tr ) =
                         else
                             []
                 in
-                Svg.g [] (body :: badge)
+                Svg.g [ A.opacity (f opacity), A.pointerEvents "none" ] (body :: badge)
            )
 
 
@@ -715,8 +795,17 @@ highlightCell cls cell =
         []
 
 
-hitArea : Config msg -> Tile -> Svg msg
-hitArea config t =
+hitArea : Config msg -> World -> Tile -> Svg msg
+hitArea config world t =
+    let
+        hasTrap =
+            case t.water of
+                Just wc ->
+                    WaterDict.member wc world.traps
+
+                Nothing ->
+                    False
+    in
     Svg.rect
         [ A.x (f (cellX t))
         , A.y (f (cellY t))
@@ -724,13 +813,18 @@ hitArea config t =
         , A.height (f cellSize)
         , A.fill "transparent"
         , A.class
-            (if Pond.isWater t then
+            (if hasTrap then
+                "hit has-trap"
+
+             else if Pond.isWater t then
                 "hit"
 
              else
                 ""
             )
         , E.onClick (config.onClick t.cell)
+        , E.onMouseDown (config.onPress t.cell)
+        , E.onMouseUp (config.onRelease t.cell)
         , E.onMouseOver (config.onHover (Just t.cell))
         ]
         []

@@ -63,6 +63,10 @@
     .pond-svg .hit { cursor: crosshair; }
     .pond-svg .hl { fill: rgba(255,255,255,.18); stroke: #ffffff; stroke-width: 1.5; }
     .pond-svg .sel { fill: none; stroke: #ffeb3b; stroke-width: 2.5; }
+    .pond-svg .has-trap { cursor: grab; }
+    .pond-svg.dragging .hit, .pond-svg.dragging rect { cursor: grabbing; }
+    .pond-svg .drop-ok { fill: rgba(129,199,132,.25); stroke: #66bb6a; stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
+    .pond-svg .drop-ng { fill: rgba(229,57,53,.15); stroke: #e53935; stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
     .pond-svg .popup { font-size: 15px; font-weight: bold; fill: #fff; stroke: #5b1a10; stroke-width: 3px; paint-order: stroke; pointer-events: none; }
     .pond-svg .legend text { font-size: 11px; fill: var(--muted); }
     .toast { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); background: rgba(40,34,26,.88); color: #fff;

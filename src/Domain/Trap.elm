@@ -11,6 +11,8 @@ module Domain.Trap exposing
     , room
     , isFull
     , attraction
+    , Siting
+    , siting
     , fish
     , soak
     , haul
@@ -31,6 +33,7 @@ module Domain.Trap exposing
 -}
 
 import Domain.Management exposing (TrapKind(..))
+import Domain.Pond exposing (Shore(..))
 
 
 {-| 罠の中にいるザリガニ
@@ -65,7 +68,7 @@ type alias Spec =
     , capacity : Float -- 罠に入りきる数（成体換算。稚ザリは0.3匹分）
     , lure : Lure
     , crowding : Crowding
-    , shoreBonus : Float -- 岸辺のマスに置いたときの効率の倍率
+    , shoreBonus : Float -- 岸辺のマスに置いたときの効率の倍率（沖の浅場に比べて）
     }
 
 
@@ -148,16 +151,21 @@ isFull trap =
     room trap < 0.05
 
 
-{-| 周囲からザリガニを引き寄せる強さ（移動の重み）
+{-| 周囲からザリガニを引き寄せる強さ（移動の重み）。
+岸際を歩き回る個体を呼び込むので、岸から離れた所ほど弱い
 -}
-attraction : Float -> Trap -> Float
-attraction act ((Trap t) as trap) =
+attraction : Float -> Siting -> Trap -> Float
+attraction act place ((Trap t) as trap) =
+    let
+        reachable =
+            min 1 (siting t.kind place)
+    in
     case (spec t.kind).lure of
         Bait ->
-            1 + 2.5 * act * bait trap
+            1 + 2.5 * act * bait trap * reachable
 
         Shelter ->
-            1.5
+            1 + 0.5 * reachable
 
 
 {-| 罠への入りやすさ
@@ -174,22 +182,48 @@ readiness act ((Trap t) as trap) =
         * room trap
 
 
+{-| 罠を置いた場所
+-}
+type alias Siting =
+    { shore : Shore, depth : Float }
+
+
+{-| 置き場所による入りやすさ（岸辺を基準に、かご罠なら1）。
+
+ザリガニは岸際の浅い所を歩き回り、岸の斜面や堤に巣穴を掘る。罠は岸際に沿って
+置くのが基本で（防除の手引き）、岸から離れた沖ほど、深い所ほど罠に入りにくい。
+
+  - 岸辺：罠の種類ごとの倍率（人工巣穴トラップは1.5）
+  - 沖：水深50cm未満は0.5、1m未満は0.3、それより深いと0.15
+
+-}
+siting : TrapKind -> Siting -> Float
+siting k { shore, depth } =
+    case shore of
+        Offshore ->
+            if depth < 0.5 then
+                0.5
+
+            else if depth < 1.0 then
+                0.3
+
+            else
+                0.15
+
+        _ ->
+            (spec k).shoreBonus
+
+
 {-| 1日分の捕獲。マスにいる成体・稚ザリから罠に入った数を返し、罠の中身に足す
 -}
-fish : { activity : Float, onShore : Bool } -> Held -> Trap -> ( Held, Trap )
-fish { activity, onShore } here ((Trap t) as trap) =
+fish : Float -> Siting -> Held -> Trap -> ( Held, Trap )
+fish activity place here ((Trap t) as trap) =
     let
         s =
             spec t.kind
 
         k =
-            readiness activity trap
-                * (if onShore then
-                    s.shoreBonus
-
-                   else
-                    1
-                  )
+            readiness activity trap * siting t.kind place
 
         ca =
             min (s.adultCap * room trap) (here.adults * (1 - e ^ (-s.adultQ * k)))

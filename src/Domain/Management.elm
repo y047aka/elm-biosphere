@@ -557,6 +557,7 @@ type Command
     | HaulTrap WaterCell -- 引き上げて中身を回収し、餌を入れ替える
     | PatrolTraps -- 全部の罠を引き上げる
     | RemoveTrap WaterCell -- 中身を回収して撤去する
+    | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす（中身と餌はそのまま）
     | HoldFishingDerby
     | StartKaibori
     | ReleaseCarp
@@ -573,6 +574,7 @@ type Refusal
     | NotSubmerged
     | OutOfReach
     | NoTrapHere
+    | TrapAlreadyThere
     | NoTraps
 
 
@@ -602,6 +604,9 @@ refusalText r =
 
         NoTrapHere ->
             "ここには罠がありません"
+
+        TrapAlreadyThere ->
+            "そこにはすでに罠があります"
 
         NoTraps ->
             "罠が置かれていません"

@@ -664,7 +664,7 @@ move act dd traps patches =
                                 * shoreBonus t.shore
                                 * (case WaterDict.get c traps of
                                     Just trap ->
-                                        Trap.attraction act trap
+                                        Trap.attraction act { shore = t.shore, depth = depth } trap
 
                                     Nothing ->
                                         1
@@ -781,8 +781,17 @@ runTraps act dd traps patches =
                     c =
                         p.crayfish
 
+                    depth =
+                        case Pond.footing dd t of
+                            Submerged d ->
+                                d
+
+                            Exposed ->
+                                0
+
                     ( entered, trap_ ) =
-                        Trap.fish { activity = act, onShore = t.shore /= Offshore }
+                        Trap.fish act
+                            { shore = t.shore, depth = depth }
                             { adults = c.adults, juveniles = c.juveniles }
                             trap
                 in
@@ -1114,6 +1123,24 @@ applyCommand cmd w =
                             withCharge Patrol w
                     )
                 |> Result.map (\w1 -> ( WaterDict.foldl haulAt w1 w1.traps, [] ))
+
+        MoveTrap from to ->
+            case WaterDict.get from w.traps of
+                Nothing ->
+                    Err NoTrapHere
+
+                Just trap ->
+                    if from == to then
+                        Ok ( w, [] )
+
+                    else if WaterDict.member to w.traps then
+                        Err TrapAlreadyThere
+
+                    else if Pond.footing (drawdownNow w) (Pond.waterTile to) == Exposed then
+                        Err NotSubmerged
+
+                    else
+                        Ok ( { w | traps = w.traps |> WaterDict.remove from |> WaterDict.insert to trap }, [] )
 
         RemoveTrap i ->
             case WaterDict.get i w.traps of
