@@ -531,13 +531,31 @@ dragGhost config world dd =
                             , A.width (f (cellSize - 2))
                             , A.height (f (cellSize - 2))
                             , A.class
-                                (if ok then
+                                (if target == Nothing then
+                                    "drop-remove"
+
+                                 else if ok then
                                     "drop-ok"
 
                                  else
                                     "drop-ng"
                                 )
                             ]
+                            []
+
+                    -- 陸の上：離すと撤去になることを知らせる
+                    removeLabel =
+                        if target == Nothing then
+                            [ Svg.text_
+                                [ A.x (f (cellX t + cellSize / 2))
+                                , A.y (f (cellY t + 19))
+                                , A.textAnchor "middle"
+                                , A.class "drop-remove-label"
+                                ]
+                                [ Svg.text "撤去" ]
+                            ]
+
+                        else
                             []
 
                     ghost =
@@ -552,7 +570,7 @@ dragGhost config world dd =
                             _ ->
                                 []
                 in
-                frame :: ghost
+                frame :: ghost ++ removeLabel
 
         _ ->
             []

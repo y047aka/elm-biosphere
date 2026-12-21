@@ -74,7 +74,6 @@ daysPerSecond speed =
 type Mode
     = Catching Tool
     | Trapping TrapKind
-    | Inspecting
 
 
 type alias LogEntry =
@@ -133,7 +132,8 @@ type Msg
     | HoverCell (Maybe Cell)
     | PressCell Cell
     | DropOnCell Cell
-    | EndDrag
+    | DropOutside
+    | CancelDrag
     | TouchStartCell Cell
     | GotPondRect (Result Browser.Dom.Error Browser.Dom.Element)
     | TouchMoveTo Float Float
@@ -162,22 +162,29 @@ update msg model =
             ( { model | hover = cell }, Cmd.none )
 
         ClickCell cell ->
+            -- 最後に触れたマスは「この場所」パネルに表示する（マウスが乗っていないとき）
+            let
+                touched =
+                    { model | selected = Just cell }
+            in
             case ( model.mode, Pond.water cell ) of
-                ( Inspecting, _ ) ->
-                    ( { model | selected = Just cell }, Cmd.none )
-
                 ( _, Nothing ) ->
-                    ( { model | toast = Just { text = "池の中を選んでください", age = 0 } }, Cmd.none )
+                    ( { touched | toast = Just { text = "池の中を選んでください", age = 0 } }, Cmd.none )
 
                 ( Catching tool, Just c ) ->
-                    ( whileRunning (command (CatchAt tool c) (Just c)) model, Cmd.none )
+                    if model.speed == Paused then
+                        -- 一時停止中は捕獲せず、その場所の様子を見るだけ
+                        ( { touched | toast = Just { text = "⏸ 一時停止中：この場所の様子を表示しています（捕獲は▶で時間を進めてから）", age = 0 } }, Cmd.none )
+
+                    else
+                        ( command (CatchAt tool c) (Just c) touched, Cmd.none )
 
                 ( Trapping kind, Just c ) ->
                     if WaterDict.member c model.world.traps then
-                        ( whileRunning (command (HaulTrap c) (Just c)) model, Cmd.none )
+                        ( whileRunning (command (HaulTrap c) (Just c)) touched, Cmd.none )
 
                     else
-                        ( command (PlaceTrap kind c) Nothing model, Cmd.none )
+                        ( command (PlaceTrap kind c) Nothing touched, Cmd.none )
 
         PressCell cell ->
             -- 罠のあるマスで押したら、ドラッグを始める（そのまま離せば普通のクリック）
@@ -205,12 +212,22 @@ update msg model =
                                 ( command (MoveTrap from to) Nothing { model | dragging = Nothing, selected = Just cell }, Cmd.none )
 
                             Nothing ->
-                                ( { model | dragging = Nothing, toast = Just { text = "罠は池の中に置いてください", age = 0 } }, Cmd.none )
+                                -- 陸に出した：撤去
+                                ( removeTrap from { model | dragging = Nothing }, Cmd.none )
 
                 Nothing ->
                     ( model, Cmd.none )
 
-        EndDrag ->
+        DropOutside ->
+            -- 池の絵の外で離した：撤去
+            case model.dragging of
+                Just from ->
+                    ( removeTrap from { model | dragging = Nothing }, Cmd.none )
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        CancelDrag ->
             ( { model | dragging = Nothing }, Cmd.none )
 
         TouchStartCell cell ->
@@ -248,8 +265,8 @@ update msg model =
                         update (ClickCell (Pond.cellOf from)) { model | dragging = Nothing }
 
                     else
-                        -- 池の外で離した
-                        ( { model | dragging = Nothing }, Cmd.none )
+                        -- 池の外で離した：撤去
+                        update DropOutside model
 
                 _ ->
                     ( { model | dragging = Nothing }, Cmd.none )
@@ -259,14 +276,6 @@ update msg model =
 
         Issue PatrolTraps ->
             ( whileRunning (command PatrolTraps Nothing) model, Cmd.none )
-
-        Issue (RemoveTrap c) ->
-            -- 中身があれば捕獲になるので、時間が流れているときだけ
-            if (WaterDict.get c model.world.traps |> Maybe.map Trap.count |> Maybe.withDefault 0) >= 0.5 then
-                ( whileRunning (command (RemoveTrap c) Nothing) model, Cmd.none )
-
-            else
-                ( command (RemoveTrap c) Nothing { model | selected = model.selected }, Cmd.none )
 
         Issue cmd ->
             ( command cmd Nothing model, Cmd.none )
@@ -282,8 +291,25 @@ update msg model =
             ( receive [ Welcome ] { fresh | screen = Playing }, Cmd.none )
 
 
+{-| 罠を撤去する（池の外へドラッグしたとき）。中身は回収されて捕獲になるので、
+中身の入った罠は時間が流れているときだけ撤去できる。一時停止中に撤去して置き直すと、
+時間を使わずに引き上げと餌の入れ替えができてしまうため
+-}
+removeTrap : WaterCell -> Model -> Model
+removeTrap c model =
+    let
+        full =
+            (WaterDict.get c model.world.traps |> Maybe.map Trap.count |> Maybe.withDefault 0) >= 0.5
+    in
+    if full && model.speed == Paused then
+        { model | toast = Just { text = "⏸ 中身の入った罠は、一時停止中は撤去できません。▶で時間を進めてください", age = 0 } }
+
+    else
+        command (RemoveTrap c) Nothing model
+
+
 {-| 捕獲は時間が流れているときだけ。一時停止中の連打で捕り放題にならないようにする
-（罠の設置・撤去やかいぼりの開始などの計画は一時停止中もできる）
+（罠の設置・移動、空の罠の撤去、かいぼりの開始などの計画は一時停止中もできる）
 -}
 whileRunning : (Model -> Model) -> Model -> Model
 whileRunning act model =
@@ -446,7 +472,7 @@ subscriptions model =
             Sub.none
         , if model.dragging /= Nothing then
             -- 池の外で離したらドラッグをやめる
-            Browser.Events.onMouseUp (Json.Decode.succeed EndDrag)
+            Browser.Events.onMouseUp (Json.Decode.succeed DropOutside)
 
           else
             Sub.none
@@ -478,10 +504,16 @@ view model =
                                 , onTouchStart = TouchStartCell
                                 , onTouchMove = TouchMoveTo
                                 , onTouchEnd = TouchEndAt
-                                , onTouchCancel = EndDrag
+                                , onTouchCancel = CancelDrag
                                 , hover = model.hover
                                 , highlight = highlightFor model
-                                , selected = model.selected
+                                , selected =
+                                    -- 最後に触れたマスの枠は、マウスが乗っていないときだけ出す
+                                    if model.hover == Nothing then
+                                        model.selected
+
+                                    else
+                                        Nothing
                                 , popups = model.popups
                                 }
                                 model.world
@@ -756,11 +788,6 @@ toolbar model =
             ]
         , div [ class "tools secondary" ]
             [ button
-                [ classList [ ( "tool", True ), ( "small", True ), ( "active", model.mode == Inspecting ) ]
-                , onClick (SelectMode Inspecting)
-                ]
-                [ text "🔍 調べる" ]
-            , button
                 [ class "tool small carp", onClick (Issue ReleaseCarp), title "コイを3匹放流します（国内外来種）" ]
                 [ text "🐟 コイを放流する" ]
             ]
@@ -929,13 +956,26 @@ chartsPanel w =
 inspectPanel : Model -> Html Msg
 inspectPanel model =
     let
+        -- マウスが乗っているマスを優先し、なければ最後に触れたマス（タッチ操作のとき）
         target =
-            case model.selected of
+            case model.hover of
                 Just cell ->
                     Just cell
 
                 Nothing ->
-                    model.hover
+                    model.selected
+
+        -- 罠の置き場所の評価：罠の設置モードか、罠をドラッグしているとき
+        placing =
+            case ( model.dragging |> Maybe.andThen (\c -> WaterDict.get c model.world.traps), model.mode ) of
+                ( Just tr, _ ) ->
+                    Just (Trap.kind tr)
+
+                ( Nothing, Trapping kind ) ->
+                    Just kind
+
+                _ ->
+                    Nothing
     in
     case target |> Maybe.andThen Pond.water of
         Just wc ->
@@ -983,8 +1023,8 @@ inspectPanel model =
                 , row "成体（巣穴）" (String.fromFloat (toFloat (round (c.burrowed * 10)) / 10))
                 , row "稚ザリ" (String.fromFloat (toFloat (round (c.juveniles * 10)) / 10))
                 ]
-                    ++ (case ( model.mode, Pond.footing dd t ) of
-                            ( Trapping kind, Submerged d ) ->
+                    ++ (case ( placing, Pond.footing dd t ) of
+                            ( Just kind, Submerged d ) ->
                                 [ row ("ここに" ++ M.trapLabel kind ++ "を置くと") (sitingText (Trap.siting kind { shore = t.shore, depth = d })) ]
 
                             _ ->
@@ -1008,11 +1048,7 @@ inspectPanel model =
                                     )
                                 , row "餌の効き" (String.fromInt (round (Trap.bait tr * 100)) ++ "%")
                                 , row "引き上げてから" (String.fromInt (Trap.soakDays tr) ++ "日")
-                                , if model.selected == Just (Pond.cellOf wc) then
-                                    button [ class "tool small", onClick (Issue (RemoveTrap wc)) ] [ text "この罠を撤去する" ]
-
-                                  else
-                                    div [ class "hint" ] [ text "撤去するには、🔍調べるで罠をクリックして選びます" ]
+                                , div [ class "hint" ] [ text "ドラッグで移動、池の外へ出すと撤去" ]
                                 ]
 
                             Nothing ->
@@ -1021,7 +1057,7 @@ inspectPanel model =
                 )
 
         Nothing ->
-            div [ class "panel hint-panel" ] [ text "池の上にマウスを置くと、その場所の様子が表示されます。" ]
+            div [ class "panel hint-panel" ] [ text "池の上にマウスを置く（タッチ操作では池をタップする）と、その場所の様子が表示されます。" ]
 
 
 {-| 罠の置き場所の良し悪し（岸辺のかご罠を基準の1とした倍率）
