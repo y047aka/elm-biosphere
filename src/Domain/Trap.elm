@@ -2,6 +2,8 @@ module Domain.Trap exposing
     ( Trap
     , Held
     , set
+    , regear
+    , upgrade
     , kind
     , held
     , count
@@ -33,7 +35,7 @@ module Domain.Trap exposing
 -}
 
 import Domain.Crayfish as Crayfish exposing (Census)
-import Domain.Management exposing (TrapKind(..))
+import Domain.Management exposing (Gear, TrapKind(..))
 import Domain.Pond exposing (Shore(..))
 
 
@@ -44,7 +46,7 @@ type alias Held =
 
 
 type Trap
-    = Trap { kind : TrapKind, held : Held, soak : Int }
+    = Trap { kind : TrapKind, held : Held, soak : Int, gear : Gear }
 
 
 {-| 中に大きな個体がいるとき、小さな個体がどうするか
@@ -98,9 +100,30 @@ spec k =
 
 {-| 新しい餌を入れて、空の罠を置く
 -}
-set : TrapKind -> Trap
-set k =
-    Trap { kind = k, held = Crayfish.empty, soak = 0 }
+set : Gear -> TrapKind -> Trap
+set gear k =
+    Trap { kind = k, held = Crayfish.empty, soak = 0, gear = gear }
+
+
+{-| 道具の改良を、置いてある罠にも反映する（中身と餌の日数はそのまま）
+-}
+regear : Gear -> Trap -> Trap
+regear gear (Trap t) =
+    Trap { t | gear = gear }
+
+
+{-| かご罠を連続捕獲装置に改造する（中身はそのまま移し、新しい餌を入れる）
+-}
+upgrade : Trap -> Trap
+upgrade (Trap t) =
+    Trap { t | kind = ContinuousTrap, soak = 0 }
+
+
+{-| 大きなかごの改良による、入りきる数・1日に入る数の倍率
+-}
+sizeFactor : Trap -> Float
+sizeFactor (Trap t) =
+    1 + toFloat t.gear.cage / 3
 
 
 kind : Trap -> TrapKind
@@ -129,16 +152,21 @@ soakDays (Trap t) =
 
 {-| 餌の効き（0〜1）。餌を入れた日が1で、1日ごとに0.7倍
 （2日目0.7、3日目0.5、1週間で約0.1）。
-餌を少しずつ出す罠は、決まった日数のあいだ1のままで、その後は同じように減る
+餌を少しずつ出す罠は、決まった日数のあいだ1のままで、その後は同じように減る。
+餌の改良1段ごとに、1日ごとの落ち方が0.75・0.8・0.85倍になり、少しずつ出す罠は2日ずつ長くもつ
 -}
 bait : Trap -> Float
 bait (Trap t) =
+    let
+        keep =
+            0.7 + 0.05 * toFloat t.gear.bait
+    in
     case (spec t.kind).feeder of
         ByHand ->
-            0.7 ^ toFloat t.soak
+            keep ^ toFloat t.soak
 
         SlowRelease days ->
-            0.7 ^ toFloat (max 0 (t.soak - days + 1))
+            keep ^ toFloat (max 0 (t.soak - (days + 2 * t.gear.bait) + 1))
 
 
 {-| 罠が個体を呼び込んで捕る範囲（置いたマスからの相対位置。置いたマスが先頭）
@@ -160,8 +188,8 @@ catchment k =
 {-| 罠の空き（0〜1）。いっぱいなら0
 -}
 room : Trap -> Float
-room (Trap t) =
-    clamp 0 1 (1 - (Crayfish.adultsTotal t.held + 0.3 * Crayfish.juveniles t.held) / (spec t.kind).capacity)
+room ((Trap t) as trap) =
+    clamp 0 1 (1 - (Crayfish.adultsTotal t.held + 0.3 * Crayfish.juveniles t.held) / ((spec t.kind).capacity * sizeFactor trap))
 
 
 isFull : Trap -> Bool
@@ -238,7 +266,7 @@ fish activity place here ((Trap t) as trap) =
             Crayfish.adultsTotal willing
 
         ca =
-            min (s.adultCap * room trap) willingAdults
+            min (s.adultCap * sizeFactor trap * room trap) willingAdults
 
         deterrence =
             case s.crowding of
@@ -253,7 +281,7 @@ fish activity place here ((Trap t) as trap) =
             Crayfish.juveniles willing * deterrence
 
         cj =
-            min (s.juvenileCap * room trap) willingYoung
+            min (s.juvenileCap * sizeFactor trap * room trap) willingYoung
 
         -- 入れる数に上限があるので、成体・稚ザリそれぞれの中で区分の比に配分する
         share part whole =
@@ -290,4 +318,4 @@ soak (Trap t) =
 -}
 haul : Trap -> ( Held, Trap )
 haul (Trap t) =
-    ( t.held, set t.kind )
+    ( t.held, set t.gear t.kind )

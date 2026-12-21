@@ -3,6 +3,7 @@ module Domain.Story exposing
     , Recurrence(..)
     , recurrence
     , YearReview
+    , YearMark
     , body
     , icon
     , isImportant
@@ -16,12 +17,28 @@ import Domain.Management as Management exposing (Method)
 import Domain.Natives as Natives exposing (Native)
 
 
+{-| 年のはじめ・終わりの池の様子
+-}
+type alias YearMark =
+    { adults : Int
+    , juveniles : Int
+    , plantCover : Int -- 水草の被度（%）
+    , transparency : Int -- 透明度（cm）
+    , volunteers : Int
+    , traps : Int
+    }
+
+
+{-| 1年のふりかえり：年のはじめと終わりを比べ、捕獲の内訳と前の年の捕獲数を添える
+-}
 type alias YearReview =
     { year : Int
-    , adultsBefore : Int
-    , adultsAfter : Int
+    , start : YearMark
+    , end : YearMark
     , caught : Int
-    , plantCover : Int
+    , caughtLastYear : Maybe Int
+    , byMethod : List ( String, Int )
+    , loopDays : Maybe Float -- 協力者の巡回が罠を1周する日数
     }
 
 
@@ -39,6 +56,7 @@ type Story
     | KaiboriHarvest { caught : Int, hidden : Int, carp : Int, traps : Int, trapCatch : Int }
     | SeedBankSprouts
     | CarpReleased
+    | CatchRules -- 捕まえたザリガニの扱い（条件付特定外来生物）
     | PlantsReturning
     | MurkyWater
     | WaterClearing
@@ -104,6 +122,9 @@ icon story =
 
         SeedBankSprouts ->
             "🌱"
+
+        CatchRules ->
+            "⚖️"
 
         CarpReleased ->
             "🐟"
@@ -177,6 +198,9 @@ title story =
 
         SeedBankSprouts ->
             "干した池底から水草が芽吹いた"
+
+        CatchRules ->
+            "釣ったザリガニはどうする？"
 
         CarpReleased ->
             "コイを放流しました"
@@ -276,6 +300,9 @@ body story =
         SeedBankSprouts ->
             "池底を干して日光に当てると、泥の中で眠っていた水草のタネ（埋土種子）が目を覚まします。かいぼりには水草を復活させる効果もあるのです。"
 
+        CatchRules ->
+            "アメリカザリガニは、2023年6月1日から「条件付特定外来生物」になりました。捕まえること、家で飼うこと、知り合いに無料でゆずることは、これまでどおり許可なしでできます。しかし、野外に放すこと、売ったり買ったりすること、たくさんの人に配ることは、法律で禁止されています。\n\n釣ったその場で放す「キャッチアンドリリース」は規制の対象ではありませんが、駆除のための釣り大会では持ち帰ります。持ち帰ったザリガニは、最後まで責任をもって飼うか、駆除の取り組みに渡しましょう。別の池や川に放すと、そこでも水草や生きものが食べ尽くされてしまいます。"
+
         CarpReleased ->
             "コイはザリガニの稚ザリを食べるので、ザリガニを減らす効果があります。しかしコイ自身も「国内外来種」で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせます。\n\n本当にコイに頼ってよいか、在来生物の変化を見ながら考えてみましょう。"
 
@@ -312,15 +339,7 @@ body story =
             "水草が茂り、メダカやヤゴ、水生昆虫が戻ってきました。ザリガニを完全にゼロにできなくても、低密度に抑え続けることで生態系は回復できるのです。\n\nこのまま遊び続けて、根絶を目指すこともできます。"
 
         YearEnded r ->
-            "成体のザリガニ：約"
-                ++ String.fromInt r.adultsBefore
-                ++ "匹 → 約"
-                ++ String.fromInt r.adultsAfter
-                ++ "匹\nこの1年の捕獲数："
-                ++ String.fromInt r.caught
-                ++ "匹\n水草の被度："
-                ++ String.fromInt r.plantCover
-                ++ "%"
+            yearInsights r |> String.join "\n\n"
 
 
 {-| 同じ出来事が何度も起こりうるか。`Once` の出来事は一度伝えたら繰り返さない
@@ -356,3 +375,70 @@ recurrence story =
 
         _ ->
             Once
+
+
+{-| 1年のふりかえりの気づき：数字の変化から、次の年に向けたヒントを選ぶ
+-}
+yearInsights : YearReview -> List String
+yearInsights r =
+    let
+        pct a b =
+            if b <= 0 then
+                0
+
+            else
+                round (100 * toFloat a / toFloat b)
+
+        adults =
+            if r.end.adults > r.start.adults then
+                Just ("成体は1年で約" ++ String.fromInt r.start.adults ++ "匹から約" ++ String.fromInt r.end.adults ++ "匹に増えました。繁殖に駆除が追いついていません。メスが卵を産む夏の終わりまでに、成体を減らしておきましょう。")
+
+            else if r.end.adults * 2 <= r.start.adults then
+                Just ("成体は1年で約" ++ String.fromInt r.start.adults ++ "匹から約" ++ String.fromInt r.end.adults ++ "匹へ、半分以下に減りました（年のはじめの" ++ String.fromInt (pct r.end.adults r.start.adults) ++ "%）。")
+
+            else
+                Just ("成体は1年で約" ++ String.fromInt r.start.adults ++ "匹から約" ++ String.fromInt r.end.adults ++ "匹になりました（年のはじめの" ++ String.fromInt (pct r.end.adults r.start.adults) ++ "%）。")
+
+        compensation =
+            if r.end.adults < r.start.adults && r.end.juveniles > r.start.juveniles * 3 // 2 && r.end.juveniles > 200 then
+                Just "成体は減りましたが、稚ザリは増えています。大きな個体が減ると、共食いや餌の取り合いが減って、稚ザリが生き残りやすくなるためです。たも網で稚ザリも捕りましょう。"
+
+            else
+                Nothing
+
+        catchTrend =
+            case r.caughtLastYear of
+                Just last ->
+                    if r.caught < last && r.end.adults < r.start.adults then
+                        Just ("捕獲数は前の年（" ++ String.fromInt last ++ "匹）より少なくなりました。池のザリガニが減ってきた証拠です。")
+
+                    else if r.caught > last then
+                        Just ("捕獲数は前の年（" ++ String.fromInt last ++ "匹）より増えました。")
+
+                    else
+                        Nothing
+
+                Nothing ->
+                    Nothing
+
+        rounds =
+            case r.loopDays of
+                Just days ->
+                    if days > 3 then
+                        Just ("協力者の巡回が罠を1周するのに約" ++ String.fromFloat (toFloat (round (days * 10)) / 10) ++ "日かかっています。観察会で協力者を招くか、餌を改良しましょう。")
+
+                    else
+                        Nothing
+
+                Nothing ->
+                    Nothing
+
+        plants =
+            if r.end.plantCover >= r.start.plantCover + 10 then
+                Just "水草が戻り始めています。水草はトンボのヤゴやメダカのすみかになります。"
+
+            else
+                Nothing
+    in
+    List.filterMap identity [ adults, compensation, catchTrend, rounds, plants ]
+

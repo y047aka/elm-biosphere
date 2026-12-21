@@ -787,7 +787,7 @@ volunteers world =
         |> List.map
             (\k ->
                 Svg.text_
-                    [ A.x (f (30 + toFloat k * 42))
+                    [ A.x (f (30 + toFloat k * min 42 (660 / toFloat (max 1 (world.crew.volunteers - 1)))))
                     , A.y (f (height - 6))
                     , A.fontSize "18"
                     , A.textAnchor "middle"

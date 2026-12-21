@@ -68,6 +68,7 @@ type alias Catches =
     , fishing : Float
     , traps : Float
     , kaibori : Float
+    , dig : Float
     }
 
 
@@ -82,6 +83,9 @@ tally method n c =
 
         Catch DipNet ->
             { c | net = c.net + n }
+
+        Catch Spade ->
+            { c | dig = c.dig + n }
 
         Derby ->
             { c | fishing = c.fishing + n }
@@ -119,7 +123,7 @@ type alias World =
     , told : List Story
     , seed : Random.Seed
     , initialAdults : Float
-    , yearStart : { adults : Float, caught : Float }
+    , yearStart : YearStart
     , kaiboriYears : List Int
     , derbyYears : List Int
     , disturbance : Disturbance
@@ -128,6 +132,17 @@ type alias World =
     , owned : M.Owned -- 買った罠の数
     , spent : Float -- 罠の購入に使った捕獲数
     , rounds : Rounds -- 協力者の巡回
+    , gear : M.Gear -- 道具の改良の段階
+    , invited : Int -- 観察会で招いた協力者の数
+    }
+
+
+{-| 年のはじめの様子（1年のふりかえりで比べるため）
+-}
+type alias YearStart =
+    { mark : Story.YearMark
+    , caught : Catches
+    , lastYearCaught : Maybe Int
     }
 
 
@@ -153,7 +168,7 @@ type alias Rounds =
 
 noCatch : Catches
 noCatch =
-    { hands = 0, net = 0, fishing = 0, traps = 0, kaibori = 0 }
+    { hands = 0, net = 0, fishing = 0, traps = 0, kaibori = 0, dig = 0 }
 
 
 totalCaught : World -> Float
@@ -162,7 +177,7 @@ totalCaught w =
         c =
             w.caught
     in
-    c.hands + c.net + c.fishing + c.traps + c.kaibori
+    c.hands + c.net + c.fishing + c.traps + c.kaibori + c.dig
 
 
 {-| 手持ちの捕獲数（通貨）：累計の捕獲数から、罠の購入に使った分を引いたもの
@@ -216,7 +231,7 @@ init seedValue =
             , told = []
             , seed = Random.initialSeed seedValue
             , initialAdults = 1
-            , yearStart = { adults = 0, caught = 0 }
+            , yearStart = { mark = { adults = 0, juveniles = 0, plantCover = 0, transparency = 0, volunteers = 0, traps = 0 }, caught = noCatch, lastYearCaught = Nothing }
             , kaiboriYears = []
             , derbyYears = []
             , disturbance = Disturbance.none
@@ -225,6 +240,8 @@ init seedValue =
             , owned = M.noTraps
             , spent = 0
             , rounds = { bearing = 0, carry = 0, hauled = [], from = Nothing }
+            , gear = M.noGear
+            , invited = 0
             }
 
         spunUp =
@@ -238,7 +255,7 @@ init seedValue =
         , natives = Natives.initial
         , carp = 0
         , initialAdults = adults
-        , yearStart = { adults = adults, caught = 0 }
+        , yearStart = { mark = yearMark spunUp, caught = noCatch, lastYearCaught = Nothing }
         , told = [ Welcome ]
     }
         |> recordSnapshot
@@ -1295,17 +1312,28 @@ applyStory s w =
                 crew =
                     w.crew
             in
-            { w | crew = { crew | volunteers = min 16 (crew.volunteers + n) } }
+            { w | crew = { crew | volunteers = min M.maxVolunteers (crew.volunteers + n) } }
 
-        YearEnded _ ->
-            let
-                t =
-                    crayfishTotals w
-            in
-            { w | yearStart = { adults = t.adults, caught = totalCaught w } }
+        YearEnded r ->
+            { w | yearStart = { mark = r.end, caught = w.caught, lastYearCaught = Just r.caught } }
 
         _ ->
             w
+
+
+yearMark : World -> Story.YearMark
+yearMark w =
+    let
+        t =
+            crayfishTotals w
+    in
+    { adults = round t.adults
+    , juveniles = round t.juveniles
+    , plantCover = round (plantCover w * 100)
+    , transparency = round (transparency w)
+    , volunteers = w.crew.volunteers
+    , traps = WaterDict.size w.traps
+    }
 
 
 yearReview : World -> List Story
@@ -1315,12 +1343,26 @@ yearReview w =
             Calendar.daysElapsed w.date
     in
     if d > 0 && modBy 365 d == 0 then
+        let
+            c0 =
+                w.yearStart.caught
+
+            c1 =
+                w.caught
+
+            diff f =
+                round (f c1 - f c0)
+        in
         [ YearEnded
             { year = d // 365
-            , adultsBefore = round w.yearStart.adults
-            , adultsAfter = round (crayfishTotals w).adults
-            , caught = round (totalCaught w - w.yearStart.caught)
-            , plantCover = round (plantCover w * 100)
+            , start = w.yearStart.mark
+            , end = yearMark w
+            , caught = round (totalCaught w - (c0.hands + c0.net + c0.fishing + c0.traps + c0.kaibori + c0.dig))
+            , caughtLastYear = w.yearStart.lastYearCaught
+            , byMethod =
+                [ ( "手づかみ", diff .hands ), ( "たも網", diff .net ), ( "釣り大会", diff .fishing ), ( "罠", diff .traps ), ( "巣穴掘り", diff .dig ), ( "池干し", diff .kaibori ) ]
+                    |> List.filter (\( _, n ) -> n > 0)
+            , loopDays = loopDays w
             }
         ]
 
@@ -1354,9 +1396,20 @@ narrateCommand before w stories =
         all =
             stories ++ unlocks
     in
-    ( List.foldl applyStory { w | told = w.told ++ unlocks ++ List.filter (\s -> s == CarpReleased) stories } all
+    ( List.foldl applyStory { w | told = w.told ++ unlocks ++ List.filter (\s -> s == CarpReleased || s == CatchRules) stories } all
     , all
     )
+
+
+{-| 手持ちの捕獲数で支払う
+-}
+pay : Int -> World -> Result Refusal World
+pay price w =
+    if wallet w < toFloat price then
+        Err (CannotAfford price (floor (wallet w)))
+
+    else
+        Ok { w | spent = w.spent + toFloat price }
 
 
 requireUnlocked : Method -> World -> Result Refusal ()
@@ -1385,48 +1438,104 @@ applyCommand cmd w =
                 |> Result.andThen (catchAround tool i)
                 |> Result.map (\w_ -> ( w_, [] ))
 
-        PlaceTrap kind i ->
-            requireUnlocked (SetTrap kind) w
-                |> Result.andThen
-                    (\_ ->
-                        if Pond.footing (drawdownNow w) (Pond.waterTile i) == Exposed then
-                            Err NotSubmerged
-
-                        else
-                            let
-                                hasSpare =
-                                    trapsPlaced kind w < M.ownedOf kind w.owned
-                            in
-                            case WaterDict.get i w.traps of
-                                Just old ->
-                                    -- 別の罠に置き換える：前の罠の中身は回収し、前の罠は手元に戻す
-                                    if Trap.kind old /= kind && not hasSpare then
-                                        Err (NoSpareTrap kind)
-
-                                    else
-                                        Ok ( haulAt i old w |> (\w_ -> { w_ | traps = WaterDict.insert i (Trap.set kind) w_.traps }), [] )
-
-                                Nothing ->
-                                    if not hasSpare then
-                                        Err (NoSpareTrap kind)
-
-                                    else
-                                        Ok ( { w | traps = WaterDict.insert i (Trap.set kind) w.traps }, [] )
-                    )
-
-        BuyTrap kind ->
-            requireUnlocked (SetTrap kind) w
+        PlaceTrap i ->
+            requireUnlocked (SetTrap CageTrap) w
                 |> Result.andThen
                     (\_ ->
                         let
-                            price =
-                                M.trapPrice kind (M.ownedOf kind w.owned)
+                            spare kind =
+                                trapsPlaced kind w < M.ownedOf kind w.owned
+
+                            place kind =
+                                Ok ( { w | traps = WaterDict.insert i (Trap.set w.gear kind) w.traps }, [] )
                         in
-                        if wallet w < toFloat price then
-                            Err (CannotAfford price (floor (wallet w)))
+                        if Pond.footing (drawdownNow w) (Pond.waterTile i) == Exposed then
+                            Err NotSubmerged
+
+                        else if WaterDict.member i w.traps then
+                            Err TrapAlreadyThere
+
+                        else if spare ContinuousTrap then
+                            -- 改造した罠が手元にあれば、そちらを先に置く
+                            place ContinuousTrap
+
+                        else if spare CageTrap then
+                            place CageTrap
 
                         else
-                            Ok ( { w | owned = M.addOwned kind w.owned, spent = w.spent + toFloat price }, [] )
+                            Err (NoSpareTrap CageTrap)
+                    )
+
+        BuyTrap ->
+            requireUnlocked (SetTrap CageTrap) w
+                |> Result.andThen (\_ -> pay (M.trapPrice CageTrap (M.ownedOf CageTrap w.owned)) w)
+                |> Result.map (\w_ -> ( { w_ | owned = M.addOwned CageTrap w_.owned }, [] ))
+
+        UpgradeTrap i ->
+            requireUnlocked (SetTrap ContinuousTrap) w
+                |> Result.andThen
+                    (\_ ->
+                        case WaterDict.get i w.traps of
+                            Just trap ->
+                                if Trap.kind trap /= CageTrap then
+                                    Err NotACageTrap
+
+                                else
+                                    pay (M.trapPrice ContinuousTrap (M.ownedOf ContinuousTrap w.owned)) w
+                                        |> Result.map
+                                            (\w_ ->
+                                                let
+                                                    owned =
+                                                        w_.owned
+                                                in
+                                                ( { w_
+                                                    | traps = WaterDict.insert i (Trap.upgrade trap) w_.traps
+                                                    , owned = { owned | cage = owned.cage - 1, continuous = owned.continuous + 1 }
+                                                  }
+                                                , []
+                                                )
+                                            )
+
+                            Nothing ->
+                                Err NoTrapHere
+                    )
+
+        BuyUpgrade u ->
+            requireUnlocked (SetTrap CageTrap) w
+                |> Result.andThen
+                    (\_ ->
+                        if M.upgradeLevel u w.gear >= M.upgradeMax then
+                            Err (FullyUpgraded u)
+
+                        else
+                            pay (M.upgradePrice u w.gear) w
+                    )
+                |> Result.map
+                    (\w_ ->
+                        let
+                            gear =
+                                M.raise u w_.gear
+                        in
+                        ( { w_ | gear = gear, traps = WaterDict.map (Trap.regear gear) w_.traps }, [] )
+                    )
+
+        InviteVolunteer ->
+            requireUnlocked (SetTrap CageTrap) w
+                |> Result.andThen
+                    (\_ ->
+                        if w.crew.volunteers >= M.maxVolunteers then
+                            Err CrewFull
+
+                        else
+                            pay (M.invitePrice w.invited) w
+                    )
+                |> Result.map
+                    (\w_ ->
+                        let
+                            crew =
+                                w_.crew
+                        in
+                        ( { w_ | crew = { crew | volunteers = crew.volunteers + 1 }, invited = w_.invited + 1 }, [] )
                     )
 
         HaulTrap i ->
@@ -1555,7 +1664,13 @@ catchAround tool center w =
 
                 -- 見つかる数（区分ごと）
                 found =
-                    Crayfish.map (\cl v -> v * Crayfish.catchRate (M.bias tool) eff cl * k) c
+                    case tool of
+                        Spade ->
+                            -- 巣穴を掘る：水草や水温によらず、巣穴の個体をねらう
+                            Crayfish.map (\cl v -> v * Crayfish.digRate cl * eff.adult) c
+
+                        _ ->
+                            Crayfish.map (\cl v -> v * Crayfish.catchRate (M.bias tool) eff cl * k) c
 
                 caught =
                     pick (M.pickCap tool) (Disturbance.catchability wc w.disturbance) found
@@ -1640,6 +1755,12 @@ fishingDerby w =
         , derbyYears = year :: w.derbyYears
       }
     , joined
+        ++ (if List.member CatchRules w.told then
+                []
+
+            else
+                [ CatchRules ]
+           )
     )
 
 

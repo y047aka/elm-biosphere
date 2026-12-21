@@ -25,6 +25,7 @@
 | R49 | Luong, Q.-T., Shiraishi, R., Kawai, T., Katsuhara, K. R. & Nakata, K. Reproductive biology of the introduced red-swamp crayfish *Procambarus clarkii* in western Japan. *Journal of Crustacean Biology* 43(4) ruad063 (2023). <br> https://academic.oup.com/jcb/article/43/4/ruad063/7334409 | 論文 | 要約のみ（本文は取得できず） | 01 |
 | R50 | Frutiger, A. et al. How to control unwanted populations of *Procambarus clarkii* in Central Europe? *Freshwater Crayfish* 12 (1999). <br> https://www.astacology.org/docs/fc/FC12/0614_Frutiger_etal_1999_FC12.pdf | 論文 | 要約のみ（本文は取得できず） | 01 |
 | R51 | 農林水産省 農村振興局「農村地域におけるアメリカザリガニ防除の手引」(2026). <br> https://www.maff.go.jp/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-40.pdf | 行政資料（手引き） | 要約のみ（PDFが大きく取得できず） | 01 |
+| R52 | 環境省「条件付特定外来生物（アカミミガメ・アメリカザリガニ）」「アメリカザリガニ」. <br> https://www.env.go.jp/nature/intro/2outline/regulation/jokentsuki.html <br> https://www.env.go.jp/nature/intro/2outline/attention/amezari.html | 行政資料 | 要約（検索結果） | README（捕まえたザリガニの扱い） |
 
 ## B. 温度・巣穴・乾燥への耐性
 

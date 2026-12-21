@@ -32,6 +32,19 @@ module Domain.Management exposing
     , ownedOf
     , addOwned
     , trapPrice
+    , Gear
+    , noGear
+    , Upgrade(..)
+    , allUpgrades
+    , upgradeLabel
+    , upgradeIcon
+    , upgradeDescription
+    , upgradeLevel
+    , upgradeMax
+    , upgradePrice
+    , raise
+    , maxVolunteers
+    , invitePrice
     , Command(..)
     , Refusal(..)
     , refusalText
@@ -90,6 +103,14 @@ module Domain.Management exposing
 @docs Owned, noTraps, ownedOf, addOwned, trapPrice
 
 
+# 改良と協力者
+
+捕獲数は、罠を買うほかに、道具の改良（餌・かごの大きさ）と、協力者を招くこと（観察会）にも使える。
+連続捕獲装置は買うのではなく、置いてあるかご罠を1個ずつ改造して作る。
+
+@docs Gear, noGear, Upgrade, allUpgrades, upgradeLabel, upgradeIcon, upgradeDescription, upgradeLevel, upgradeMax, upgradePrice, raise, maxVolunteers, invitePrice
+
+
 # 操作
 
 @docs Command, Refusal, refusalText
@@ -109,6 +130,7 @@ import Domain.Pond exposing (Footing(..), WaterCell)
 type Tool
     = Hands
     | DipNet
+    | Spade -- 巣穴掘り
 
 
 type TrapKind
@@ -131,6 +153,7 @@ allMethods =
     , Catch DipNet
     , Derby
     , SetTrap CageTrap
+    , Catch Spade
     , Kaibori
     , SetTrap ContinuousTrap
     ]
@@ -146,6 +169,9 @@ unlockAt method =
 
         Catch DipNet ->
             40
+
+        Catch Spade ->
+            1000
 
         Derby ->
             150
@@ -179,6 +205,9 @@ methodLabel method =
         Catch DipNet ->
             "たも網"
 
+        Catch Spade ->
+            "巣穴掘り"
+
         Derby ->
             "ザリガニ釣り大会"
 
@@ -201,6 +230,9 @@ methodDescription method =
         Catch DipNet ->
             "網で浅場〜中深の水草ぎわをすくう。稚ザリもまとめて捕れる。"
 
+        Catch Spade ->
+            "岸の泥や浅場を掘って、巣穴にこもったザリガニを捕まえる。冬ごもりの個体や、巣穴で卵や子を抱えたメスは罠にも網にもほとんど入らないので、最後の数匹を減らすのに役立つ。巣穴（池の絵の黒い点）がある、水深60cm未満の浅い所でしか使えない。手間がかかるので、使うと準備中になる。"
+
         Derby ->
             "地域の子どもたちとザリガニ釣り。岸辺の大きな個体がよく釣れ、参加者が仲間に加わることも。水温が低い時期は釣れない。"
 
@@ -208,7 +240,7 @@ methodDescription method =
             "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。捕れたザリガニは罠の中にたまるので、罠をクリックして引き上げよう。餌は日がたつと効かなくなり、罠がいっぱいになるとそれ以上入らない。協力者が池のまわりを巡回して、罠を順番に引き上げてくれる。罠が多くて回りきれないときは、自分でも引き上げよう。2〜3日に1回は引き上げるのが目安。"
 
         SetTrap ContinuousTrap ->
-            "罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、週1回の引き上げで大量に捕れる。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
+            "置いてあるかご罠を改造して作る（捕獲数を払い、改造モードでかご罠をクリック）。罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、週1回の引き上げで大量に捕れる。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
 
         Kaibori ->
             "秋〜冬の農閑期に池の水を抜いて干す。浅場のザリガニは干上がり、残った水たまりで一網打尽にできる。ただし巣穴に潜った個体は生き残る。コイも回収される。"
@@ -247,6 +279,9 @@ pickCap tool =
         DipNet ->
             4
 
+        Spade ->
+            3
+
 
 {-| 稚ザリの大きさによる捕れやすさの偏り。手は大きい個体ほどつかみやすく、
 目の細かい網は大きさによらずすくえる
@@ -260,6 +295,9 @@ bias tool =
         DipNet ->
             Crayfish.Unbiased
 
+        Spade ->
+            Crayfish.Unbiased
+
 
 {-| 1回に捕獲する範囲（クリックしたマスからの相対位置）
 -}
@@ -270,6 +308,9 @@ footprint tool =
             [ ( 0, 0 ) ]
 
         DipNet ->
+            [ ( 0, 0 ) ]
+
+        Spade ->
             [ ( 0, 0 ) ]
 
 
@@ -305,6 +346,19 @@ reach tool foot =
             else
                 both 0.06
 
+        ( Spade, Exposed ) ->
+            both 0.8
+
+        ( Spade, Submerged d ) ->
+            if d < 0.3 then
+                both 0.6
+
+            else if d < 0.6 then
+                both 0.4
+
+            else
+                Nothing
+
 
 
 -- USAGE
@@ -323,6 +377,7 @@ type Usage
 -}
 type Charged
     = DerbyDays
+    | DigDays
 
 
 usage : Method -> Usage
@@ -333,6 +388,9 @@ usage method =
 
         Catch DipNet ->
             Unlimited
+
+        Catch Spade ->
+            Charged DigDays
 
         Derby ->
             Charged DerbyDays
@@ -358,6 +416,9 @@ chargeSpec charged =
         DerbyDays ->
             { max = 1, rechargeDays = 21 }
 
+        DigDays ->
+            { max = 3, rechargeDays = 2 }
+
 
 {-| `stock` 回まで続けて使え、`progress` が1に達すると1回分回復する
 -}
@@ -372,6 +433,7 @@ type alias Charge =
 type alias Crew =
     { volunteers : Int
     , derbyDays : Charge
+    , digDays : Charge
     }
 
 
@@ -382,7 +444,7 @@ full charged =
 
 initialCrew : Crew
 initialCrew =
-    { volunteers = 3, derbyDays = full DerbyDays }
+    { volunteers = 3, derbyDays = full DerbyDays, digDays = full DigDays }
 
 
 chargeOf : Charged -> Crew -> Charge
@@ -391,12 +453,18 @@ chargeOf charged crew =
         DerbyDays ->
             crew.derbyDays
 
+        DigDays ->
+            crew.digDays
+
 
 setCharge : Charged -> Charge -> Crew -> Crew
 setCharge charged c crew =
     case charged of
         DerbyDays ->
             { crew | derbyDays = c }
+
+        DigDays ->
+            { crew | digDays = c }
 
 
 {-| 協力者が多いほどチャージの回復が速い（3人で1倍、10人で約2倍）
@@ -472,7 +540,7 @@ recharge crew =
                 else
                     setCharge charged { c | progress = p } acc
     in
-    List.foldl step crew [ DerbyDays ]
+    List.foldl step crew [ DerbyDays, DigDays ]
 
 
 {-| 持っている罠の数（種類ごと）
@@ -526,6 +594,116 @@ trapPrice kind n =
 
 
 
+-- UPGRADES
+
+
+{-| 道具の改良の段階（0〜3）。すべての罠に効く
+-}
+type alias Gear =
+    { bait : Int, cage : Int }
+
+
+noGear : Gear
+noGear =
+    { bait = 0, cage = 0 }
+
+
+type Upgrade
+    = BetterBait -- 餌の改良：餌が長持ちする
+    | BiggerCage -- 大きなかご：たくさん入る
+
+
+allUpgrades : List Upgrade
+allUpgrades =
+    [ BetterBait, BiggerCage ]
+
+
+upgradeLabel : Upgrade -> String
+upgradeLabel u =
+    case u of
+        BetterBait ->
+            "餌の改良"
+
+        BiggerCage ->
+            "大きなかご"
+
+
+upgradeIcon : Upgrade -> String
+upgradeIcon u =
+    case u of
+        BetterBait ->
+            "🐟"
+
+        BiggerCage ->
+            "🧺"
+
+
+upgradeDescription : Upgrade -> String
+upgradeDescription u =
+    case u of
+        BetterBait ->
+            "においの強い魚のあらを使い、傷みにくい容器に入れる。かご罠の餌が古くなりにくくなり（1日ごとの効きの落ち方 0.7倍 → 1段ごとに0.75・0.8・0.85倍）、連続捕獲装置の餌も1段ごとに2日長くもつ。巡回が1周に何日もかかるときに効く。"
+
+        BiggerCage ->
+            "かごを大きく、入口を2つにする。罠に入りきる数と、1日に入る数の上限が1段ごとに3分の1ずつ増える。ザリガニが多い時期に、罠がいっぱいになりにくくなる。"
+
+
+upgradeMax : Int
+upgradeMax =
+    3
+
+
+upgradeLevel : Upgrade -> Gear -> Int
+upgradeLevel u gear =
+    case u of
+        BetterBait ->
+            gear.bait
+
+        BiggerCage ->
+            gear.cage
+
+
+{-| 今の段階から1段上げる値段（捕獲数）。1段ごとに3倍
+-}
+upgradePrice : Upgrade -> Gear -> Int
+upgradePrice u gear =
+    let
+        base =
+            case u of
+                BetterBait ->
+                    100
+
+                BiggerCage ->
+                    150
+    in
+    base * 3 ^ upgradeLevel u gear
+
+
+raise : Upgrade -> Gear -> Gear
+raise u gear =
+    case u of
+        BetterBait ->
+            { gear | bait = gear.bait + 1 }
+
+        BiggerCage ->
+            { gear | cage = gear.cage + 1 }
+
+
+{-| 協力者の上限
+-}
+maxVolunteers : Int
+maxVolunteers =
+    24
+
+
+{-| 観察会を開いて協力者を1人招く値段（捕獲数）。すでに `n` 人招いたとき。1人ごとに1.3倍
+-}
+invitePrice : Int -> Int
+invitePrice n =
+    round (100 * 1.3 ^ toFloat n)
+
+
+
 -- COMMANDS
 
 
@@ -534,8 +712,11 @@ trapPrice kind n =
 -}
 type Command
     = CatchAt Tool WaterCell
-    | PlaceTrap TrapKind WaterCell
-    | BuyTrap TrapKind -- 捕獲数を使って罠を1個買う
+    | PlaceTrap WaterCell -- 手元の罠を置く（連続捕獲装置があればそちらを先に）
+    | BuyTrap -- 捕獲数を使ってかご罠を1個買う
+    | UpgradeTrap WaterCell -- 置いてあるかご罠を連続捕獲装置に改造する
+    | BuyUpgrade Upgrade -- 道具を改良する（すべての罠に効く）
+    | InviteVolunteer -- 観察会を開いて協力者を1人招く
     | HaulTrap WaterCell -- 引き上げて中身を回収し、餌を入れ替える
     | RemoveTrap WaterCell -- 中身を回収して撤去する
     | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす（中身と餌はそのまま）
@@ -557,6 +738,9 @@ type Refusal
     | OutOfReach
     | NoTrapHere
     | TrapAlreadyThere
+    | NotACageTrap
+    | FullyUpgraded Upgrade
+    | CrewFull
 
 
 refusalText : Refusal -> String
@@ -588,6 +772,15 @@ refusalText r =
 
         NoTrapHere ->
             "ここには罠がありません"
+
+        NotACageTrap ->
+            "改造できるのは、置いてあるかご罠だけです"
+
+        FullyUpgraded u ->
+            upgradeLabel u ++ "はこれ以上改良できません"
+
+        CrewFull ->
+            "協力者はこれ以上増やせません（" ++ String.fromInt maxVolunteers ++ "人まで）"
 
         TrapAlreadyThere ->
             "そこにはすでに罠があります"

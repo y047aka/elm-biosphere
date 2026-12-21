@@ -8,6 +8,7 @@ port module Headless exposing (main)
 
 import Dict
 import Domain.Calendar as Calendar
+import Domain.Crayfish as Crayfish
 import Domain.Management as M exposing (Command(..), Method(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives
 import Domain.Pond as Pond exposing (WaterCell)
@@ -67,20 +68,88 @@ trapSpots =
         |> everyNth 3
 
 
-{-| 罠を、候補地の数まで、買えるだけ買い足す
+{-| かご罠を、候補地の数まで、買えるだけ買い足す
 -}
-buyTraps : TrapKind -> World -> World
-buyTraps kind w =
-    if M.ownedOf kind w.owned >= List.length trapSpots then
+buyTraps : World -> World
+buyTraps w =
+    if w.owned.cage + w.owned.continuous >= List.length trapSpots then
         w
 
     else
-        case World.apply (BuyTrap kind) w of
+        case World.apply BuyTrap w of
             Ok ( w_, _ ) ->
-                buyTraps kind w_
+                buyTraps w_
 
             Err _ ->
                 w
+
+
+{-| 失敗するまで同じ操作をくり返す
+-}
+repeat : Command -> World -> World
+repeat cmd w =
+    case World.apply cmd w of
+        Ok ( w_, _ ) ->
+            repeat cmd w_
+
+        Err _ ->
+            w
+
+
+{-| 巡回が1周 `days` 日より長くかかるあいだ、協力者を招く
+-}
+inviteWhileSlow : Float -> World -> World
+inviteWhileSlow days w =
+    if Maybe.withDefault 0 (World.loopDays w) > days then
+        case World.apply InviteVolunteer w of
+            Ok ( w_, _ ) ->
+                inviteWhileSlow days w_
+
+            Err _ ->
+                w
+
+    else
+        w
+
+
+{-| 捕獲数の使いみち：巡回が回りきれなければ協力者を招き、罠を買い、
+（`continuous` なら）かご罠を連続捕獲装置に改造し、道具を改良する
+-}
+spend : Bool -> World -> World
+spend continuous w =
+    w
+        |> inviteWhileSlow 3
+        |> buyTraps
+        |> (\w1 ->
+                if continuous then
+                    WaterDict.toList w1.traps
+                        |> List.filter (\( _, t ) -> Trap.kind t == CageTrap)
+                        |> List.foldl (\( c, _ ) acc -> try (UpgradeTrap c) acc) w1
+
+                else
+                    w1
+           )
+        |> repeat (BuyUpgrade M.BetterBait)
+        |> repeat (BuyUpgrade M.BiggerCage)
+        |> inviteWhileSlow 2
+
+
+placeTraps : World -> World
+placeTraps w =
+    List.foldl (\i acc -> try (PlaceTrap i) acc) w (freeSpots w)
+
+
+{-| 巣穴掘り：巣穴の個体（巣穴にこもった成体・抱卵メス）が多い浅場から、チャージがある分だけ掘る
+-}
+dig : World -> World
+dig w =
+    shallowSpots
+        |> List.map (\c -> ( c, (World.patchAt c w).crayfish ))
+        |> List.map (\( c, cf ) -> ( c, Crayfish.burrowed cf + Crayfish.brooding cf ))
+        |> List.filter (\( _, n ) -> n >= 0.1)
+        |> List.sortBy (Tuple.second >> negate)
+        |> List.take 3
+        |> List.foldl (\( c, _ ) acc -> try (CatchAt Spade c) acc) w
 
 
 {-| 罠がまだ置かれていない候補地（置き直すと引き上げと同じになるので避ける）
@@ -148,8 +217,6 @@ act strategy w =
             else
                 w
 
-        placeTraps kind w0 =
-            List.foldl (\i acc -> try (PlaceTrap kind i) acc) (buyTraps kind w0) (freeSpots w0)
     in
     case strategy of
         DoNothing ->
@@ -166,7 +233,7 @@ act strategy w =
             daily useGears
 
         TrapsOnly ->
-            daily (useGears >> placeTraps CageTrap >> tend 2)
+            daily (useGears >> spend False >> placeTraps >> dig >> tend 2)
 
         Integrated ->
             daily (integrated day >> tend 2)
@@ -200,26 +267,10 @@ integrated day w =
     w
         |> try StartKaibori
         |> try HoldFishingDerby
-        |> (\w1 ->
-                if M.unlocked (World.totalCaught w1) (SetTrap ContinuousTrap) then
-                    -- 連続捕獲装置が使えるようになったら、買えた分からかご罠を置き換える
-                    let
-                        w2 =
-                            buyTraps ContinuousTrap w1
-                    in
-                    trapSpots
-                        |> List.filter (\c -> Maybe.map Trap.kind (WaterDict.get c w2.traps) /= Just ContinuousTrap)
-                        |> List.foldl (\c acc -> try (PlaceTrap ContinuousTrap c) acc) w2
-                        |> (\w3 -> List.foldl (\c acc -> try (PlaceTrap CageTrap c) acc) w3 (freeSpots w3))
-
-                else
-                    let
-                        w2 =
-                            buyTraps CageTrap w1
-                    in
-                    List.foldl (\c acc -> try (PlaceTrap CageTrap c) acc) w2 (freeSpots w2)
-           )
+        |> spend True
+        |> placeTraps
         |> useGearsAt day
+        |> dig
 
 
 runStrategy : ( String, Strategy ) -> String
@@ -271,7 +322,7 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ " 手持ち" ++ String.fromInt (floor (World.wallet w))
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ String.fromInt w.gear.bait ++ "/" ++ String.fromInt w.gear.cage ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 手持ち" ++ String.fromInt (floor (World.wallet w))
         ++ " 1周" ++ (World.loopDays w |> Maybe.map (\d -> String.fromFloat (toFloat (round (d * 10)) / 10) ++ "日") |> Maybe.withDefault "-")
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat

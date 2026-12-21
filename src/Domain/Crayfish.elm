@@ -27,6 +27,7 @@ module Domain.Crayfish exposing
     , burrowed
     , brooding
     , catchRate
+    , digRate
     , Bias(..)
     , Habitat
     , activity
@@ -394,6 +395,25 @@ catchRate bias eff cl =
 
         Brooding clutch ->
             eff.adult * broodingCatch clutch
+
+
+{-| 巣穴を掘ったときの見つけやすさ。巣穴にこもった成体と、巣穴で卵や子を抱えたメスが
+ねらい。巣穴の外を歩いている成体はたまたま捕れる程度で、稚ザリは泥と一緒に逃げてしまう（仮定）
+-}
+digRate : Class -> Float
+digRate cl =
+    case cl of
+        Young _ ->
+            0
+
+        Adult Active ->
+            0.1
+
+        Adult InBurrow ->
+            0.8
+
+        Brooding _ ->
+            0.8
 
 
 {-| 抱卵メスの捕れやすさ（活動中の成体を1として）。

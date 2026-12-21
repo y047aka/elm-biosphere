@@ -73,7 +73,8 @@ daysPerSecond speed =
 -}
 type Mode
     = Catching Tool
-    | Trapping TrapKind
+    | Trapping -- 罠を置く・引き上げる
+    | Upgrading -- かご罠を連続捕獲装置に改造する
 
 
 type alias LogEntry =
@@ -94,6 +95,7 @@ type alias Model =
     , dragging : Maybe WaterCell -- ドラッグで動かしている罠
     , pondRect : Maybe { x : Float, y : Float, width : Float } -- タッチの座標からマスを求めるための池の位置
     , popups : List PondView.Popup
+    , shopOpen : Bool -- 改良のお店を開いている（開いている間は時間が止まる）
     }
 
 
@@ -112,6 +114,7 @@ init seed =
       , dragging = Nothing
       , pondRect = Nothing
       , popups = []
+      , shopOpen = False
       }
     , Cmd.none
     )
@@ -140,6 +143,8 @@ type Msg
     | Issue Command
     | CloseDialog
     | Restart
+    | OpenShop
+    | CloseShop
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
@@ -176,12 +181,23 @@ update msg model =
                     else
                         ( command (CatchAt tool c) (Just c) model, Cmd.none )
 
-                ( Trapping kind, Just c ) ->
+                ( Trapping, Just c ) ->
                     if WaterDict.member c model.world.traps then
                         ( whileRunning (command (HaulTrap c) (Just c)) model, Cmd.none )
 
                     else
-                        ( command (PlaceTrap kind c) Nothing model, Cmd.none )
+                        ( command (PlaceTrap c) Nothing model, Cmd.none )
+
+                ( Upgrading, Just c ) ->
+                    case WaterDict.get c model.world.traps |> Maybe.map Trap.kind of
+                        Just CageTrap ->
+                            ( command (UpgradeTrap c) (Just c) model, Cmd.none )
+
+                        Just ContinuousTrap ->
+                            ( whileRunning (command (HaulTrap c) (Just c)) model, Cmd.none )
+
+                        Nothing ->
+                            ( { model | toast = Just { text = "⚙️ 改造するかご罠をクリックしてください", age = 0 } }, Cmd.none )
 
         PressCell cell ->
             -- 罠のあるマスで押したら、ドラッグを始める（そのまま離せば普通のクリック）
@@ -276,31 +292,13 @@ update msg model =
                 after =
                     command cmd Nothing model
             in
-            case cmd of
-                BuyTrap kind ->
-                    if after.world.owned /= model.world.owned then
-                        ( { after
-                            | toast =
-                                Just
-                                    { text =
-                                        "🛒 "
-                                            ++ M.trapLabel kind
-                                            ++ "を買いました（持っている数 "
-                                            ++ String.fromInt (M.ownedOf kind after.world.owned)
-                                            ++ "個・手持ち "
-                                            ++ String.fromInt (floor (World.wallet after.world))
-                                            ++ "匹分）"
-                                    , age = 0
-                                    }
-                          }
-                        , Cmd.none
-                        )
+            ( after, Cmd.none )
 
-                    else
-                        ( after, Cmd.none )
+        OpenShop ->
+            ( { model | shopOpen = True }, Cmd.none )
 
-                _ ->
-                    ( after, Cmd.none )
+        CloseShop ->
+            ( { model | shopOpen = False, accumulator = 0 }, Cmd.none )
 
         CloseDialog ->
             ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
@@ -396,8 +394,61 @@ command cmd popupCell model =
                         HoldFishingDerby ->
                             Just { text = "🎣 釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました", age = 0 }
 
-                        PlaceTrap kind c ->
-                            Just { text = M.trapLabel kind ++ "を置きました：" ++ sitingAt c model.world, age = 0 }
+                        PlaceTrap c ->
+                            Just
+                                { text =
+                                    (WaterDict.get c world.traps |> Maybe.map (Trap.kind >> M.trapLabel) |> Maybe.withDefault "罠")
+                                        ++ "を置きました："
+                                        ++ sitingAt c model.world
+                                , age = 0
+                                }
+
+                        BuyTrap ->
+                            Just
+                                { text =
+                                    "🛒 かご罠を買いました（持っている罠 "
+                                        ++ String.fromInt (world.owned.cage + world.owned.continuous)
+                                        ++ "個・手持ち "
+                                        ++ String.fromInt (floor (World.wallet world))
+                                        ++ "匹分）"
+                                , age = 0
+                                }
+
+                        UpgradeTrap _ ->
+                            Just
+                                { text =
+                                    "⚙️ かご罠を連続捕獲装置に改造しました（連続捕獲装置 "
+                                        ++ String.fromInt world.owned.continuous
+                                        ++ "個・手持ち "
+                                        ++ String.fromInt (floor (World.wallet world))
+                                        ++ "匹分）"
+                                , age = 0
+                                }
+
+                        BuyUpgrade u ->
+                            Just
+                                { text =
+                                    M.upgradeIcon u
+                                        ++ " "
+                                        ++ M.upgradeLabel u
+                                        ++ "を "
+                                        ++ String.fromInt (M.upgradeLevel u world.gear)
+                                        ++ "段目にしました（手持ち "
+                                        ++ String.fromInt (floor (World.wallet world))
+                                        ++ "匹分）"
+                                , age = 0
+                                }
+
+                        InviteVolunteer ->
+                            Just
+                                { text =
+                                    "👥 観察会を開き、協力者が1人増えました（"
+                                        ++ String.fromInt world.crew.volunteers
+                                        ++ "人・巡回 1日"
+                                        ++ String.fromFloat (toFloat (round (M.roundsPerDay world.crew * 10)) / 10)
+                                        ++ "個）"
+                                , age = 0
+                                }
 
                         MoveTrap _ c ->
                             Just { text = "罠を動かしました：" ++ sitingAt c model.world, age = 0 }
@@ -457,7 +508,7 @@ age dt model =
 
 running : Model -> Bool
 running model =
-    model.screen == Playing && List.isEmpty model.dialog && model.speed /= Paused
+    model.screen == Playing && List.isEmpty model.dialog && model.speed /= Paused && not model.shopOpen
 
 
 advance : Float -> Model -> Model
@@ -559,6 +610,7 @@ view model =
                     , chartsPanel model.world
                     , logView model
                     ]
+                , shopView model
                 , dialogView model
                 ]
 
@@ -761,34 +813,48 @@ toolbar model =
         catchButton tool icon =
             modeButton (Catching tool) (Catch tool) icon ""
 
-        -- 罠のボタンと、その下の「＋1個買う」ボタン（値段は捕獲数）
-        trapButton kind icon =
+        trapsUnlocked =
+            M.unlocked caught (SetTrap CageTrap)
+
+        -- 罠のボタンと、その下の「＋1個買う」ボタン（値段は捕獲数）。置くときは、改造した罠が手元にあれば先に置く
+        trapButton =
             let
                 owned =
-                    M.ownedOf kind w.owned
+                    w.owned.cage + w.owned.continuous
 
                 placed =
-                    World.trapsPlaced kind w
+                    WaterDict.size w.traps
 
                 price =
-                    M.trapPrice kind owned
+                    M.trapPrice CageTrap w.owned.cage
 
                 affordable =
                     World.wallet w >= toFloat price
             in
-            if M.unlocked caught (SetTrap kind) then
+            if trapsUnlocked then
                 div [ class "tool-group" ]
-                    [ modeButton (Trapping kind) (SetTrap kind) icon ("置いた " ++ String.fromInt placed ++ "/" ++ String.fromInt owned ++ "個")
+                    [ modeButton Trapping (SetTrap CageTrap) "🪤" ("置いた " ++ String.fromInt placed ++ "/" ++ String.fromInt owned ++ "個")
                     , button
                         [ classList [ ( "buy", True ), ( "affordable", affordable ) ]
-                        , onClick (Issue (BuyTrap kind))
-                        , title (M.trapLabel kind ++ "を1個買います（" ++ String.fromInt price ++ "匹分。買うたびに値上がりします）")
+                        , onClick (Issue BuyTrap)
+                        , title ("かご罠を1個買います（" ++ String.fromInt price ++ "匹分。買うたびに値上がりします）")
                         ]
                         [ text ("＋1個 " ++ String.fromInt price ++ "匹分") ]
                     ]
 
             else
-                modeButton (Trapping kind) (SetTrap kind) icon ""
+                modeButton Trapping (SetTrap CageTrap) "🪤" ""
+
+        -- 連続捕獲装置：置いてあるかご罠をクリックして改造する
+        upgradeButton =
+            let
+                price =
+                    M.trapPrice ContinuousTrap w.owned.continuous
+            in
+            modeButton Upgrading
+                (SetTrap ContinuousTrap)
+                "⚙️"
+                ("改造 " ++ String.fromInt price ++ "匹分（" ++ String.fromInt w.owned.continuous ++ "個）")
 
         actionButton cmd method icon extra =
             methodButton (Issue cmd) False True method icon extra
@@ -797,10 +863,29 @@ toolbar model =
         [ div [ class "crew" ]
             [ span [ class "wallet", title "捕ったザリガニの数がそのまま手持ちになり、罠を買うのに使えます（アンロックは使った分を引かない累計で決まります）" ]
                 [ text ("🦞 手持ち " ++ String.fromInt (floor (World.wallet w)) ++ "匹分") ]
-            , span [ title "協力者が多いほど、罠の巡回で1日に引き上げられる罠が増え、釣り大会の準備も速くなります" ]
+            , span [ title "協力者が多いほど、罠の巡回で1日に引き上げられる罠が増え、釣り大会や巣穴掘りの準備も速くなります" ]
                 [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人") ]
+            , if trapsUnlocked && crew.volunteers < M.maxVolunteers then
+                let
+                    price =
+                        M.invitePrice w.invited
+                in
+                button
+                    [ classList [ ( "buy", True ), ( "inline", True ), ( "affordable", World.wallet w >= toFloat price ) ]
+                    , onClick (Issue InviteVolunteer)
+                    , title ("観察会を開いて、協力者を1人招きます（" ++ String.fromInt price ++ "匹分。招くたびに値上がりします）")
+                    ]
+                    [ text ("＋1人 " ++ String.fromInt price ++ "匹分") ]
+
+              else
+                text ""
             , roundsView w
             , unlockProgress caught
+            , if trapsUnlocked then
+                button [ class "tool small", onClick OpenShop, title "捕獲数を使って、罠の道具を改良します" ] [ text "🔧 改良" ]
+
+              else
+                text ""
             , button
                 [ class "tool small carp", onClick (Issue ReleaseCarp), title "コイを3匹放流します（国内外来種）" ]
                 [ text "🐟 コイを放流" ]
@@ -809,9 +894,10 @@ toolbar model =
             [ catchButton Hands "✋"
             , catchButton DipNet "🥅"
             , actionButton HoldFishingDerby Derby "🎣" ""
-            , trapButton CageTrap "🪤"
+            , trapButton
+            , catchButton Spade "⛏️"
             , actionButton StartKaibori Kaibori "🚰" "年1回（10月中旬〜2月）"
-            , trapButton ContinuousTrap "⚙️"
+            , upgradeButton
             ]
         ]
 
@@ -976,7 +1062,7 @@ crayfishPanel w =
 
         -- 捕ったことのある手段だけ並べる
         byMethod =
-            [ ( "手", c.hands ), ( "網", c.net ), ( "釣り", c.fishing ), ( "罠", c.traps ), ( "池干し", c.kaibori ) ]
+            [ ( "手", c.hands ), ( "網", c.net ), ( "釣り", c.fishing ), ( "罠", c.traps ), ( "掘り", c.dig ), ( "池干し", c.kaibori ) ]
                 |> List.filter (\( _, n ) -> n >= 0.5)
                 |> List.map (\( name, n ) -> name ++ " " ++ int n)
     in
@@ -1250,6 +1336,138 @@ logView model =
         ]
 
 
+{-| 改良のお店：捕獲数を使って、罠の道具を改良し、協力者を招く。開いている間は時間が止まる
+-}
+shopView : Model -> Html Msg
+shopView model =
+    if not model.shopOpen then
+        text ""
+
+    else
+        let
+            w =
+                model.world
+
+            have =
+                World.wallet w
+
+            buyButton msg price enabled label =
+                button
+                    [ classList [ ( "start", True ), ( "shop-buy", True ) ]
+                    , onClick (Issue msg)
+                    , disabled (not enabled || have < toFloat price)
+                    ]
+                    [ text label ]
+
+            upgradeItem u =
+                let
+                    lv =
+                        M.upgradeLevel u w.gear
+
+                    price =
+                        M.upgradePrice u w.gear
+                in
+                div [ class "shop-item" ]
+                    [ div [ class "shop-head" ]
+                        [ span [ class "shop-name" ] [ text (M.upgradeIcon u ++ " " ++ M.upgradeLabel u) ]
+                        , span [ class "shop-level" ] [ text (String.repeat lv "★" ++ String.repeat (M.upgradeMax - lv) "☆") ]
+                        ]
+                    , p [ class "shop-desc" ] [ text (M.upgradeDescription u) ]
+                    , if lv >= M.upgradeMax then
+                        div [ class "shop-done" ] [ text "これ以上は改良できません" ]
+
+                      else
+                        buyButton (BuyUpgrade u) price True (String.fromInt (lv + 1) ++ "段目にする（" ++ String.fromInt price ++ "匹分）")
+                    ]
+
+            invitePrice =
+                M.invitePrice w.invited
+
+            inviteItem =
+                div [ class "shop-item" ]
+                    [ div [ class "shop-head" ]
+                        [ span [ class "shop-name" ] [ text "👥 観察会を開く" ]
+                        , span [ class "shop-level" ] [ text ("協力者 " ++ String.fromInt w.crew.volunteers ++ "人") ]
+                        ]
+                    , p [ class "shop-desc" ]
+                        [ text "池の生きもの観察会を開いて、地域の人に活動を知ってもらい、協力者を1人招く。協力者が増えると、巡回で1日に引き上げられる罠が1.2個増え、釣り大会や巣穴掘りの準備も速くなる。" ]
+                    , if w.crew.volunteers >= M.maxVolunteers then
+                        div [ class "shop-done" ] [ text ("協力者は" ++ String.fromInt M.maxVolunteers ++ "人までです") ]
+
+                      else
+                        buyButton InviteVolunteer invitePrice True ("1人招く（" ++ String.fromInt invitePrice ++ "匹分）")
+                    ]
+        in
+        div [ class "overlay" ]
+            [ div [ class "dialog shop" ]
+                [ div [ class "dialog-icon" ] [ text "🔧" ]
+                , h2 [] [ text "改良・協力者" ]
+                , p [ class "shop-wallet" ] [ text ("🦞 手持ち " ++ String.fromInt (floor have) ++ "匹分（開いている間は時間が止まります）") ]
+                , div [ class "shop-items" ] (List.map upgradeItem M.allUpgrades ++ [ inviteItem ])
+                , p [ class "shop-note" ]
+                    [ text
+                        ("⚙️ 連続捕獲装置は、置いてあるかご罠を改造して作ります（"
+                            ++ (if M.unlocked (World.totalCaught w) (SetTrap ContinuousTrap) then
+                                    "ツールバーの「連続捕獲装置」を選び、かご罠をクリック"
+
+                                else
+                                    "累計" ++ String.fromInt (M.unlockAt (SetTrap ContinuousTrap)) ++ "匹でアンロック"
+                               )
+                            ++ "）。"
+                        )
+                    ]
+                , div [ class "dialog-buttons" ] [ button [ class "start", onClick CloseShop ] [ text "閉じる" ] ]
+                ]
+            ]
+
+
+{-| 1年のふりかえりの表：年のはじめと終わりを並べる
+-}
+yearTable : Story.YearReview -> Html Msg
+yearTable r =
+    let
+        row label unit f =
+            Html.tr []
+                [ Html.th [] [ text label ]
+                , Html.td [] [ text (String.fromInt (f r.start) ++ unit) ]
+                , Html.td [] [ text "→" ]
+                , Html.td [] [ text (String.fromInt (f r.end) ++ unit) ]
+                ]
+
+        caughtLine =
+            "この1年の捕獲："
+                ++ String.fromInt r.caught
+                ++ "匹"
+                ++ (if List.isEmpty r.byMethod then
+                        ""
+
+                    else
+                        "（" ++ String.join "・" (List.map (\( name, n ) -> name ++ " " ++ String.fromInt n) r.byMethod) ++ "）"
+                   )
+                ++ (case r.caughtLastYear of
+                        Just last ->
+                            "　前の年 " ++ String.fromInt last ++ "匹"
+
+                        Nothing ->
+                            ""
+                   )
+    in
+    div [ class "year-review" ]
+        [ Html.table []
+            [ Html.thead [] [ Html.tr [] [ Html.th [] [], Html.th [] [ text "年のはじめ" ], Html.th [] [], Html.th [] [ text "年の終わり" ] ] ]
+            , Html.tbody []
+                [ row "成体" "匹" .adults
+                , row "稚ザリ" "匹" .juveniles
+                , row "水草" "%" .plantCover
+                , row "透明度" "cm" .transparency
+                , row "協力者" "人" .volunteers
+                , row "罠" "個" .traps
+                ]
+            ]
+        , p [ class "year-caught" ] [ text caughtLine ]
+        ]
+
+
 dialogView : Model -> Html Msg
 dialogView model =
     case model.dialog of
@@ -1290,6 +1508,13 @@ dialogView model =
                     ([ div [ class "dialog-icon" ] [ text (Story.icon story) ]
                      , h2 [] [ text (Story.title story) ]
                      ]
+                        ++ (case story of
+                                YearEnded r ->
+                                    [ yearTable r ]
+
+                                _ ->
+                                    []
+                           )
                         ++ paragraphs
                         ++ final
                         ++ [ div [ class "dialog-buttons" ]
