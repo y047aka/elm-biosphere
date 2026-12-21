@@ -810,8 +810,12 @@ pct ratio =
 -- PANELS
 
 
-{-| 常に見えるところに置く、最新のザリガニの状況。
-数・先週からの増減・密度・捕獲の実績・最近半年の推移（区分ごとの積み上げ）
+{-| 常に見えるところに置く、最新のザリガニの状況。上から次の3つのまとまり。
+
+1.  いまの数：成体（と密度）・稚ザリ・当初比、見出しの横に先週からの増減
+2.  推移と内訳：最近半年の積み上げグラフと、抱卵メス・成体・稚ザリごとの凡例
+3.  駆除の実績：累計捕獲数、罠1個1日あたりの捕獲（罠を使ったとき）、手段ごとの内訳
+
 -}
 crayfishPanel : World -> Html Msg
 crayfishPanel w =
@@ -857,64 +861,53 @@ crayfishPanel w =
         density =
             String.fromFloat (toFloat (round (t.adults / area * 100)) / 100) ++ "匹/m²"
 
-        cpue =
-            case w.cpue of
-                Just v ->
-                    String.fromFloat (toFloat (round (v * 10)) / 10) ++ "匹"
+        kpiWithNote label value note =
+            div [ class "kpi" ]
+                [ span [ class "kpi-label" ] [ text label ]
+                , span [ class "num" ] [ text value ]
+                , span [ class "kpi-note" ] [ text note ]
+                ]
 
-                Nothing ->
-                    "―"
+        -- 罠を使ったことがあるときだけ出す
+        cpue =
+            w.cpue |> Maybe.map (\v -> String.fromFloat (toFloat (round (v * 10)) / 10) ++ "匹")
+
+        -- 捕ったことのある手段だけ並べる
+        byMethod =
+            [ ( "手", c.hands ), ( "網", c.net ), ( "釣り", c.fishing ), ( "罠", c.traps ), ( "池干し", c.kaibori ) ]
+                |> List.filter (\( _, n ) -> n >= 0.5)
+                |> List.map (\( name, n ) -> name ++ " " ++ int n)
     in
     div [ class "panel crayfish" ]
         [ div [ class "panel-head" ] [ h3 [] [ text "🦞 ザリガニの状況" ], trend ]
+
+        -- 1. いまの数
         , div [ class "summary" ]
-            [ kpi "成体" (int t.adults)
+            [ kpiWithNote "成体" (int t.adults) density
             , kpi "稚ザリ" (int t.juveniles)
             , kpi "当初比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
             ]
-        , div [ class "summary sub" ]
-            [ kpi "成体の密度" density
-            , kpi "累計捕獲" (int (World.totalCaught w))
-            , kpi "罠1個1日(CPUE)" cpue
+
+        -- 2. 推移と内訳
+        , crayfishChart "最近半年の推移" 36 (List.take 26 w.history) w
+
+        -- 3. 駆除の実績
+        , div [ class "panel-foot" ]
+            [ span [ class "section-label" ] [ text "駆除の実績" ]
+            , span [] [ text "累計 ", span [ class "num" ] [ text (int (World.totalCaught w) ++ "匹") ] ]
+            , if List.isEmpty byMethod then
+                text ""
+
+              else
+                span [ class "catch-breakdown" ] [ text ("（" ++ String.join "・" byMethod ++ "）") ]
+            , case cpue of
+                Just v ->
+                    span [] [ text "罠1個1日 ", span [ class "num" ] [ text v ] ]
+
+                Nothing ->
+                    text ""
             ]
-        , div [ class "catch-breakdown" ]
-            [ text ("捕獲の内訳：手 " ++ int c.hands ++ "・網 " ++ int c.net ++ "・釣り " ++ int c.fishing ++ "・罠 " ++ int c.traps ++ "・池干し " ++ int c.kaibori) ]
-        , crayfishChart "最近半年" 36 (List.take 26 w.history) w
         ]
-
-
-{-| 区分の名前
--}
-classLabel : Crayfish.Class -> String
-classLabel cl =
-    case cl of
-        Crayfish.Young size ->
-            "稚ザリ" ++ sizeLabel size
-
-        Crayfish.Adult Crayfish.Active ->
-            "活動中の成体"
-
-        Crayfish.Adult Crayfish.InBurrow ->
-            "巣穴の成体"
-
-        Crayfish.Brooding Crayfish.Eggs ->
-            "抱卵メス（卵）"
-
-        Crayfish.Brooding Crayfish.Hatchlings ->
-            "抱卵メス（子）"
-
-
-sizeLabel : Crayfish.Size -> String
-sizeLabel size =
-    case size of
-        Crayfish.Small ->
-            "（小）"
-
-        Crayfish.Medium ->
-            "（中）"
-
-        Crayfish.Large ->
-            "（大）"
 
 
 {-| 区分の色（稚ザリは大きいほど濃い）
@@ -957,22 +950,63 @@ crayfishChart caption height history w =
 
         layers =
             List.map
-                (\cl -> { label = classLabel cl, color = classColor cl, values = List.map (Crayfish.get cl) snaps, current = Crayfish.get cl now })
+                (\cl -> { color = classColor cl, values = List.map (Crayfish.get cl) snaps })
                 Crayfish.allClasses
 
-        legendItem l =
+        -- 凡例は「抱卵メス・成体・稚ザリ」の3つにまとめ、グラフの積み上げと同じく上から並べる
+        groups =
+            [ ( "抱卵メス", [ Crayfish.Brooding Crayfish.Hatchlings, Crayfish.Brooding Crayfish.Eggs ] )
+            , ( "ほかの成体", [ Crayfish.Adult Crayfish.Active, Crayfish.Adult Crayfish.InBurrow ] )
+            , ( "稚ザリ", [ Crayfish.Young Crayfish.Large, Crayfish.Young Crayfish.Medium, Crayfish.Young Crayfish.Small ] )
+            ]
+
+        legendItem cl =
             span [ class "legend-item" ]
-                [ span [ class "swatch", style "background" l.color ] []
-                , text (l.label ++ " ")
-                , span [ class "num" ] [ text (int l.current) ]
+                [ span [ class "swatch", style "background" (classColor cl) ] []
+                , text (shortLabel cl ++ " ")
+                , span [ class "num" ] [ text (int (Crayfish.get cl now)) ]
+                ]
+
+        legendGroup ( name, classes ) =
+            div [ class "legend-group" ]
+                [ span [ class "legend-name" ] [ text name ]
+                , span [ class "num legend-total" ] [ text (int (List.sum (List.map (\cl -> Crayfish.get cl now) classes))) ]
+                , span [ class "legend-items" ] (List.map legendItem classes)
                 ]
     in
     div [ class "crayfish-chart" ]
-        [ span [ class "kpi-label" ] [ text caption ]
+        [ span [ class "section-label" ] [ text caption ]
         , div [ style "height" (String.fromFloat height ++ "px") ]
             [ Charts.stacked { w = 240, h = height, label = "ザリガニの内訳" } (List.map (\l -> { color = l.color, values = l.values }) layers) ]
-        , div [ class "chart-legend" ] (List.map legendItem (List.reverse layers))
+        , div [ class "chart-legend" ] (List.map legendGroup groups)
         ]
+
+
+{-| 凡例の中の短い名前（まとまりの名前と組み合わせて読む）
+-}
+shortLabel : Crayfish.Class -> String
+shortLabel cl =
+    case cl of
+        Crayfish.Young Crayfish.Small ->
+            "小"
+
+        Crayfish.Young Crayfish.Medium ->
+            "中"
+
+        Crayfish.Young Crayfish.Large ->
+            "大"
+
+        Crayfish.Adult Crayfish.Active ->
+            "活動中"
+
+        Crayfish.Adult Crayfish.InBurrow ->
+            "巣穴"
+
+        Crayfish.Brooding Crayfish.Eggs ->
+            "卵"
+
+        Crayfish.Brooding Crayfish.Hatchlings ->
+            "子"
 
 
 int : Float -> String
