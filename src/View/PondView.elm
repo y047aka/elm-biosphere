@@ -1,4 +1,4 @@
-module View.PondView exposing (Config, Popup, cellAtPoint, cellSize, height, view, width)
+module View.PondView exposing (Config, Popup, cellAtPoint, cellSize, height, uncollected, view, width)
 
 {-| ため池の俯瞰図（SVG）。
 -}

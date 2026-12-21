@@ -347,8 +347,20 @@ command cmd popupCell model =
     case World.apply cmd model.world of
         Ok ( world, stories ) ->
             let
+                -- 巡回の人影がまだ着いていない罠を自分で引き上げたら、協力者が回収した分も自分の回収として見せる
+                early =
+                    case cmd of
+                        HaulTrap c ->
+                            PondView.uncollected model.accumulator model.world c
+
+                        RemoveTrap c ->
+                            PondView.uncollected model.accumulator model.world c
+
+                        _ ->
+                            0
+
                 gained =
-                    World.totalCaught world - World.totalCaught model.world
+                    World.totalCaught world - World.totalCaught model.world + early
 
                 missText cell =
                     case cmd of

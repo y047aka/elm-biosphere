@@ -1081,6 +1081,33 @@ crewRounds w =
     }
 
 
+{-| プレイヤーが自分で罠を引き上げた（撤去した）：巡回の人影がまだ着いていなければ、
+その罠で協力者が回収した分も、プレイヤーが回収したことにする（画面の表示だけの違い。
+捕獲数はすでに入っている）。人影の道すじは変えず、着いても回収した数は出さない
+-}
+pickedUp : WaterCell -> World -> World
+pickedUp i w =
+    let
+        r =
+            w.rounds
+    in
+    { w
+        | rounds =
+            { r
+                | hauled =
+                    List.map
+                        (\( c, got ) ->
+                            if c == i then
+                                ( c, 0 )
+
+                            else
+                                ( c, got )
+                        )
+                        r.hauled
+            }
+    }
+
+
 {-| 協力者が罠を1周するのにかかる日数（罠がなければ Nothing）
 -}
 loopDays : World -> Maybe Float
@@ -1405,7 +1432,7 @@ applyCommand cmd w =
         HaulTrap i ->
             case WaterDict.get i w.traps of
                 Just trap ->
-                    Ok ( haulAt i trap w, [] )
+                    Ok ( haulAt i trap (pickedUp i w), [] )
 
                 Nothing ->
                     Err NoTrapHere
@@ -1431,7 +1458,7 @@ applyCommand cmd w =
         RemoveTrap i ->
             case WaterDict.get i w.traps of
                 Just trap ->
-                    Ok ( haulAt i trap w |> (\w_ -> { w_ | traps = WaterDict.remove i w_.traps }), [] )
+                    Ok ( haulAt i trap (pickedUp i w) |> (\w_ -> { w_ | traps = WaterDict.remove i w_.traps }), [] )
 
                 Nothing ->
                     Err NoTrapHere
