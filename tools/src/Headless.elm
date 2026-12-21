@@ -175,6 +175,9 @@ preference strategy w boon =
         ( _, M.ToolLevel Hands ) ->
             2
 
+        ( _, M.ReleaseCarpBoon ) ->
+            0.2
+
         ( _, M.Rest ) ->
             0
 

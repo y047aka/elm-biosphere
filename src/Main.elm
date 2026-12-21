@@ -458,6 +458,9 @@ boonToast boon gained world =
         M.KaiboriTicket ->
             head ++ "池干しの段取りがつきました。10月中旬〜2月に「池干し」から始められます"
 
+        M.ReleaseCarpBoon ->
+            head ++ "コイを3匹放流しました（池のコイ " ++ String.fromInt world.carp ++ "匹）"
+
         M.Rest ->
             head ++ "ひと休みしました"
 
@@ -857,9 +860,6 @@ toolbar model =
             , span [ title "協力者が多いほど、罠の巡回で1日に引き上げられる罠が増え、釣り大会や巣穴掘りの準備も速くなります" ]
                 [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人") ]
             , roundsView w
-            , button
-                [ class "tool small carp", onClick (Issue ReleaseCarp), title "コイを3匹放流します（国内外来種）" ]
-                [ text "🐟 コイを放流" ]
             ]
         , div [ class "tools" ]
             [ catchButton Hands "✋"
@@ -1355,6 +1355,9 @@ levelUpView model =
 
                         M.KaiboriTicket ->
                             span [ class "card-level" ] [ text "券1枚" ]
+
+                        M.ReleaseCarpBoon ->
+                            span [ class "card-level" ] [ text ("池のコイ " ++ String.fromInt w.carp ++ "匹") ]
 
                         M.Rest ->
                             text ""

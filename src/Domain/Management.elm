@@ -692,6 +692,7 @@ type Boon
     | Volunteer -- 観察会を開いて協力者を1人招く
     | DerbyNow -- その場で釣り大会を開く
     | KaiboriTicket -- 池干しの段取り（農閑期に始められる券）
+    | ReleaseCarpBoon -- コイを放流する（稚ザリを食べるが、国内外来種）
     | Rest -- ほかに出せるカードがないとき
 
 
@@ -786,6 +787,9 @@ boonIcon boon =
         KaiboriTicket ->
             "🚰"
 
+        ReleaseCarpBoon ->
+            "🐟"
+
         Rest ->
             "🍙"
 
@@ -817,6 +821,9 @@ boonLabel boon =
         KaiboriTicket ->
             "池干し（かいぼり）の段取り"
 
+        ReleaseCarpBoon ->
+            "コイを放流（3匹）"
+
         Rest ->
             "ひと休み"
 
@@ -847,6 +854,9 @@ boonDescription boon =
 
         KaiboriTicket ->
             "段取りをつけて、池干しの券を1枚もらう。10月中旬〜2月の農閑期に、ツールバーの「池干し」から始める（1シーズン1回まで）。" ++ methodDescription Kaibori
+
+        ReleaseCarpBoon ->
+            "コイを3匹放す。コイは稚ザリを食べるのでザリガニは減るが、コイ自身も国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。手軽だが、在来生物の回復にはかえって遠回りになる。"
 
         Rest ->
             "差し入れのおにぎりで一服。何も変わらない。"
@@ -884,6 +894,9 @@ boonWeight boon =
         KaiboriTicket ->
             4
 
+        ReleaseCarpBoon ->
+            1.5
+
         Rest ->
             1
 
@@ -904,7 +917,7 @@ type Command
     | RemoveTrap WaterCell -- 中身を回収して撤去する
     | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす（中身と餌はそのまま）
     | StartKaibori -- 池干しの券を使って始める
-    | ReleaseCarp
+    | ReleaseCarp -- コイを3匹放す（画面からはレベルアップのカードで）
 
 
 {-| 操作が実行できない理由

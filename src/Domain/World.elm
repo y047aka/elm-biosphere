@@ -140,6 +140,7 @@ type alias World =
     , offer : Maybe (List M.Boon) -- レベルアップで選べるカード（選ぶまで時間は止まる）
     , conversions : Int -- 連続捕獲装置の改造券
     , kaiboriTickets : Int -- 池干しの券
+    , seen : List M.Boon -- これまでに出たカード（新しく加わったカードを、最初の1回は必ず出すため）
     }
 
 
@@ -251,6 +252,7 @@ init seedValue =
             , offer = Nothing
             , conversions = 0
             , kaiboriTickets = 0
+            , seen = []
             }
 
         spunUp =
@@ -1439,8 +1441,22 @@ refreshOffer : World -> World
 refreshOffer w =
     if w.offer == Nothing && level w > w.claimed then
         let
-            ( cards, seed ) =
-                Random.step (drawBoons 3 (eligibleBoons w)) w.seed
+            eligible =
+                eligibleBoons w
+
+            -- 新しく加わった方法のカードは、まだ一度も出ていなければ必ず入れる
+            debuts =
+                eligible
+                    |> List.filter (\b -> isDebut b w && not (List.member b w.seen))
+                    |> List.take 3
+
+            ( drawn, seed ) =
+                Random.step
+                    (drawBoons (3 - List.length debuts) (List.filter (\b -> not (List.member b debuts)) eligible))
+                    w.seed
+
+            cards =
+                debuts ++ drawn
         in
         { w
             | offer =
@@ -1452,10 +1468,35 @@ refreshOffer w =
                         cards
                     )
             , seed = seed
+            , seen = w.seen ++ List.filter (\b -> not (List.member b w.seen)) cards
         }
 
     else
         w
+
+
+{-| 新しい方法を初めて使えるようにするカード
+-}
+isDebut : M.Boon -> World -> Bool
+isDebut boon w =
+    case boon of
+        M.NewTool _ ->
+            True
+
+        M.MoreTraps ->
+            w.owned.cage + w.owned.continuous == 0
+
+        M.Conversion ->
+            w.owned.continuous + w.conversions == 0
+
+        M.DerbyNow ->
+            True
+
+        M.KaiboriTicket ->
+            True
+
+        _ ->
+            False
 
 
 {-| 今出せるカード
@@ -1465,6 +1506,10 @@ eligibleBoons w =
     let
         has method =
             M.unlocked (totalCaught w) method
+
+        -- 罠を持っていないうちは、罠の改良や改造券は意味がない
+        hasTraps =
+            w.owned.cage + w.owned.continuous > 0
 
         onlyIf cond boon =
             if cond then
@@ -1482,14 +1527,15 @@ eligibleBoons w =
             |> List.map (Tuple.first >> M.ToolLevel)
         , onlyIf (has (SetTrap CageTrap) && w.owned.cage + w.owned.continuous < M.maxTraps) M.MoreTraps
         , onlyIf (has (SetTrap ContinuousTrap) && w.owned.cage > w.conversions) M.Conversion
-        , if has (SetTrap CageTrap) then
+        , if hasTraps then
             M.allUpgrades
                 |> List.filter (\u -> M.upgradeLevel u w.gear < M.upgradeMax)
                 |> List.map M.GearUp
 
           else
             []
-        , onlyIf (w.crew.volunteers < M.maxVolunteers) M.Volunteer
+        , -- 協力者が働くのは、罠の巡回と、釣り大会・巣穴掘りの準備。そのどれかがあるときだけ
+          onlyIf (w.crew.volunteers < M.maxVolunteers && (hasTraps || has Derby || owns Spade w)) M.Volunteer
         , onlyIf (has Derby && Result.toMaybe (derbyReady w) /= Nothing) M.DerbyNow
         , onlyIf
             (has Kaibori
@@ -1498,6 +1544,7 @@ eligibleBoons w =
                 && not (List.member (Calendar.gameYear w.date) w.kaiboriYears)
             )
             M.KaiboriTicket
+        , onlyIf (w.water == Full) M.ReleaseCarpBoon
         ]
 
 
@@ -1577,6 +1624,9 @@ grant boon w =
 
         M.KaiboriTicket ->
             ( { w | kaiboriTickets = w.kaiboriTickets + 1 }, [] )
+
+        M.ReleaseCarpBoon ->
+            ( { w | carp = w.carp + 3 }, [ CarpReleased ] )
 
         M.Rest ->
             ( w, [] )
