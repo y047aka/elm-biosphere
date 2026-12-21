@@ -108,7 +108,7 @@ view config world =
         , Svg.g [] (List.concatMap (burrows world burrowUnit) tilesList)
         , Svg.g [] (natives world dd day)
         , Svg.g [] (List.concatMap (crayfishDots world dd day adultUnit juvenileUnit) tilesList)
-        , Svg.g [] (List.map (\( c, tr ) -> trap (dimIf (config.dragging == Just (Pond.cellOf c))) ( c, tr )) (WaterDict.toList world.traps))
+        , Svg.g [] (List.map (\( c, tr ) -> trap (dimIf (config.dragging == Just (Pond.cellOf c))) (uncollected config.dayProgress world c) ( c, tr )) (WaterDict.toList world.traps))
         , Svg.g [] (dragGhost config world dd)
         , Svg.g [] (volunteers world)
         , Svg.g [] (crewRounds config.dayProgress world)
@@ -559,7 +559,7 @@ dragGhost config world dd =
                         case ( target, WaterDict.get from world.traps ) of
                             ( Just wc, Just tr ) ->
                                 if ok then
-                                    [ trap 0.6 ( wc, tr ) ]
+                                    [ trap 0.6 (uncollected config.dayProgress world wc) ( wc, tr ) ]
 
                                 else
                                     []
@@ -573,8 +573,24 @@ dragGhost config world dd =
             []
 
 
-trap : Float -> ( WaterCell, Trap ) -> Svg msg
-trap opacity ( c, tr ) =
+{-| 巡回の人影がまだ着いていない罠の中身。引き上げは1日の終わりに済んでいるが、
+人影が着くまでは、引き上げた数を罠の中身として見せる
+-}
+uncollected : Float -> World -> WaterCell -> Float
+uncollected progress world c =
+    let
+        legs =
+            toFloat (List.length world.rounds.hauled)
+    in
+    world.rounds.hauled
+        |> List.indexedMap Tuple.pair
+        |> List.filter (\( i, ( hc, _ ) ) -> hc == c && progress * legs < toFloat (i + 1))
+        |> List.map (\( _, ( _, got ) ) -> got)
+        |> List.sum
+
+
+trap : Float -> Float -> ( WaterCell, Trap ) -> Svg msg
+trap opacity waiting ( c, tr ) =
     Pond.waterTile c
         |> (\t ->
                 let
@@ -623,7 +639,7 @@ trap opacity ( c, tr ) =
                             normal
 
                     n =
-                        round (Trap.count tr)
+                        round (Trap.count tr + waiting)
 
                     badgeWidth =
                         toFloat (8 + 5 * String.length (String.fromInt n))

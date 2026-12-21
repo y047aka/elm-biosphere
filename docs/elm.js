@@ -14500,13 +14500,13 @@ var $author$project$Domain$Trap$isFull = function (trap) {
 };
 var $elm$svg$Svg$path = $elm$svg$Svg$trustedNode('path');
 var $elm$svg$Svg$Attributes$pointerEvents = _VirtualDom_attribute('pointer-events');
-var $author$project$View$PondView$trap = F2(
-	function (opacity, _v0) {
+var $author$project$View$PondView$trap = F3(
+	function (opacity, waiting, _v0) {
 		var c = _v0.a;
 		var tr = _v0.b;
 		return function (t) {
 			var n = $elm$core$Basics$round(
-				$author$project$Domain$Trap$count(tr));
+				$author$project$Domain$Trap$count(tr) + waiting);
 			var kind = $author$project$Domain$Trap$kind(tr);
 			var full = $author$project$Domain$Trap$isFull(tr);
 			var edge = function (normal) {
@@ -14744,6 +14744,27 @@ var $author$project$View$PondView$trap = F2(
 		}(
 			$author$project$Domain$Pond$waterTile(c));
 	});
+var $author$project$View$PondView$uncollected = F3(
+	function (progress, world, c) {
+		var legs = $elm$core$List$length(world.ad.a3);
+		return $elm$core$List$sum(
+			A2(
+				$elm$core$List$map,
+				function (_v2) {
+					var _v3 = _v2.b;
+					var got = _v3.b;
+					return got;
+				},
+				A2(
+					$elm$core$List$filter,
+					function (_v0) {
+						var i = _v0.a;
+						var _v1 = _v0.b;
+						var hc = _v1.a;
+						return _Utils_eq(hc, c) && (_Utils_cmp(progress * legs, i + 1) < 0);
+					},
+					A2($elm$core$List$indexedMap, $elm$core$Tuple$pair, world.ad.a3))));
+	});
 var $author$project$View$PondView$dragGhost = F3(
 	function (config, world, dd) {
 		var _v0 = _Utils_Tuple2(
@@ -14801,9 +14822,10 @@ var $author$project$View$PondView$dragGhost = F3(
 						var tr = _v1.b.a;
 						return ok ? _List_fromArray(
 							[
-								A2(
+								A3(
 								$author$project$View$PondView$trap,
 								0.6,
+								A3($author$project$View$PondView$uncollected, config.cj, world, wc),
 								_Utils_Tuple2(wc, tr))
 							]) : _List_Nil;
 					} else {
@@ -15816,13 +15838,14 @@ var $author$project$View$PondView$view = F2(
 						function (_v0) {
 							var c = _v0.a;
 							var tr = _v0.b;
-							return A2(
+							return A3(
 								$author$project$View$PondView$trap,
 								$author$project$View$PondView$dimIf(
 									_Utils_eq(
 										config.h,
 										$elm$core$Maybe$Just(
 											$author$project$Domain$Pond$cellOf(c)))),
+								A3($author$project$View$PondView$uncollected, config.cj, world, c),
 								_Utils_Tuple2(c, tr));
 						},
 						$author$project$Domain$WaterDict$toList(world.b9))),
