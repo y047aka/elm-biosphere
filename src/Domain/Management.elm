@@ -129,10 +129,10 @@ unlockAt method =
             150
 
         SetTrap CageTrap ->
-            400
+            500
 
         Patrol ->
-            400
+            500
 
         Kaibori ->
             1500

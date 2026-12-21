@@ -8733,13 +8733,13 @@ var $author$project$Domain$Management$unlockAt = function (method) {
 		case 3:
 			return 150;
 		case 2:
-			return 400;
+			return 500;
 		case 4:
 			return 1500;
 		default:
 			if (!method.a) {
 				var _v3 = method.a;
-				return 400;
+				return 500;
 			} else {
 				var _v4 = method.a;
 				return 2000;
