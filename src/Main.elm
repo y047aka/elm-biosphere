@@ -817,6 +817,9 @@ statusPanel w =
         t =
             World.crayfishTotals w
 
+        census =
+            World.crayfishCensus w
+
         c =
             w.caught
 
@@ -828,9 +831,7 @@ statusPanel w =
     in
     div [ class "panel" ]
         [ h3 [] [ text "🦞 アメリカザリガニ（くわしく）" ]
-        , row "成体（活動中）" (int t.active)
-        , row "成体（巣穴の中）" (int t.burrowed)
-        , row "稚ザリ" (int t.juveniles)
+        , div [] (List.map (\cl -> row (classLabel cl) (int (Crayfish.get cl census))) Crayfish.allClasses)
         , row "成体の密度" (String.fromFloat (toFloat (round (t.adults / area * 100)) / 100) ++ " 匹/m²")
         , row "当初の成体数との比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
         , div [ class "divider" ] []
@@ -872,7 +873,7 @@ crayfishPanel w =
                 Just s ->
                     let
                         diff =
-                            round t.adults - round s.adults
+                            round t.adults - round (Crayfish.adultsTotal s.crayfish)
                     in
                     if diff > 0 then
                         span [ class "trend up" ] [ text ("先週から ▲" ++ String.fromInt diff) ]
@@ -900,23 +901,74 @@ crayfishPanel w =
         ]
 
 
-{-| ザリガニの内訳の積み上げ折れ線グラフ（下から稚ザリ・巣穴の成体・活動中の成体・抱卵メス）と凡例
+{-| 区分の名前
+-}
+classLabel : Crayfish.Class -> String
+classLabel cl =
+    case cl of
+        Crayfish.Young size ->
+            "稚ザリ" ++ sizeLabel size
+
+        Crayfish.Adult Crayfish.Active ->
+            "活動中の成体"
+
+        Crayfish.Adult Crayfish.InBurrow ->
+            "巣穴の成体"
+
+
+sizeLabel : Crayfish.Size -> String
+sizeLabel size =
+    case size of
+        Crayfish.Small ->
+            "（小）"
+
+        Crayfish.Medium ->
+            "（中）"
+
+        Crayfish.Large ->
+            "（大）"
+
+
+{-| 区分の色（稚ザリは大きいほど濃い）
+-}
+classColor : Crayfish.Class -> String
+classColor cl =
+    case cl of
+        Crayfish.Young Crayfish.Small ->
+            "#f7c6bd"
+
+        Crayfish.Young Crayfish.Medium ->
+            "#f0a093"
+
+        Crayfish.Young Crayfish.Large ->
+            "#e07a6b"
+
+        Crayfish.Adult Crayfish.InBurrow ->
+            "#8d6e63"
+
+        Crayfish.Adult Crayfish.Active ->
+            "#c62828"
+
+
+{-| ザリガニの内訳の積み上げ折れ線グラフ（下から稚ザリ小・中・大、巣穴の成体、活動中の成体、抱卵メス）と凡例
 -}
 crayfishChart : String -> Float -> List World.Snapshot -> World -> Html Msg
 crayfishChart caption height history w =
     let
         snaps =
-            List.reverse history
+            List.map (\s -> World.breakdown s.crayfish s.brooding) (List.reverse history)
 
         now =
-            World.breakdown w
+            World.breakdown (World.crayfishCensus w) (World.broodingEstimate w)
+
+        valueOf cl b =
+            b.classes |> List.filter (\( c, _ ) -> c == cl) |> List.head |> Maybe.map Tuple.second |> Maybe.withDefault 0
 
         layers =
-            [ { label = "稚ザリ", color = "#f0a093", values = List.map .juveniles snaps, current = now.juveniles }
-            , { label = "巣穴の成体", color = "#8d6e63", values = List.map .burrowed snaps, current = now.burrowed }
-            , { label = "活動中の成体", color = "#c62828", values = List.map (\s -> max 0 (s.adults - s.burrowed - s.brooding)) snaps, current = now.active }
-            , { label = "抱卵メス", color = "#7b3fa0", values = List.map .brooding snaps, current = now.brooding }
-            ]
+            List.map
+                (\cl -> { label = classLabel cl, color = classColor cl, values = List.map (valueOf cl) snaps, current = valueOf cl now })
+                Crayfish.allClasses
+                ++ [ { label = "抱卵メス", color = "#7b3fa0", values = List.map .brooding snaps, current = now.brooding } ]
 
         legendItem l =
             span [ class "legend-item" ]

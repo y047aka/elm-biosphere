@@ -11,6 +11,7 @@ module Domain.Management exposing
     , trapLabel
     , Efficiency
     , pickCap
+    , bias
     , footprint
     , reach
     , Usage(..)
@@ -57,7 +58,7 @@ module Domain.Management exposing
 
 # 道具の性質
 
-@docs Efficiency, pickCap, footprint, reach
+@docs Efficiency, pickCap, bias, footprint, reach
 
 
 # 使用の制限
@@ -73,6 +74,7 @@ module Domain.Management exposing
 
 -}
 
+import Domain.Crayfish as Crayfish
 import Domain.Pond exposing (Footing(..), WaterCell)
 
 
@@ -233,6 +235,19 @@ pickCap tool =
 
         DipNet ->
             4
+
+
+{-| 稚ザリの大きさによる捕れやすさの偏り。手は大きい個体ほどつかみやすく、
+目の細かい網は大きさによらずすくえる
+-}
+bias : Tool -> Crayfish.Bias
+bias tool =
+    case tool of
+        Hands ->
+            Crayfish.Grasping
+
+        DipNet ->
+            Crayfish.Unbiased
 
 
 {-| 1回に捕獲する範囲（クリックしたマスからの相対位置）

@@ -1,7 +1,9 @@
 module Domain.Crayfish exposing
     ( Class(..)
+    , Size(..)
     , Place(..)
     , allClasses
+    , sizes
     , isYoung
     , isAdult
     , Census
@@ -23,6 +25,7 @@ module Domain.Crayfish exposing
     , active
     , burrowed
     , catchRate
+    , Bias(..)
     , Habitat
     , activity
     , burrow
@@ -77,8 +80,23 @@ import Domain.Pond exposing (Footing(..), Shore(..))
 区分ごとの数を持つ `Census` で表す。
 -}
 type Class
-    = Young -- 稚ザリ（未成熟個体）
+    = Young Size -- 稚ザリ（未成熟個体）
     | Adult Place -- 成体
+
+
+{-| 稚ザリの大きさ（体長の目安。区切りはゲーム用の仮定）
+-}
+type Size
+    = Small -- 独り立ち直後〜約2cm
+    | Medium -- 約2〜4cm
+    | Large -- 約4cm〜成熟前
+
+
+{-| 稚ザリの大きさ（小さい順）
+-}
+sizes : List Size
+sizes =
+    [ Small, Medium, Large ]
 
 
 {-| 成体がいる場所
@@ -92,13 +110,13 @@ type Place
 -}
 allClasses : List Class
 allClasses =
-    [ Young, Adult InBurrow, Adult Active ]
+    [ Young Small, Young Medium, Young Large, Adult InBurrow, Adult Active ]
 
 
 isYoung : Class -> Bool
 isYoung cl =
     case cl of
-        Young ->
+        Young _ ->
             True
 
         Adult _ ->
@@ -121,7 +139,9 @@ type Census
 
 
 type alias Counts =
-    { young : Float
+    { small : Float
+    , medium : Float
+    , large : Float
     , active : Float
     , burrowed : Float
     }
@@ -135,14 +155,20 @@ type alias Crayfish =
 
 empty : Census
 empty =
-    Census { young = 0, active = 0, burrowed = 0 }
+    Census { small = 0, medium = 0, large = 0, active = 0, burrowed = 0 }
 
 
 get : Class -> Census -> Float
 get cl (Census c) =
     case cl of
-        Young ->
-            c.young
+        Young Small ->
+            c.small
+
+        Young Medium ->
+            c.medium
+
+        Young Large ->
+            c.large
 
         Adult Active ->
             c.active
@@ -155,8 +181,14 @@ set : Class -> Float -> Census -> Census
 set cl v (Census c) =
     Census
         (case cl of
-            Young ->
-                { c | young = v }
+            Young Small ->
+                { c | small = v }
+
+            Young Medium ->
+                { c | medium = v }
+
+            Young Large ->
+                { c | large = v }
 
             Adult Active ->
                 { c | active = v }
@@ -179,7 +211,9 @@ fromList =
 map : (Class -> Float -> Float) -> Census -> Census
 map f (Census c) =
     Census
-        { young = f Young c.young
+        { small = f (Young Small) c.small
+        , medium = f (Young Medium) c.medium
+        , large = f (Young Large) c.large
         , active = f (Adult Active) c.active
         , burrowed = f (Adult InBurrow) c.burrowed
         }
@@ -188,7 +222,9 @@ map f (Census c) =
 map2 : (Class -> Float -> Float -> Float) -> Census -> Census -> Census
 map2 f (Census a) (Census b) =
     Census
-        { young = f Young a.young b.young
+        { small = f (Young Small) a.small b.small
+        , medium = f (Young Medium) a.medium b.medium
+        , large = f (Young Large) a.large b.large
         , active = f (Adult Active) a.active b.active
         , burrowed = f (Adult InBurrow) a.burrowed b.burrowed
         }
@@ -197,7 +233,9 @@ map2 f (Census a) (Census b) =
 foldl : (Class -> Float -> b -> b) -> b -> Census -> b
 foldl f acc (Census c) =
     acc
-        |> f Young c.young
+        |> f (Young Small) c.small
+        |> f (Young Medium) c.medium
+        |> f (Young Large) c.large
         |> f (Adult InBurrow) c.burrowed
         |> f (Adult Active) c.active
 
@@ -265,13 +303,47 @@ burrowed =
     get (Adult InBurrow)
 
 
-{-| 道具の捕れやすさ（成体・稚ザリ）を区分ごとの割合にする。巣穴の中の個体は捕れない
+{-| 稚ザリの大きさによる捕れやすさの偏り
 -}
-catchRate : { adult : Float, juvenile : Float } -> Class -> Float
-catchRate eff cl =
+type Bias
+    = Unbiased -- 大きさによらない（網・かいぼり）
+    | Grasping -- 大きいほどつかみやすい（手づかみ）
+    | Baited -- 餌に寄ってくるのは大きい稚ザリ（罠）
+
+
+sizeFactor : Bias -> Size -> Float
+sizeFactor bias size =
+    case ( bias, size ) of
+        ( Unbiased, _ ) ->
+            1
+
+        ( Grasping, Small ) ->
+            0.5
+
+        ( Grasping, Medium ) ->
+            1
+
+        ( Grasping, Large ) ->
+            1.5
+
+        ( Baited, Small ) ->
+            0.2
+
+        ( Baited, Medium ) ->
+            1
+
+        ( Baited, Large ) ->
+            2.5
+
+
+{-| 道具の捕れやすさ（成体・稚ザリ）を区分ごとの割合にする。
+稚ザリは大きさの偏り（`Bias`）をかける。巣穴の中の個体は捕れない
+-}
+catchRate : Bias -> { adult : Float, juvenile : Float } -> Class -> Float
+catchRate bias eff cl =
     case cl of
-        Young ->
-            eff.juvenile
+        Young size ->
+            eff.juvenile * sizeFactor bias size
 
         Adult Active ->
             eff.adult
@@ -510,6 +582,28 @@ burrow h c =
         |> update (Adult InBurrow) (\v -> v + goingIn - comingOut)
 
 
+{-| 独り立ちから成熟までにかかる「暖かい日」（水温25℃以上で1日、15℃で0日と数える）の日数
+-}
+maturationDays : Float
+maturationDays =
+    45
+
+
+{-| 大きさごとの狙われやすさ（共食い・コイによる捕食）
+-}
+preyFactor : Size -> Float
+preyFactor size =
+    case size of
+        Small ->
+            1
+
+        Medium ->
+            0.7
+
+        Large ->
+            0.4
+
+
 {-| 成長・死亡（1日分）。稚ザリの誕生は池全体のできごととして
 `World` が `broodsExpected` からくじで決め、ひと腹ずつまとめて加える。
 -}
@@ -533,29 +627,53 @@ demography h c =
                 Submerged _ ->
                     True
 
-        -- 成長：15℃以上の水温で進む。夏の暖かい日を約90日積算すると成熟
+        -- 成長：15℃以上の水温で進む。小→中→大→成体と1段ずつ育ち、
+        -- 夏の暖かい日を合わせて約90日積算すると成熟する
         warmth =
             clamp 0 1 ((h.temperature - 15) / 10)
 
-        maturation =
-            youngHere * warmth / 90
+        growth =
+            toFloat (List.length sizes) * warmth / maturationDays
 
         refuge =
             1 + 4 * h.plant
 
-        -- 稚ザリの死亡：基礎死亡 + 成体による共食い + 稚ザリ同士の競合 + コイによる捕食
-        juvenileMortality =
+        -- 稚ザリの死亡：基礎死亡 + 成体による共食い + 稚ザリ同士の競合 + コイによる捕食。
+        -- 共食いとコイに狙われるのは小さい稚ザリ
+        juvenileMortality size =
             0.003
                 + 0.008 * act
-                + 0.006 * act * adultsHere / refuge
+                + 0.006 * act * adultsHere / refuge * preyFactor size
                 + 0.0006 * act * youngHere / refuge
-                + 0.004 * act * h.carp
+                + 0.004 * act * h.carp * preyFactor size
                 + (if submerged then
                     0
 
                    else
                     0.25
                   )
+
+        -- 1つ小さい段から育ってくる数
+        grownFrom size =
+            case size of
+                Small ->
+                    0
+
+                Medium ->
+                    get (Young Small) c * growth
+
+                Large ->
+                    get (Young Medium) c * growth
+
+        young_ size =
+            let
+                n =
+                    get (Young size) c
+            in
+            n + grownFrom size - n * growth - n * min 1 (juvenileMortality size)
+
+        maturation =
+            get (Young Large) c * growth
 
         -- 餌不足：水草が少ないほど死亡が増えるが、共食いで飢えをしのげる
         foodShortage =
@@ -588,14 +706,13 @@ demography h c =
                         0
                   )
 
-        juveniles_ =
-            youngHere - maturation - youngHere * min 1 juvenileMortality
-
         adults_ =
             active c + maturation - active c * min 1 adultMortality
     in
     fromList
-        [ ( Young, max 0 juveniles_ )
+        [ ( Young Small, max 0 (young_ Small) )
+        , ( Young Medium, max 0 (young_ Medium) )
+        , ( Young Large, max 0 (young_ Large) )
         , ( Adult Active, max 0 adults_ )
         , ( Adult InBurrow, max 0 (burrowed c * (1 - burrowMortality)) )
         ]

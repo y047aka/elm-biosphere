@@ -7,6 +7,7 @@ module Domain.World exposing
     , crayfishTotals
     , crayfishCensus
     , breakdown
+    , broodingEstimate
     , crayfishDensity
     , currentPhase
     , drawdownNow
@@ -95,9 +96,7 @@ tally method n c =
 
 type alias Snapshot =
     { day : Int
-    , adults : Float
-    , juveniles : Float
-    , burrowed : Float -- 巣穴の成体（抱卵メスを除く）
+    , crayfish : Crayfish.Census -- 池全体の区分ごとの数
     , brooding : Float -- 抱卵メス（期待値）
     , plantCover : Float
     , natives : Natives
@@ -162,7 +161,7 @@ init seedValue =
                 WaterMap.initialize
                     (\c ->
                         { plant = 0.05 * Pond.plantCeiling (Pond.waterTile c)
-                        , crayfish = Crayfish.fromList [ ( Young, 4 ), ( Adult Active, 6 ) ]
+                        , crayfish = Crayfish.fromList [ ( Young Crayfish.Small, 4 ), ( Adult Active, 6 ) ]
                         }
                     )
             , natives = Natives.initial
@@ -242,31 +241,48 @@ crayfishCensus w =
     WaterMap.foldl (\_ p acc -> Crayfish.add p.crayfish acc) Crayfish.empty w.patches
 
 
-{-| グラフ用の重ならない内訳：稚ザリ・活動中の成体・巣穴の成体・抱卵メス。
-抱卵メスは個体として追っていないので、交尾済みのメスのうち、まだ稚ザリを
-放っていない数の期待値（成体数 × 交尾済みの割合 × 独り立ちまでこぎつける割合 ×
-残りの放出の割合）。抱卵メスは巣穴にこもるので、巣穴の成体から先に割り当てる。
+{-| 抱卵メスの数（期待値）。抱卵メスは個体として追っていないので、交尾済みのメスのうち、
+まだ稚ザリを放っていない数（成体数 × 交尾済みの割合 × 独り立ちまでこぎつける割合 ×
+残りの放出の割合）
 -}
-breakdown : World -> { juveniles : Float, active : Float, burrowed : Float, brooding : Float }
-breakdown w =
+broodingEstimate : World -> Float
+broodingEstimate w =
     let
-        t =
-            crayfishTotals w
-
-        brooding =
-            min t.adults
-                (t.adults
-                    * w.matedShare
-                    * Crayfish.broodSuccess
-                    * Crayfish.broodsPending (Calendar.dayOfYear w.date)
-                )
-
-        burrowed =
-            max 0 (t.burrowed - brooding)
+        adults =
+            Crayfish.adultsTotal (crayfishCensus w)
     in
-    { juveniles = t.juveniles
-    , active = max 0 (t.adults - brooding - burrowed)
-    , burrowed = burrowed
+    min adults
+        (adults
+            * w.matedShare
+            * Crayfish.broodSuccess
+            * Crayfish.broodsPending (Calendar.dayOfYear w.date)
+        )
+
+
+{-| グラフ用の重ならない内訳：区分ごとの数と、そこから分けた抱卵メス。
+抱卵メスは巣穴にこもるので、巣穴の成体から先に割り当てる
+-}
+breakdown : Crayfish.Census -> Float -> { classes : List ( Class, Float ), brooding : Float }
+breakdown census broodingFemales =
+    let
+        brooding =
+            min (Crayfish.adultsTotal census) broodingFemales
+
+        fromBurrow =
+            min brooding (Crayfish.burrowed census)
+
+        value cl =
+            case cl of
+                Adult InBurrow ->
+                    Crayfish.burrowed census - fromBurrow
+
+                Adult Active ->
+                    max 0 (Crayfish.active census - (brooding - fromBurrow))
+
+                Young _ ->
+                    Crayfish.get cl census
+    in
+    { classes = List.map (\cl -> ( cl, value cl )) Crayfish.allClasses
     , brooding = brooding
     }
 
@@ -510,7 +526,7 @@ releaseBroods doy dd mated pondAdults patches =
                     Random.constant Nothing
 
         addJuveniles n c ps =
-            WaterMap.update c (\p -> { p | crayfish = Crayfish.update Young ((+) n) p.crayfish }) ps
+            WaterMap.update c (\p -> { p | crayfish = Crayfish.update (Young Crayfish.Small) ((+) n) p.crayfish }) ps
 
         place ( nest, size ) ps =
             let
@@ -574,7 +590,7 @@ kaiboriHarvest w =
 
                         -- 巣穴の中の個体は残る
                         caughtHere =
-                            Crayfish.map (\cl v -> v * Crayfish.catchRate { adult = eff, juvenile = eff } cl) c
+                            Crayfish.map (\cl v -> v * Crayfish.catchRate Crayfish.Unbiased { adult = eff, juvenile = eff } cl) c
                     in
                     ( { p | crayfish = Crayfish.sub c caughtHere }
                     , Crayfish.total caughtHere
@@ -852,7 +868,7 @@ move act dd traps patches =
         -- 区分ごとの動きやすさ（巣穴の中の個体は動かない）
         mobility cl =
             case cl of
-                Young ->
+                Young _ ->
                     Just 0.2
 
                 Adult Active ->
@@ -994,19 +1010,14 @@ weekly w =
 recordSnapshot : World -> World
 recordSnapshot w =
     let
-        t =
-            crayfishTotals w
-
-        b =
-            breakdown w
+        census =
+            crayfishCensus w
     in
     { w
         | history =
             { day = Calendar.daysElapsed w.date
-            , adults = t.adults
-            , juveniles = t.juveniles
-            , burrowed = b.burrowed
-            , brooding = b.brooding
+            , crayfish = census
+            , brooding = broodingEstimate w
             , plantCover = plantCover w
             , natives = w.natives
             , carp = w.carp
@@ -1395,7 +1406,7 @@ catchAround tool center w =
 
                 -- 見つかる数（区分ごと）
                 found =
-                    Crayfish.map (\cl v -> v * Crayfish.catchRate eff cl * k) c
+                    Crayfish.map (\cl v -> v * Crayfish.catchRate (M.bias tool) eff cl * k) c
 
                 caught =
                     pick (M.pickCap tool) (Disturbance.catchability wc w.disturbance) found

@@ -231,7 +231,7 @@ fish activity place here ((Trap t) as trap) =
         -- 区分ごとに、入ろうとする数
         willing =
             Crayfish.map
-                (\cl v -> v * (1 - e ^ (-(Crayfish.catchRate { adult = s.adultQ, juvenile = s.juvenileQ } cl) * k)))
+                (\cl v -> v * (1 - e ^ (-(Crayfish.catchRate Crayfish.Baited { adult = s.adultQ, juvenile = s.juvenileQ } cl) * k)))
                 here
 
         willingAdults =
