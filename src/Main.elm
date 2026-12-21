@@ -10,6 +10,7 @@ import Domain.Calendar as Calendar
 import Domain.Crayfish as Crayfish
 import Domain.Management as M exposing (Command(..), Method(..), Tool(..), TrapKind(..), Usage(..))
 import Domain.Water as Water
+import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), WaterCell)
@@ -159,13 +160,24 @@ update msg model =
 
                 ( Trapping kind, Just c ) ->
                     if WaterDict.member c model.world.traps then
-                        ( command (RemoveTrap c) Nothing model, Cmd.none )
+                        ( whileRunning (command (HaulTrap c) (Just c)) model, Cmd.none )
 
                     else
                         ( command (PlaceTrap kind c) Nothing model, Cmd.none )
 
         Issue HoldFishingDerby ->
             ( whileRunning (command HoldFishingDerby Nothing) model, Cmd.none )
+
+        Issue PatrolTraps ->
+            ( whileRunning (command PatrolTraps Nothing) model, Cmd.none )
+
+        Issue (RemoveTrap c) ->
+            -- 中身があれば捕獲になるので、時間が流れているときだけ
+            if (WaterDict.get c model.world.traps |> Maybe.map Trap.count |> Maybe.withDefault 0) >= 0.5 then
+                ( whileRunning (command (RemoveTrap c) Nothing) model, Cmd.none )
+
+            else
+                ( command (RemoveTrap c) Nothing { model | selected = model.selected }, Cmd.none )
 
         Issue cmd ->
             ( command cmd Nothing model, Cmd.none )
@@ -201,30 +213,61 @@ command cmd popupCell model =
                 gained =
                     World.totalCaught world - World.totalCaught model.world
 
+                missText cell =
+                    case cmd of
+                        HaulTrap _ ->
+                            "空っぽ…"
+
+                        _ ->
+                            if World.wariness cell model.world < 0.6 then
+                                "警戒して隠れた…"
+
+                            else
+                                "逃げられた…"
+
                 popups =
-                    case popupCell of
-                        Just cell ->
+                    case ( cmd, popupCell ) of
+                        ( PatrolTraps, _ ) ->
+                            -- 見回り：中身があった罠ごとに表示する
+                            (WaterDict.toList model.world.traps
+                                |> List.filter (\( _, tr ) -> Trap.count tr >= 0.5)
+                                |> List.map (\( wc, tr ) -> { cell = Pond.cellOf wc, text = "+" ++ String.fromInt (round (Trap.count tr)) ++ "匹", age = 0 })
+                            )
+                                ++ model.popups
+
+                        ( _, Just cell ) ->
                             { cell = Pond.cellOf cell
                             , text =
                                 if gained >= 0.5 then
                                     "+" ++ String.fromInt (round gained) ++ "匹"
 
-                                else if World.wariness cell model.world < 0.6 then
-                                    "警戒して隠れた…"
-
                                 else
-                                    "逃げられた…"
+                                    missText cell
                             , age = 0
                             }
                                 :: model.popups
 
-                        Nothing ->
+                        ( _, Nothing ) ->
                             model.popups
 
                 toast =
                     case cmd of
                         HoldFishingDerby ->
                             Just { text = "🎣 釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました", age = 0 }
+
+                        PatrolTraps ->
+                            Just { text = "🚶 見回りで罠を全部引き上げ、" ++ String.fromInt (round gained) ++ " 匹回収しました", age = 0 }
+
+                        RemoveTrap _ ->
+                            Just
+                                { text =
+                                    if gained >= 0.5 then
+                                        "罠を撤去し、中の " ++ String.fromInt (round gained) ++ " 匹を回収しました"
+
+                                    else
+                                        "罠を撤去しました"
+                                , age = 0
+                                }
 
                         _ ->
                             model.toast
@@ -567,7 +610,7 @@ toolbar model =
             modeButton (Catching tool) (Catch tool) icon ""
 
         trapButton kind icon =
-            modeButton (Trapping kind) (SetTrap kind) icon "設置/回収"
+            modeButton (Trapping kind) (SetTrap kind) icon "設置/引き上げ"
 
         actionButton cmd method icon extra =
             methodButton (Issue cmd) False True method icon extra
@@ -584,6 +627,7 @@ toolbar model =
             , catchButton DipNet "🥅"
             , actionButton HoldFishingDerby Derby "🎣" ""
             , trapButton CageTrap "🪤"
+            , actionButton PatrolTraps Patrol "🚶" ""
             , catchButton Seine "🪢"
             , trapButton ArtificialBurrow "🕳️"
             , actionButton StartKaibori Kaibori "🚰" "年1回（10月中旬〜2月）"
@@ -810,22 +854,43 @@ inspectPanel model =
                     patch.crayfish
             in
             div [ class "panel" ]
-                [ h3 [] [ text "🔍 この場所" ]
+                ([ h3 [] [ text "🔍 この場所" ]
                 , row "水深" depthText
                 , row "場所" shoreText
                 , row "水草" (String.fromInt (round (patch.plant * 100)) ++ "%")
                 , row "成体（活動中）" (String.fromFloat (toFloat (round (c.adults * 10)) / 10))
                 , row "成体（巣穴）" (String.fromFloat (toFloat (round (c.burrowed * 10)) / 10))
                 , row "稚ザリ" (String.fromFloat (toFloat (round (c.juveniles * 10)) / 10))
-                , row "罠"
-                    (case WaterDict.get wc model.world.traps of
-                        Just kind ->
-                            M.trapLabel kind
-
-                        Nothing ->
-                            "なし"
-                    )
                 ]
+                    ++ (case WaterDict.get wc model.world.traps of
+                            Just tr ->
+                                let
+                                    held =
+                                        Trap.held tr
+                                in
+                                [ div [ class "divider" ] []
+                                , row "罠" (M.trapLabel (Trap.kind tr))
+                                , row "中身" ("成体 " ++ String.fromInt (round held.adults) ++ "・稚ザリ " ++ String.fromInt (round held.juveniles))
+                                , row "空き"
+                                    (if Trap.isFull tr then
+                                        "いっぱい"
+
+                                     else
+                                        String.fromInt (round (Trap.room tr * 100)) ++ "%"
+                                    )
+                                , row "餌の効き" (String.fromInt (round (Trap.bait tr * 100)) ++ "%")
+                                , row "引き上げてから" (String.fromInt (Trap.soakDays tr) ++ "日")
+                                , if model.selected == Just (Pond.cellOf wc) then
+                                    button [ class "tool small", onClick (Issue (RemoveTrap wc)) ] [ text "この罠を撤去する" ]
+
+                                  else
+                                    div [ class "hint" ] [ text "撤去するには、🔍調べるで罠をクリックして選びます" ]
+                                ]
+
+                            Nothing ->
+                                []
+                       )
+                )
 
         Nothing ->
             div [ class "panel hint-panel" ] [ text "池の上にマウスを置くと、その場所の様子が表示されます。" ]

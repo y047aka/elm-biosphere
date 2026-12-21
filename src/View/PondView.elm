@@ -10,6 +10,7 @@ import Domain.Crayfish as Crayfish
 import Domain.Management exposing (TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), Terrain(..), Tile, WaterCell)
+import Domain.Trap as Trap exposing (Trap)
 import Domain.WaterDict as WaterDict
 import Domain.World as World exposing (World)
 import Svg exposing (Svg)
@@ -429,11 +430,14 @@ burrows world unit t =
             []
 
 
-trap : ( WaterCell, TrapKind ) -> Svg msg
-trap ( c, kind ) =
+trap : ( WaterCell, Trap ) -> Svg msg
+trap ( c, tr ) =
     Pond.waterTile c
         |> (\t ->
                 let
+                    kind =
+                        Trap.kind tr
+
                     color =
                         case kind of
                             CageTrap ->
@@ -444,24 +448,91 @@ trap ( c, kind ) =
 
                             ArtificialBurrow ->
                                 "#4a4a4a"
-                in
-                if kind == ArtificialBurrow then
-                    -- 太さの違う筒の束
-                    Svg.g [ A.transform ("translate(" ++ f (cellX t + 15) ++ "," ++ f (cellY t + 15) ++ ")") ]
-                        [ Svg.circle [ A.cx "-4", A.cy "2", A.r "5", A.fill color, A.stroke "#bdbdbd", A.strokeWidth "1.5" ] []
-                        , Svg.circle [ A.cx "4", A.cy "3", A.r "3.5", A.fill color, A.stroke "#bdbdbd", A.strokeWidth "1.5" ] []
-                        , Svg.circle [ A.cx "1", A.cy "-5", A.r "2.5", A.fill color, A.stroke "#bdbdbd", A.strokeWidth "1.5" ] []
-                        ]
 
-                else
-                Svg.g [ A.transform ("translate(" ++ f (cellX t + 8) ++ "," ++ f (cellY t + 9) ++ ")") ]
-                    [ Svg.rect [ A.x "0", A.y "0", A.width "14", A.height "11", A.rx "3", A.fill color, A.stroke "#5a4300", A.strokeWidth "1.2" ] []
-                    , Svg.line [ A.x1 "4.5", A.y1 "0", A.x2 "4.5", A.y2 "11", A.stroke "#5a4300", A.strokeWidth "0.8" ] []
-                    , Svg.line [ A.x1 "9.5", A.y1 "0", A.x2 "9.5", A.y2 "11", A.stroke "#5a4300", A.strokeWidth "0.8" ] []
-                    , Svg.line [ A.x1 "7", A.y1 "0", A.x2 "7", A.y2 "-6", A.stroke "#fff", A.strokeWidth "1" ] []
-                    , Svg.circle [ A.cx "7", A.cy "-7", A.r "2", A.fill "#ff7043" ] []
-                    ]
-            )
+                    full =
+                        Trap.isFull tr
+
+                    body =
+                        case kind of
+                            ArtificialBurrow ->
+                                -- 太さの違う筒の束
+                                Svg.g [ A.transform ("translate(" ++ f (cellX t + 15) ++ "," ++ f (cellY t + 15) ++ ")") ]
+                                    [ Svg.circle [ A.cx "-4", A.cy "2", A.r "5", A.fill color, A.stroke (edge "#bdbdbd"), A.strokeWidth "1.5" ] []
+                                    , Svg.circle [ A.cx "4", A.cy "3", A.r "3.5", A.fill color, A.stroke (edge "#bdbdbd"), A.strokeWidth "1.5" ] []
+                                    , Svg.circle [ A.cx "1", A.cy "-5", A.r "2.5", A.fill color, A.stroke (edge "#bdbdbd"), A.strokeWidth "1.5" ] []
+                                    ]
+
+                            _ ->
+                                Svg.g [ A.transform ("translate(" ++ f (cellX t + 8) ++ "," ++ f (cellY t + 9) ++ ")") ]
+                                    [ Svg.rect [ A.x "0", A.y "0", A.width "14", A.height "11", A.rx "3", A.fill color, A.stroke (edge "#5a4300"), A.strokeWidth "1.2" ] []
+                                    , Svg.line [ A.x1 "4.5", A.y1 "0", A.x2 "4.5", A.y2 "11", A.stroke "#5a4300", A.strokeWidth "0.8" ] []
+                                    , Svg.line [ A.x1 "9.5", A.y1 "0", A.x2 "9.5", A.y2 "11", A.stroke "#5a4300", A.strokeWidth "0.8" ] []
+                                    , Svg.line [ A.x1 "7", A.y1 "0", A.x2 "7", A.y2 "-6", A.stroke "#fff", A.strokeWidth "1" ] []
+
+                                    -- 浮き：餌が古くなるほど色が抜ける
+                                    , Svg.circle [ A.cx "7", A.cy "-7", A.r "2", A.fill "#ff7043", A.fillOpacity (f (0.2 + 0.8 * Trap.bait tr)), A.stroke "#ff7043", A.strokeWidth "0.6" ] []
+                                    ]
+
+                    edge normal =
+                        if full then
+                            "#e53935"
+
+                        else
+                            normal
+
+                    n =
+                        round (Trap.count tr)
+
+                    badge =
+                        if n >= 1 then
+                            [ Svg.g [ A.transform ("translate(" ++ f (cellX t + 24) ++ "," ++ f (cellY t + 6) ++ ")") ]
+                                [ Svg.rect
+                                    [ A.x "-7"
+                                    , A.y "-6"
+                                    , A.width "14"
+                                    , A.height "11"
+                                    , A.rx "5"
+                                    , A.fill
+                                        (if full then
+                                            "#e53935"
+
+                                         else
+                                            "#fff"
+                                        )
+                                    , A.stroke "#5a4300"
+                                    , A.strokeWidth "0.8"
+                                    ]
+                                    []
+                                , Svg.text_
+                                    [ A.x "0"
+                                    , A.y "2.5"
+                                    , A.textAnchor "middle"
+                                    , A.fontSize "8"
+                                    , A.fontWeight "bold"
+                                    , A.fill
+                                        (if full then
+                                            "#fff"
+
+                                         else
+                                            "#b33"
+                                        )
+                                    ]
+                                    [ Svg.text
+                                        (if n > 99 then
+                                            "99+"
+
+                                         else
+                                            String.fromInt n
+                                        )
+                                    ]
+                                ]
+                            ]
+
+                        else
+                            []
+                in
+                Svg.g [] (body :: badge)
+           )
 
 
 natives : World -> Float -> Int -> List (Svg msg)

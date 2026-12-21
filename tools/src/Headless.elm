@@ -11,6 +11,7 @@ import Domain.Calendar as Calendar
 import Domain.Management as M exposing (Command(..), Method(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives
 import Domain.Pond as Pond exposing (WaterCell)
+import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.Story as Story
 import Domain.World as World exposing (World)
@@ -68,6 +69,13 @@ trapSpots =
         |> everyNth 3
 
 
+{-| 罠がまだ置かれていない候補地（置き直すと引き上げと同じになるので避ける）
+-}
+freeSpots : World -> List WaterCell
+freeSpots w =
+    List.filter (\c -> not (WaterDict.member c w.traps)) trapSpots
+
+
 everyNth : Int -> List a -> List a
 everyNth n xs =
     xs |> List.indexedMap Tuple.pair |> List.filter (\( i, _ ) -> modBy n i == 0) |> List.map Tuple.second
@@ -87,6 +95,20 @@ try cmd w =
 
         Err _ ->
             w
+
+
+{-| 罠の見回り：見回りのチャージがあれば全部まとめて引き上げ、
+なければ `days` 日以上引き上げていない罠を1個ずつ引き上げる
+-}
+tend : Int -> World -> World
+tend days w0 =
+    let
+        w =
+            try PatrolTraps w0
+    in
+    WaterDict.toList w.traps
+        |> List.filter (\( _, tr ) -> Trap.soakDays tr >= days)
+        |> List.foldl (\( c, _ ) acc -> try (HaulTrap c) acc) w
 
 
 act : Strategy -> World -> World
@@ -115,7 +137,7 @@ act strategy w =
                 w
 
         placeTraps kind w0 =
-            List.foldl (\i acc -> try (PlaceTrap kind i) acc) w0 trapSpots
+            List.foldl (\i acc -> try (PlaceTrap kind i) acc) w0 (freeSpots w0)
     in
     case strategy of
         DoNothing ->
@@ -138,25 +160,31 @@ act strategy w =
                     |> (\w1 ->
                             if M.unlocked (World.totalCaught w1) (SetTrap ArtificialBurrow) then
                                 w1
-                                    |> (\w2 -> List.foldl (\i acc -> try (RemoveTrap i) acc) w2 (everyNth 2 trapSpots))
-                                    |> (\w2 -> List.foldl (\i acc -> try (PlaceTrap ArtificialBurrow i) acc) w2 (everyNth 2 trapSpots))
+                                    |> (\w2 ->
+                                            List.foldl (\i acc -> try (PlaceTrap ArtificialBurrow i) acc)
+                                                w2
+                                                (everyNth 2 trapSpots |> List.filter (\i -> Maybe.map Trap.kind (WaterDict.get i w2.traps) /= Just ArtificialBurrow))
+                                       )
                                     |> placeTraps CageTrap
 
                             else
                                 placeTraps CageTrap w1
                        )
 
+                    |> tend 2
+
             else
-                useGears w
+                w |> useGears |> tend 2
 
         TrapsOnly ->
-            daily (useGears >> placeTraps CageTrap)
+            daily (useGears >> placeTraps CageTrap >> tend 2)
 
         Integrated ->
-            daily (integrated day)
+            daily (integrated day >> tend 2)
 
         IntegratedWeekly ->
-            weeklyOnly (integrated day)
+            -- 週1回だけ：見回りで全部の罠を引き上げる（罠は7日間置きっぱなし）
+            weeklyOnly (integrated day >> try PatrolTraps)
 
 
 {-| チャージがある道具を、なくなるまで使う
@@ -199,7 +227,7 @@ integrated day w =
                             acc
                     )
                     w1
-                    trapSpots
+                    (freeSpots w1)
            )
         |> useGearsAt day
 

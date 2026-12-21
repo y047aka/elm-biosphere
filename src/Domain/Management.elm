@@ -43,6 +43,7 @@ module Domain.Management exposing
     type Method
         = Catch Tool -- その場で捕る道具（手づかみ・たも網・曳き網）
         | SetTrap TrapKind -- 置いておく罠
+        | Patrol -- 罠の見回り（全部の罠をまとめて引き上げる）
         | Derby -- ザリガニ釣り大会（池全体の岸辺）
         | Kaibori -- 池干し
 
@@ -98,6 +99,7 @@ type TrapKind
 type Method
     = Catch Tool
     | SetTrap TrapKind
+    | Patrol
     | Derby
     | Kaibori
 
@@ -110,6 +112,7 @@ allMethods =
     , Catch DipNet
     , Derby
     , SetTrap CageTrap
+    , Patrol
     , Catch Seine
     , SetTrap ArtificialBurrow
     , Kaibori
@@ -132,6 +135,9 @@ unlockAt method =
             150
 
         SetTrap CageTrap ->
+            400
+
+        Patrol ->
             400
 
         Catch Seine ->
@@ -175,6 +181,9 @@ methodLabel method =
         SetTrap CageTrap ->
             "かご罠"
 
+        Patrol ->
+            "罠の見回り"
+
         SetTrap ArtificialBurrow ->
             "人工巣穴トラップ"
 
@@ -201,7 +210,10 @@ methodDescription method =
             "地域の子どもたちとザリガニ釣り。岸辺の大きな個体がよく釣れ、参加者が仲間に加わることも。水温が低い時期は釣れない。"
 
         SetTrap CageTrap ->
-            "餌で誘い込むかご罠。置いておくだけで毎日捕れるが、大きな個体ばかり入る。中に大きな個体がいると、小さな個体は怖がって入らない。"
+            "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。捕れたザリガニは罠の中にたまるので、罠をクリックして引き上げよう。餌は日がたつと効かなくなり、罠がいっぱいになるとそれ以上入らない。2〜3日に1回は引き上げるのが目安。「罠の見回り」で全部の罠をまとめて引き上げることもできる。"
+
+        Patrol ->
+            "協力者と手分けして、置いてある罠を全部まとめて引き上げ、餌を入れ替える。数日に1回しかできないが、1個ずつクリックする手間が省ける。"
 
         SetTrap ArtificialBurrow ->
             "ザリガニが隠れ家に使う筒（人工巣穴）を沈めておき、入った個体を回収する。餌を使わないので周りから呼び寄せる力は弱いが、太さの違う筒を組み合わせて大小どちらの個体も捕れる。隠れ家を探す肌寒い時期にもある程度効き、岸辺に置くと効果が高い。"
@@ -353,6 +365,7 @@ type Usage
 type Charged
     = SeineHauls
     | DerbyDays
+    | TrapRounds
 
 
 usage : Method -> Usage
@@ -372,6 +385,9 @@ usage method =
 
         SetTrap _ ->
             TrapSlots
+
+        Patrol ->
+            Charged TrapRounds
 
         Kaibori ->
             OncePerSeason
@@ -394,6 +410,9 @@ chargeSpec charged =
         DerbyDays ->
             { max = 1, rechargeDays = 21 }
 
+        TrapRounds ->
+            { max = 1, rechargeDays = 3 }
+
 
 {-| `stock` 回まで続けて使え、`progress` が1に達すると1回分回復する
 -}
@@ -409,6 +428,7 @@ type alias Crew =
     { volunteers : Int
     , seineHauls : Charge
     , derbyDays : Charge
+    , trapRounds : Charge
     }
 
 
@@ -419,7 +439,7 @@ full charged =
 
 initialCrew : Crew
 initialCrew =
-    { volunteers = 3, seineHauls = full SeineHauls, derbyDays = full DerbyDays }
+    { volunteers = 3, seineHauls = full SeineHauls, derbyDays = full DerbyDays, trapRounds = full TrapRounds }
 
 
 chargeOf : Charged -> Crew -> Charge
@@ -431,6 +451,9 @@ chargeOf charged crew =
         DerbyDays ->
             crew.derbyDays
 
+        TrapRounds ->
+            crew.trapRounds
+
 
 setCharge : Charged -> Charge -> Crew -> Crew
 setCharge charged c crew =
@@ -440,6 +463,9 @@ setCharge charged c crew =
 
         DerbyDays ->
             { crew | derbyDays = c }
+
+        TrapRounds ->
+            { crew | trapRounds = c }
 
 
 {-| 協力者が多いほどチャージの回復が速い（3人で1倍、10人で約2倍）
@@ -508,14 +534,14 @@ recharge crew =
                 else
                     setCharge charged { c | progress = p } acc
     in
-    List.foldl step crew [ SeineHauls, DerbyDays ]
+    List.foldl step crew [ SeineHauls, DerbyDays, TrapRounds ]
 
 
 {-| 協力者が多いほど、たくさんの罠を見回れる
 -}
 trapLimit : Crew -> Int
 trapLimit crew =
-    2 + 2 * crew.volunteers
+    3 + 2 * crew.volunteers
 
 
 
@@ -528,7 +554,9 @@ trapLimit crew =
 type Command
     = CatchAt Tool WaterCell
     | PlaceTrap TrapKind WaterCell
-    | RemoveTrap WaterCell
+    | HaulTrap WaterCell -- 引き上げて中身を回収し、餌を入れ替える
+    | PatrolTraps -- 全部の罠を引き上げる
+    | RemoveTrap WaterCell -- 中身を回収して撤去する
     | HoldFishingDerby
     | StartKaibori
     | ReleaseCarp
@@ -544,6 +572,8 @@ type Refusal
     | TrapLimitReached Int
     | NotSubmerged
     | OutOfReach
+    | NoTrapHere
+    | NoTraps
 
 
 refusalText : Refusal -> String
@@ -569,3 +599,9 @@ refusalText r =
 
         OutOfReach ->
             "ここは深すぎて届きません"
+
+        NoTrapHere ->
+            "ここには罠がありません"
+
+        NoTraps ->
+            "罠が置かれていません"

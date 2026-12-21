@@ -42,6 +42,7 @@ import Domain.Natives as Natives exposing (Native(..), Natives)
 import Domain.Pond as Pond exposing (Footing(..), Shore(..), Tile, WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
 import Domain.Story as Story exposing (Recurrence(..), Story(..))
+import Domain.Trap as Trap exposing (Trap)
 import Domain.Water as Water exposing (Clarity, Regime(..))
 import Domain.WaterDict as WaterDict exposing (WaterDict)
 import Domain.WaterMap as WaterMap exposing (WaterMap)
@@ -87,6 +88,9 @@ tally method n c =
         SetTrap _ ->
             { c | traps = c.traps + n }
 
+        Patrol ->
+            { c | traps = c.traps + n }
+
         Kaibori ->
             { c | kaibori = c.kaibori + n }
 
@@ -109,7 +113,7 @@ type alias World =
     , natives : Natives
     , carp : Int
     , water : Water.Regime
-    , traps : WaterDict TrapKind
+    , traps : WaterDict Trap
     , crew : Crew
     , caught : Catches
     , trapWeek : { catch : Float, trapDays : Float }
@@ -334,15 +338,12 @@ stepEcology world =
             move act dd world.traps burrowed
 
         -- 3. 罠
-        ( trapped, trapCatches ) =
+        ( trapped, traps, trapCatch ) =
             runTraps act dd world.traps moved
-
-        trapCatch =
-            List.sum (List.map Tuple.second trapCatches)
 
         -- 4. 池干しの一斉捕獲など
         w0 =
-            { world | date = date, water = water, patches = trapped }
+            { world | date = date, water = water, patches = trapped, traps = traps }
 
         ( afterEvent, eventStories ) =
             case waterEvent of
@@ -399,14 +400,11 @@ stepEcology world =
             else
                 w3.patches
 
-        caught =
-            w3.caught
     in
     ( { w3
         | natives = natives
         , seed = seed
         , patches = patches
-        , caught = List.foldl (\( kind, n ) acc -> tally (SetTrap kind) n acc) caught trapCatches
         , trapWeek =
             { catch = w3.trapWeek.catch + trapCatch
             , trapDays = w3.trapWeek.trapDays + toFloat (activeTrapCount dd world.traps)
@@ -641,7 +639,7 @@ shoreBonus s =
             1
 
 
-move : Float -> Float -> WaterDict TrapKind -> WaterMap Patch -> WaterMap Patch
+move : Float -> Float -> WaterDict Trap -> WaterMap Patch -> WaterMap Patch
 move act dd traps patches =
     let
         weights =
@@ -660,8 +658,8 @@ move act dd traps patches =
                                 * (1 + 1.5 * p.plant)
                                 * shoreBonus t.shore
                                 * (case WaterDict.get c traps of
-                                    Just kind ->
-                                        attraction (trapSpec kind).lure act
+                                    Just trap ->
+                                        Trap.attraction act trap
 
                                     Nothing ->
                                         1
@@ -742,78 +740,7 @@ move act dd traps patches =
 -- TRAPS
 
 
-{-| 罠が周りのザリガニを引き寄せる仕組み
--}
-type Lure
-    = Bait -- 餌のにおいで誘う。活発な時期ほど強く効く
-    | Shelter -- 隠れ家として入る。誘う力は弱いが、肌寒い時期にもある程度入る
-
-
-{-| 中に大きな個体がいるとき、小さな個体がどうするか
--}
-type Crowding
-    = SmallOnesAvoid -- 怖がって入らない
-    | NoEffect
-
-
-type alias TrapSpec =
-    { adultQ : Float
-    , juvenileQ : Float
-    , adultCap : Float
-    , juvenileCap : Float
-    , lure : Lure
-    , crowding : Crowding
-    , shoreBonus : Float -- 岸辺のマスに置いたときの効率の倍率
-    }
-
-
-{-| 罠の捕獲特性。
-
-  - かご罠：餌で誘う。大型個体に偏り、中に大きな個体がいると小さな個体が入らなくなる
-    （農林水産省・自治体の防除手引き）。
-  - 入口ネット付きアナゴカゴ：入口のネットで大型個体を締め出す（同手引き）。
-  - 人工巣穴トラップ：餌を使わず、隠れ家として入った個体を捕る。太さの違う筒で
-    大小の個体を集められ、サイズの偏りが小さい（応用生態工学 18(2) ほか）。
-
--}
-trapSpec : TrapKind -> TrapSpec
-trapSpec kind =
-    case kind of
-        CageTrap ->
-            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, lure = Bait, crowding = SmallOnesAvoid, shoreBonus = 1 }
-
-        NettedAnagoTrap ->
-            { adultQ = 0.1, juvenileQ = 0.45, adultCap = 3, juvenileCap = 40, lure = Bait, crowding = NoEffect, shoreBonus = 1 }
-
-        ArtificialBurrow ->
-            { adultQ = 0.2, juvenileQ = 0.2, adultCap = 8, juvenileCap = 15, lure = Shelter, crowding = NoEffect, shoreBonus = 1.5 }
-
-
-{-| 活性 → 周囲から引き寄せる強さ（移動の重み）
--}
-attraction : Lure -> Float -> Float
-attraction lure act =
-    case lure of
-        Bait ->
-            1 + 2.5 * act
-
-        Shelter ->
-            1.5
-
-
-{-| 活性 → 罠への入りやすさ
--}
-readiness : Lure -> Float -> Float
-readiness lure act =
-    case lure of
-        Bait ->
-            act
-
-        Shelter ->
-            0.4 + 0.6 * act
-
-
-activeTrapCount : Float -> WaterDict TrapKind -> Int
+activeTrapCount : Float -> WaterDict Trap -> Int
 activeTrapCount dd traps =
     WaterDict.foldl
         (\c _ n ->
@@ -827,57 +754,54 @@ activeTrapCount dd traps =
         traps
 
 
-runTraps : Float -> Float -> WaterDict TrapKind -> WaterMap Patch -> ( WaterMap Patch, List ( TrapKind, Float ) )
+{-| 1日分の罠。水につかっている罠には周りのザリガニが入り、罠の中にたまる。
+どの罠も餌が1日古くなる。戻り値の数は、この日に罠に入った数（CPUE の集計用）
+-}
+runTraps : Float -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, WaterDict Trap, Float )
 runTraps act dd traps patches =
     WaterDict.foldl
-        (\wc kind ( ps, catches ) ->
+        (\wc trap ( ps, ts, total ) ->
             let
                 t =
                     Pond.waterTile wc
-
-                p =
-                    WaterMap.get wc ps
             in
             if Pond.footing dd t == Exposed then
-                ( ps, catches )
+                ( ps, WaterDict.insert wc (Trap.soak trap) ts, total )
 
             else
                 let
-                    spec =
-                        trapSpec kind
+                    p =
+                        WaterMap.get wc ps
 
                     c =
                         p.crayfish
 
-                    k =
-                        readiness spec.lure act
-                            * (if t.shore /= Offshore then
-                                spec.shoreBonus
-
-                               else
-                                1
-                              )
-
-                    ca =
-                        min spec.adultCap (c.adults * (1 - e ^ (-spec.adultQ * k)))
-
-                    deterrence =
-                        case spec.crowding of
-                            SmallOnesAvoid ->
-                                e ^ (-ca / 3)
-
-                            NoEffect ->
-                                1
-
-                    cj =
-                        min spec.juvenileCap (c.juveniles * (1 - e ^ (-spec.juvenileQ * k)) * deterrence)
+                    ( entered, trap_ ) =
+                        Trap.fish { activity = act, onShore = t.shore /= Offshore }
+                            { adults = c.adults, juveniles = c.juveniles }
+                            trap
                 in
-                ( WaterMap.set wc { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
-                , ( kind, ca + cj ) :: catches
+                ( WaterMap.set wc { p | crayfish = { c | adults = c.adults - entered.adults, juveniles = c.juveniles - entered.juveniles } } ps
+                , WaterDict.insert wc (Trap.soak trap_) ts
+                , total + entered.adults + entered.juveniles
                 )
         )
-        ( patches, [] )
+        ( patches, traps, 0 )
         traps
+
+
+{-| 罠を引き上げて、中身を捕獲数に加える
+-}
+haulAt : WaterCell -> Trap -> World -> World
+haulAt wc trap w =
+    let
+        ( got, fresh ) =
+            Trap.haul trap
+    in
+    { w
+        | traps = WaterDict.insert wc fresh w.traps
+        , caught = tally (SetTrap (Trap.kind trap)) (got.adults + got.juveniles) w.caught
+    }
 
 
 
@@ -1022,6 +946,8 @@ when cond s =
 unlockStories : Float -> Float -> List Story
 unlockStories before after =
     M.allMethods
+        -- 罠の見回りは、かご罠と同時に使えるようになり、かご罠の説明の中で紹介する
+        |> List.filter (\m -> m /= Patrol)
         |> List.filter (\m -> not (M.unlocked before m) && M.unlocked after m)
         |> List.map MethodUnlocked
 
@@ -1150,15 +1076,47 @@ applyCommand cmd w =
                         if Pond.footing (drawdownNow w) (Pond.waterTile i) == Exposed then
                             Err NotSubmerged
 
-                        else if not (WaterDict.member i w.traps) && WaterDict.size w.traps >= M.trapLimit w.crew then
-                            Err (TrapLimitReached (M.trapLimit w.crew))
-
                         else
-                            Ok ( { w | traps = WaterDict.insert i kind w.traps }, [] )
+                            case WaterDict.get i w.traps of
+                                Just old ->
+                                    -- 別の罠に置き換える：前の罠の中身は回収する
+                                    Ok ( haulAt i old w |> (\w_ -> { w_ | traps = WaterDict.insert i (Trap.set kind) w_.traps }), [] )
+
+                                Nothing ->
+                                    if WaterDict.size w.traps >= M.trapLimit w.crew then
+                                        Err (TrapLimitReached (M.trapLimit w.crew))
+
+                                    else
+                                        Ok ( { w | traps = WaterDict.insert i (Trap.set kind) w.traps }, [] )
                     )
 
+        HaulTrap i ->
+            case WaterDict.get i w.traps of
+                Just trap ->
+                    Ok ( haulAt i trap w, [] )
+
+                Nothing ->
+                    Err NoTrapHere
+
+        PatrolTraps ->
+            requireUnlocked Patrol w
+                |> Result.andThen
+                    (\_ ->
+                        if WaterDict.size w.traps == 0 then
+                            Err NoTraps
+
+                        else
+                            withCharge Patrol w
+                    )
+                |> Result.map (\w1 -> ( WaterDict.foldl haulAt w1 w1.traps, [] ))
+
         RemoveTrap i ->
-            Ok ( { w | traps = WaterDict.remove i w.traps }, [] )
+            case WaterDict.get i w.traps of
+                Just trap ->
+                    Ok ( haulAt i trap w |> (\w_ -> { w_ | traps = WaterDict.remove i w_.traps }), [] )
+
+                Nothing ->
+                    Err NoTrapHere
 
         HoldFishingDerby ->
             requireUnlocked Derby w
