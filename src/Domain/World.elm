@@ -37,7 +37,7 @@ import Dict exposing (Dict)
 import Domain.Calendar as Calendar exposing (Date)
 import Domain.Crayfish as Crayfish exposing (Crayfish)
 import Domain.Disturbance as Disturbance exposing (Disturbance)
-import Domain.Management as M exposing (Command(..), Crew, Method(..), Refusal(..), Technique(..), Tool(..), TrapKind(..))
+import Domain.Management as M exposing (Command(..), Crew, Method(..), Refusal(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..), Natives)
 import Domain.Pond as Pond exposing (Footing(..), Shore(..), Tile, WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
@@ -60,7 +60,6 @@ type alias Patch =
 type alias Catches =
     { hands : Float
     , net : Float
-    , seine : Float
     , fishing : Float
     , traps : Float
     , kaibori : Float
@@ -78,9 +77,6 @@ tally method n c =
 
         Catch DipNet ->
             { c | net = c.net + n }
-
-        Catch Seine ->
-            { c | seine = c.seine + n }
 
         Derby ->
             { c | fishing = c.fishing + n }
@@ -137,7 +133,7 @@ type alias World =
 
 noCatch : Catches
 noCatch =
-    { hands = 0, net = 0, seine = 0, fishing = 0, traps = 0, kaibori = 0 }
+    { hands = 0, net = 0, fishing = 0, traps = 0, kaibori = 0 }
 
 
 totalCaught : World -> Float
@@ -146,7 +142,7 @@ totalCaught w =
         c =
             w.caught
     in
-    c.hands + c.net + c.seine + c.fishing + c.traps + c.kaibori
+    c.hands + c.net + c.fishing + c.traps + c.kaibori
 
 
 {-| 侵入から何年も経ち、ザリガニが池を支配している状態から始める。
@@ -1341,8 +1337,9 @@ catchAround tool center w =
                 c =
                     p.crayfish
 
+                -- 水草が茂っていると見つけにくい
                 k =
-                    (1 - M.snagging tool * p.plant) * (0.5 + 0.5 * act)
+                    (1 - 0.5 * p.plant) * (0.5 + 0.5 * act)
 
                 xa =
                     c.adults * eff.adult * k
@@ -1351,12 +1348,7 @@ catchAround tool center w =
                     c.juveniles * eff.juvenile * k
 
                 ( ca, cj ) =
-                    case M.technique tool of
-                        Picking cap ->
-                            pick cap (Disturbance.catchability wc w.disturbance) xa xj
-
-                        Dragging ->
-                            ( xa, xj )
+                    pick (M.pickCap tool) (Disturbance.catchability wc w.disturbance) xa xj
             in
             ( WaterMap.set wc { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
             , total + ca + cj

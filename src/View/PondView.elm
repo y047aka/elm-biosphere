@@ -48,9 +48,7 @@ type alias Config msg =
     , onTouchMove : Float -> Float -> msg -- ドラッグ中に指が動いた（ページ上の座標）
     , onTouchEnd : Float -> Float -> msg -- 指を離した（ページ上の座標）
     , onTouchCancel : msg
-    , hover : Maybe Cell
-    , highlight : List Cell
-    , selected : Maybe Cell
+    , hover : Maybe Cell -- ドラッグ中、移動先の候補になっているマス
     , popups : List Popup
     }
 
@@ -91,7 +89,6 @@ view config world =
              else
                 "pond-svg dragging"
             )
-        , E.onMouseOut (config.onHover Nothing)
         , A.id "pond-svg"
         ]
             ++ touchDragEvents config
@@ -115,8 +112,6 @@ view config world =
         , Svg.g [] (volunteers world)
         , Svg.g [] (List.filterMap (wariness world) tilesList)
         , seasonTint season
-        , Svg.g [] (List.map (highlightCell "hl") config.highlight)
-        , Svg.g [] (List.map (highlightCell "sel") (List.filterMap identity [ config.selected ]))
         , Svg.g [] (List.map (hitArea config world) tilesList)
         , Svg.g [] (List.map popup config.popups)
         , legend adultUnit juvenileUnit burrowUnit
@@ -841,23 +836,6 @@ wariness world t =
         Nothing
 
 
-highlightCell : String -> Cell -> Svg msg
-highlightCell cls cell =
-    let
-        t =
-            Pond.tileAt cell
-    in
-    Svg.rect
-        [ A.x (f (cellX t))
-        , A.y (f (cellY t))
-        , A.width (f cellSize)
-        , A.height (f cellSize)
-        , A.class cls
-        , A.pointerEvents "none"
-        ]
-        []
-
-
 hitArea : Config msg -> World -> Tile -> Svg msg
 hitArea config world t =
     let
@@ -888,8 +866,14 @@ hitArea config world t =
         , E.onClick (config.onClick t.cell)
         , E.onMouseDown (config.onPress t.cell)
         , E.onMouseUp (config.onRelease t.cell)
-        , E.onMouseOver (config.onHover (Just t.cell))
         ]
+            ++ (if config.dragging /= Nothing then
+                    -- マウスの位置は、罠をドラッグしているときだけ追う（移動先の枠を描くため）
+                    [ E.onMouseOver (config.onHover (Just t.cell)) ]
+
+                else
+                    []
+               )
             ++ (if hasTrap then
                     -- 罠に触れたらドラッグを始める。画面のスクロールと、後から来るマウスイベントを止める
                     [ E.preventDefaultOn "touchstart" (Decode.succeed ( config.onTouchStart t.cell, True )) ]

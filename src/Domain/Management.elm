@@ -9,12 +9,10 @@ module Domain.Management exposing
     , methodLabel
     , methodDescription
     , trapLabel
-    , Technique(..)
     , Efficiency
-    , technique
+    , pickCap
     , footprint
     , reach
-    , snagging
     , Usage(..)
     , Charged(..)
     , ChargeSpec
@@ -41,7 +39,7 @@ module Domain.Management exposing
 駆除の方法は性質がまったく違う4種類に分かれる。
 
     type Method
-        = Catch Tool -- その場で捕る道具（手づかみ・たも網・曳き網）
+        = Catch Tool -- その場で捕る道具（手づかみ・たも網）
         | SetTrap TrapKind -- 置いておく罠
         | Patrol -- 罠の見回り（全部の罠をまとめて引き上げる）
         | Derby -- ザリガニ釣り大会（池全体の岸辺）
@@ -59,7 +57,7 @@ module Domain.Management exposing
 
 # 道具の性質
 
-@docs Technique, Efficiency, technique, footprint, reach, snagging
+@docs Efficiency, pickCap, footprint, reach
 
 
 # 使用の制限
@@ -87,7 +85,6 @@ import Domain.Pond exposing (Footing(..), WaterCell)
 type Tool
     = Hands
     | DipNet
-    | Seine
 
 
 type TrapKind
@@ -112,7 +109,6 @@ allMethods =
     , Derby
     , SetTrap CageTrap
     , Patrol
-    , Catch Seine
     , Kaibori
     , SetTrap ContinuousTrap
     ]
@@ -137,9 +133,6 @@ unlockAt method =
 
         Patrol ->
             400
-
-        Catch Seine ->
-            800
 
         Kaibori ->
             1500
@@ -167,9 +160,6 @@ methodLabel method =
         Catch DipNet ->
             "たも網"
 
-        Catch Seine ->
-            "目の細かい曳き網"
-
         Derby ->
             "ザリガニ釣り大会"
 
@@ -194,9 +184,6 @@ methodDescription method =
 
         Catch DipNet ->
             "網で浅場〜中深の水草ぎわをすくう。稚ザリもまとめて捕れる。"
-
-        Catch Seine ->
-            "目の細かい網を数人で横に引いて、浅場〜中深の一帯（横7×縦3マス）をさらう。罠に入りにくい稚ザリをまとめて捕れる。水草が茂っていると網が引っかかって効率が落ちる。"
 
         Derby ->
             "地域の子どもたちとザリガニ釣り。岸辺の大きな個体がよく釣れ、参加者が仲間に加わることも。水温が低い時期は釣れない。"
@@ -228,36 +215,24 @@ trapLabel kind =
 -- TOOLS
 
 
-{-| 捕り方。
-
-  - `Picking cap`：見つけた個体を1匹ずつ捕る（手づかみ・たも網）。1匹あたりの捕れやすさは
-    低密度でも落ちないが、1回に捕れる数は手間で頭打ちになる（飽和型）。
-    驚いた個体は隠れるので、同じマスを続けて探すと捕れにくくなる。
-  - `Dragging`：網で一帯をさらう（曳き網）。いる数に比例して捕れる。
-
--}
-type Technique
-    = Picking Float
-    | Dragging
-
-
 {-| 成体・稚ザリそれぞれの捕れやすさ
 -}
 type alias Efficiency =
     { adult : Float, juvenile : Float }
 
 
-technique : Tool -> Technique
-technique tool =
+{-| 1回に捕れる数の頭打ち。手づかみもたも網も、見つけた個体を1匹ずつ捕る（飽和型）。
+1匹あたりの捕れやすさは低密度でも落ちないが、1回に捕れる数は手間で頭打ちになる。
+驚いた個体は隠れるので、同じマスを続けて探すと捕れにくくなる。
+-}
+pickCap : Tool -> Float
+pickCap tool =
     case tool of
         Hands ->
-            Picking 1
+            1
 
         DipNet ->
-            Picking 4
-
-        Seine ->
-            Dragging
+            4
 
 
 {-| 1回に捕獲する範囲（クリックしたマスからの相対位置）
@@ -271,14 +246,8 @@ footprint tool =
         DipNet ->
             [ ( 0, 0 ) ]
 
-        -- 横7×縦3
-        Seine ->
-            List.concatMap (\dy -> List.map (\dx -> ( dx, dy )) (List.range -3 3)) (List.range -1 1)
-
 
 {-| その足場で道具が届くか。届かなければ `Nothing`。
-目の細かい曳き網は稚ザリをよく捕るが、大きな個体は逃げやすい
-（曳き網は罠の約8倍の効率で当歳個体を捕獲：KMAE 2020）。
 -}
 reach : Tool -> Footing -> Maybe Efficiency
 reach tool foot =
@@ -310,28 +279,6 @@ reach tool foot =
             else
                 both 0.06
 
-        ( Seine, Exposed ) ->
-            Nothing
-
-        ( Seine, Submerged d ) ->
-            if d < 1.0 then
-                Just { adult = 0.06, juvenile = 0.3 }
-
-            else
-                Just { adult = 0.02, juvenile = 0.1 }
-
-
-{-| 水草に引っかかって効率が落ちる割合（被度1のとき）
--}
-snagging : Tool -> Float
-snagging tool =
-    case tool of
-        Seine ->
-            0.6
-
-        _ ->
-            0.5
-
 
 
 -- USAGE
@@ -349,8 +296,7 @@ type Usage
 {-| チャージ制のもの
 -}
 type Charged
-    = SeineHauls
-    | DerbyDays
+    = DerbyDays
     | TrapRounds
 
 
@@ -362,9 +308,6 @@ usage method =
 
         Catch DipNet ->
             Unlimited
-
-        Catch Seine ->
-            Charged SeineHauls
 
         Derby ->
             Charged DerbyDays
@@ -390,9 +333,6 @@ type alias ChargeSpec =
 chargeSpec : Charged -> ChargeSpec
 chargeSpec charged =
     case charged of
-        SeineHauls ->
-            { max = 2, rechargeDays = 5 }
-
         DerbyDays ->
             { max = 1, rechargeDays = 21 }
 
@@ -412,7 +352,6 @@ type alias Charge =
 -}
 type alias Crew =
     { volunteers : Int
-    , seineHauls : Charge
     , derbyDays : Charge
     , trapRounds : Charge
     }
@@ -425,15 +364,12 @@ full charged =
 
 initialCrew : Crew
 initialCrew =
-    { volunteers = 3, seineHauls = full SeineHauls, derbyDays = full DerbyDays, trapRounds = full TrapRounds }
+    { volunteers = 3, derbyDays = full DerbyDays, trapRounds = full TrapRounds }
 
 
 chargeOf : Charged -> Crew -> Charge
 chargeOf charged crew =
     case charged of
-        SeineHauls ->
-            crew.seineHauls
-
         DerbyDays ->
             crew.derbyDays
 
@@ -444,9 +380,6 @@ chargeOf charged crew =
 setCharge : Charged -> Charge -> Crew -> Crew
 setCharge charged c crew =
     case charged of
-        SeineHauls ->
-            { crew | seineHauls = c }
-
         DerbyDays ->
             { crew | derbyDays = c }
 
@@ -520,7 +453,7 @@ recharge crew =
                 else
                     setCharge charged { c | progress = p } acc
     in
-    List.foldl step crew [ SeineHauls, DerbyDays, TrapRounds ]
+    List.foldl step crew [ DerbyDays, TrapRounds ]
 
 
 {-| 協力者が多いほど、たくさんの罠を見回れる

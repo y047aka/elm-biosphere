@@ -182,7 +182,7 @@ useGearsAt day w0 =
             List.foldl (\k acc2 -> try (CatchAt tool (spotFor (k + M.unlockAt (Catch tool)))) acc2) acc (List.range 0 4)
         )
         w0
-        [ Seine, DipNet, Hands ]
+        [ DipNet, Hands ]
 
 
 integrated : Int -> World -> World

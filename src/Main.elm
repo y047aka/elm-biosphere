@@ -90,8 +90,7 @@ type alias Model =
     , dialog : List Story
     , log : List LogEntry
     , toast : Maybe { text : String, age : Float }
-    , hover : Maybe Cell
-    , selected : Maybe Cell
+    , hover : Maybe Cell -- ドラッグ中の罠の移動先
     , dragging : Maybe WaterCell -- ドラッグで動かしている罠
     , pondRect : Maybe { x : Float, y : Float, width : Float } -- タッチの座標からマスを求めるための池の位置
     , popups : List PondView.Popup
@@ -110,7 +109,6 @@ init seed =
       , log = []
       , toast = Nothing
       , hover = Nothing
-      , selected = Nothing
       , dragging = Nothing
       , pondRect = Nothing
       , popups = []
@@ -167,36 +165,30 @@ update msg model =
             ( { model | hover = cell }, Cmd.none )
 
         ClickCell cell ->
-            -- 最後に触れたマスは「この場所」パネルに表示する（マウスが乗っていないとき）
-            let
-                touched =
-                    { model | selected = Just cell }
-            in
             case ( model.mode, Pond.water cell ) of
                 ( _, Nothing ) ->
-                    ( { touched | toast = Just { text = "池の中を選んでください", age = 0 } }, Cmd.none )
+                    ( { model | toast = Just { text = "池の中を選んでください", age = 0 } }, Cmd.none )
 
                 ( Catching tool, Just c ) ->
                     if model.speed == Paused then
-                        -- 一時停止中は捕獲せず、その場所の様子を見るだけ
-                        ( { touched | toast = Just { text = "⏸ 一時停止中：この場所の様子を表示しています（捕獲は▶で時間を進めてから）", age = 0 } }, Cmd.none )
+                        ( { model | toast = Just { text = "⏸ 一時停止中は捕獲できません（▶で時間を進めてください）", age = 0 } }, Cmd.none )
 
                     else
-                        ( command (CatchAt tool c) (Just c) touched, Cmd.none )
+                        ( command (CatchAt tool c) (Just c) model, Cmd.none )
 
                 ( Trapping kind, Just c ) ->
                     if WaterDict.member c model.world.traps then
-                        ( whileRunning (command (HaulTrap c) (Just c)) touched, Cmd.none )
+                        ( whileRunning (command (HaulTrap c) (Just c)) model, Cmd.none )
 
                     else
-                        ( command (PlaceTrap kind c) Nothing touched, Cmd.none )
+                        ( command (PlaceTrap kind c) Nothing model, Cmd.none )
 
         PressCell cell ->
             -- 罠のあるマスで押したら、ドラッグを始める（そのまま離せば普通のクリック）
             case Pond.water cell of
                 Just c ->
                     if WaterDict.member c model.world.traps then
-                        ( { model | dragging = Just c }, Cmd.none )
+                        ( { model | dragging = Just c, hover = Just cell }, Cmd.none )
 
                     else
                         ( model, Cmd.none )
@@ -214,7 +206,7 @@ update msg model =
                     else
                         case Pond.water cell of
                             Just to ->
-                                ( command (MoveTrap from to) Nothing { model | dragging = Nothing, selected = Just cell }, Cmd.none )
+                                ( command (MoveTrap from to) Nothing { model | dragging = Nothing }, Cmd.none )
 
                             Nothing ->
                                 -- 陸に出した：撤去
@@ -378,6 +370,12 @@ command cmd popupCell model =
                         PatrolTraps ->
                             Just { text = "🚶 見回りで罠を全部引き上げ、" ++ String.fromInt (round gained) ++ " 匹回収しました", age = 0 }
 
+                        PlaceTrap kind c ->
+                            Just { text = M.trapLabel kind ++ "を置きました：" ++ sitingAt c model.world, age = 0 }
+
+                        MoveTrap _ c ->
+                            Just { text = "罠を動かしました：" ++ sitingAt c model.world, age = 0 }
+
                         RemoveTrap _ ->
                             Just
                                 { text =
@@ -513,14 +511,6 @@ view model =
                                 , onTouchEnd = TouchEndAt
                                 , onTouchCancel = CancelDrag
                                 , hover = model.hover
-                                , highlight = highlightFor model
-                                , selected =
-                                    -- 最後に触れたマスの枠は、マウスが乗っていないときだけ出す
-                                    if model.hover == Nothing then
-                                        model.selected
-
-                                    else
-                                        Nothing
                                 , popups = model.popups
                                 }
                                 model.world
@@ -528,9 +518,8 @@ view model =
                             ]
                             ]
                         , div [ class "side" ]
-                            [ summaryPanel model.world
+                            [ crayfishPanel model.world
                             , latestLog model
-                            , inspectPanel model
                             , a [ class "more-link", href "#more" ] [ text "📊 くわしい情報・グラフ（下へ） ▼" ]
                             ]
                         ]
@@ -657,37 +646,6 @@ touchedCell model point =
     model.pondRect |> Maybe.andThen (\rect -> PondView.cellAtPoint rect point)
 
 
-highlightFor : Model -> List Cell
-highlightFor model =
-    case ( model.dragging, model.hover ) of
-        ( Just _, _ ) ->
-            -- ドラッグ中は移動先の枠を PondView が描く
-            []
-
-        ( Nothing, hover ) ->
-            highlightHover model hover
-
-
-highlightHover : Model -> Maybe Cell -> List Cell
-highlightHover model hover =
-    case hover of
-        Nothing ->
-            []
-
-        Just cell ->
-            case model.mode of
-                Catching tool ->
-                    case Pond.water cell of
-                        Just c ->
-                            World.footprint tool c |> List.map Pond.cellOf
-
-                        Nothing ->
-                            []
-
-                _ ->
-                    [ cell ]
-
-
 toastView : Model -> Html Msg
 toastView model =
     case model.toast of
@@ -800,7 +758,6 @@ toolbar model =
             , actionButton HoldFishingDerby Derby "🎣" ""
             , trapButton CageTrap "🪤"
             , actionButton PatrolTraps Patrol "🚶" ""
-            , catchButton Seine "🪢"
             , actionButton StartKaibori Kaibori "🚰" "年1回（10月中旬〜2月）"
             , trapButton ContinuousTrap "⚙️"
             ]
@@ -870,7 +827,7 @@ statusPanel w =
             div [ class "row" ] [ span [] [ text label ], span [ class "num" ] [ text value ] ]
     in
     div [ class "panel" ]
-        [ h3 [] [ text "🦞 アメリカザリガニ" ]
+        [ h3 [] [ text "🦞 アメリカザリガニ（くわしく）" ]
         , row "成体（活動中）" (int t.active)
         , row "成体（巣穴の中）" (int t.burrowed)
         , row "稚ザリ" (int t.juveniles)
@@ -880,7 +837,7 @@ statusPanel w =
         , row "累計捕獲数" (int (World.totalCaught w))
         , div [ class "catch-breakdown" ]
             [ text
-                ("手 " ++ int c.hands ++ " ・ 網 " ++ int c.net ++ " ・ 曳き網 " ++ int c.seine ++ " ・ 釣り " ++ int c.fishing ++ " ・ 罠 " ++ int c.traps ++ " ・ 池干し " ++ int c.kaibori)
+                ("手 " ++ int c.hands ++ " ・ 網 " ++ int c.net ++ " ・ 釣り " ++ int c.fishing ++ " ・ 罠 " ++ int c.traps ++ " ・ 池干し " ++ int c.kaibori)
             ]
         , row "罠1個1日あたりの捕獲(CPUE)"
             (case w.cpue of
@@ -894,22 +851,65 @@ statusPanel w =
         ]
 
 
-{-| 常に見えるところに置く、いちばん大事な数字
+{-| 常に見えるところに置く、最新のザリガニの状況。
+数・先週からの増減・最近半年の推移（成体と稚ザリ）
 -}
-summaryPanel : World -> Html Msg
-summaryPanel w =
+crayfishPanel : World -> Html Msg
+crayfishPanel w =
     let
         t =
             World.crayfishTotals w
 
-        cell label value =
+        today =
+            Calendar.daysElapsed w.date
+
+        -- 1週間以上前の記録のうち、いちばん新しいもの
+        weekAgo =
+            w.history |> List.filter (\s -> s.day <= today - 7) |> List.head
+
+        trend =
+            case weekAgo of
+                Just s ->
+                    let
+                        diff =
+                            round t.adults - round s.adults
+                    in
+                    if diff > 0 then
+                        span [ class "trend up" ] [ text ("先週から ▲" ++ String.fromInt diff) ]
+
+                    else if diff < 0 then
+                        span [ class "trend down" ] [ text ("先週から ▼" ++ String.fromInt -diff) ]
+
+                    else
+                        span [ class "trend" ] [ text "先週から ±0" ]
+
+                Nothing ->
+                    text ""
+
+        recent =
+            List.reverse (List.take 26 w.history)
+
+        kpi label value =
             div [ class "kpi" ] [ span [ class "kpi-label" ] [ text label ], span [ class "num" ] [ text value ] ]
+
+        spark label color pick =
+            div [ class "mini-series" ]
+                [ span [ class "kpi-label" ] [ text label ]
+                , Charts.sparkline { color = color, w = 120, h = 22, label = label } (List.map pick recent)
+                ]
     in
-    div [ class "panel summary" ]
-        [ cell "🦞 成体" (int t.adults)
-        , cell "稚ザリ" (int t.juveniles)
-        , cell "当初比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
-        , cell "累計捕獲" (int (World.totalCaught w))
+    div [ class "panel crayfish" ]
+        [ div [ class "panel-head" ] [ h3 [] [ text "🦞 ザリガニの状況" ], trend ]
+        , div [ class "summary" ]
+            [ kpi "成体" (int t.adults)
+            , kpi "うち巣穴" (int t.burrowed)
+            , kpi "稚ザリ" (int t.juveniles)
+            , kpi "当初比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
+            ]
+        , div [ class "mini-charts" ]
+            [ spark "成体（半年）" "#c62828" .adults
+            , spark "稚ザリ（半年）" "#e57368" .juveniles
+            ]
         ]
 
 
@@ -985,113 +985,20 @@ chartsPanel w =
         ]
 
 
-inspectPanel : Model -> Html Msg
-inspectPanel model =
+{-| そのマスに置いた罠への入りやすさ
+-}
+sitingAt : WaterCell -> World -> String
+sitingAt c w =
     let
-        -- マウスが乗っているマスを優先し、なければ最後に触れたマス（タッチ操作のとき）
-        target =
-            case model.hover of
-                Just cell ->
-                    Just cell
-
-                Nothing ->
-                    model.selected
-
-        -- 罠の置き場所の評価：罠の設置モードか、罠をドラッグしているとき
-        placing =
-            case ( model.dragging |> Maybe.andThen (\c -> WaterDict.get c model.world.traps), model.mode ) of
-                ( Just tr, _ ) ->
-                    Just (Trap.kind tr)
-
-                ( Nothing, Trapping kind ) ->
-                    Just kind
-
-                _ ->
-                    Nothing
+        t =
+            Pond.waterTile c
     in
-    case target |> Maybe.andThen Pond.water of
-        Just wc ->
-            let
-                t =
-                    Pond.waterTile wc
+    case Pond.footing (World.drawdownNow w) t of
+        Submerged d ->
+            sitingText (Trap.siting { shore = t.shore, depth = d })
 
-                patch =
-                    World.patchAt wc model.world
-
-                dd =
-                    World.drawdownNow model.world
-
-                row label value =
-                    div [ class "row" ] [ span [] [ text label ], span [ class "num" ] [ text value ] ]
-
-                depthText =
-                    case Pond.footing dd t of
-                        Exposed ->
-                            "干上がっている"
-
-                        Submerged d ->
-                            String.fromInt (round (d * 100)) ++ "cm（" ++ Pond.zoneLabel (Pond.zone d) ++ "）"
-
-                shoreText =
-                    case t.shore of
-                        Pond.DamShore ->
-                            "堤のそば（巣穴が多い）"
-
-                        Pond.NaturalShore ->
-                            "岸辺"
-
-                        Pond.Offshore ->
-                            "沖"
-
-                c =
-                    patch.crayfish
-            in
-            div [ class "panel" ]
-                ([ h3 [] [ text "🔍 この場所" ]
-                , row "水深" depthText
-                , row "場所" shoreText
-                , row "水草" (String.fromInt (round (patch.plant * 100)) ++ "%")
-                , row "成体（活動中）" (String.fromFloat (toFloat (round (c.adults * 10)) / 10))
-                , row "成体（巣穴）" (String.fromFloat (toFloat (round (c.burrowed * 10)) / 10))
-                , row "稚ザリ" (String.fromFloat (toFloat (round (c.juveniles * 10)) / 10))
-                ]
-                    ++ (case ( placing, Pond.footing dd t ) of
-                            ( Just kind, Submerged d ) ->
-                                [ row ("ここに" ++ M.trapLabel kind ++ "を置くと")
-                                    (sitingText (Trap.siting { shore = t.shore, depth = d }))
-                                ]
-
-                            _ ->
-                                []
-                       )
-                    ++ (case WaterDict.get wc model.world.traps of
-                            Just tr ->
-                                let
-                                    held =
-                                        Trap.held tr
-                                in
-                                [ div [ class "divider" ] []
-                                , row "罠" (M.trapLabel (Trap.kind tr))
-                                , row "中身" ("成体 " ++ String.fromInt (round held.adults) ++ "・稚ザリ " ++ String.fromInt (round held.juveniles))
-                                , row "空き"
-                                    (if Trap.isFull tr then
-                                        "いっぱい"
-
-                                     else
-                                        String.fromInt (round (Trap.room tr * 100)) ++ "%"
-                                    )
-                                , row "餌の効き" (String.fromInt (round (Trap.bait tr * 100)) ++ "%")
-                                , row "引き上げてから" (String.fromInt (Trap.soakDays tr) ++ "日")
-                                , div [ class "hint" ] [ text "ドラッグで移動、池の外へ出すと撤去" ]
-                                ]
-
-                            Nothing ->
-                                []
-                       )
-                )
-
-        Nothing ->
-            div [ class "panel hint-panel" ] [ text "🔍 池の上にマウスを置く（タッチ操作ではタップする）と、その場所の様子が表示されます。" ]
+        Exposed ->
+            "干上がっている"
 
 
 {-| 罠の置き場所の良し悪し（岸辺のかご罠を基準の1とした倍率）
