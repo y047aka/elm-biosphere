@@ -782,22 +782,13 @@ toolbar model =
 
         actionButton cmd method icon extra =
             methodButton (Issue cmd) False True method icon extra
-
-        trapsIn group =
-            w.traps |> WaterDict.filter (\tr -> M.trapGroup (Trap.kind tr) == group) |> WaterDict.size
     in
     div [ class "toolbar" ]
         [ div [ class "crew" ]
             [ span [ title "協力者が多いほど、道具の準備（チャージの回復）が速くなり、見回れる罠も増えます" ]
                 [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（準備 ×" ++ String.fromFloat (toFloat (round (M.rechargeSpeed crew * 10)) / 10) ++ "）") ]
-            , span [ title "かご罠・アナゴカゴの数（協力者が多いほど、たくさん見回れます）" ]
-                [ text ("🪤 罠 " ++ String.fromInt (trapsIn M.HandTended) ++ " / " ++ String.fromInt (M.trapLimit crew M.HandTended)) ]
-            , if M.unlocked caught (SetTrap ContinuousTrap) then
-                span [ title "連続捕獲装置の台数（池の広さで決まります）" ]
-                    [ text ("⚙️ 装置 " ++ String.fromInt (trapsIn M.Installed) ++ " / " ++ String.fromInt (M.trapLimit crew M.Installed)) ]
-
-              else
-                text ""
+            , span [ title "置いている罠の数（協力者が多いほど、たくさん見回れます）" ]
+                [ text ("🪤 罠 " ++ String.fromInt (WaterDict.size w.traps) ++ " / " ++ String.fromInt (M.trapLimit crew)) ]
             , unlockProgress caught
             , button
                 [ class "tool small carp", onClick (Issue ReleaseCarp), title "コイを3匹放流します（国内外来種）" ]
@@ -812,7 +803,6 @@ toolbar model =
             , catchButton Seine "🪢"
             , actionButton StartKaibori Kaibori "🚰" "年1回（10月中旬〜2月）"
             , trapButton ContinuousTrap "⚙️"
-            , trapButton NettedAnagoTrap "🕸️"
             ]
         ]
 
@@ -1068,17 +1058,7 @@ inspectPanel model =
                     ++ (case ( placing, Pond.footing dd t ) of
                             ( Just kind, Submerged d ) ->
                                 [ row ("ここに" ++ M.trapLabel kind ++ "を置くと")
-                                    (case Trap.maxDepth kind of
-                                        Just limit ->
-                                            if d >= limit then
-                                                "× 置けない（水深" ++ String.fromInt (round (limit * 100)) ++ "cm以上）"
-
-                                            else
-                                                "◎ 置ける（水深" ++ String.fromInt (round (limit * 100)) ++ "cm未満なら岸でも沖でも同じ）"
-
-                                        Nothing ->
-                                            sitingText (Trap.siting { shore = t.shore, depth = d })
-                                    )
+                                    (sitingText (Trap.siting { shore = t.shore, depth = d }))
                                 ]
 
                             _ ->
@@ -1100,13 +1080,7 @@ inspectPanel model =
                                      else
                                         String.fromInt (round (Trap.room tr * 100)) ++ "%"
                                     )
-                                , row "餌の効き"
-                                    (if Trap.autoFed tr then
-                                        "自動給餌（毎日新しい）"
-
-                                     else
-                                        String.fromInt (round (Trap.bait tr * 100)) ++ "%"
-                                    )
+                                , row "餌の効き" (String.fromInt (round (Trap.bait tr * 100)) ++ "%")
                                 , row "引き上げてから" (String.fromInt (Trap.soakDays tr) ++ "日")
                                 , div [ class "hint" ] [ text "ドラッグで移動、池の外へ出すと撤去" ]
                                 ]

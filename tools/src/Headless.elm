@@ -79,29 +79,6 @@ everyNth n xs =
     xs |> List.indexedMap Tuple.pair |> List.filter (\( i, _ ) -> modBy n i == 0) |> List.map Tuple.second
 
 
-{-| 連続捕獲装置を置く場所：水深1m未満の沖のマスから、間を空けて4か所
--}
-deviceSpots : List WaterCell
-deviceSpots =
-    let
-        candidates =
-            Pond.waterCells
-                |> List.filter (\c -> (Pond.waterTile c).shore == Pond.Offshore && (Pond.waterTile c).baseDepth < 0.9)
-
-        n =
-            List.length candidates
-    in
-    List.map (\k -> List.drop ((2 * k + 1) * n // 8) candidates |> List.head) (List.range 0 3)
-        |> List.filterMap identity
-
-
-placeDevices : World -> World
-placeDevices w =
-    deviceSpots
-        |> List.filter (\c -> not (WaterDict.member c w.traps))
-        |> List.foldl (\c acc -> try (PlaceTrap ContinuousTrap c) acc) w
-
-
 shallowSpots : List WaterCell
 shallowSpots =
     Pond.waterCells
@@ -213,24 +190,15 @@ integrated day w =
     w
         |> try StartKaibori
         |> try HoldFishingDerby
-        |> placeDevices
         |> (\w1 ->
-                List.foldl
-                    (\i acc ->
-                        try
-                            (PlaceTrap
-                                (if M.unlocked (World.totalCaught acc) (SetTrap NettedAnagoTrap) && modBy 2 (Pond.waterTile i).seed == 0 then
-                                    NettedAnagoTrap
+                if M.unlocked (World.totalCaught w1) (SetTrap ContinuousTrap) then
+                    -- 連続捕獲装置が使えるようになったら、かご罠を置き換える
+                    trapSpots
+                        |> List.filter (\c -> Maybe.map Trap.kind (WaterDict.get c w1.traps) /= Just ContinuousTrap)
+                        |> List.foldl (\c acc -> try (PlaceTrap ContinuousTrap c) acc) w1
 
-                                 else
-                                    CageTrap
-                                )
-                                i
-                            )
-                            acc
-                    )
-                    w1
-                    (freeSpots w1)
+                else
+                    List.foldl (\c acc -> try (PlaceTrap CageTrap c) acc) w1 (freeSpots w1)
            )
         |> useGearsAt day
 

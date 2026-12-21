@@ -589,9 +589,6 @@ trap opacity ( c, tr ) =
                             CageTrap ->
                                 "#f2c14e"
 
-                            NettedAnagoTrap ->
-                                "#7fd1ae"
-
                             ContinuousTrap ->
                                 "#e9eef2"
 
@@ -601,13 +598,13 @@ trap opacity ( c, tr ) =
                     body =
                         case kind of
                             ContinuousTrap ->
-                                -- 明るい部屋（左）と暗い部屋（右）、水上の自動給餌器
-                                Svg.g [ A.transform ("translate(" ++ f (cellX t + 4) ++ "," ++ f (cellY t + 12) ++ ")") ]
+                                -- 明るい部屋（左、餌）と暗い部屋（右）。浮きは餌の効き
+                                Svg.g [ A.transform ("translate(" ++ f (cellX t + 4) ++ "," ++ f (cellY t + 11) ++ ")") ]
                                     [ Svg.rect [ A.x "0", A.y "0", A.width "11", A.height "11", A.rx "2", A.fill color, A.stroke (edge "#455a64"), A.strokeWidth "1.2" ] []
                                     , Svg.rect [ A.x "11", A.y "0", A.width "11", A.height "11", A.rx "2", A.fill "#37474f", A.stroke (edge "#263238"), A.strokeWidth "1.2" ] []
                                     , Svg.path [ A.d "M9 3 L13 5.5 L9 8", A.fill "none", A.stroke "#90a4ae", A.strokeWidth "1" ] []
-                                    , Svg.line [ A.x1 "5.5", A.y1 "0", A.x2 "5.5", A.y2 "-8", A.stroke "#cfd8dc", A.strokeWidth "1.5" ] []
-                                    , Svg.rect [ A.x "1.5", A.y "-13", A.width "8", A.height "6", A.rx "1.5", A.fill "#4fc3f7", A.stroke "#01579b", A.strokeWidth "0.8" ] []
+                                    , Svg.line [ A.x1 "5.5", A.y1 "0", A.x2 "5.5", A.y2 "-6", A.stroke "#fff", A.strokeWidth "1" ] []
+                                    , Svg.circle [ A.cx "5.5", A.cy "-7", A.r "2", A.fill "#ff7043", A.fillOpacity (f (0.2 + 0.8 * Trap.bait tr)), A.stroke "#ff7043", A.strokeWidth "0.6" ] []
                                     ]
 
                             _ ->

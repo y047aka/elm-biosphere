@@ -1102,25 +1102,10 @@ applyCommand cmd w =
 
         PlaceTrap kind i ->
             requireUnlocked (SetTrap kind) w
-                |> Result.andThen (\_ -> requireSiteFor kind i w)
                 |> Result.andThen
                     (\_ ->
-                        let
-                            group =
-                                M.trapGroup kind
-
-                            limit =
-                                M.trapLimit w.crew group
-
-                            -- このマスの罠は置き換えるので数えない
-                            inGroup =
-                                w.traps
-                                    |> WaterDict.remove i
-                                    |> WaterDict.filter (\tr -> M.trapGroup (Trap.kind tr) == group)
-                                    |> WaterDict.size
-                        in
-                        if inGroup >= limit then
-                            Err (TrapLimitReached group limit)
+                        if Pond.footing (drawdownNow w) (Pond.waterTile i) == Exposed then
+                            Err NotSubmerged
 
                         else
                             case WaterDict.get i w.traps of
@@ -1129,7 +1114,11 @@ applyCommand cmd w =
                                     Ok ( haulAt i old w |> (\w_ -> { w_ | traps = WaterDict.insert i (Trap.set kind) w_.traps }), [] )
 
                                 Nothing ->
-                                    Ok ( { w | traps = WaterDict.insert i (Trap.set kind) w.traps }, [] )
+                                    if WaterDict.size w.traps >= M.trapLimit w.crew then
+                                        Err (TrapLimitReached (M.trapLimit w.crew))
+
+                                    else
+                                        Ok ( { w | traps = WaterDict.insert i (Trap.set kind) w.traps }, [] )
                     )
 
         HaulTrap i ->
@@ -1164,9 +1153,11 @@ applyCommand cmd w =
                     else if WaterDict.member to w.traps then
                         Err TrapAlreadyThere
 
+                    else if Pond.footing (drawdownNow w) (Pond.waterTile to) == Exposed then
+                        Err NotSubmerged
+
                     else
-                        requireSiteFor (Trap.kind trap) to w
-                            |> Result.map (\_ -> ( { w | traps = w.traps |> WaterDict.remove from |> WaterDict.insert to trap }, [] ))
+                        Ok ( { w | traps = w.traps |> WaterDict.remove from |> WaterDict.insert to trap }, [] )
 
         RemoveTrap i ->
             case WaterDict.get i w.traps of
@@ -1219,25 +1210,6 @@ applyCommand cmd w =
         ReleaseCarp ->
             requireWaterFull w
                 |> Result.map (\_ -> ( { w | carp = w.carp + 3 }, [ CarpReleased ] ))
-
-
-{-| そのマスにその罠を置けるか：水があり、罠の種類ごとの水深の上限より浅いこと
--}
-requireSiteFor : TrapKind -> WaterCell -> World -> Result Refusal ()
-requireSiteFor kind i w =
-    case ( Pond.footing (drawdownNow w) (Pond.waterTile i), Trap.maxDepth kind ) of
-        ( Exposed, _ ) ->
-            Err NotSubmerged
-
-        ( Submerged d, Just limit ) ->
-            if d >= limit then
-                Err (TooDeep limit)
-
-            else
-                Ok ()
-
-        ( Submerged _, Nothing ) ->
-            Ok ()
 
 
 requireWaterFull : World -> Result Refusal ()
