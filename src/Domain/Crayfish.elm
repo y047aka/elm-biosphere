@@ -141,11 +141,17 @@ releaseRate doy =
         |> List.sum
 
 
-{-| 池全体の成体数から、メスが交尾相手に出会える確率（アリー効果）
+{-| 池全体の成体数から、メスが交尾相手に出会える確率（アリー効果）。
+相手になるのは自分以外の成体なので「成体数−1」で数え、1匹以下なら繁殖しない
+（数を平均値で扱うモデルで、最後の1匹が単独で増えないようにする）
 -}
 mateChance : Float -> Float
 mateChance pondAdults =
-    pondAdults / (pondAdults + 12)
+    let
+        others =
+            max 0 (pondAdults - 1)
+    in
+    others / (others + 12)
 
 
 

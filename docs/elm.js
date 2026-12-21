@@ -6559,7 +6559,8 @@ var $author$project$Domain$World$mapWater = function (f) {
 			}));
 };
 var $author$project$Domain$Crayfish$mateChance = function (pondAdults) {
-	return pondAdults / (pondAdults + 12);
+	var others = A2($elm$core$Basics$max, 0, pondAdults - 1);
+	return others / (others + 12);
 };
 var $author$project$Domain$Trap$ByHand = {$: 0};
 var $author$project$Domain$Trap$NoEffect = 1;
