@@ -900,7 +900,7 @@ crayfishPanel w =
         ]
 
 
-{-| ザリガニの内訳の積み上げ折れ線グラフ（下から抱卵メス・巣穴の成体・活動中の成体・稚ザリ）と凡例
+{-| ザリガニの内訳の積み上げ折れ線グラフ（下から稚ザリ・巣穴の成体・活動中の成体・抱卵メス）と凡例
 -}
 crayfishChart : String -> Float -> List World.Snapshot -> World -> Html Msg
 crayfishChart caption height history w =
@@ -912,10 +912,10 @@ crayfishChart caption height history w =
             World.breakdown w
 
         layers =
-            [ { label = "抱卵メス", color = "#7b3fa0", values = List.map .brooding snaps, current = now.brooding }
+            [ { label = "稚ザリ", color = "#f0a093", values = List.map .juveniles snaps, current = now.juveniles }
             , { label = "巣穴の成体", color = "#8d6e63", values = List.map .burrowed snaps, current = now.burrowed }
             , { label = "活動中の成体", color = "#c62828", values = List.map (\s -> max 0 (s.adults - s.burrowed - s.brooding)) snaps, current = now.active }
-            , { label = "稚ザリ", color = "#f0a093", values = List.map .juveniles snaps, current = now.juveniles }
+            , { label = "抱卵メス", color = "#7b3fa0", values = List.map .brooding snaps, current = now.brooding }
             ]
 
         legendItem l =

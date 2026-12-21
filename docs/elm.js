@@ -11043,13 +11043,13 @@ var $author$project$Main$crayfishChart = F4(
 		var layers = _List_fromArray(
 			[
 				{
-				P: '#7b3fa0',
-				aR: now.aO,
-				bg: '抱卵メス',
+				P: '#f0a093',
+				aR: now.n,
+				bg: '稚ザリ',
 				am: A2(
 					$elm$core$List$map,
 					function ($) {
-						return $.aO;
+						return $.n;
 					},
 					snaps)
 			},
@@ -11076,13 +11076,13 @@ var $author$project$Main$crayfishChart = F4(
 					snaps)
 			},
 				{
-				P: '#f0a093',
-				aR: now.n,
-				bg: '稚ザリ',
+				P: '#7b3fa0',
+				aR: now.aO,
+				bg: '抱卵メス',
 				am: A2(
 					$elm$core$List$map,
 					function ($) {
-						return $.n;
+						return $.aO;
 					},
 					snaps)
 			}
