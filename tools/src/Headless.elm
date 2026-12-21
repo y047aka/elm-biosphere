@@ -111,21 +111,15 @@ try cmd w =
             w
 
 
-{-| 罠の見回り：見回りのチャージがあれば全部まとめて引き上げ、
-なければ `days` 日以上引き上げていない罠を1個ずつ引き上げる
+{-| 自分で罠を引き上げる（協力者の巡回の手伝い）：2日以上引き上げていない罠を、
+中身の多い順に1日 `n` 個まで。罠の大半は協力者の巡回が引き上げる
 -}
 tend : Int -> World -> World
-tend days w0 =
-    let
-        w =
-            try PatrolTraps w0
-    in
+tend n w =
     WaterDict.toList w.traps
-        |> List.filter
-            (\( _, tr ) ->
-                -- 連続捕獲装置は週1回
-                Trap.soakDays tr >= (if Trap.kind tr == ContinuousTrap then 7 else days)
-            )
+        |> List.filter (\( _, tr ) -> Trap.soakDays tr >= 2)
+        |> List.sortBy (\( _, tr ) -> negate (Trap.count tr))
+        |> List.take n
         |> List.foldl (\( c, _ ) acc -> try (HaulTrap c) acc) w
 
 
@@ -178,8 +172,8 @@ act strategy w =
             daily (integrated day >> tend 2)
 
         IntegratedWeekly ->
-            -- 週1回だけ：見回りで全部の罠を引き上げる（罠は7日間置きっぱなし）
-            weeklyOnly (integrated day >> try PatrolTraps)
+            -- 週1回だけ操作する。罠は協力者の巡回だけが引き上げる
+            weeklyOnly (integrated day)
 
 
 {-| チャージがある道具を、なくなるまで使う
@@ -278,5 +272,6 @@ report w =
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
         ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ " 手持ち" ++ String.fromInt (floor (World.wallet w))
+        ++ " 1周" ++ (World.loopDays w |> Maybe.map (\d -> String.fromFloat (toFloat (round (d * 10)) / 10) ++ "日") |> Maybe.withDefault "-")
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat

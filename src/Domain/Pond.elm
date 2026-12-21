@@ -10,6 +10,7 @@ module Domain.Pond exposing
     , waterCells
     , anyWaterCell
     , ordinal
+    , bearing
     , waterCellAt
     , Footing(..)
     , Shore(..)
@@ -222,6 +223,34 @@ anyWaterCell =
 ordinal : WaterCell -> Int
 ordinal (WaterCell k) =
     k
+
+
+{-| 池の中心から見たマスの向き（ラジアン、0〜2π）。
+画面の右を0として、時計回りに増える。協力者の巡回の順番に使う
+-}
+bearing : WaterCell -> Float
+bearing wc =
+    let
+        (Cell i) =
+            cellOf wc
+
+        a =
+            atan2 (toFloat (i // cols) - centroid.y) (toFloat (modBy cols i) - centroid.x)
+    in
+    if a < 0 then
+        a + 2 * pi
+
+    else
+        a
+
+
+centroid : { x : Float, y : Float }
+centroid =
+    let
+        n =
+            toFloat (max 1 (Array.length waterGrid))
+    in
+    Array.foldl (\g acc -> { x = acc.x + toFloat (modBy cols g) / n, y = acc.y + toFloat (g // cols) / n }) { x = 0, y = 0 } waterGrid
 
 
 waterCellAt : Int -> Maybe WaterCell

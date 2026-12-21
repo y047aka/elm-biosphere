@@ -271,9 +271,6 @@ update msg model =
         Issue HoldFishingDerby ->
             ( whileRunning (command HoldFishingDerby Nothing) model, Cmd.none )
 
-        Issue PatrolTraps ->
-            ( whileRunning (command PatrolTraps Nothing) model, Cmd.none )
-
         Issue cmd ->
             let
                 after =
@@ -367,14 +364,6 @@ command cmd popupCell model =
 
                 popups =
                     case ( cmd, popupCell ) of
-                        ( PatrolTraps, _ ) ->
-                            -- 見回り：中身があった罠ごとに表示する
-                            (WaterDict.toList model.world.traps
-                                |> List.filter (\( _, tr ) -> Trap.count tr >= 0.5)
-                                |> List.map (\( wc, tr ) -> { cell = Pond.cellOf wc, text = "+" ++ String.fromInt (round (Trap.count tr)) ++ "匹", age = 0 })
-                            )
-                                ++ model.popups
-
                         ( _, Just cell ) ->
                             { cell = Pond.cellOf cell
                             , text =
@@ -394,9 +383,6 @@ command cmd popupCell model =
                     case cmd of
                         HoldFishingDerby ->
                             Just { text = "🎣 釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました", age = 0 }
-
-                        PatrolTraps ->
-                            Just { text = "🚶 見回りで罠を全部引き上げ、" ++ String.fromInt (round gained) ++ " 匹回収しました", age = 0 }
 
                         PlaceTrap kind c ->
                             Just { text = M.trapLabel kind ++ "を置きました：" ++ sitingAt c model.world, age = 0 }
@@ -540,6 +526,7 @@ view model =
                                 , onTouchCancel = CancelDrag
                                 , hover = model.hover
                                 , popups = model.popups
+                , dayProgress = model.accumulator
                                 }
                                 model.world
                             , toastView model
@@ -798,8 +785,9 @@ toolbar model =
         [ div [ class "crew" ]
             [ span [ class "wallet", title "捕ったザリガニの数がそのまま手持ちになり、罠を買うのに使えます（アンロックは使った分を引かない累計で決まります）" ]
                 [ text ("🦞 手持ち " ++ String.fromInt (floor (World.wallet w)) ++ "匹分") ]
-            , span [ title "協力者が多いほど、道具の準備（チャージの回復）が速くなります" ]
-                [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（準備 ×" ++ String.fromFloat (toFloat (round (M.rechargeSpeed crew * 10)) / 10) ++ "）") ]
+            , span [ title "協力者が多いほど、罠の巡回で1日に引き上げられる罠が増え、釣り大会の準備も速くなります" ]
+                [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人") ]
+            , roundsView w
             , unlockProgress caught
             , button
                 [ class "tool small carp", onClick (Issue ReleaseCarp), title "コイを3匹放流します（国内外来種）" ]
@@ -810,11 +798,59 @@ toolbar model =
             , catchButton DipNet "🥅"
             , actionButton HoldFishingDerby Derby "🎣" ""
             , trapButton CageTrap "🪤"
-            , actionButton PatrolTraps Patrol "🚶" ""
             , actionButton StartKaibori Kaibori "🚰" "年1回（10月中旬〜2月）"
             , trapButton ContinuousTrap "⚙️"
             ]
         ]
+
+
+{-| 協力者の巡回：1日に引き上げられる罠の数と、1周にかかる日数。
+1周が3日を超えると、餌が切れたり罠がいっぱいになったりして効きが落ちる
+-}
+roundsView : World -> Html Msg
+roundsView w =
+    if M.unlocked (World.totalCaught w) (SetTrap CageTrap) then
+        let
+            perDay =
+                String.fromFloat (toFloat (round (M.roundsPerDay w.crew * 10)) / 10)
+        in
+        case World.loopDays w of
+            Just days ->
+                let
+                    slow =
+                        days > 3
+                in
+                span
+                    [ classList [ ( "rounds", True ), ( "slow", slow ) ]
+                    , title
+                        ("協力者が池のまわりを時計回りに巡回し、1日に" ++ perDay ++ "個の罠を引き上げます。"
+                            ++ (if slow then
+                                    "罠が多くて回りきれません。1周が3日を超えると、餌が切れたり罠がいっぱいになったりします。協力者を増やすか、罠をクリックして自分でも引き上げましょう"
+
+                                else
+                                    "1周が3日以内なら、罠はよく働きます"
+                               )
+                        )
+                    ]
+                    [ text
+                        ("🚶 巡回 1周"
+                            ++ String.fromFloat (toFloat (round (days * 10)) / 10)
+                            ++ "日"
+                            ++ (if slow then
+                                    " ⚠"
+
+                                else
+                                    ""
+                               )
+                        )
+                    ]
+
+            Nothing ->
+                span [ class "rounds", title "協力者が池のまわりを巡回して、置いた罠を順番に引き上げます" ]
+                    [ text ("🚶 巡回 1日" ++ perDay ++ "個") ]
+
+    else
+        text ""
 
 
 lockIcon : Bool -> String -> String

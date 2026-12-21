@@ -22,6 +22,8 @@ module Domain.World exposing
     , totalCaught
     , wallet
     , trapsPlaced
+    , Rounds
+    , loopDays
     , waterTemperature
     )
 
@@ -87,9 +89,6 @@ tally method n c =
         SetTrap _ ->
             { c | traps = c.traps + n }
 
-        Patrol ->
-            { c | traps = c.traps + n }
-
         Kaibori ->
             { c | kaibori = c.kaibori + n }
 
@@ -128,6 +127,21 @@ type alias World =
     , matedShare : Float
     , owned : M.Owned -- 買った罠の数
     , spent : Float -- 罠の購入に使った捕獲数
+    , rounds : Rounds -- 協力者の巡回
+    }
+
+
+{-| 協力者の巡回の状態。
+
+  - `bearing`：最後に引き上げた罠の向き（池の中心から見た角度）。次はこの先の罠から回る
+  - `carry`：使い切れなかった作業量（1日分まで持ち越す）
+  - `hauled`：最後の1日に引き上げた罠と、回収した数（画面の表示用）
+
+-}
+type alias Rounds =
+    { bearing : Float
+    , carry : Float
+    , hauled : List ( WaterCell, Float )
     }
 
 
@@ -208,6 +222,7 @@ init seedValue =
             , matedShare = Crayfish.matedShare 1000
             , owned = M.noTraps
             , spent = 0
+            , rounds = { bearing = 0, carry = 0, hauled = [] }
             }
 
         spunUp =
@@ -310,7 +325,7 @@ step world =
             observe world
 
         ( w1, ecoStories ) =
-            stepEcology world
+            stepEcology world |> Tuple.mapFirst crewRounds
 
         w2 =
             weekly { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance }
@@ -1009,6 +1024,64 @@ haulAt wc trap w =
 
 
 
+-- CREW ROUNDS
+
+
+{-| 協力者の巡回：前回の続きから時計回りに、作業量がなくなるまで罠を引き上げる。
+1日に同じ罠を2回は引き上げない。使い切れなかった作業量は1日分まで持ち越す
+-}
+crewRounds : World -> World
+crewRounds w =
+    let
+        daily =
+            M.roundsPerDay w.crew
+
+        start =
+            w.rounds.bearing
+
+        ahead b =
+            if b > start then
+                b - start
+
+            else
+                b - start + 2 * pi
+
+        go list ( acc, done, ( budget, last ) ) =
+            case list of
+                ( c, trap ) :: rest ->
+                    if budget >= 1 then
+                        go rest ( haulAt c trap acc, ( c, Trap.count trap ) :: done, ( budget - 1, Pond.bearing c ) )
+
+                    else
+                        ( acc, done, ( budget, last ) )
+
+                [] ->
+                    ( acc, done, ( budget, last ) )
+
+        ( hauledWorld, hauled, ( left, lastBearing ) ) =
+            go
+                (WaterDict.toList w.traps |> List.sortBy (Tuple.first >> Pond.bearing >> ahead))
+                ( w, [], ( min daily (w.rounds.carry + daily), start ) )
+    in
+    { hauledWorld | rounds = { bearing = lastBearing, carry = min daily left, hauled = List.reverse hauled } }
+
+
+{-| 協力者が罠を1周するのにかかる日数（罠がなければ Nothing）
+-}
+loopDays : World -> Maybe Float
+loopDays w =
+    let
+        n =
+            WaterDict.size w.traps
+    in
+    if n == 0 then
+        Nothing
+
+    else
+        Just (toFloat n / M.roundsPerDay w.crew)
+
+
+
 -- WEEKLY
 
 
@@ -1149,8 +1222,6 @@ when cond s =
 unlockStories : Float -> Float -> List Story
 unlockStories before after =
     M.allMethods
-        -- 罠の見回りは、かご罠と同時に使えるようになり、かご罠の説明の中で紹介する
-        |> List.filter (\m -> m /= Patrol)
         |> List.filter (\m -> not (M.unlocked before m) && M.unlocked after m)
         |> List.map MethodUnlocked
 
@@ -1323,18 +1394,6 @@ applyCommand cmd w =
 
                 Nothing ->
                     Err NoTrapHere
-
-        PatrolTraps ->
-            requireUnlocked Patrol w
-                |> Result.andThen
-                    (\_ ->
-                        if WaterDict.size w.traps == 0 then
-                            Err NoTraps
-
-                        else
-                            withCharge Patrol w
-                    )
-                |> Result.map (\w1 -> ( WaterDict.foldl haulAt w1 w1.traps, [] ))
 
         MoveTrap from to ->
             case WaterDict.get from w.traps of

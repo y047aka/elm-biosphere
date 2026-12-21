@@ -26,6 +26,7 @@ module Domain.Management exposing
     , useCharge
     , recharge
     , rechargeSpeed
+    , roundsPerDay
     , Owned
     , noTraps
     , ownedOf
@@ -46,7 +47,6 @@ module Domain.Management exposing
     type Method
         = Catch Tool -- その場で捕る道具（手づかみ・たも網）
         | SetTrap TrapKind -- 置いておく罠
-        | Patrol -- 罠の見回り（全部の罠をまとめて引き上げる）
         | Derby -- ザリガニ釣り大会（池全体の岸辺）
         | Kaibori -- 池干し
 
@@ -70,6 +70,15 @@ module Domain.Management exposing
 方法ごとに、使える回数の決まり方が違う。
 
 @docs Usage, Charged, ChargeSpec, Charge, usage, chargeSpec, Crew, initialCrew, chargeOf, useCharge, recharge, rechargeSpeed
+
+
+# 協力者の巡回
+
+かご罠が使えるようになると、協力者が池のまわりを時計回りに歩き、置いてある罠を
+順番に引き上げる。1日に引き上げられる罠の数は協力者の人数で決まる。
+罠を買いすぎると1周に時間がかかり、餌が切れたり罠がいっぱいになったりする。
+
+@docs roundsPerDay
 
 
 # 罠の購入
@@ -110,7 +119,6 @@ type TrapKind
 type Method
     = Catch Tool
     | SetTrap TrapKind
-    | Patrol
     | Derby
     | Kaibori
 
@@ -123,7 +131,6 @@ allMethods =
     , Catch DipNet
     , Derby
     , SetTrap CageTrap
-    , Patrol
     , Kaibori
     , SetTrap ContinuousTrap
     ]
@@ -144,9 +151,6 @@ unlockAt method =
             150
 
         SetTrap CageTrap ->
-            500
-
-        Patrol ->
             500
 
         Kaibori ->
@@ -181,9 +185,6 @@ methodLabel method =
         SetTrap CageTrap ->
             "かご罠"
 
-        Patrol ->
-            "罠の見回り"
-
         SetTrap ContinuousTrap ->
             "連続捕獲装置"
 
@@ -204,10 +205,7 @@ methodDescription method =
             "地域の子どもたちとザリガニ釣り。岸辺の大きな個体がよく釣れ、参加者が仲間に加わることも。水温が低い時期は釣れない。"
 
         SetTrap CageTrap ->
-            "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。捕れたザリガニは罠の中にたまるので、罠をクリックして引き上げよう。餌は日がたつと効かなくなり、罠がいっぱいになるとそれ以上入らない。2〜3日に1回は引き上げるのが目安。「罠の見回り」で全部の罠をまとめて引き上げることもできる。"
-
-        Patrol ->
-            "協力者と手分けして、置いてある罠を全部まとめて引き上げ、餌を入れ替える。数日に1回しかできないが、1個ずつクリックする手間が省ける。"
+            "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。捕れたザリガニは罠の中にたまるので、罠をクリックして引き上げよう。餌は日がたつと効かなくなり、罠がいっぱいになるとそれ以上入らない。協力者が池のまわりを巡回して、罠を順番に引き上げてくれる。罠が多くて回りきれないときは、自分でも引き上げよう。2〜3日に1回は引き上げるのが目安。"
 
         SetTrap ContinuousTrap ->
             "罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、週1回の引き上げで大量に捕れる。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
@@ -325,7 +323,6 @@ type Usage
 -}
 type Charged
     = DerbyDays
-    | TrapRounds
 
 
 usage : Method -> Usage
@@ -342,9 +339,6 @@ usage method =
 
         SetTrap _ ->
             TrapSlots
-
-        Patrol ->
-            Charged TrapRounds
 
         Kaibori ->
             OncePerSeason
@@ -364,9 +358,6 @@ chargeSpec charged =
         DerbyDays ->
             { max = 1, rechargeDays = 21 }
 
-        TrapRounds ->
-            { max = 1, rechargeDays = 3 }
-
 
 {-| `stock` 回まで続けて使え、`progress` が1に達すると1回分回復する
 -}
@@ -381,7 +372,6 @@ type alias Charge =
 type alias Crew =
     { volunteers : Int
     , derbyDays : Charge
-    , trapRounds : Charge
     }
 
 
@@ -392,7 +382,7 @@ full charged =
 
 initialCrew : Crew
 initialCrew =
-    { volunteers = 3, derbyDays = full DerbyDays, trapRounds = full TrapRounds }
+    { volunteers = 3, derbyDays = full DerbyDays }
 
 
 chargeOf : Charged -> Crew -> Charge
@@ -401,9 +391,6 @@ chargeOf charged crew =
         DerbyDays ->
             crew.derbyDays
 
-        TrapRounds ->
-            crew.trapRounds
-
 
 setCharge : Charged -> Charge -> Crew -> Crew
 setCharge charged c crew =
@@ -411,15 +398,19 @@ setCharge charged c crew =
         DerbyDays ->
             { crew | derbyDays = c }
 
-        TrapRounds ->
-            { crew | trapRounds = c }
-
 
 {-| 協力者が多いほどチャージの回復が速い（3人で1倍、10人で約2倍）
 -}
 rechargeSpeed : Crew -> Float
 rechargeSpeed crew =
     0.55 + 0.15 * toFloat crew.volunteers
+
+
+{-| 協力者が1日に引き上げられる罠の数（1人あたり1.2個）
+-}
+roundsPerDay : Crew -> Float
+roundsPerDay crew =
+    1.2 * toFloat crew.volunteers
 
 
 {-| チャージ制なら1回分使う。チャージがなければ、次の回復までの日数を添えて断る
@@ -481,7 +472,7 @@ recharge crew =
                 else
                     setCharge charged { c | progress = p } acc
     in
-    List.foldl step crew [ DerbyDays, TrapRounds ]
+    List.foldl step crew [ DerbyDays ]
 
 
 {-| 持っている罠の数（種類ごと）
@@ -546,7 +537,6 @@ type Command
     | PlaceTrap TrapKind WaterCell
     | BuyTrap TrapKind -- 捕獲数を使って罠を1個買う
     | HaulTrap WaterCell -- 引き上げて中身を回収し、餌を入れ替える
-    | PatrolTraps -- 全部の罠を引き上げる
     | RemoveTrap WaterCell -- 中身を回収して撤去する
     | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす（中身と餌はそのまま）
     | HoldFishingDerby
@@ -567,7 +557,6 @@ type Refusal
     | OutOfReach
     | NoTrapHere
     | TrapAlreadyThere
-    | NoTraps
 
 
 refusalText : Refusal -> String
@@ -603,5 +592,3 @@ refusalText r =
         TrapAlreadyThere ->
             "そこにはすでに罠があります"
 
-        NoTraps ->
-            "罠が置かれていません"

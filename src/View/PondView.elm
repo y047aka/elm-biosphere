@@ -50,6 +50,7 @@ type alias Config msg =
     , onTouchCancel : msg
     , hover : Maybe Cell -- ドラッグ中、移動先の候補になっているマス
     , popups : List Popup
+    , dayProgress : Float -- 1日のうちどこまで進んだか（0〜1）。協力者の巡回の動きに使う
     }
 
 
@@ -110,6 +111,7 @@ view config world =
         , Svg.g [] (List.map (\( c, tr ) -> trap (dimIf (config.dragging == Just (Pond.cellOf c))) ( c, tr )) (WaterDict.toList world.traps))
         , Svg.g [] (dragGhost config world dd)
         , Svg.g [] (volunteers world)
+        , Svg.g [] (crewRounds config.dayProgress world)
         , Svg.g [] (List.filterMap (wariness world) tilesList)
         , seasonTint season
         , Svg.g [] (List.map (hitArea config world) tilesList)
@@ -776,6 +778,122 @@ volunteers world =
                     ]
                     [ Svg.text "🧑\u{200D}🌾" ]
             )
+
+
+
+{-| 協力者の巡回：その日に引き上げた罠を班ごとに分け、班の人影が1日かけて順に歩く。
+人影が罠に着いたところで、回収した数を浮かべる。動きは見た目だけ（引き上げは1日の終わりに済んでいる）
+-}
+crewRounds : Float -> World -> List (Svg msg)
+crewRounds progress world =
+    let
+        hauled =
+            world.rounds.hauled
+
+        teams =
+            max 1 (ceiling (toFloat world.crew.volunteers / 3))
+
+        per =
+            max 1 (ceiling (toFloat (List.length hauled) / toFloat teams))
+    in
+    chunksOf per hauled |> List.concatMap (walk progress)
+
+
+chunksOf : Int -> List a -> List (List a)
+chunksOf n xs =
+    case List.drop n xs of
+        [] ->
+            if List.isEmpty xs then
+                []
+
+            else
+                [ xs ]
+
+        rest ->
+            List.take n xs :: chunksOf n rest
+
+
+walk : Float -> List ( WaterCell, Float ) -> List (Svg msg)
+walk progress segment =
+    let
+        points =
+            List.map (\( c, got ) -> ( centerOf c, got )) segment
+
+        len =
+            List.length points
+
+        at i =
+            List.drop i points |> List.head |> Maybe.map Tuple.first |> Maybe.withDefault ( 0, 0 )
+
+        t =
+            clamp 0 (toFloat (len - 1)) (progress * toFloat len - 0.5)
+
+        i0 =
+            floor t
+
+        frac =
+            t - toFloat i0
+
+        ( x0, y0 ) =
+            at i0
+
+        ( x1, y1 ) =
+            at (min (len - 1) (i0 + 1))
+
+        ( fx, fy ) =
+            ( x0 + (x1 - x0) * frac + 12, y0 + (y1 - y0) * frac - 12 )
+
+        figure =
+            Svg.g [ A.class "crew-walker" ]
+                [ Svg.circle [ A.cx (f fx), A.cy (f fy), A.r "12", A.fill "#fffbe8", A.opacity "0.85", A.stroke "#2e6b3a", A.strokeWidth "1.5" ] []
+                , Svg.text_
+                    [ A.x (f fx)
+                    , A.y (f (fy + 6))
+                    , A.fontSize "17"
+                    , A.textAnchor "middle"
+                    ]
+                    [ Svg.text "🚶" ]
+                ]
+
+        gains =
+            points
+                |> List.indexedMap
+                    (\i ( ( x, y ), got ) ->
+                        let
+                            since =
+                                progress * toFloat len - (toFloat i + 0.5)
+                        in
+                        if got >= 0.5 && since >= 0 && since < 1.5 then
+                            Just
+                                (Svg.text_
+                                    [ A.x (f x)
+                                    , A.y (f (y - 18 - since * 8))
+                                    , A.textAnchor "middle"
+                                    , A.class "popup crew-gain"
+                                    , A.opacity (f (clamp 0 1 (1.5 - since)))
+                                    ]
+                                    [ Svg.text ("+" ++ String.fromInt (round got)) ]
+                                )
+
+                        else
+                            Nothing
+                    )
+                |> List.filterMap identity
+    in
+    if len == 0 then
+        []
+
+    else
+        gains ++ [ figure ]
+
+
+centerOf : WaterCell -> ( Float, Float )
+centerOf c =
+    let
+        t =
+            Pond.waterTile c
+    in
+    ( cellX t + cellSize / 2, cellY t + cellSize / 2 )
 
 
 
