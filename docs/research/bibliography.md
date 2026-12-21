@@ -1,0 +1,97 @@
+# 文献一覧
+
+ゲームの設計で参照した文献の一覧です。各テーマのページでは、ここで付けた番号（例：[R01]）で出典を示します。
+
+## 凡例
+
+- **種別**：論文（査読あり）／学位論文／総説／学会要旨／行政資料（国・自治体の手引きや報告）／報道・解説記事
+- **確認範囲**：
+  - 要旨＝要旨・抜粋・図表の一部を読んだもの。
+  - 要約のみ＝検索結果の要約から得た情報で、原典の該当箇所を確認していないもの。
+  - 全文を通読した文献はありません。ゲーム以外の用途に使う場合は、必ず原典で確認してください。
+- **章**：その文献を使ったテーマのページ（[01](01-life-history.md) 生活史 ／ [02](02-tolerance-and-burrows.md) 耐性と巣穴 ／ [03](03-movement.md) 移動 ／ [04](04-water-and-plants.md) 水質と水草 ／ [05](05-native-species.md) 在来生物 ／ [06](06-removal-methods.md) 駆除の方法 ／ [07](07-recovery-cases.md) 回復の事例 ／ [08](08-assumptions.md) 仮定とした値）
+
+## A. 生活史・繁殖
+
+| 番号 | 文献 | 種別 | 確認範囲 | 章 |
+|---|---|---|---|---|
+| R01 | Southern Regional Aquaculture Center. *Procambarid Crawfish: Life History and Biology*. SRAC Fact Sheet 2403. <br> https://www.srac.msstate.edu/pdfs/Fact%20Sheets/2403%20Procambarid%20Crawfish-%20Life%20History%20and%20Biology.pdf <br>（同内容 https://srac.tamu.edu/fact-sheets/serve/195 ） | 行政資料（普及資料） | 要旨 | 01 |
+| R02 | 中国の養殖個体群の繁殖パターンと個体群動態. *PeerJ* (2019). <br> https://peerj.com/articles/6214 （PMC: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC6347965/ ） | 論文 | 要旨 | 01 |
+| R03 | 日本のアメリカザリガニ個体群の繁殖に関する研究の報道（2024年1月）. ScienceDaily. <br> https://sciencedaily.com/releases/2024/01/240110115744.htm （同内容 https://phys.org/news/2024-01-unveiling-reproductive-secrets-red-swamp.pdf ） | 報道・解説記事 | 要旨 | 01 |
+| R04 | *Journal of Crustacean Biology* 43(4) ruad057 (2023). <br> https://academic.oup.com/jcb/article/43/4/ruad057/7325239 | 論文 | 要約のみ（記述の出典を特定できていない） | 01 |
+| R05 | *Tulane Studies in Zoology* 掲載論文. <br> https://journals.tulane.edu/tsz/article/view/4224/3921 | 論文 | 要約のみ（同上） | 01 |
+
+## B. 温度・巣穴・乾燥への耐性
+
+| 番号 | 文献 | 種別 | 確認範囲 | 章 |
+|---|---|---|---|---|
+| R06 | *Thermal Tolerance and Burrowing Behaviors of Red Swamp Crayfish*. Auburn University 修士論文 (2024). <br> https://etd.auburn.edu/handle/10415/9522 | 学位論文 | 要旨 | 02 |
+| R07 | 冬季の水位低下と巣穴形成の実験. *Knowledge & Management of Aquatic Ecosystems* (2025). <br> https://www.kmae-journal.org/10.1051/kmae/2025020 | 論文 | 要旨 | 02 |
+| R08 | ヨーロッパに侵入したザリガニ類の乾燥耐性の比較. *Scientific Reports*. <br> https://link.springer.com/article/10.1038/srep26569 | 論文 | 要旨 | 02 |
+
+## C. 移動・行動範囲
+
+| 番号 | 文献 | 種別 | 確認範囲 | 章 |
+|---|---|---|---|---|
+| R09 | Anastácio et al. (2015). イベリア半島の河川でのラジオテレメトリー. <br> https://agris.fao.org/search/en/records/65dfeab40f3e94b9e5dd9a09 | 論文 | 要旨 | 03 |
+| R10 | *Movement patterns of invasive red swamp crayfish vary with sex and environmental factors*. USGS / *Scientific Reports* (2025), DOI: 10.1038/s41598-025-96379-8. <br> https://www.usgs.gov/publications/movement-patterns-invasive-red-swamp-crayfish-vary-sex-and-environmental-factors <br>（データ https://www.usgs.gov/data/acoustic-telemetry-evaluation-invasive-red-swamp-crayfish-procambarus-clarkii-behavior ） | 論文 | 要旨 | 03 |
+| R11 | Society for Freshwater Science 2025 発表要旨. <br> https://sfs-2025.p.asnevents.com.au/days/2025-05-19/abstract/116735 | 学会要旨 | 要旨 | 03 |
+| R12 | Gherardi & Barbaresi (2000). スペインの水田でのアメリカザリガニの行動. <br> https://flore.unifi.it/handle/2158/210232 | 論文 | 要旨 | 03 |
+
+## D. 水質・水草への影響
+
+| 番号 | 文献 | 種別 | 確認範囲 | 章 |
+|---|---|---|---|---|
+| R13 | Matsuzaki, S. S. et al. (2009) *Contrasting impacts of invasive engineers on freshwater ecosystems: an experiment and meta-analysis*. *Oecologia* 158: 673–686. <br> https://link.springer.com/doi/10.1007/s00442-008-1180-1 | 論文 | 要旨 | 04 |
+| R14 | 科研費 研究課題 17570026（コイ・ザリガニの導入と湖沼の状態の転換）. <br> https://kaken.nii.ac.jp/grant/KAKENHI-PROJECT-17570026 | 研究報告 | 要旨 | 04 |
+| R15 | オランダの泥炭湖でのアメリカザリガニと沈水植物の囲い実験（Leiden University 学術リポジトリ）. <br> https://scholarlypublications.universiteitleiden.nl/access/item%3A4212158/download | 論文 | 要旨 | 04 |
+| R16 | *Effects of the invasive red swamp crayfish Procambarus clarkii on eelgrass-dominated clearwater lakes: the role of bioturbation*. <br> https://avesis.metu.edu.tr/yayin/affd1bca-f9a2-4af7-941d-b707132479c5/effects-of-the-invasive-red-swamp-crayfish-procambarus-clarkii-on-eelgrass-dominated-clearwater-lakes-the-role-of-bioturbation | 論文 | 要旨 | 04 |
+| R17 | アメリカザリガニと栄養塩・水質の水槽実験. *Hydrobiologia* (2023). <br> https://doi.org/10.1007/s10750-023-05437-7 | 論文 | 要旨 | 04 |
+| R18 | Scheffer, M. & Carpenter, S. R. (2003) *Catastrophic regime shifts in ecosystems: linking theory to observation*. *Trends in Ecology & Evolution*. <br> https://www.waterboards.ca.gov/waterrights/water_issues/programs/bay_delta/deltaflow/docs/exhibits/swrcb/swrcb_scheffer2003.pdf | 総説 | 要旨 | 04 |
+| R19 | 浅い湖の代替安定状態に関する総説. *Hydrobiologia* (2007). <br> https://link.springer.com/article/10.1007/s10750-007-0616-7 | 総説 | 要旨 | 04 |
+| R20 | 井の頭池のかいぼりで透明度が上がり、埋土種子から水草が復活. JST サイエンスポータル (2014). <br> https://scienceportal.jst.go.jp/newsflash/20141007_02/ | 報道・解説記事 | 要旨 | 04 |
+| R21 | 東京都建設局 井の頭池の水草の再生に関する資料. <br> https://www.kensetsu.metro.tokyo.lg.jp/content/000063161.pdf | 行政資料 | 要旨 | 04 |
+
+## E. 在来生物（フナ・小型魚類）
+
+| 番号 | 文献 | 種別 | 確認範囲 | 章 |
+|---|---|---|---|---|
+| R22 | 茨城県水産試験場「ギンブナ」. <br> https://www.pref.ibaraki.jp/nourinsuisan/naisuishi/gyogancho/documents/034_ginbuna.pdf | 行政資料 | 要約のみ | 05 |
+| R23 | 埼玉県水産研究所「フナの増殖」. <br> https://www.pref.saitama.lg.jp/b0915/kenkyuseika/funa-zousyoku.html | 行政資料 | 要約のみ | 05 |
+| R24 | 三重県水産研究所のページ（フナの解説）. <br> https://www.pref.mie.lg.jp/suigi/hp/16190017503.htm | 行政資料 | 要約のみ | 05 |
+| R25 | カワバタモロコのビオトープにおけるアメリカザリガニの影響. <br> https://cir.nii.ac.jp/crid/1390853649695722880 | 論文 | 要旨 | 05 |
+| R26 | 石川県水産総合センター研究報告（ドジョウ稚魚の食害生物）. <br> https://www.pref.ishikawa.lg.jp/suisan/center/kenpo/documents/kenpo6-4.pdf | 行政資料（研究報告） | 要約のみ | 05 |
+| R27 | 群馬県立自然史博物館研究報告 28. <br> https://www.gmnh.pref.gunma.jp/wp-content/uploads/bulletin28_12.pdf | 論文 | 要約のみ | 04, 05 |
+
+## F. 駆除の方法・罠
+
+| 番号 | 文献 | 種別 | 確認範囲 | 章 |
+|---|---|---|---|---|
+| R28 | 農林水産省「農村地域におけるアメリカザリガニ防除の手引き」. <br> 本体ページ https://www.maff.go.jp/j/nousin/kankyo/kankyo_hozen/nouson_amezari.html <br> 分冊：https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-2.pdf （効果の評価・CPUE） <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-5.pdf （計画の検討例） <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-13.pdf <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-23.pdf <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-25.pdf （実証調査） <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-34.pdf （漁具） | 行政資料 | 要旨（-2・-5・-25 は要約のみ） | 06, 08 |
+| R29 | 東海農政局の資料（chosa-3.pdf。資料名は未確認）. <br> https://www.maff.go.jp/tokai/noson/kankyo/attach/pdf/chosa-3.pdf | 行政資料 | 要旨 | 06 |
+| R30 | 関東農政局の資料（kankyo-2.pdf。資料名は未確認）. <br> https://www.maff.go.jp/kanto/nouson/kankyo/attach/pdf/kankyo-2.pdf | 行政資料 | 要旨 | 06 |
+| R31 | 愛知県の資料（623253.pdf。資料名は未確認）. <br> https://www.pref.aichi.jp/uploaded/attachment/623253.pdf | 行政資料 | 要旨 | 06 |
+| R32 | 環境省の資料（000127434.pdf。資料名は未確認）. <br> https://www.env.go.jp/content/000127434.pdf | 行政資料 | 要旨 | 06 |
+| R33 | 当歳個体の除去と、筒型の罠・目の細かい網の比較. *Knowledge & Management of Aquatic Ecosystems* (2020). <br> https://www.kmae-journal.org/10.1051/kmae/2020031/pdf | 論文 | 要旨 | 06 |
+| R34 | 応用生態工学 18(2) p.139 掲載論文（人工巣穴に関する研究）. <br> https://www.jstage.jst.go.jp/article/ece/18/2/18_139/_article/-char/en | 論文 | 要旨 | 06 |
+| R35 | 応用生態工学 18(2) p.79 掲載論文（人工巣穴に関する研究）. <br> https://www.jstage.jst.go.jp/article/ece/18/2/18_79/_article/-char/en | 論文 | 要旨 | 06 |
+| R36 | カリフォルニアでのアメリカザリガニの罠の比較（色・入口径・設置時間）. eScholarship. <br> https://escholarship.org/uc/item/3t1773jj | 論文 | 要旨 | 06 |
+| R37 | ウチダザリガニの人工シェルタートラップ. *Knowledge & Management of Aquatic Ecosystems* (2018). <br> https://www.kmae-journal.org/articles/kmae/full_html/2018/01/kmae170112/kmae170112.html （PDF https://eprints.bournemouth.ac.uk/30336/7/kmae170112.pdf ） | 論文 | 要旨 | 06 |
+| R38 | *The effects of bait type, trap-soak duration, and trap modification on harvest of red swamp crawfish*. Louisiana State University 修士論文. <br> https://repository.lsu.edu/gradschool_theses/3554 | 学位論文 | 要約のみ | 06 |
+
+## G. 駆除と回復の事例
+
+| 番号 | 文献 | 種別 | 確認範囲 | 章 |
+|---|---|---|---|---|
+| R39 | 環境省「アメリカザリガニの問題」. <br> https://www.env.go.jp/nature/amezari_mondai.html | 行政資料 | 要旨 | 04, 05, 07 |
+| R40 | 宮城県大崎市のため池における住民主体の低密度管理（令和5年度 生物多様性保全推進支援事業）. <br> https://www.biodic.go.jp/biodiversity/activity/local_gov/hozen/r5images/268_r5_shinaimotsugo_amerikazarigani.pdf <br>（令和6年度 https://www.biodic.go.jp/biodiversity/activity/local_gov/hozen/r6images/268_r6_kyushinainuma.pdf ） | 行政資料（事業報告） | 要旨 | 06, 07 |
+| R41 | 水田ビオトープでの駆除区・対照区比較によるトンボ類の回復. 日本応用動物昆虫学会 講演要旨 PS02-89. <br> https://pub-files.atlas.jp/fs/public/odokon68/ver_2/abstract/ja/PS02-89.pdf | 学会要旨 | 要旨 | 05, 07 |
+
+## H. 今後確認したい文献（ゲームには未反映）
+
+検索で見つかったが、数値を確認できていないため使っていない文献です。
+
+| 文献 | 内容（検索結果の要約） |
+|---|---|
+| ミシガン州の23の池での6年間の罠による除去（*Freshwater Science*, DOI: 10.1086/742536）<br> https://www.journals.uchicago.edu/doi/10.1086/742536 | 罠の強度を3段階に分けて比較。根絶はできなかったが、強い除去で在来ザリガニの存続・回復が改善した。池での CPUE の値は未確認 |
+| 南アフリカでの罠の形と餌の比較 | 魚の頭を餌にした場合の CPUE が約1.2（角形の罠）。正確な書誌は未確認 |

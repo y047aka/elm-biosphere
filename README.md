@@ -160,69 +160,12 @@ tools/sim.sh 0 3      # 「何もしない」と「総合」だけ
 | コイ放流のみ | ザリガニは約2割減るが、在来種はかえって減る。夏の透明度は約15cmまで下がる |
 | かご罠＋人工巣穴トラップ | 3年目に低密度化するが、かいぼりをしないと水草の回復は遅い |
 
-## 参考文献
+## 参考文献・調査資料
 
-各文献から得た情報と、ゲームのどのパラメータに反映したかの詳しいメモは [RESEARCH_NOTES.md](RESEARCH_NOTES.md) にまとめています。
+ゲームの設計で参照した文献（約40件、URL付き）と、そこから得た知見は [docs/research/](docs/research/README.md) に整理しています。
 
-**繁殖・生活史**
-- SRAC Fact Sheet 2403 *Procambarid Crawfish: Life History and Biology*（抱卵数200〜500、巣穴での抱卵・保育）
-  https://www.srac.msstate.edu/pdfs/Fact%20Sheets/2403%20Procambarid%20Crawfish-%20Life%20History%20and%20Biology.pdf
-- 中国の個体群の繁殖パターン（PeerJ 2019：抱卵数約430、年2回の加入ピーク）
-  https://peerj.com/articles/6214
-- 日本の個体群の繁殖に関する研究（2024：抱卵数100〜375）
-  https://sciencedaily.com/releases/2024/01/240110115744.htm
+- [文献一覧](docs/research/bibliography.md)：文献ごとの URL・種別・確認範囲（要旨まで読んだか、要約だけか）
+- テーマ別のページ：[生活史と繁殖](docs/research/01-life-history.md)、[温度・巣穴・乾燥への耐性](docs/research/02-tolerance-and-burrows.md)、[移動](docs/research/03-movement.md)、[水質と水草](docs/research/04-water-and-plants.md)、[在来生物への影響](docs/research/05-native-species.md)、[駆除の方法](docs/research/06-removal-methods.md)、[回復の事例](docs/research/07-recovery-cases.md)
+- [仮定とした値](docs/research/08-assumptions.md)：文献から得られず、仮定やバランス調整で決めた値の一覧
 
-**温度・巣穴・乾燥**
-- Thermal Tolerance and Burrowing Behaviors of Red Swamp Crayfish（Auburn University 修士論文, 2024）
-  https://etd.auburn.edu/handle/10415/9522
-- 冬季の水位低下と巣穴形成（Knowledge & Management of Aquatic Ecosystems, 2025）
-  https://www.kmae-journal.org/10.1051/kmae/2025020
-- 乾燥条件での生存と巣穴の大きさ（Scientific Reports）
-  https://link.springer.com/article/10.1038/srep26569
-
-**移動・行動範囲**
-- Movement patterns of invasive red swamp crayfish vary with sex and environmental factors（USGS / Scientific Reports 2025）
-  https://www.usgs.gov/publications/movement-patterns-invasive-red-swamp-crayfish-vary-sex-and-environmental-factors
-- Anastácio et al. (2015)：ラジオテレメトリー（平均8.8m/日、最大255m）
-  https://agris.fao.org/search/en/records/65dfeab40f3e94b9e5dd9a09
-- Society for Freshwater Science 2025 発表要旨（池の大きさと季節による行動圏の違い）
-  https://sfs-2025.p.asnevents.com.au/days/2025-05-19/abstract/116735
-
-**小型個体（稚ザリ）を捕る方法**
-- 農林水産省「アメリカザリガニ防除の手引き」（入口ネット付きアナゴカゴ、サイズ別の漁具）
-  https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-34.pdf
-- 当歳個体の除去と、筒型の罠・目の細かい曳き網の比較（KMAE 2020：曳き網は罠の約8倍の効率）
-  https://www.kmae-journal.org/10.1051/kmae/2020031/pdf
-- 人工巣穴トラップ（応用生態工学 18(2)）
-  https://www.jstage.jst.go.jp/article/ece/18/2/18_139/_article/-char/en
-
-**水の濁りと水草**
-- Matsuzaki et al. (2009) *Contrasting impacts of invasive engineers on freshwater ecosystems: an experiment and meta-analysis*. Oecologia 158: 673–686
-  https://link.springer.com/doi/10.1007/s00442-008-1180-1
-- 鷲谷いづみ ほか 科研費報告（コイ・ザリガニの導入と湖沼の状態の転換）
-  https://kaken.nii.ac.jp/grant/KAKENHI-PROJECT-17570026
-- オランダの泥炭湖での囲い実験（アメリカザリガニと沈水植物）
-  https://scholarlypublications.universiteitleiden.nl/access/item%3A4212158/download
-- アメリカザリガニの泥のかき回し（bioturbation）が透明な湖に与える影響
-  https://avesis.metu.edu.tr/yayin/affd1bca-f9a2-4af7-941d-b707132479c5/effects-of-the-invasive-red-swamp-crayfish-procambarus-clarkii-on-eelgrass-dominated-clearwater-lakes-the-role-of-bioturbation
-- アメリカザリガニと栄養塩の水槽実験（影響は小さいとする結果）Hydrobiologia (2023)
-  https://doi.org/10.1007/s10750-023-05437-7
-- Scheffer & Carpenter (2003) *Catastrophic regime shifts in ecosystems*（浅い湖の澄んだ状態・濁った状態）
-  https://www.waterboards.ca.gov/waterrights/water_issues/programs/bay_delta/deltaflow/docs/exhibits/swrcb/swrcb_scheffer2003.pdf
-- 浅い湖の代替安定状態の総説（Hydrobiologia 2007）
-  https://link.springer.com/article/10.1007/s10750-007-0616-7
-- 井の頭池のかいぼりで透明度が上がり、埋土種子から水草が復活（JST サイエンスポータル 2014）
-  https://scienceportal.jst.go.jp/newsflash/20141007_02/
-- 東京都 井の頭池の水草の再生に関する資料
-  https://www.kensetsu.metro.tokyo.lg.jp/content/000063161.pdf
-
-**駆除と生態系の回復（日本の事例）**
-- 環境省「アメリカザリガニの問題」
-  https://www.env.go.jp/nature/amezari_mondai.html
-- 宮城県大崎市のため池における住民主体の低密度管理（令和5年度）
-  https://www.biodic.go.jp/biodiversity/activity/local_gov/hozen/r5images/268_r5_shinaimotsugo_amerikazarigani.pdf
-- 水田ビオトープでの駆除によるトンボ類の回復（日本応用動物昆虫学会 講演要旨 PS02-89）
-  https://pub-files.atlas.jp/fs/public/odokon68/ver_2/abstract/ja/PS02-89.pdf
-
-多くは検索で得た要旨・抜粋をもとに確認したもので、全文は読んでいません。数値はゲームとして遊べるよう単純化・調整しています。
-実際の駆除計画には、各地域の手引きや専門家の助言を参照してください。
+テーマ別のページでは、知見ごとに出典の番号と、それを反映したコードの場所を示しています。
