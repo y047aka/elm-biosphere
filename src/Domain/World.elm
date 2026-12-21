@@ -6,8 +6,6 @@ module Domain.World exposing
     , apply
     , crayfishTotals
     , crayfishCensus
-    , breakdown
-    , broodingEstimate
     , crayfishDensity
     , currentPhase
     , drawdownNow
@@ -97,7 +95,6 @@ tally method n c =
 type alias Snapshot =
     { day : Int
     , crayfish : Crayfish.Census -- 池全体の区分ごとの数
-    , brooding : Float -- 抱卵メス（期待値）
     , plantCover : Float
     , natives : Natives
     , carp : Int
@@ -241,52 +238,6 @@ crayfishCensus w =
     WaterMap.foldl (\_ p acc -> Crayfish.add p.crayfish acc) Crayfish.empty w.patches
 
 
-{-| 抱卵メスの数（期待値）。抱卵メスは個体として追っていないので、交尾済みのメスのうち、
-まだ稚ザリを放っていない数（成体数 × 交尾済みの割合 × 独り立ちまでこぎつける割合 ×
-残りの放出の割合）
--}
-broodingEstimate : World -> Float
-broodingEstimate w =
-    let
-        adults =
-            Crayfish.adultsTotal (crayfishCensus w)
-    in
-    min adults
-        (adults
-            * w.matedShare
-            * Crayfish.broodSuccess
-            * Crayfish.broodsPending (Calendar.dayOfYear w.date)
-        )
-
-
-{-| グラフ用の重ならない内訳：区分ごとの数と、そこから分けた抱卵メス。
-抱卵メスは巣穴にこもるので、巣穴の成体から先に割り当てる
--}
-breakdown : Crayfish.Census -> Float -> { classes : List ( Class, Float ), brooding : Float }
-breakdown census broodingFemales =
-    let
-        brooding =
-            min (Crayfish.adultsTotal census) broodingFemales
-
-        fromBurrow =
-            min brooding (Crayfish.burrowed census)
-
-        value cl =
-            case cl of
-                Adult InBurrow ->
-                    Crayfish.burrowed census - fromBurrow
-
-                Adult Active ->
-                    max 0 (Crayfish.active census - (brooding - fromBurrow))
-
-                Young _ ->
-                    Crayfish.get cl census
-    in
-    { classes = List.map (\cl -> ( cl, value cl )) Crayfish.allClasses
-    , brooding = brooding
-    }
-
-
 {-| 在来種への捕食圧の指標：1マスあたりの活動中のザリガニ（稚ザリは0.3匹換算）
 -}
 crayfishDensity : World -> Float
@@ -406,23 +357,7 @@ stepEcology world =
                 Nothing ->
                     ( w0, [] )
 
-        -- 5. 出生・成長・死亡、水草
-        grown =
-            mapWater
-                (\t p ->
-                    let
-                        h =
-                            habitatOf t p
-
-                    in
-                    { plant = growPlant temperature act (toFloat afterEvent.carp) world.clarity t h.footing p
-                    , crayfish = Crayfish.demography h p.crayfish
-                    }
-                )
-                afterEvent.patches
-
-        -- 5b. 稚ザリの誕生：交尾の時期の終わりに交尾済みのメスの割合を決め、
-        --     ひと腹ずつ、まとめて巣穴のまわりに出てくる
+        -- 5. 成長・死亡、水草、産卵・孵化。交尾の時期の終わりに交尾済みのメスの割合を決める
         mated =
             if doy == Crayfish.matingSeasonEnd then
                 Crayfish.matedShare pondAdults
@@ -430,8 +365,35 @@ stepEcology world =
             else
                 world.matedShare
 
+        grownAndReleased =
+            WaterMap.indexedMap
+                (\c p ->
+                    let
+                        t =
+                            Pond.waterTile c
+
+                        h =
+                            habitatOf t p
+
+                        ( crayfish, released ) =
+                            Crayfish.brood h mated (Crayfish.demography h p.crayfish)
+                    in
+                    ( { plant = growPlant temperature act (toFloat afterEvent.carp) world.clarity t h.footing p
+                      , crayfish = crayfish
+                      }
+                    , released
+                    )
+                )
+                afterEvent.patches
+
+        -- 5b. 稚ザリの誕生：子を放った母親の数からくじでひと腹ずつ決め、巣穴のまわりに加える
         ( ( spawned, broods ), spawnSeed ) =
-            Random.step (releaseBroods doy dd mated pondAdults grown) afterEvent.seed
+            Random.step
+                (releaseBroods dd
+                    (WaterMap.map Tuple.second grownAndReleased)
+                    (WaterMap.map Tuple.first grownAndReleased)
+                )
+                afterEvent.seed
 
         broodStories =
             if pondAdults < 20 && not (List.isEmpty broods) then
@@ -481,15 +443,15 @@ stepEcology world =
     )
 
 
-{-| その日に稚ザリを放つメスの数をくじで決め、母親のいそうなマス（成体の多い、
-水のあるマス）を選んでひと腹分の稚ザリを加える。ひと腹の半分は母親の巣穴のマスに、
+{-| その日に子を放った母親の数（マスごとの期待値）から、ひと腹ずつの数をくじで決め、
+母親のマスを選んでひと腹分の稚ザリを加える。ひと腹の半分は母親の巣穴のマスに、
 残りはまわりの水のあるマスに散らばる。戻り値の2番目はそれぞれのひと腹の数。
 -}
-releaseBroods : Int -> Float -> Float -> Float -> WaterMap Patch -> Random.Generator ( WaterMap Patch, List Float )
-releaseBroods doy dd mated pondAdults patches =
+releaseBroods : Float -> WaterMap Float -> WaterMap Patch -> Random.Generator ( WaterMap Patch, List Float )
+releaseBroods dd mothers patches =
     let
         expected =
-            Crayfish.broodsExpected doy mated pondAdults
+            WaterMap.sum identity mothers
 
         whole =
             floor expected
@@ -499,8 +461,7 @@ releaseBroods doy dd mated pondAdults patches =
 
         nests =
             Pond.waterCells
-                |> List.filter submerged
-                |> List.map (\c -> ( Crayfish.adultsTotal (WaterMap.get c patches).crayfish, c ))
+                |> List.map (\c -> ( WaterMap.get c mothers, c ))
                 |> List.filter (\( wgt, _ ) -> wgt > 0)
 
         count =
@@ -877,6 +838,9 @@ move act dd traps patches =
                 Adult InBurrow ->
                     Nothing
 
+                Brooding _ ->
+                    Nothing
+
         moving =
             Crayfish.allClasses
                 |> List.filterMap (\cl -> mobility cl |> Maybe.map (\base -> ( cl, diffuse base (WaterMap.map (.crayfish >> Crayfish.get cl) patches) )))
@@ -1017,7 +981,6 @@ recordSnapshot w =
         | history =
             { day = Calendar.daysElapsed w.date
             , crayfish = census
-            , brooding = broodingEstimate w
             , plantCover = plantCover w
             , natives = w.natives
             , carp = w.carp

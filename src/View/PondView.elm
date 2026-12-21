@@ -464,7 +464,7 @@ burrows world unit t =
         Just p ->
             let
                 n =
-                    dotCount (t.seed * 7) (Crayfish.burrowed p.crayfish) unit
+                    dotCount (t.seed * 7) (Crayfish.burrowed p.crayfish + Crayfish.brooding p.crayfish) unit
             in
             List.range 1 n
                 |> List.map

@@ -2,6 +2,7 @@ module Domain.Crayfish exposing
     ( Class(..)
     , Size(..)
     , Place(..)
+    , Clutch(..)
     , allClasses
     , sizes
     , isYoung
@@ -24,16 +25,15 @@ module Domain.Crayfish exposing
     , adultsTotal
     , active
     , burrowed
+    , brooding
     , catchRate
     , Bias(..)
     , Habitat
     , activity
     , burrow
     , demography
+    , brood
     , broodSize
-    , broodSuccess
-    , broodsExpected
-    , broodsPending
     , matedShare
     , matingSeasonEnd
     , isBreedingRelease
@@ -82,6 +82,7 @@ import Domain.Pond exposing (Footing(..), Shore(..))
 type Class
     = Young Size -- 稚ザリ（未成熟個体）
     | Adult Place -- 成体
+    | Brooding Clutch -- 巣穴で抱卵・保育しているメス
 
 
 {-| 稚ザリの大きさ（体長の目安。区切りはゲーム用の仮定）
@@ -106,11 +107,18 @@ type Place
     | InBurrow -- 巣穴にこもっている（捕れない）
 
 
+{-| 抱卵メスが腹に抱えているもの
+-}
+type Clutch
+    = Eggs -- 卵
+    | Hatchlings -- 孵化した子（独り立ち前の稚ザリが腹肢につかまっている）
+
+
 {-| すべての区分。グラフや一覧はこの順に並べる
 -}
 allClasses : List Class
 allClasses =
-    [ Young Small, Young Medium, Young Large, Adult InBurrow, Adult Active ]
+    [ Young Small, Young Medium, Young Large, Adult InBurrow, Adult Active, Brooding Eggs, Brooding Hatchlings ]
 
 
 isYoung : Class -> Bool
@@ -122,7 +130,12 @@ isYoung cl =
         Adult _ ->
             False
 
+        Brooding _ ->
+            False
 
+
+{-| 成熟した個体（抱卵メスを含む）
+-}
 isAdult : Class -> Bool
 isAdult =
     not << isYoung
@@ -144,6 +157,8 @@ type alias Counts =
     , large : Float
     , active : Float
     , burrowed : Float
+    , eggs : Float
+    , hatchlings : Float
     }
 
 
@@ -155,7 +170,7 @@ type alias Crayfish =
 
 empty : Census
 empty =
-    Census { small = 0, medium = 0, large = 0, active = 0, burrowed = 0 }
+    Census { small = 0, medium = 0, large = 0, active = 0, burrowed = 0, eggs = 0, hatchlings = 0 }
 
 
 get : Class -> Census -> Float
@@ -176,6 +191,12 @@ get cl (Census c) =
         Adult InBurrow ->
             c.burrowed
 
+        Brooding Eggs ->
+            c.eggs
+
+        Brooding Hatchlings ->
+            c.hatchlings
+
 
 set : Class -> Float -> Census -> Census
 set cl v (Census c) =
@@ -195,6 +216,12 @@ set cl v (Census c) =
 
             Adult InBurrow ->
                 { c | burrowed = v }
+
+            Brooding Eggs ->
+                { c | eggs = v }
+
+            Brooding Hatchlings ->
+                { c | hatchlings = v }
         )
 
 
@@ -216,6 +243,8 @@ map f (Census c) =
         , large = f (Young Large) c.large
         , active = f (Adult Active) c.active
         , burrowed = f (Adult InBurrow) c.burrowed
+        , eggs = f (Brooding Eggs) c.eggs
+        , hatchlings = f (Brooding Hatchlings) c.hatchlings
         }
 
 
@@ -227,6 +256,8 @@ map2 f (Census a) (Census b) =
         , large = f (Young Large) a.large b.large
         , active = f (Adult Active) a.active b.active
         , burrowed = f (Adult InBurrow) a.burrowed b.burrowed
+        , eggs = f (Brooding Eggs) a.eggs b.eggs
+        , hatchlings = f (Brooding Hatchlings) a.hatchlings b.hatchlings
         }
 
 
@@ -238,6 +269,8 @@ foldl f acc (Census c) =
         |> f (Young Large) c.large
         |> f (Adult InBurrow) c.burrowed
         |> f (Adult Active) c.active
+        |> f (Brooding Eggs) c.eggs
+        |> f (Brooding Hatchlings) c.hatchlings
 
 
 add : Census -> Census -> Census
@@ -282,7 +315,7 @@ juveniles =
     sumWhere isYoung
 
 
-{-| 成体の合計（活動中＋巣穴）
+{-| 成体の合計（活動中＋巣穴＋抱卵メス）
 -}
 adultsTotal : Census -> Float
 adultsTotal =
@@ -301,6 +334,13 @@ active =
 burrowed : Census -> Float
 burrowed =
     get (Adult InBurrow)
+
+
+{-| 抱卵メス（卵を抱えている＋子を抱えている）
+-}
+brooding : Census -> Float
+brooding c =
+    get (Brooding Eggs) c + get (Brooding Hatchlings) c
 
 
 {-| 稚ザリの大きさによる捕れやすさの偏り
@@ -337,7 +377,7 @@ sizeFactor bias size =
 
 
 {-| 道具の捕れやすさ（成体・稚ザリ）を区分ごとの割合にする。
-稚ザリは大きさの偏り（`Bias`）をかける。巣穴の中の個体は捕れない
+稚ザリは大きさの偏り（`Bias`）をかける。巣穴の中の個体（抱卵メスを含む）は捕れない
 -}
 catchRate : Bias -> { adult : Float, juvenile : Float } -> Class -> Float
 catchRate bias eff cl =
@@ -349,6 +389,9 @@ catchRate bias eff cl =
             eff.adult
 
         Adult InBurrow ->
+            0
+
+        Brooding _ ->
             0
 
 
@@ -386,21 +429,12 @@ broodSize =
     { low = 200, high = 400 }
 
 
-{-| 交尾したメスが、その年にひと腹の稚ザリを独り立ちさせるまでこぎつける割合。
-抱卵中の卵の脱落・孵化の失敗・母親の死亡で、半分ほどは途中で失敗する。
-ひと腹300匹 × 0.5 で、交尾したメス1匹あたり年に平均150匹が加わる。
+{-| 稚ザリが巣穴から出てくる主な時期（物語の判定用）。
 -}
-broodSuccess : Float
-broodSuccess =
-    0.5
-
-
-{-| 稚ザリが巣穴から出てくる時期。通日の範囲と、年間加入に占める割合。
--}
-releaseWindows : List { from : Int, to : Int, share : Float }
+releaseWindows : List { from : Int, to : Int }
 releaseWindows =
-    [ { from = 270, to = 329, share = 0.7 } -- 秋（10月〜11月）が主
-    , { from = 85, to = 144, share = 0.3 } -- 春（4月〜5月）が副
+    [ { from = 270, to = 329 } -- 秋（10月〜11月）が主
+    , { from = 100, to = 170 } -- 春〜初夏が副
     ]
 
 
@@ -409,9 +443,19 @@ isBreedingRelease doy =
     List.any (\w -> doy >= w.from && doy <= w.to) releaseWindows
 
 
-releaseRate : Int -> Float
-releaseRate doy =
-    releaseWindows
+{-| 交尾済みのメスが巣穴にこもって産卵する時期。通日の範囲と、1年の産卵に占める割合。
+秋（8月下旬〜10月上旬）が主（8割）、早春（2月下旬〜3月）が副（2割）。
+-}
+spawnWindows : List { from : Int, to : Int, share : Float }
+spawnWindows =
+    [ { from = 240, to = 279, share = 0.8 }
+    , { from = 50, to = 89, share = 0.2 }
+    ]
+
+
+spawnRate : Int -> Float
+spawnRate doy =
+    spawnWindows
         |> List.filter (\w -> doy >= w.from && doy <= w.to)
         |> List.map (\w -> w.share / toFloat (w.to - w.from + 1))
         |> List.sum
@@ -426,51 +470,12 @@ matingSeasonEnd =
 
 {-| 交尾の時期の終わりに、成体のうち「交尾を済ませたメス」の割合。
 成体の半数がメスで、そのうち相手に出会えた（`mateChance`）ものが交尾済みになる。
-メスは精子や卵を抱えたまま巣穴で過ごすので、この割合は次の交尾の時期の終わりまで
-（秋と翌春の放出に）使われる。交尾のあとでオスを捕っても、抱卵メスは稚ザリを放つ。
+メスは精子を蓄えておけるので、この割合は次の交尾の時期の終わりまで
+（秋と翌春の産卵に）使われる。交尾のあとでオスを捕っても、メスは産卵する。
 -}
 matedShare : Float -> Float
 matedShare pondAdults =
     0.5 * mateChance pondAdults
-
-
-{-| この日に稚ザリを放つメスの数の期待値。
-交尾済みのメス（成体数 × `matedShare`）のうち `broodSuccess` の割合が、
-年に一度（秋7割・春3割の時期のどこか）ひと腹を放つ。
--}
-broodsExpected : Int -> Float -> Float -> Float
-broodsExpected doy mated pondAdults =
-    pondAdults * mated * broodSuccess * releaseRate doy
-
-
-{-| 今年の交尾で決まった稚ザリの放出のうち、まだ残っている割合（0〜1）。
-交尾の時期の終わり（`matingSeasonEnd`）に1になり、秋と春の放出の時期が進むにつれて減り、
-春の放出が終わると0になる。
--}
-broodsPending : Int -> Float
-broodsPending doy =
-    let
-        -- 交尾の時期の終わりからの日数
-        offset d =
-            modBy 365 (d - matingSeasonEnd)
-
-        x =
-            offset doy
-
-        remaining w =
-            let
-                from =
-                    offset w.from
-
-                to =
-                    offset w.to
-
-                len =
-                    toFloat (to - from + 1)
-            in
-            w.share * clamp 0 1 (toFloat (to - max x from + 1) / len)
-    in
-    releaseWindows |> List.map remaining |> List.sum
 
 
 {-| 池全体の成体数 A から、メスが交尾相手に出会える確率（アリー効果）。
@@ -525,14 +530,6 @@ burrow h c =
             else
                 0
 
-        -- 抱卵期（9月〜10月）にメスの一部が巣穴にこもる
-        brooding =
-            if h.dayOfYear >= 240 && h.dayOfYear <= 300 then
-                0.006
-
-            else
-                0
-
         drying =
             case h.footing of
                 Exposed ->
@@ -557,7 +554,7 @@ burrow h c =
                 0.5
 
         rateIn =
-            min 0.9 ((coldness + brooding) * bankFactor + drying)
+            min 0.9 (coldness * bankFactor + drying)
 
         rateOut =
             case h.footing of
@@ -604,8 +601,7 @@ preyFactor size =
             0.4
 
 
-{-| 成長・死亡（1日分）。稚ザリの誕生は池全体のできごととして
-`World` が `broodsExpected` からくじで決め、ひと腹ずつまとめて加える。
+{-| 成長・死亡（1日分）。産卵と稚ザリの放出は `brood`。
 -}
 demography : Habitat -> Crayfish -> Crayfish
 demography h c =
@@ -706,6 +702,10 @@ demography h c =
                         0
                   )
 
+        -- 抱卵メスは巣穴の中にいるが、混み合うと巣穴の奪い合いや共食いで死ぬこともある
+        broodingMortality =
+            burrowMortality + 0.0004 * act * adultsHere
+
         adults_ =
             active c + maturation - active c * min 1 adultMortality
     in
@@ -715,4 +715,69 @@ demography h c =
         , ( Young Large, max 0 (young_ Large) )
         , ( Adult Active, max 0 adults_ )
         , ( Adult InBurrow, max 0 (burrowed c * (1 - burrowMortality)) )
+        , ( Brooding Eggs, max 0 (get (Brooding Eggs) c * (1 - min 1 broodingMortality)) )
+        , ( Brooding Hatchlings, max 0 (get (Brooding Hatchlings) c * (1 - min 1 broodingMortality)) )
         ]
+
+
+{-| 卵や子が育つ速さ（1日あたり）。8℃を下回ると止まり、冬を越す
+-}
+development : Float -> Float -> Float
+development degreeDays temperature =
+    clamp 0 0.4 ((temperature - 8) / degreeDays)
+
+
+{-| 産卵・孵化・稚ザリの放出（1日分）。
+
+  - 産卵: 産卵の時期に、交尾済みのメス（成体 × `mated`）が巣穴にこもって卵を抱える。
+  - 孵化: 卵は水温に応じて育ち、8℃を下回ると育たなくなる（遅く産んだ卵は冬を越して
+    春に孵る）。抱卵中に卵を落とす（ひと腹ごと失敗する）ことも多く、孵化までこぎつける
+    のは3分の1ほど。失敗したメスは巣穴の成体に戻る。
+  - 放出: 孵化した子は母親の腹肢につかまってしばらく過ごしたあと独り立ちする。
+    母親は巣穴の成体に戻る。
+
+戻り値の2番目は、その日に子を放った母親の数（期待値）。稚ザリそのものは
+`World` がこの数からくじでひと腹ずつ決めて加える。
+
+-}
+brood : Habitat -> Float -> Crayfish -> ( Crayfish, Float )
+brood h mated c =
+    let
+        free =
+            active c + burrowed c
+
+        spawning =
+            case h.footing of
+                Submerged _ ->
+                    free * mated * spawnRate h.dayOfYear
+
+                Exposed ->
+                    0
+
+        fromActive =
+            if free > 0 then
+                spawning * active c / free
+
+            else
+                0
+
+        eggs =
+            get (Brooding Eggs) c
+
+        hatched =
+            eggs * development 300 h.temperature
+
+        -- 卵を落とすのは孵化の2倍の速さ（孵化までこぎつけるのは3分の1）
+        dropped =
+            2 * hatched
+
+        released =
+            get (Brooding Hatchlings) c * development 200 h.temperature
+    in
+    ( c
+        |> update (Adult Active) (\v -> v - fromActive)
+        |> update (Adult InBurrow) (\v -> v - (spawning - fromActive) + dropped + released)
+        |> update (Brooding Eggs) (\v -> v + spawning - hatched - dropped)
+        |> update (Brooding Hatchlings) (\v -> v + hatched - released)
+    , released
+    )

@@ -915,6 +915,12 @@ classLabel cl =
         Crayfish.Adult Crayfish.InBurrow ->
             "巣穴の成体"
 
+        Crayfish.Brooding Crayfish.Eggs ->
+            "抱卵メス（卵）"
+
+        Crayfish.Brooding Crayfish.Hatchlings ->
+            "抱卵メス（子）"
+
 
 sizeLabel : Crayfish.Size -> String
 sizeLabel size =
@@ -949,26 +955,28 @@ classColor cl =
         Crayfish.Adult Crayfish.Active ->
             "#c62828"
 
+        Crayfish.Brooding Crayfish.Eggs ->
+            "#9c6bc0"
 
-{-| ザリガニの内訳の積み上げ折れ線グラフ（下から稚ザリ小・中・大、巣穴の成体、活動中の成体、抱卵メス）と凡例
+        Crayfish.Brooding Crayfish.Hatchlings ->
+            "#6a2c91"
+
+
+{-| ザリガニの内訳の積み上げ折れ線グラフ（下から稚ザリ小・中・大、巣穴の成体、活動中の成体、抱卵メス（卵・子））と凡例
 -}
 crayfishChart : String -> Float -> List World.Snapshot -> World -> Html Msg
 crayfishChart caption height history w =
     let
         snaps =
-            List.map (\s -> World.breakdown s.crayfish s.brooding) (List.reverse history)
+            List.map .crayfish (List.reverse history)
 
         now =
-            World.breakdown (World.crayfishCensus w) (World.broodingEstimate w)
-
-        valueOf cl b =
-            b.classes |> List.filter (\( c, _ ) -> c == cl) |> List.head |> Maybe.map Tuple.second |> Maybe.withDefault 0
+            World.crayfishCensus w
 
         layers =
             List.map
-                (\cl -> { label = classLabel cl, color = classColor cl, values = List.map (valueOf cl) snaps, current = valueOf cl now })
+                (\cl -> { label = classLabel cl, color = classColor cl, values = List.map (Crayfish.get cl) snaps, current = Crayfish.get cl now })
                 Crayfish.allClasses
-                ++ [ { label = "抱卵メス", color = "#7b3fa0", values = List.map .brooding snaps, current = now.brooding } ]
 
         legendItem l =
             span [ class "legend-item" ]
