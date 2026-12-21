@@ -365,6 +365,35 @@ stepEcology world =
             else
                 world.matedShare
 
+        -- 産卵できる岸のマス（水のある岸）。沖の成体も岸に集まって産卵するとみなし、
+        -- 岸のマスの成体に対する池全体の成体の比だけ、岸のマスでまとめて産む
+        spawnShore t =
+            t.shore /= Offshore && Pond.footing dd t /= Exposed
+
+        freeAdults p =
+            Crayfish.active p.crayfish + Crayfish.burrowed p.crayfish
+
+        ( shoreFree, pondFree ) =
+            WaterMap.foldl
+                (\c p ( sh, all ) ->
+                    ( if spawnShore (Pond.waterTile c) then
+                        sh + freeAdults p
+
+                      else
+                        sh
+                    , all + freeAdults p
+                    )
+                )
+                ( 0, 0 )
+                afterEvent.patches
+
+        gathering =
+            if shoreFree > 0 then
+                pondFree / shoreFree
+
+            else
+                0
+
         grownAndReleased =
             WaterMap.indexedMap
                 (\c p ->
@@ -376,7 +405,7 @@ stepEcology world =
                             habitatOf t p
 
                         ( crayfish, released ) =
-                            Crayfish.brood h mated (Crayfish.demography h p.crayfish)
+                            Crayfish.brood h { mated = mated, gathering = gathering } (Crayfish.demography h p.crayfish)
                     in
                     ( { plant = growPlant temperature act (toFloat afterEvent.carp) world.clarity t h.footing p
                       , crayfish = crayfish

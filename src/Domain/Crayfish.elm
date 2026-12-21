@@ -745,7 +745,7 @@ broodDegreeDays =
 -}
 hatchSuccess : Float
 hatchSuccess =
-    0.25
+    0.3
 
 
 {-| 卵や子が育つ速さ（1日あたり）。低水温でも遅いながら進む
@@ -757,7 +757,8 @@ development degreeDays temperature =
 
 {-| 産卵・孵化・稚ザリの放出（1日分）。
 
-  - 産卵: 産卵の時期に、交尾済みのメス（成体 × `mated`）が巣穴にこもって卵を抱える。
+  - 産卵: 産卵の時期に、交尾済みのメス（成体 × `mated`）が水際の巣穴にこもって卵を抱える。
+    繁殖の巣穴は岸のマスにしか掘らない。
   - 孵化: 卵は積算温度（`broodDegreeDays`）に応じて育つ。低水温では遅く、遅く産んだ卵は
     冬を越して春に孵る。抱卵中に卵を落とす（ひと腹ごと失敗する）ことも多く、
     孵化までこぎつけるのは `hatchSuccess`。失敗したメスは巣穴の成体に戻る。
@@ -768,18 +769,23 @@ development degreeDays temperature =
 `World` がこの数からくじでひと腹ずつ決めて加える。
 
 -}
-brood : Habitat -> Float -> Crayfish -> ( Crayfish, Float )
-brood h mated c =
+brood : Habitat -> { mated : Float, gathering : Float } -> Crayfish -> ( Crayfish, Float )
+brood h { mated, gathering } c =
     let
         free =
             active c + burrowed c
 
+        -- 繁殖の巣穴は水際（岸のマス）にだけ掘る。沖にいる交尾済みのメスも岸に集まって
+        -- 産卵するとみなし、岸のマスでは池全体の分をまとめて産む（`gathering` 倍）
         spawning =
-            case h.footing of
-                Submerged _ ->
-                    free * mated * spawnRate h.dayOfYear
+            case ( h.footing, h.shore ) of
+                ( Submerged _, DamShore ) ->
+                    min (0.5 * free) (free * mated * gathering * spawnRate h.dayOfYear)
 
-                Exposed ->
+                ( Submerged _, NaturalShore ) ->
+                    min (0.5 * free) (free * mated * gathering * spawnRate h.dayOfYear)
+
+                _ ->
                     0
 
         fromActive =
