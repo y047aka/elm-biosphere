@@ -5,6 +5,7 @@ module Domain.World exposing
     , World
     , apply
     , crayfishTotals
+    , crayfishCensus
     , breakdown
     , crayfishDensity
     , currentPhase
@@ -36,7 +37,7 @@ module Domain.World exposing
 
 import Dict exposing (Dict)
 import Domain.Calendar as Calendar exposing (Date)
-import Domain.Crayfish as Crayfish exposing (Crayfish)
+import Domain.Crayfish as Crayfish exposing (Class(..), Crayfish, Place(..))
 import Domain.Disturbance as Disturbance exposing (Disturbance)
 import Domain.Management as M exposing (Command(..), Crew, Method(..), Refusal(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..), Natives)
@@ -161,7 +162,7 @@ init seedValue =
                 WaterMap.initialize
                     (\c ->
                         { plant = 0.05 * Pond.plantCeiling (Pond.waterTile c)
-                        , crayfish = { juveniles = 4, adults = 6, burrowed = 0 }
+                        , crayfish = Crayfish.fromList [ ( Young, 4 ), ( Adult Active, 6 ) ]
                         }
                     )
             , natives = Natives.initial
@@ -224,14 +225,21 @@ crayfishTotals : World -> { juveniles : Float, adults : Float, active : Float, b
 crayfishTotals w =
     let
         sum =
-            WaterMap.foldl (\_ p acc -> Crayfish.add p.crayfish acc) Crayfish.empty w.patches
+            crayfishCensus w
     in
-    { juveniles = sum.juveniles
+    { juveniles = Crayfish.juveniles sum
     , adults = Crayfish.adultsTotal sum
-    , active = sum.adults
-    , burrowed = sum.burrowed
+    , active = Crayfish.active sum
+    , burrowed = Crayfish.burrowed sum
     , total = Crayfish.total sum
     }
+
+
+{-| 池全体の区分ごとの数
+-}
+crayfishCensus : World -> Crayfish.Census
+crayfishCensus w =
+    WaterMap.foldl (\_ p acc -> Crayfish.add p.crayfish acc) Crayfish.empty w.patches
 
 
 {-| グラフ用の重ならない内訳：稚ザリ・活動中の成体・巣穴の成体・抱卵メス。
@@ -502,7 +510,7 @@ releaseBroods doy dd mated pondAdults patches =
                     Random.constant Nothing
 
         addJuveniles n c ps =
-            WaterMap.update c (\p -> { p | crayfish = Crayfish.add { juveniles = n, adults = 0, burrowed = 0 } p.crayfish }) ps
+            WaterMap.update c (\p -> { p | crayfish = Crayfish.update Young ((+) n) p.crayfish }) ps
 
         place ( nest, size ) ps =
             let
@@ -564,11 +572,12 @@ kaiboriHarvest w =
                         c =
                             p.crayfish
 
+                        -- 巣穴の中の個体は残る
                         caughtHere =
-                            (c.adults + c.juveniles) * eff
+                            Crayfish.map (\cl v -> v * Crayfish.catchRate { adult = eff, juvenile = eff } cl) c
                     in
-                    ( { p | crayfish = { c | adults = c.adults * (1 - eff), juveniles = c.juveniles * (1 - eff) } }
-                    , caughtHere
+                    ( { p | crayfish = Crayfish.sub c caughtHere }
+                    , Crayfish.total caughtHere
                     )
                 )
                 w.patches
@@ -676,7 +685,7 @@ growPlant temperature act carp clarity t foot p =
             p.crayfish
 
         grazing =
-            0.006 * act * (c.adults + 0.25 * c.juveniles) * v / (v + 0.05)
+            0.006 * act * (Crayfish.active c + 0.25 * Crayfish.juveniles c) * v / (v + 0.05)
 
         carpDamage =
             0.0012 * carp * act * v
@@ -840,19 +849,25 @@ move act dd traps patches =
                     here - out + inflow
                 )
 
-        adults =
-            diffuse 0.6 (WaterMap.map (.crayfish >> .adults) patches)
+        -- 区分ごとの動きやすさ（巣穴の中の個体は動かない）
+        mobility cl =
+            case cl of
+                Young ->
+                    Just 0.2
 
-        juveniles =
-            diffuse 0.2 (WaterMap.map (.crayfish >> .juveniles) patches)
+                Adult Active ->
+                    Just 0.6
+
+                Adult InBurrow ->
+                    Nothing
+
+        moving =
+            Crayfish.allClasses
+                |> List.filterMap (\cl -> mobility cl |> Maybe.map (\base -> ( cl, diffuse base (WaterMap.map (.crayfish >> Crayfish.get cl) patches) )))
     in
     WaterMap.indexedMap
         (\c p ->
-            let
-                cf =
-                    p.crayfish
-            in
-            { p | crayfish = { cf | adults = WaterMap.get c adults, juveniles = WaterMap.get c juveniles } }
+            { p | crayfish = List.foldl (\( cl, field ) cf -> Crayfish.set cl (WaterMap.get c field) cf) p.crayfish moving }
         )
         patches
 
@@ -916,11 +931,11 @@ runTraps act dd traps patches =
                                     p.crayfish
 
                                 ( entered, trap2 ) =
-                                    Trap.fish act place { adults = c.adults, juveniles = c.juveniles } trap1
+                                    Trap.fish act place c trap1
                             in
-                            ( WaterMap.set cell { p | crayfish = { c | adults = c.adults - entered.adults, juveniles = c.juveniles - entered.juveniles } } ps1
+                            ( WaterMap.set cell { p | crayfish = Crayfish.sub c entered } ps1
                             , trap2
-                            , got + entered.adults + entered.juveniles
+                            , got + Crayfish.total entered
                             )
 
                     ( ps_, trap_, gotHere ) =
@@ -947,7 +962,7 @@ haulAt wc trap w =
     in
     { w
         | traps = WaterDict.insert wc fresh w.traps
-        , caught = tally (SetTrap (Trap.kind trap)) (got.adults + got.juveniles) w.caught
+        , caught = tally (SetTrap (Trap.kind trap)) (Crayfish.total got) w.caught
     }
 
 
@@ -1378,17 +1393,15 @@ catchAround tool center w =
                 k =
                     (1 - 0.5 * p.plant) * (0.5 + 0.5 * act)
 
-                xa =
-                    c.adults * eff.adult * k
+                -- 見つかる数（区分ごと）
+                found =
+                    Crayfish.map (\cl v -> v * Crayfish.catchRate eff cl * k) c
 
-                xj =
-                    c.juveniles * eff.juvenile * k
-
-                ( ca, cj ) =
-                    pick (M.pickCap tool) (Disturbance.catchability wc w.disturbance) xa xj
+                caught =
+                    pick (M.pickCap tool) (Disturbance.catchability wc w.disturbance) found
             in
-            ( WaterMap.set wc { p | crayfish = { c | adults = c.adults - ca, juveniles = c.juveniles - cj } } ps
-            , total + ca + cj
+            ( WaterMap.set wc { p | crayfish = Crayfish.sub c caught } ps
+            , total + Crayfish.total caught
             )
     in
     if List.isEmpty reachable then
@@ -1409,23 +1422,19 @@ catchAround tool center w =
 
 {-| 見つけた個体を1匹ずつ捕る（飽和型）。1回に捕れる数は `cap` で頭打ちになり、
 警戒（`catchability`）は上限の後にかける（多いマスでも2回目から確実に減る）。
-成体と稚ザリには、見つけやすさの比で配分する
+区分ごとには、見つかる数の比で配分する
 -}
-pick : Float -> Float -> Float -> Float -> ( Float, Float )
-pick cap catchability xa xj =
+pick : Float -> Float -> Crayfish.Census -> Crayfish.Census
+pick cap catchability found =
     let
         x =
-            xa + xj
+            Crayfish.total found
     in
     if x <= 0 then
-        ( 0, 0 )
+        Crayfish.empty
 
     else
-        let
-            got =
-                cap * x / (cap + x) * catchability
-        in
-        ( got * xa / x, got * xj / x )
+        Crayfish.scale (cap / (cap + x) * catchability) found
 
 
 fishingDerby : World -> ( World, List Story )
@@ -1446,9 +1455,9 @@ fishingDerby w =
                                 p.crayfish
 
                             ca =
-                                c.adults * 0.3 * act
+                                Crayfish.active c * 0.3 * act
                         in
-                        ( { p | crayfish = { c | adults = c.adults - ca } }, ca )
+                        ( { p | crayfish = Crayfish.update (Adult Active) (\v -> v - ca) c }, ca )
 
                     else
                         ( p, 0 )

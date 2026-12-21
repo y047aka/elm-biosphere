@@ -402,10 +402,10 @@ crayfishDots world dd day adultUnit juvenileUnit t =
                         0
 
                 adults =
-                    dotCount (t.seed * 101 + day) c.adults adultUnit
+                    dotCount (t.seed * 101 + day) (Crayfish.active c) adultUnit
 
                 juveniles =
-                    dotCount (t.seed * 211 + day) c.juveniles juvenileUnit
+                    dotCount (t.seed * 211 + day) (Crayfish.juveniles c) juvenileUnit
 
                 place salt k =
                     ( cellX t + 3 + 24 * hash (t.seed * 997 + k * 13 + jitterDay * 7 + salt)
@@ -464,7 +464,7 @@ burrows world unit t =
         Just p ->
             let
                 n =
-                    dotCount (t.seed * 7) p.crayfish.burrowed unit
+                    dotCount (t.seed * 7) (Crayfish.burrowed p.crayfish) unit
             in
             List.range 1 n
                 |> List.map

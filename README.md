@@ -120,7 +120,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | `Calendar` | `Date`（不透明型）, `Season` |
 | `Pond` | `Cell`・`WaterCell`（不透明型：盤面のマス・池の中のマス）, `water : Cell -> Maybe WaterCell`, `Terrain = Land \| Embankment \| Water`, `Shore = DamShore \| NaturalShore \| Offshore`, `Zone`, `Footing = Submerged Float \| Exposed` |
 | `WaterMap` / `WaterDict` | 池の中のマスごとの値の入れ物（全マスに必ず値がある／一部のマスだけ） |
-| `Crayfish` | `Crayfish`（稚ザリ/成体/巣穴）, `Habitat`, `Stage` |
+| `Crayfish` | `Class = Young \| Adult Place`（区分）, `Place = Active \| InBurrow`, `Census`（不透明型：全区分の数を必ず持つ入れ物。`get`/`update`/`map`/`foldl` と、`juveniles`・`adultsTotal` などの合計）, `Habitat` |
 | `Natives` | `Native`（7種）, `Group`, `Mobility = Swimmer \| Flier \| Crawler`, `CrayfishThreat = Eaten Float \| BroodOnly Float`（成体まで食べられるか、卵・稚魚だけか） |
 | `Management` | `Method = Catch Tool \| SetTrap TrapKind \| Derby \| Kaibori`, `Tool = Hands \| DipNet`, `Usage = Unlimited \| Charged Charged \| TrapSlots \| OncePerSeason`, `Crew`, `Command`, `Refusal` |
 | `Water` | `Regime = Full \| Draining Int \| Dry Int \| Refilling Int`, `Event = DryReached \| RefillComplete`, `Clarity`（不透明型：濁りと底泥の締まり） |

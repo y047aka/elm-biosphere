@@ -32,14 +32,15 @@ module Domain.Trap exposing
 
 -}
 
+import Domain.Crayfish as Crayfish exposing (Census)
 import Domain.Management exposing (TrapKind(..))
 import Domain.Pond exposing (Shore(..))
 
 
-{-| 罠の中にいるザリガニ
+{-| 罠の中にいるザリガニ（区分ごとの数）
 -}
 type alias Held =
-    { adults : Float, juveniles : Float }
+    Census
 
 
 type Trap
@@ -99,7 +100,7 @@ spec k =
 -}
 set : TrapKind -> Trap
 set k =
-    Trap { kind = k, held = { adults = 0, juveniles = 0 }, soak = 0 }
+    Trap { kind = k, held = Crayfish.empty, soak = 0 }
 
 
 kind : Trap -> TrapKind
@@ -116,7 +117,7 @@ held (Trap t) =
 -}
 count : Trap -> Float
 count (Trap t) =
-    t.held.adults + t.held.juveniles
+    Crayfish.total t.held
 
 
 {-| 最後に餌を入れてからの日数
@@ -160,7 +161,7 @@ catchment k =
 -}
 room : Trap -> Float
 room (Trap t) =
-    clamp 0 1 (1 - (t.held.adults + 0.3 * t.held.juveniles) / (spec t.kind).capacity)
+    clamp 0 1 (1 - (Crayfish.adultsTotal t.held + 0.3 * Crayfish.juveniles t.held) / (spec t.kind).capacity)
 
 
 isFull : Trap -> Bool
@@ -227,26 +228,54 @@ fish activity place here ((Trap t) as trap) =
         k =
             readiness activity trap * siting place
 
+        -- 区分ごとに、入ろうとする数
+        willing =
+            Crayfish.map
+                (\cl v -> v * (1 - e ^ (-(Crayfish.catchRate { adult = s.adultQ, juvenile = s.juvenileQ } cl) * k)))
+                here
+
+        willingAdults =
+            Crayfish.adultsTotal willing
+
         ca =
-            min (s.adultCap * room trap) (here.adults * (1 - e ^ (-s.adultQ * k)))
+            min (s.adultCap * room trap) willingAdults
 
         deterrence =
             case s.crowding of
                 SmallOnesAvoid ->
                     -- その日に入った成体と、すでに中にいる成体の両方を怖がる
-                    e ^ (-(ca + t.held.adults) / 3)
+                    e ^ (-(ca + Crayfish.adultsTotal t.held) / 3)
 
                 NoEffect ->
                     1
 
+        willingYoung =
+            Crayfish.juveniles willing * deterrence
+
         cj =
-            min (s.juvenileCap * room trap) (here.juveniles * (1 - e ^ (-s.juvenileQ * k)) * deterrence)
+            min (s.juvenileCap * room trap) willingYoung
+
+        -- 入れる数に上限があるので、成体・稚ザリそれぞれの中で区分の比に配分する
+        share part whole =
+            if whole > 0 then
+                part / whole
+
+            else
+                0
 
         entered =
-            { adults = ca, juveniles = cj }
+            Crayfish.map
+                (\cl v ->
+                    if Crayfish.isAdult cl then
+                        v * share ca willingAdults
+
+                    else
+                        v * deterrence * share cj willingYoung
+                )
+                willing
     in
     ( entered
-    , Trap { t | held = { adults = t.held.adults + ca, juveniles = t.held.juveniles + cj } }
+    , Trap { t | held = Crayfish.add t.held entered }
     )
 
 

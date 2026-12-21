@@ -1,13 +1,32 @@
 module Domain.Crayfish exposing
-    ( Crayfish
-    , Habitat
-    , Stage(..)
-    , activity
+    ( Class(..)
+    , Place(..)
+    , allClasses
+    , isYoung
+    , isAdult
+    , Census
+    , Crayfish
+    , empty
+    , get
+    , set
+    , update
+    , fromList
+    , map
+    , map2
+    , foldl
     , add
+    , sub
+    , scale
+    , total
+    , juveniles
     , adultsTotal
+    , active
+    , burrowed
+    , catchRate
+    , Habitat
+    , activity
     , burrow
     , demography
-    , empty
     , broodSize
     , broodSuccess
     , broodsExpected
@@ -16,14 +35,14 @@ module Domain.Crayfish exposing
     , matingSeasonEnd
     , isBreedingRelease
     , mateChance
-    , scale
-    , total
     )
 
 {-| アメリカザリガニ（_Procambarus clarkii_）の個体群（1マス分）と、その生態。
 
-各マスで「稚ザリ（未成熟個体）」「活動中の成体」「巣穴にこもる成体」の3区分を
-期待値（Float）で持つ、段階構造つきのメタ個体群モデル。
+各マスで、区分（`Class`）ごとの数を期待値（Float）で持つ、段階構造つきのメタ個体群モデル。
+区分は代数型で表し、数は全区分の値を必ず持つ入れ物（`Census`）に入れる。
+区分を足すと、区分ごとの場合分け（ラベル・色・捕れやすさなど）の書き漏らしを
+コンパイラが見つける。
 
 パラメータの根拠（ゲーム用に単純化している）:
 
@@ -51,44 +70,214 @@ module Domain.Crayfish exposing
 import Domain.Pond exposing (Footing(..), Shore(..))
 
 
-type alias Crayfish =
-    { juveniles : Float
-    , adults : Float
+-- CLASSES
+
+
+{-| 個体の区分。1マスにはすべての区分が同時にいるので、マスの中身はこの型ではなく
+区分ごとの数を持つ `Census` で表す。
+-}
+type Class
+    = Young -- 稚ザリ（未成熟個体）
+    | Adult Place -- 成体
+
+
+{-| 成体がいる場所
+-}
+type Place
+    = Active -- 水中で活動している（罠や網で捕れる）
+    | InBurrow -- 巣穴にこもっている（捕れない）
+
+
+{-| すべての区分。グラフや一覧はこの順に並べる
+-}
+allClasses : List Class
+allClasses =
+    [ Young, Adult InBurrow, Adult Active ]
+
+
+isYoung : Class -> Bool
+isYoung cl =
+    case cl of
+        Young ->
+            True
+
+        Adult _ ->
+            False
+
+
+isAdult : Class -> Bool
+isAdult =
+    not << isYoung
+
+
+
+-- CENSUS
+
+
+{-| 区分ごとの数（期待値）。どの区分の値も必ずある（ない区分は0）
+-}
+type Census
+    = Census Counts
+
+
+type alias Counts =
+    { young : Float
+    , active : Float
     , burrowed : Float
     }
 
 
-type Stage
-    = Juvenile
-    | Adult
+{-| 1マス分のザリガニ
+-}
+type alias Crayfish =
+    Census
 
 
-empty : Crayfish
+empty : Census
 empty =
-    { juveniles = 0, adults = 0, burrowed = 0 }
+    Census { young = 0, active = 0, burrowed = 0 }
 
 
-total : Crayfish -> Float
-total c =
-    c.juveniles + c.adults + c.burrowed
+get : Class -> Census -> Float
+get cl (Census c) =
+    case cl of
+        Young ->
+            c.young
+
+        Adult Active ->
+            c.active
+
+        Adult InBurrow ->
+            c.burrowed
 
 
-adultsTotal : Crayfish -> Float
-adultsTotal c =
-    c.adults + c.burrowed
+set : Class -> Float -> Census -> Census
+set cl v (Census c) =
+    Census
+        (case cl of
+            Young ->
+                { c | young = v }
+
+            Adult Active ->
+                { c | active = v }
+
+            Adult InBurrow ->
+                { c | burrowed = v }
+        )
 
 
-add : Crayfish -> Crayfish -> Crayfish
-add a b =
-    { juveniles = a.juveniles + b.juveniles
-    , adults = a.adults + b.adults
-    , burrowed = a.burrowed + b.burrowed
-    }
+update : Class -> (Float -> Float) -> Census -> Census
+update cl f c =
+    set cl (f (get cl c)) c
 
 
-scale : Float -> Crayfish -> Crayfish
-scale k c =
-    { juveniles = k * c.juveniles, adults = k * c.adults, burrowed = k * c.burrowed }
+fromList : List ( Class, Float ) -> Census
+fromList =
+    List.foldl (\( cl, v ) acc -> update cl ((+) v) acc) empty
+
+
+map : (Class -> Float -> Float) -> Census -> Census
+map f (Census c) =
+    Census
+        { young = f Young c.young
+        , active = f (Adult Active) c.active
+        , burrowed = f (Adult InBurrow) c.burrowed
+        }
+
+
+map2 : (Class -> Float -> Float -> Float) -> Census -> Census -> Census
+map2 f (Census a) (Census b) =
+    Census
+        { young = f Young a.young b.young
+        , active = f (Adult Active) a.active b.active
+        , burrowed = f (Adult InBurrow) a.burrowed b.burrowed
+        }
+
+
+foldl : (Class -> Float -> b -> b) -> b -> Census -> b
+foldl f acc (Census c) =
+    acc
+        |> f Young c.young
+        |> f (Adult InBurrow) c.burrowed
+        |> f (Adult Active) c.active
+
+
+add : Census -> Census -> Census
+add =
+    map2 (\_ a b -> a + b)
+
+
+{-| 引き算（0未満にはしない）
+-}
+sub : Census -> Census -> Census
+sub =
+    map2 (\_ a b -> max 0 (a - b))
+
+
+scale : Float -> Census -> Census
+scale k =
+    map (\_ v -> k * v)
+
+
+{-| 条件に合う区分の合計
+-}
+sumWhere : (Class -> Bool) -> Census -> Float
+sumWhere keep =
+    foldl
+        (\cl v acc ->
+            if keep cl then
+                acc + v
+
+            else
+                acc
+        )
+        0
+
+
+total : Census -> Float
+total =
+    sumWhere (always True)
+
+
+juveniles : Census -> Float
+juveniles =
+    sumWhere isYoung
+
+
+{-| 成体の合計（活動中＋巣穴）
+-}
+adultsTotal : Census -> Float
+adultsTotal =
+    sumWhere isAdult
+
+
+{-| 水中で活動している成体
+-}
+active : Census -> Float
+active =
+    get (Adult Active)
+
+
+{-| 巣穴にこもっている成体
+-}
+burrowed : Census -> Float
+burrowed =
+    get (Adult InBurrow)
+
+
+{-| 道具の捕れやすさ（成体・稚ザリ）を区分ごとの割合にする。巣穴の中の個体は捕れない
+-}
+catchRate : { adult : Float, juvenile : Float } -> Class -> Float
+catchRate eff cl =
+    case cl of
+        Young ->
+            eff.juvenile
+
+        Adult Active ->
+            eff.adult
+
+        Adult InBurrow ->
+            0
 
 
 
@@ -311,15 +500,14 @@ burrow h c =
                         0
 
         goingIn =
-            c.adults * rateIn
+            active c * rateIn
 
         comingOut =
-            c.burrowed * rateOut
+            burrowed c * rateOut
     in
-    { c
-        | adults = c.adults - goingIn + comingOut
-        , burrowed = c.burrowed + goingIn - comingOut
-    }
+    c
+        |> update (Adult Active) (\v -> v - goingIn + comingOut)
+        |> update (Adult InBurrow) (\v -> v + goingIn - comingOut)
 
 
 {-| 成長・死亡（1日分）。稚ザリの誕生は池全体のできごととして
@@ -332,7 +520,10 @@ demography h c =
             h.activity
 
         adultsHere =
-            c.adults + c.burrowed
+            adultsTotal c
+
+        youngHere =
+            juveniles c
 
         submerged =
             case h.footing of
@@ -347,7 +538,7 @@ demography h c =
             clamp 0 1 ((h.temperature - 15) / 10)
 
         maturation =
-            c.juveniles * warmth / 90
+            youngHere * warmth / 90
 
         refuge =
             1 + 4 * h.plant
@@ -357,7 +548,7 @@ demography h c =
             0.003
                 + 0.008 * act
                 + 0.006 * act * adultsHere / refuge
-                + 0.0006 * act * c.juveniles / refuge
+                + 0.0006 * act * youngHere / refuge
                 + 0.004 * act * h.carp
                 + (if submerged then
                     0
@@ -368,7 +559,7 @@ demography h c =
 
         -- 餌不足：水草が少ないほど死亡が増えるが、共食いで飢えをしのげる
         foodShortage =
-            0.0012 * act / (1 + 3 * h.plant + 0.15 * c.juveniles / (adultsHere + 1))
+            0.0012 * act / (1 + 3 * h.plant + 0.15 * youngHere / (adultsHere + 1))
 
         adultMortality =
             0.0011
@@ -398,12 +589,13 @@ demography h c =
                   )
 
         juveniles_ =
-            c.juveniles - maturation - c.juveniles * min 1 juvenileMortality
+            youngHere - maturation - youngHere * min 1 juvenileMortality
 
         adults_ =
-            c.adults + maturation - c.adults * min 1 adultMortality
+            active c + maturation - active c * min 1 adultMortality
     in
-    { juveniles = max 0 juveniles_
-    , adults = max 0 adults_
-    , burrowed = max 0 (c.burrowed * (1 - burrowMortality))
-    }
+    fromList
+        [ ( Young, max 0 juveniles_ )
+        , ( Adult Active, max 0 adults_ )
+        , ( Adult InBurrow, max 0 (burrowed c * (1 - burrowMortality)) )
+        ]
