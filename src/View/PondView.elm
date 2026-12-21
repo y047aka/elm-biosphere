@@ -781,36 +781,13 @@ volunteers world =
 
 
 
-{-| 協力者の巡回：その日に引き上げた罠を班ごとに分け、班の人影が1日かけて順に歩く。
+{-| 協力者の巡回：巡回する人影は1人だけ。その日に引き上げた罠を、1日かけて順に歩く。
+協力者が多いほど1日に回る罠が多いので、人影の歩みが速くなる。
 人影が罠に着いたところで、回収した数を浮かべる。動きは見た目だけ（引き上げは1日の終わりに済んでいる）
 -}
 crewRounds : Float -> World -> List (Svg msg)
 crewRounds progress world =
-    let
-        hauled =
-            world.rounds.hauled
-
-        teams =
-            max 1 (ceiling (toFloat world.crew.volunteers / 3))
-
-        per =
-            max 1 (ceiling (toFloat (List.length hauled) / toFloat teams))
-    in
-    chunksOf per hauled |> List.concatMap (walk progress)
-
-
-chunksOf : Int -> List a -> List (List a)
-chunksOf n xs =
-    case List.drop n xs of
-        [] ->
-            if List.isEmpty xs then
-                []
-
-            else
-                [ xs ]
-
-        rest ->
-            List.take n xs :: chunksOf n rest
+    walk progress world.rounds.hauled
 
 
 walk : Float -> List ( WaterCell, Float ) -> List (Svg msg)

@@ -14217,20 +14217,6 @@ var $author$project$View$PondView$crayfishDots = F6(
 			return _List_Nil;
 		}
 	});
-var $author$project$View$PondView$chunksOf = F2(
-	function (n, xs) {
-		var _v0 = A2($elm$core$List$drop, n, xs);
-		if (!_v0.b) {
-			return $elm$core$List$isEmpty(xs) ? _List_Nil : _List_fromArray(
-				[xs]);
-		} else {
-			var rest = _v0;
-			return A2(
-				$elm$core$List$cons,
-				A2($elm$core$List$take, n, xs),
-				A2($author$project$View$PondView$chunksOf, n, rest));
-		}
-	});
 var $author$project$View$PondView$centerOf = function (c) {
 	var t = $author$project$Domain$Pond$waterTile(c);
 	return _Utils_Tuple2(
@@ -14359,20 +14345,7 @@ var $author$project$View$PondView$walk = F2(
 	});
 var $author$project$View$PondView$crewRounds = F2(
 	function (progress, world) {
-		var teams = A2(
-			$elm$core$Basics$max,
-			1,
-			$elm$core$Basics$ceiling(world.v.bf / 3));
-		var hauled = world.aL.bn;
-		var per = A2(
-			$elm$core$Basics$max,
-			1,
-			$elm$core$Basics$ceiling(
-				$elm$core$List$length(hauled) / teams));
-		return A2(
-			$elm$core$List$concatMap,
-			$author$project$View$PondView$walk(progress),
-			A2($author$project$View$PondView$chunksOf, per, hauled));
+		return A2($author$project$View$PondView$walk, progress, world.aL.bn);
 	});
 var $elm$svg$Svg$rect = $elm$svg$Svg$trustedNode('rect');
 var $author$project$View$PondView$decoration = F2(
