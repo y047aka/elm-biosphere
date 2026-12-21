@@ -6,6 +6,8 @@ module Domain.World exposing
     , apply
     , refusal
     , level
+    , xpRate
+    , Plan(..)
     , crayfishTotals
     , crayfishCensus
     , crayfishDensity
@@ -138,7 +140,16 @@ type alias World =
     , claimed : Int -- 受け取ったレベル（カードを選び終えたレベル）
     , offer : Maybe (List M.Boon) -- レベルアップで選べるカード（選ぶまで時間は止まる）
     , seen : List M.Boon -- これまでに出たカード（新しく加わったカードを、最初の1回は必ず出すため）
+    , xp : Float -- 経験値（捕った数 × そのときの倍率）
+    , plan : Maybe Plan -- 季節の節目で決めること（決めるまで時間は止まる）
+    , kaiboriAsked : List Int -- 池干しをするか聞いた年（1シーズンに1回だけ聞く）
     }
+
+
+{-| 季節の節目で決めること
+-}
+type Plan
+    = KaiboriPlan -- 10月中旬：この冬に池干しをするか
 
 
 {-| 年のはじめの様子（1年のふりかえりで比べるため）
@@ -188,7 +199,21 @@ totalCaught w =
 -}
 level : World -> Int
 level w =
-    M.levelOf (totalCaught w)
+    M.levelOf w.xp
+
+
+{-| いま1匹捕ったときの経験値の倍率（残りの成体が少ないほど大きい）
+-}
+xpRate : World -> Float
+xpRate w =
+    M.xpRate ((crayfishTotals w).adults / max 1 w.initialAdults)
+
+
+{-| 捕った分だけ経験値を足す。倍率は捕る前の池の様子で決める
+-}
+gainXp : World -> World -> World
+gainXp before after =
+    { after | xp = after.xp + max 0 (totalCaught after - totalCaught before) * xpRate before }
 
 
 {-| 池に置いている罠の数（種類ごと）
@@ -255,6 +280,9 @@ init seedValue =
             , claimed = 1
             , offer = Nothing
             , seen = []
+            , xp = 0
+            , plan = Nothing
+            , kaiboriAsked = []
             }
 
         spunUp =
@@ -363,7 +391,7 @@ step world =
             weekly { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance }
     in
     narrate before w2 ecoStories
-        |> Tuple.mapFirst refreshOffer
+        |> Tuple.mapFirst (gainXp world >> refreshOffer >> refreshPlan)
 
 
 {-| 生態系と水管理を1日分進める（物語の判定は含まない）
@@ -1397,7 +1425,7 @@ apply cmd w =
             observe w
     in
     applyCommand cmd w
-        |> Result.map (\( w_, stories ) -> narrateCommand before w_ stories |> Tuple.mapFirst refreshOffer)
+        |> Result.map (\( w_, stories ) -> narrateCommand before w_ stories |> Tuple.mapFirst (gainXp w >> refreshOffer))
 
 
 narrateCommand : Observation -> World -> List Story -> ( World, List Story )
@@ -1459,6 +1487,26 @@ refreshOffer w =
         w
 
 
+{-| 10月中旬（池干しができる季節）になったら、この冬に池干しをするか聞く（1シーズンに1回）
+-}
+refreshPlan : World -> World
+refreshPlan w =
+    let
+        year =
+            Calendar.gameYear w.date
+    in
+    if
+        w.plan == Nothing
+            && M.unlocked (totalCaught w) Kaibori
+            && not (List.member year w.kaiboriAsked)
+            && Result.toMaybe (startKaibori w) /= Nothing
+    then
+        { w | plan = Just KaiboriPlan, kaiboriAsked = year :: w.kaiboriAsked }
+
+    else
+        w
+
+
 {-| 新しい方法を初めて使えるようにするカード
 -}
 isDebut : M.Boon -> World -> Bool
@@ -1474,9 +1522,6 @@ isDebut boon w =
             w.owned.continuous == 0
 
         M.EventCard M.DerbyNow ->
-            True
-
-        M.EventCard M.KaiboriNow ->
             True
 
         _ ->
@@ -1526,15 +1571,25 @@ eligibleBoons w =
                     []
                 ]
 
+        crowded =
+            case currentPhase w of
+                HighDensity ->
+                    True
+
+                Declining ->
+                    True
+
+                _ ->
+                    False
+
         -- 協力者が働くのは、罠の巡回と、釣り大会・巣穴掘りの準備。そのどれかがあるときだけ
         crewCards =
             onlyIf (w.crew.volunteers < M.maxVolunteers && (hasTraps || has Derby || g.spade /= Nothing)) M.CrewCard
 
         eventCards =
             List.concat
-                [ onlyIf (has Derby && Result.toMaybe (derbyReady w) /= Nothing) M.DerbyNow
-                , -- 池干しは、農閑期にレベルが上がったときだけ、その場で始める出来事として出る
-                  onlyIf (has Kaibori && Result.toMaybe (startKaibori w) /= Nothing) M.KaiboriNow
+                [ -- 釣り大会が効くのはザリガニが多いうちだけ。低密度になると出ない
+                  onlyIf (has Derby && Result.toMaybe (derbyReady w) /= Nothing && crowded) M.DerbyNow
                 , onlyIf (w.water == Full) M.CarpStocking
                 ]
     in
@@ -1653,10 +1708,6 @@ grantEvent event w =
         M.DerbyNow ->
             derbyReady w
                 |> Result.map fishingDerby
-                |> Result.withDefault ( w, [] )
-
-        M.KaiboriNow ->
-            startKaibori w
                 |> Result.withDefault ( w, [] )
 
         M.CarpStocking ->
@@ -1930,6 +1981,18 @@ applyCommand cmd w =
 
                 Nothing ->
                     Err NoTrapHere
+
+        DecideKaibori yes ->
+            case w.plan of
+                Just KaiboriPlan ->
+                    if yes then
+                        startKaibori { w | plan = Nothing }
+
+                    else
+                        Ok ( { w | plan = Nothing }, [] )
+
+                Nothing ->
+                    Ok ( w, [] )
 
         ReleaseCarp ->
             requireWaterFull w

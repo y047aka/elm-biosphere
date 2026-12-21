@@ -81,6 +81,30 @@ chooseCards strategy w =
                     w
 
         Nothing ->
+            decidePlan strategy w
+
+
+{-| 季節の節目：総合の戦略（毎日・週1回）は池干しをする。ほかの戦略はしない
+-}
+decidePlan : Strategy -> World -> World
+decidePlan strategy w =
+    case w.plan of
+        Just World.KaiboriPlan ->
+            let
+                yes =
+                    case strategy of
+                        Integrated ->
+                            True
+
+                        IntegratedWeekly ->
+                            True
+
+                        _ ->
+                            False
+            in
+            try (DecideKaibori yes) w
+
+        Nothing ->
             w
 
 
@@ -129,9 +153,6 @@ preference strategy w boon =
 
         ( TrapsOnly, _ ) ->
             0.5
-
-        ( _, M.EventCard M.KaiboriNow ) ->
-            12
 
         ( _, M.TrapCard M.MoreTraps ) ->
             if slow then 3 else 10

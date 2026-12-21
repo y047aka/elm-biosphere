@@ -346,6 +346,9 @@ command cmd popupCell model =
 
                 toast =
                     case cmd of
+                        DecideKaibori False ->
+                            Just { text = "🚰 今年の池干しは見送りました", age = 0 }
+
                         ChooseBoon i ->
                             model.world.offer
                                 |> Maybe.andThen (List.drop i >> List.head)
@@ -431,9 +434,6 @@ boonToast boon gained world =
         M.EventCard M.DerbyNow ->
             head ++ "釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました"
 
-        M.EventCard M.KaiboriNow ->
-            head ++ "池干しを始めました。水が抜けるまで数日かかります"
-
         M.EventCard M.CarpStocking ->
             head ++ "コイを3匹放流しました（池のコイ " ++ String.fromInt world.carp ++ "匹）"
 
@@ -476,7 +476,7 @@ age dt model =
 
 running : Model -> Bool
 running model =
-    model.screen == Playing && List.isEmpty model.dialog && model.speed /= Paused && model.world.offer == Nothing
+    model.screen == Playing && List.isEmpty model.dialog && model.speed /= Paused && model.world.offer == Nothing && model.world.plan == Nothing
 
 
 advance : Float -> Model -> Model
@@ -579,6 +579,7 @@ view model =
                     , logView model
                     ]
                 , levelUpView model
+                , planView model
                 , dialogView model
                 ]
 
@@ -883,10 +884,13 @@ levelView : World -> Html Msg
 levelView w =
     let
         caught =
-            World.totalCaught w
+            w.xp
 
         lv =
             World.level w
+
+        rate =
+            World.xpRate w
 
         from =
             M.levelAt lv
@@ -897,10 +901,15 @@ levelView w =
         ratio =
             (caught - toFloat from) / toFloat (to - from)
     in
-    div [ class "unlock level", title "捕まえたザリガニの数が経験値になります。レベルが上がると、3枚のカードから1枚を選べます" ]
+    div [ class "unlock level", title "捕まえたザリガニが経験値になります。残りの成体が少ないほど、1匹の経験値が大きくなります（最大10倍）。レベルが上がると、3枚のカードから1枚を選べます" ]
         [ span []
             [ span [ class "lv" ] [ text ("⭐ Lv." ++ String.fromInt lv) ]
-            , text (" 次まで " ++ String.fromInt (max 0 (to - floor caught)) ++ "匹")
+            , text (" 次まで " ++ String.fromInt (max 0 (to - floor caught)))
+            , if rate >= 1.05 then
+                span [ class "xp-rate" ] [ text (" 1匹 ×" ++ String.fromFloat (toFloat (round (rate * 10)) / 10)) ]
+
+              else
+                text ""
             ]
         , div [ class "bar" ] [ div [ class "fill", style "width" (pct ratio) ] [] ]
         ]
@@ -1308,9 +1317,6 @@ levelUpView model =
                         M.EventCard M.DerbyNow ->
                             note "すぐ開く"
 
-                        M.EventCard M.KaiboriNow ->
-                            note "すぐ始める"
-
                         M.EventCard M.CarpStocking ->
                             note ("池のコイ " ++ String.fromInt w.carp ++ "匹")
 
@@ -1385,6 +1391,30 @@ levelUpView model =
                     [ h2 [] [ text ("⭐ レベル " ++ String.fromInt (w.claimed + 1) ++ "！") ]
                     , p [ class "level-lead" ] [ text "1枚選んでください（選ぶまで時間は止まります）" ]
                     , div [ class "boon-cards" ] (List.indexedMap card cards)
+                    ]
+                ]
+
+        _ ->
+            text ""
+
+
+{-| 季節の節目で決めること（決めるまで時間は止まる）。レベルアップのカードを選び終えてから出す
+-}
+planView : Model -> Html Msg
+planView model =
+    case ( model.world.plan, model.world.offer, model.dialog ) of
+        ( Just World.KaiboriPlan, Nothing, [] ) ->
+            div [ class "overlay" ]
+                [ div [ class "dialog plan" ]
+                    [ h2 [] [ text "🚰 この冬、池干しをしますか？" ]
+                    , p []
+                        [ text "10月中旬になり、田んぼに水を使わない時期が来ました。池の水を抜いて干すと、浅場のザリガニは干上がり、残った水たまりでまとめて捕れます。コイも回収されます。" ]
+                    , p []
+                        [ text "ただし巣穴に潜った個体は残ります。干し上がった日に、置いてある罠はすべて引き上げられます。池干しは1シーズンに1回だけで、見送ると次の秋まで待つことになります。" ]
+                    , div [ class "dialog-buttons" ]
+                        [ button [ class "start", onClick (Issue (DecideKaibori True)) ] [ text "池干しをする（すぐ水を抜き始める）" ]
+                        , button [ onClick (Issue (DecideKaibori False)) ] [ text "今年は見送る" ]
+                        ]
                     ]
                 ]
 

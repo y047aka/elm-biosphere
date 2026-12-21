@@ -26,6 +26,7 @@ module Domain.Management exposing
     , toolIcon
     , levelAt
     , levelOf
+    , xpRate
     , toolMaxLevel
     , toolPower
     , trapsPerBoon
@@ -202,7 +203,7 @@ unlockAt method =
             1000
 
         Derby ->
-            150
+            0
 
         SetTrap CageTrap ->
             500
@@ -799,21 +800,21 @@ type TrapBoon
 -}
 type Event
     = DerbyNow -- その場で釣り大会を開く
-    | KaiboriNow -- その場で池干しを始める（季節中だけ出る）
     | CarpStocking -- コイを放流する（稚ザリを食べるが、国内外来種）
 
 
-{-| レベル `level` になるのに必要な累計捕獲数。
-レベル1は0匹。次のレベルまでに要る数は10匹から始まり、1レベルごとに1.15倍
+{-| レベル `level` になるのに必要な経験値。
+レベル1は0。次のレベルまでに要る経験値は10から始まり、1レベルごとに15ずつ増える
+（倍々で増やすと、捕れる数が減る終盤にレベルがほとんど上がらなくなるため）
 -}
 levelAt : Int -> Int
 levelAt level =
     List.range 1 (level - 1)
-        |> List.map (\k -> round (10 * 1.15 ^ toFloat (k - 1)))
+        |> List.map (\k -> 10 + 15 * (k - 1))
         |> List.sum
 
 
-{-| 累計捕獲数から決まるレベル
+{-| 経験値から決まるレベル
 -}
 levelOf : Float -> Int
 levelOf caught =
@@ -918,9 +919,6 @@ boonIcon boon =
         EventCard DerbyNow ->
             "🎣"
 
-        EventCard KaiboriNow ->
-            "🚰"
-
         EventCard CarpStocking ->
             "🐟"
 
@@ -958,9 +956,6 @@ boonLabel boon =
         EventCard DerbyNow ->
             "ザリガニ釣り大会を開く"
 
-        EventCard KaiboriNow ->
-            "池干し（かいぼり）を始める"
-
         EventCard CarpStocking ->
             "コイを放流（3匹）"
 
@@ -996,10 +991,7 @@ boonDescription boon =
             "池の生きもの観察会を開いて、協力者を1人招く。協力者が増えると、巡回で1日に引き上げられる罠が1.2個増え、釣り大会や巣穴掘りの準備も速くなる。"
 
         EventCard DerbyNow ->
-            "今すぐ開く。" ++ methodDescription Derby
-
-        EventCard KaiboriNow ->
-            "今すぐ池の水を抜き始める。農閑期（10月中旬〜2月）にレベルが上がったときだけ出る（1シーズン1回まで）。" ++ methodDescription Kaibori
+            "今すぐ開く。ザリガニが多いうちだけ出る（低密度になると出ない）。" ++ methodDescription Derby
 
         EventCard CarpStocking ->
             "コイを3匹放す。コイは稚ザリを食べるのでザリガニは減るが、コイ自身も国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。手軽だが、在来生物の回復にはかえって遠回りになる。"
@@ -1037,9 +1029,6 @@ boonWeight boon =
         EventCard DerbyNow ->
             3
 
-        EventCard KaiboriNow ->
-            5
-
         EventCard CarpStocking ->
             1.5
 
@@ -1063,6 +1052,15 @@ type Command
     | RemoveTrap WaterCell -- 中身を回収して撤去する
     | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす（中身と餌はそのまま）
     | ReleaseCarp -- コイを3匹放す（画面からはレベルアップのカードで）
+    | DecideKaibori Bool -- 10月の節目で、この冬に池干しをするか決める
+
+
+{-| 1匹あたりの経験値の倍率。残りの成体が少ないほど1匹の価値が上がる：
+成体の当初比 r のとき 1 ÷ √r（1倍〜10倍）。当初比100%で1倍、25%で2倍、4%で5倍、1%以下で10倍
+-}
+xpRate : Float -> Float
+xpRate adultRatio =
+    clamp 1 10 (1 / sqrt (max 0.0001 adultRatio))
 
 
 {-| 操作が実行できない理由
