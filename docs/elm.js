@@ -9822,32 +9822,45 @@ var $author$project$Domain$Management$recharge = function (crew) {
 		_List_fromArray(
 			[0, 1]));
 };
-var $author$project$Domain$Management$Rest = {$: 9};
+var $author$project$Domain$Management$Rest = {$: 4};
 var $author$project$Domain$Management$boonWeight = function (boon) {
 	switch (boon.$) {
 		case 0:
-			return 4;
-		case 1:
-			if (!boon.a) {
-				var _v1 = boon.a;
-				return 1.5;
+			if (!boon.a.$) {
+				return 4;
 			} else {
-				return 2;
+				if (!boon.a.a) {
+					var _v1 = boon.a.a;
+					return 1.5;
+				} else {
+					return 2;
+				}
+			}
+		case 1:
+			switch (boon.a.$) {
+				case 0:
+					var _v2 = boon.a;
+					return 4;
+				case 1:
+					var _v3 = boon.a;
+					return 3;
+				default:
+					return 2;
 			}
 		case 2:
-			return 4;
-		case 3:
-			return 3;
-		case 4:
-			return 2;
-		case 5:
 			return 2.5;
-		case 6:
-			return 3;
-		case 7:
-			return 4;
-		case 8:
-			return 1.5;
+		case 3:
+			switch (boon.a) {
+				case 0:
+					var _v4 = boon.a;
+					return 3;
+				case 1:
+					var _v5 = boon.a;
+					return 4;
+				default:
+					var _v6 = boon.a;
+					return 1.5;
+			}
 		default:
 			return 1;
 	}
@@ -9888,21 +9901,34 @@ var $author$project$Domain$World$drawBoons = F2(
 			return $elm$random$Random$constant(_List_Nil);
 		}
 	});
-var $author$project$Domain$Management$Conversion = {$: 3};
-var $author$project$Domain$Management$DerbyNow = {$: 6};
-var $author$project$Domain$Management$GearUp = function (a) {
-	return {$: 4, a: a};
+var $author$project$Domain$Management$CarpStocking = 2;
+var $author$project$Domain$Management$Conversion = {$: 1};
+var $author$project$Domain$Management$CrewCard = {$: 2};
+var $author$project$Domain$Management$DerbyNow = 0;
+var $author$project$Domain$Management$EventCard = function (a) {
+	return {$: 3, a: a};
 };
-var $author$project$Domain$Management$KaiboriTicket = {$: 7};
-var $author$project$Domain$Management$MoreTraps = {$: 2};
+var $author$project$Domain$Management$GearUp = function (a) {
+	return {$: 2, a: a};
+};
+var $author$project$Domain$Management$KaiboriTicket = 1;
+var $author$project$Domain$Management$MoreTraps = {$: 0};
 var $author$project$Domain$Management$NewTool = function (a) {
 	return {$: 0, a: a};
 };
-var $author$project$Domain$Management$ReleaseCarpBoon = {$: 8};
+var $author$project$Domain$Management$ToolCard = function (a) {
+	return {$: 0, a: a};
+};
 var $author$project$Domain$Management$ToolLevel = function (a) {
 	return {$: 1, a: a};
 };
-var $author$project$Domain$Management$Volunteer = {$: 5};
+var $author$project$Domain$Management$TrapCard = function (a) {
+	return {$: 1, a: a};
+};
+var $author$project$Domain$Management$ExtraDipNet = 0;
+var $author$project$Domain$Management$ExtraSpade = 1;
+var $author$project$Domain$Management$allExtraTools = _List_fromArray(
+	[0, 1]);
 var $author$project$Domain$Management$BetterBait = 0;
 var $author$project$Domain$Management$BiggerCage = 1;
 var $author$project$Domain$Management$allUpgrades = _List_fromArray(
@@ -10031,6 +10057,13 @@ var $author$project$Domain$World$derbyReady = function (w) {
 				},
 				A2($author$project$Domain$World$requireUnlocked, $author$project$Domain$Management$Derby, w))));
 };
+var $author$project$Domain$Management$extraTool = function (extra) {
+	if (!extra) {
+		return 1;
+	} else {
+		return 2;
+	}
+};
 var $author$project$Domain$Management$maxTraps = 30;
 var $author$project$Domain$World$toolLevel = F2(
 	function (tool, w) {
@@ -10084,7 +10117,7 @@ var $author$project$Domain$World$eligibleBoons = function (w) {
 			$author$project$Domain$World$totalCaught(w),
 			method);
 	};
-	return $elm$core$List$concat(
+	var toolCards = $elm$core$List$concat(
 		_List_fromArray(
 			[
 				A2(
@@ -10092,12 +10125,15 @@ var $author$project$Domain$World$eligibleBoons = function (w) {
 				$author$project$Domain$Management$NewTool,
 				A2(
 					$elm$core$List$filter,
-					function (t) {
+					function (extra) {
 						return has(
-							$author$project$Domain$Management$Catch(t)) && (!A2($author$project$Domain$World$owns, t, w));
+							$author$project$Domain$Management$Catch(
+								$author$project$Domain$Management$extraTool(extra))) && (!A2(
+							$author$project$Domain$World$owns,
+							$author$project$Domain$Management$extraTool(extra),
+							w));
 					},
-					_List_fromArray(
-						[1, 2]))),
+					$author$project$Domain$Management$allExtraTools)),
 				A2(
 				$elm$core$List$map,
 				A2($elm$core$Basics$composeR, $elm$core$Tuple$first, $author$project$Domain$Management$ToolLevel),
@@ -10107,7 +10143,11 @@ var $author$project$Domain$World$eligibleBoons = function (w) {
 						var lv = _v0.b;
 						return _Utils_cmp(lv, $author$project$Domain$Management$toolMaxLevel) < 0;
 					},
-					w.af)),
+					w.af))
+			]));
+	var trapCards = $elm$core$List$concat(
+		_List_fromArray(
+			[
 				A2(
 				onlyIf,
 				has(
@@ -10128,47 +10168,80 @@ var $author$project$Domain$World$eligibleBoons = function (w) {
 							A2($author$project$Domain$Management$upgradeLevel, u, w.ay),
 							$author$project$Domain$Management$upgradeMax) < 0;
 					},
-					$author$project$Domain$Management$allUpgrades)) : _List_Nil,
-				A2(
-				onlyIf,
-				(_Utils_cmp(w.m.bv, $author$project$Domain$Management$maxVolunteers) < 0) && (hasTraps || (has($author$project$Domain$Management$Derby) || A2($author$project$Domain$World$owns, 2, w))),
-				$author$project$Domain$Management$Volunteer),
+					$author$project$Domain$Management$allUpgrades)) : _List_Nil
+			]));
+	var eventCards = $elm$core$List$concat(
+		_List_fromArray(
+			[
 				A2(
 				onlyIf,
 				has($author$project$Domain$Management$Derby) && (!_Utils_eq(
 					$elm$core$Result$toMaybe(
 						$author$project$Domain$World$derbyReady(w)),
 					$elm$core$Maybe$Nothing)),
-				$author$project$Domain$Management$DerbyNow),
+				0),
 				A2(
 				onlyIf,
 				has($author$project$Domain$Management$Kaibori) && ((!w.ab) && (!A2(
 					$elm$core$List$member,
 					$author$project$Domain$Calendar$gameYear(w.j),
 					w.aA))),
-				$author$project$Domain$Management$KaiboriTicket),
+				1),
 				A2(
 				onlyIf,
 				_Utils_eq(w.bP, $author$project$Domain$Water$Full),
-				$author$project$Domain$Management$ReleaseCarpBoon)
+				2)
 			]));
+	var crewCards = A2(
+		onlyIf,
+		(_Utils_cmp(w.m.bv, $author$project$Domain$Management$maxVolunteers) < 0) && (hasTraps || (has($author$project$Domain$Management$Derby) || A2($author$project$Domain$World$owns, 2, w))),
+		$author$project$Domain$Management$CrewCard);
+	return _Utils_ap(
+		A2($elm$core$List$map, $author$project$Domain$Management$ToolCard, toolCards),
+		_Utils_ap(
+			A2($elm$core$List$map, $author$project$Domain$Management$TrapCard, trapCards),
+			_Utils_ap(
+				crewCards,
+				A2($elm$core$List$map, $author$project$Domain$Management$EventCard, eventCards))));
 };
 var $author$project$Domain$World$isDebut = F2(
 	function (boon, w) {
-		switch (boon.$) {
-			case 0:
-				return true;
-			case 2:
-				return !(w.l.B + w.l.aS);
-			case 3:
-				return !(w.l.aS + w.P);
-			case 6:
-				return true;
-			case 7:
-				return true;
-			default:
-				return false;
+		_v0$5:
+		while (true) {
+			switch (boon.$) {
+				case 0:
+					if (!boon.a.$) {
+						return true;
+					} else {
+						break _v0$5;
+					}
+				case 1:
+					switch (boon.a.$) {
+						case 0:
+							var _v1 = boon.a;
+							return !(w.l.B + w.l.aS);
+						case 1:
+							var _v2 = boon.a;
+							return !(w.l.aS + w.P);
+						default:
+							break _v0$5;
+					}
+				case 3:
+					switch (boon.a) {
+						case 0:
+							var _v3 = boon.a;
+							return true;
+						case 1:
+							var _v4 = boon.a;
+							return true;
+						default:
+							break _v0$5;
+					}
+				default:
+					break _v0$5;
+			}
 		}
+		return false;
 	});
 var $author$project$Domain$Management$levelAt = function (level) {
 	return $elm$core$List$sum(
@@ -11085,6 +11158,75 @@ var $author$project$Domain$World$fishingDerby = function (w) {
 			A2($elm$core$List$member, $author$project$Domain$Story$CatchRules, w.x) ? _List_Nil : _List_fromArray(
 				[$author$project$Domain$Story$CatchRules])));
 };
+var $elm$core$Result$withDefault = F2(
+	function (def, result) {
+		if (!result.$) {
+			var a = result.a;
+			return a;
+		} else {
+			return def;
+		}
+	});
+var $author$project$Domain$World$grantEvent = F2(
+	function (event, w) {
+		switch (event) {
+			case 0:
+				return A2(
+					$elm$core$Result$withDefault,
+					_Utils_Tuple2(w, _List_Nil),
+					A2(
+						$elm$core$Result$map,
+						$author$project$Domain$World$fishingDerby,
+						$author$project$Domain$World$derbyReady(w)));
+			case 1:
+				return _Utils_Tuple2(
+					_Utils_update(
+						w,
+						{ab: w.ab + 1}),
+					_List_Nil);
+			default:
+				return _Utils_Tuple2(
+					_Utils_update(
+						w,
+						{by: w.by + 3}),
+					_List_fromArray(
+						[$author$project$Domain$Story$CarpReleased]));
+		}
+	});
+var $author$project$Domain$World$grantTool = F2(
+	function (card, w) {
+		if (!card.$) {
+			var extra = card.a;
+			return _Utils_update(
+				w,
+				{
+					af: _Utils_ap(
+						w.af,
+						_List_fromArray(
+							[
+								_Utils_Tuple2(
+								$author$project$Domain$Management$extraTool(extra),
+								1)
+							]))
+				});
+		} else {
+			var tool = card.a;
+			return _Utils_update(
+				w,
+				{
+					af: A2(
+						$elm$core$List$map,
+						function (_v1) {
+							var t = _v1.a;
+							var lv = _v1.b;
+							return _Utils_eq(t, tool) ? _Utils_Tuple2(
+								t,
+								A2($elm$core$Basics$min, $author$project$Domain$Management$toolMaxLevel, lv + 1)) : _Utils_Tuple2(t, lv);
+						},
+						w.af)
+				});
+		}
+	});
 var $author$project$Domain$Management$raise = F2(
 	function (u, gear) {
 		if (!u) {
@@ -11105,85 +11247,53 @@ var $author$project$Domain$Trap$regear = F2(
 			{ay: gear});
 	});
 var $author$project$Domain$Management$trapsPerBoon = 3;
-var $elm$core$Result$withDefault = F2(
-	function (def, result) {
-		if (!result.$) {
-			var a = result.a;
-			return a;
-		} else {
-			return def;
+var $author$project$Domain$World$grantTrap = F2(
+	function (card, w) {
+		switch (card.$) {
+			case 0:
+				var owned = w.l;
+				var room = ($author$project$Domain$Management$maxTraps - owned.B) - owned.aS;
+				return _Utils_update(
+					w,
+					{
+						l: _Utils_update(
+							owned,
+							{
+								B: owned.B + A3($elm$core$Basics$clamp, 0, $author$project$Domain$Management$trapsPerBoon, room)
+							})
+					});
+			case 1:
+				return _Utils_update(
+					w,
+					{P: w.P + 1});
+			default:
+				var u = card.a;
+				var gear = A2($author$project$Domain$Management$raise, u, w.ay);
+				return _Utils_update(
+					w,
+					{
+						ay: gear,
+						bM: A2(
+							$author$project$Domain$WaterDict$map,
+							$author$project$Domain$Trap$regear(gear),
+							w.bM)
+					});
 		}
 	});
 var $author$project$Domain$World$grant = F2(
 	function (boon, w) {
 		switch (boon.$) {
 			case 0:
-				var tool = boon.a;
+				var toolCard = boon.a;
 				return _Utils_Tuple2(
-					_Utils_update(
-						w,
-						{
-							af: _Utils_ap(
-								w.af,
-								_List_fromArray(
-									[
-										_Utils_Tuple2(tool, 1)
-									]))
-						}),
+					A2($author$project$Domain$World$grantTool, toolCard, w),
 					_List_Nil);
 			case 1:
-				var tool = boon.a;
+				var trapCard = boon.a;
 				return _Utils_Tuple2(
-					_Utils_update(
-						w,
-						{
-							af: A2(
-								$elm$core$List$map,
-								function (_v1) {
-									var t = _v1.a;
-									var lv = _v1.b;
-									return _Utils_eq(t, tool) ? _Utils_Tuple2(
-										t,
-										A2($elm$core$Basics$min, $author$project$Domain$Management$toolMaxLevel, lv + 1)) : _Utils_Tuple2(t, lv);
-								},
-								w.af)
-						}),
+					A2($author$project$Domain$World$grantTrap, trapCard, w),
 					_List_Nil);
 			case 2:
-				var owned = w.l;
-				var room = ($author$project$Domain$Management$maxTraps - owned.B) - owned.aS;
-				return _Utils_Tuple2(
-					_Utils_update(
-						w,
-						{
-							l: _Utils_update(
-								owned,
-								{
-									B: owned.B + A3($elm$core$Basics$clamp, 0, $author$project$Domain$Management$trapsPerBoon, room)
-								})
-						}),
-					_List_Nil);
-			case 3:
-				return _Utils_Tuple2(
-					_Utils_update(
-						w,
-						{P: w.P + 1}),
-					_List_Nil);
-			case 4:
-				var u = boon.a;
-				var gear = A2($author$project$Domain$Management$raise, u, w.ay);
-				return _Utils_Tuple2(
-					_Utils_update(
-						w,
-						{
-							ay: gear,
-							bM: A2(
-								$author$project$Domain$WaterDict$map,
-								$author$project$Domain$Trap$regear(gear),
-								w.bM)
-						}),
-					_List_Nil);
-			case 5:
 				var crew = w.m;
 				return _Utils_Tuple2(
 					_Utils_update(
@@ -11196,27 +11306,9 @@ var $author$project$Domain$World$grant = F2(
 								})
 						}),
 					_List_Nil);
-			case 6:
-				return A2(
-					$elm$core$Result$withDefault,
-					_Utils_Tuple2(w, _List_Nil),
-					A2(
-						$elm$core$Result$map,
-						$author$project$Domain$World$fishingDerby,
-						$author$project$Domain$World$derbyReady(w)));
-			case 7:
-				return _Utils_Tuple2(
-					_Utils_update(
-						w,
-						{ab: w.ab + 1}),
-					_List_Nil);
-			case 8:
-				return _Utils_Tuple2(
-					_Utils_update(
-						w,
-						{by: w.by + 3}),
-					_List_fromArray(
-						[$author$project$Domain$Story$CarpReleased]));
+			case 3:
+				var event = boon.a;
+				return A2($author$project$Domain$World$grantEvent, event, w);
 			default:
 				return _Utils_Tuple2(w, _List_Nil);
 		}
@@ -11625,26 +11717,40 @@ var $author$project$Domain$Management$upgradeIcon = function (u) {
 var $author$project$Domain$Management$boonIcon = function (boon) {
 	switch (boon.$) {
 		case 0:
-			var tool = boon.a;
-			return $author$project$Domain$Management$toolIcon(tool);
+			if (!boon.a.$) {
+				var extra = boon.a.a;
+				return $author$project$Domain$Management$toolIcon(
+					$author$project$Domain$Management$extraTool(extra));
+			} else {
+				var tool = boon.a.a;
+				return $author$project$Domain$Management$toolIcon(tool);
+			}
 		case 1:
-			var tool = boon.a;
-			return $author$project$Domain$Management$toolIcon(tool);
+			switch (boon.a.$) {
+				case 0:
+					var _v1 = boon.a;
+					return '🪤';
+				case 1:
+					var _v2 = boon.a;
+					return '⚙️';
+				default:
+					var u = boon.a.a;
+					return $author$project$Domain$Management$upgradeIcon(u);
+			}
 		case 2:
-			return '🪤';
-		case 3:
-			return '⚙️';
-		case 4:
-			var u = boon.a;
-			return $author$project$Domain$Management$upgradeIcon(u);
-		case 5:
 			return '👥';
-		case 6:
-			return '🎣';
-		case 7:
-			return '🚰';
-		case 8:
-			return '🐟';
+		case 3:
+			switch (boon.a) {
+				case 0:
+					var _v3 = boon.a;
+					return '🎣';
+				case 1:
+					var _v4 = boon.a;
+					return '🚰';
+				default:
+					var _v5 = boon.a;
+					return '🐟';
+			}
 		default:
 			return '🍙';
 	}
@@ -11688,32 +11794,46 @@ var $author$project$Main$boonToast = F3(
 	function (boon, gained, world) {
 		var head = '⭐ Lv.' + ($elm$core$String$fromInt(world.aR) + (' ' + ($author$project$Domain$Management$boonIcon(boon) + ' ')));
 		switch (boon.$) {
-			case 6:
-				return head + ('釣り大会で ' + ($elm$core$String$fromInt(
-					$elm$core$Basics$round(gained)) + ' 匹釣れました'));
-			case 2:
-				return head + ('かご罠が増えました（持っている罠 ' + ($elm$core$String$fromInt(world.l.B + world.l.aS) + '個）。罠のボタンを選んで池に置きましょう'));
 			case 0:
-				var tool = boon.a;
-				return head + ($author$project$Domain$Management$methodLabel(
-					$author$project$Domain$Management$Catch(tool)) + 'が使えるようになりました');
+				if (!boon.a.$) {
+					var extra = boon.a.a;
+					return head + ($author$project$Domain$Management$methodLabel(
+						$author$project$Domain$Management$Catch(
+							$author$project$Domain$Management$extraTool(extra))) + 'が使えるようになりました');
+				} else {
+					var tool = boon.a.a;
+					return head + ($author$project$Domain$Management$methodLabel(
+						$author$project$Domain$Management$Catch(tool)) + ('が Lv.' + ($elm$core$String$fromInt(
+						A2($author$project$Domain$World$toolLevel, tool, world)) + ' になりました')));
+				}
 			case 1:
-				var tool = boon.a;
-				return head + ($author$project$Domain$Management$methodLabel(
-					$author$project$Domain$Management$Catch(tool)) + ('が Lv.' + ($elm$core$String$fromInt(
-					A2($author$project$Domain$World$toolLevel, tool, world)) + ' になりました')));
-			case 3:
-				return head + ('改造券をもらいました（' + ($elm$core$String$fromInt(world.P) + '枚）。「連続捕獲装置」を選び、かご罠をクリック'));
-			case 4:
-				var u = boon.a;
-				return head + ($author$project$Domain$Management$upgradeLabel(u) + ('を ' + ($elm$core$String$fromInt(
-					A2($author$project$Domain$Management$upgradeLevel, u, world.ay)) + '段目にしました')));
-			case 5:
+				switch (boon.a.$) {
+					case 0:
+						var _v1 = boon.a;
+						return head + ('かご罠が増えました（持っている罠 ' + ($elm$core$String$fromInt(world.l.B + world.l.aS) + '個）。罠のボタンを選んで池に置きましょう'));
+					case 1:
+						var _v2 = boon.a;
+						return head + ('改造券をもらいました（' + ($elm$core$String$fromInt(world.P) + '枚）。「連続捕獲装置」を選び、かご罠をクリック'));
+					default:
+						var u = boon.a.a;
+						return head + ($author$project$Domain$Management$upgradeLabel(u) + ('を ' + ($elm$core$String$fromInt(
+							A2($author$project$Domain$Management$upgradeLevel, u, world.ay)) + '段目にしました')));
+				}
+			case 2:
 				return head + ('観察会を開き、協力者が ' + ($elm$core$String$fromInt(world.m.bv) + '人になりました'));
-			case 7:
-				return head + '池干しの段取りがつきました。10月中旬〜2月に「池干し」から始められます';
-			case 8:
-				return head + ('コイを3匹放流しました（池のコイ ' + ($elm$core$String$fromInt(world.by) + '匹）'));
+			case 3:
+				switch (boon.a) {
+					case 0:
+						var _v3 = boon.a;
+						return head + ('釣り大会で ' + ($elm$core$String$fromInt(
+							$elm$core$Basics$round(gained)) + ' 匹釣れました'));
+					case 1:
+						var _v4 = boon.a;
+						return head + '池干しの段取りがつきました。10月中旬〜2月に「池干し」から始められます';
+					default:
+						var _v5 = boon.a;
+						return head + ('コイを3匹放流しました（池のコイ ' + ($elm$core$String$fromInt(world.by) + '匹）'));
+				}
 			default:
 				return head + 'ひと休みしました';
 		}
@@ -14534,56 +14654,98 @@ var $author$project$Domain$Management$upgradeDescription = function (u) {
 var $author$project$Domain$Management$boonDescription = function (boon) {
 	switch (boon.$) {
 		case 0:
-			var tool = boon.a;
-			return $author$project$Domain$Management$methodDescription(
-				$author$project$Domain$Management$Catch(tool));
+			if (!boon.a.$) {
+				var extra = boon.a.a;
+				return $author$project$Domain$Management$methodDescription(
+					$author$project$Domain$Management$Catch(
+						$author$project$Domain$Management$extraTool(extra)));
+			} else {
+				return '慣れて手際がよくなり、1回に捕れる数の上限が増える（1レベルごとに5割増し、Lv.' + ($elm$core$String$fromInt($author$project$Domain$Management$toolMaxLevel) + 'で3倍）。');
+			}
 		case 1:
-			return '慣れて手際がよくなり、1回に捕れる数の上限が増える（1レベルごとに5割増し、Lv.' + ($elm$core$String$fromInt($author$project$Domain$Management$toolMaxLevel) + 'で3倍）。');
+			switch (boon.a.$) {
+				case 0:
+					var _v1 = boon.a;
+					return 'かご罠が' + ($elm$core$String$fromInt($author$project$Domain$Management$trapsPerBoon) + ('個増える（' + ($elm$core$String$fromInt($author$project$Domain$Management$maxTraps) + '個まで）。持っている数まで池に置ける。罠が多すぎて巡回が1周3日を超えると、餌が切れたり罠がいっぱいになったりするので、協力者も増やそう。')));
+				case 1:
+					var _v2 = boon.a;
+					return '改造券を1枚もらう。ツールバーの「連続捕獲装置」を選び、置いてあるかご罠をクリックすると改造できる。' + $author$project$Domain$Management$methodDescription(
+						$author$project$Domain$Management$SetTrap(1));
+				default:
+					var u = boon.a.a;
+					return $author$project$Domain$Management$upgradeDescription(u);
+			}
 		case 2:
-			return 'かご罠が' + ($elm$core$String$fromInt($author$project$Domain$Management$trapsPerBoon) + ('個増える（' + ($elm$core$String$fromInt($author$project$Domain$Management$maxTraps) + '個まで）。持っている数まで池に置ける。罠が多すぎて巡回が1周3日を超えると、餌が切れたり罠がいっぱいになったりするので、協力者も増やそう。')));
-		case 3:
-			return '改造券を1枚もらう。ツールバーの「連続捕獲装置」を選び、置いてあるかご罠をクリックすると改造できる。' + $author$project$Domain$Management$methodDescription(
-				$author$project$Domain$Management$SetTrap(1));
-		case 4:
-			var u = boon.a;
-			return $author$project$Domain$Management$upgradeDescription(u);
-		case 5:
 			return '池の生きもの観察会を開いて、協力者を1人招く。協力者が増えると、巡回で1日に引き上げられる罠が1.2個増え、釣り大会や巣穴掘りの準備も速くなる。';
-		case 6:
-			return '今すぐ開く。' + $author$project$Domain$Management$methodDescription($author$project$Domain$Management$Derby);
-		case 7:
-			return '段取りをつけて、池干しの券を1枚もらう。10月中旬〜2月の農閑期に、ツールバーの「池干し」から始める（1シーズン1回まで）。' + $author$project$Domain$Management$methodDescription($author$project$Domain$Management$Kaibori);
-		case 8:
-			return 'コイを3匹放す。コイは稚ザリを食べるのでザリガニは減るが、コイ自身も国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。手軽だが、在来生物の回復にはかえって遠回りになる。';
+		case 3:
+			switch (boon.a) {
+				case 0:
+					var _v3 = boon.a;
+					return '今すぐ開く。' + $author$project$Domain$Management$methodDescription($author$project$Domain$Management$Derby);
+				case 1:
+					var _v4 = boon.a;
+					return '段取りをつけて、池干しの券を1枚もらう。10月中旬〜2月の農閑期に、ツールバーの「池干し」から始める（1シーズン1回まで）。' + $author$project$Domain$Management$methodDescription($author$project$Domain$Management$Kaibori);
+				default:
+					var _v5 = boon.a;
+					return 'コイを3匹放す。コイは稚ザリを食べるのでザリガニは減るが、コイ自身も国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。手軽だが、在来生物の回復にはかえって遠回りになる。';
+			}
 		default:
 			return '差し入れのおにぎりで一服。何も変わらない。';
+	}
+};
+var $author$project$Domain$Management$boonKind = function (boon) {
+	switch (boon.$) {
+		case 0:
+			return '道具';
+		case 1:
+			return '罠';
+		case 2:
+			return '仲間';
+		case 3:
+			return '出来事';
+		default:
+			return '休み';
 	}
 };
 var $author$project$Domain$Management$boonLabel = function (boon) {
 	switch (boon.$) {
 		case 0:
-			var tool = boon.a;
-			return $author$project$Domain$Management$methodLabel(
-				$author$project$Domain$Management$Catch(tool));
+			if (!boon.a.$) {
+				var extra = boon.a.a;
+				return $author$project$Domain$Management$methodLabel(
+					$author$project$Domain$Management$Catch(
+						$author$project$Domain$Management$extraTool(extra)));
+			} else {
+				var tool = boon.a.a;
+				return $author$project$Domain$Management$methodLabel(
+					$author$project$Domain$Management$Catch(tool)) + 'のレベルアップ';
+			}
 		case 1:
-			var tool = boon.a;
-			return $author$project$Domain$Management$methodLabel(
-				$author$project$Domain$Management$Catch(tool)) + 'のレベルアップ';
+			switch (boon.a.$) {
+				case 0:
+					var _v1 = boon.a;
+					return 'かご罠 ＋' + ($elm$core$String$fromInt($author$project$Domain$Management$trapsPerBoon) + '個');
+				case 1:
+					var _v2 = boon.a;
+					return '連続捕獲装置の改造券';
+				default:
+					var u = boon.a.a;
+					return $author$project$Domain$Management$upgradeLabel(u);
+			}
 		case 2:
-			return 'かご罠 ＋' + ($elm$core$String$fromInt($author$project$Domain$Management$trapsPerBoon) + '個');
-		case 3:
-			return '連続捕獲装置の改造券';
-		case 4:
-			var u = boon.a;
-			return $author$project$Domain$Management$upgradeLabel(u);
-		case 5:
 			return '観察会（協力者 ＋1人）';
-		case 6:
-			return 'ザリガニ釣り大会を開く';
-		case 7:
-			return '池干し（かいぼり）の段取り';
-		case 8:
-			return 'コイを放流（3匹）';
+		case 3:
+			switch (boon.a) {
+				case 0:
+					var _v3 = boon.a;
+					return 'ザリガニ釣り大会を開く';
+				case 1:
+					var _v4 = boon.a;
+					return '池干し（かいぼり）の段取り';
+				default:
+					var _v5 = boon.a;
+					return 'コイを放流（3匹）';
+			}
 		default:
 			return 'ひと休み';
 	}
@@ -14609,8 +14771,23 @@ var $author$project$Main$levelUpView = function (model) {
 								A2($elm$core$String$repeat, (maxLevel - now) - 1, '☆')))
 						]));
 			});
+		var kindClass = function (boon) {
+			switch (boon.$) {
+				case 0:
+					return 'kind-tool';
+				case 1:
+					return 'kind-trap';
+				case 2:
+					return 'kind-crew';
+				case 3:
+					return 'kind-event';
+				default:
+					return 'kind-rest';
+			}
+		};
 		var describe = function (boon) {
-			if (boon.$ === 2) {
+			if ((boon.$ === 1) && (!boon.a.$)) {
+				var _v8 = boon.a;
 				return (!(w.l.B + w.l.aS)) ? $author$project$Domain$Management$methodDescription(
 					$author$project$Domain$Management$SetTrap(0)) : $author$project$Domain$Management$boonDescription(boon);
 			} else {
@@ -14618,108 +14795,72 @@ var $author$project$Main$levelUpView = function (model) {
 			}
 		};
 		var badge = function (boon) {
+			var traps = w.l.B + w.l.aS;
+			var note = function (t) {
+				return A2(
+					$elm$html$Html$span,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('card-level')
+						]),
+					_List_fromArray(
+						[
+							$elm$html$Html$text(t)
+						]));
+			};
+			var isNew = A2(
+				$elm$html$Html$span,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('card-new')
+					]),
+				_List_fromArray(
+					[
+						$elm$html$Html$text('NEW')
+					]));
 			switch (boon.$) {
 				case 0:
-					return A2(
-						$elm$html$Html$span,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('card-new')
-							]),
-						_List_fromArray(
-							[
-								$elm$html$Html$text('NEW')
-							]));
+					if (!boon.a.$) {
+						return isNew;
+					} else {
+						var tool = boon.a.a;
+						return A2(
+							levelBadge,
+							A2($author$project$Domain$World$toolLevel, tool, w),
+							$author$project$Domain$Management$toolMaxLevel);
+					}
 				case 1:
-					var tool = boon.a;
-					return A2(
-						levelBadge,
-						A2($author$project$Domain$World$toolLevel, tool, w),
-						$author$project$Domain$Management$toolMaxLevel);
-				case 4:
-					var u = boon.a;
-					return A2(
-						levelBadge,
-						A2($author$project$Domain$Management$upgradeLevel, u, w.ay),
-						$author$project$Domain$Management$upgradeMax);
+					switch (boon.a.$) {
+						case 0:
+							var _v2 = boon.a;
+							return (!traps) ? isNew : note(
+								'持っている ' + ($elm$core$String$fromInt(traps) + '個'));
+						case 1:
+							var _v3 = boon.a;
+							return (!(w.l.aS + w.P)) ? isNew : $elm$html$Html$text('');
+						default:
+							var u = boon.a.a;
+							return A2(
+								levelBadge,
+								A2($author$project$Domain$Management$upgradeLevel, u, w.ay),
+								$author$project$Domain$Management$upgradeMax);
+					}
 				case 2:
-					return (!(w.l.B + w.l.aS)) ? A2(
-						$elm$html$Html$span,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('card-new')
-							]),
-						_List_fromArray(
-							[
-								$elm$html$Html$text('NEW')
-							])) : A2(
-						$elm$html$Html$span,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('card-level')
-							]),
-						_List_fromArray(
-							[
-								$elm$html$Html$text(
-								'持っている ' + ($elm$core$String$fromInt(w.l.B + w.l.aS) + '個'))
-							]));
+					return note(
+						$elm$core$String$fromInt(w.m.bv) + ('人 → ' + ($elm$core$String$fromInt(w.m.bv + 1) + '人')));
 				case 3:
-					return (!(w.l.aS + w.P)) ? A2(
-						$elm$html$Html$span,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('card-new')
-							]),
-						_List_fromArray(
-							[
-								$elm$html$Html$text('NEW')
-							])) : $elm$html$Html$text('');
-				case 5:
-					return A2(
-						$elm$html$Html$span,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('card-level')
-							]),
-						_List_fromArray(
-							[
-								$elm$html$Html$text(
-								$elm$core$String$fromInt(w.m.bv) + ('人 → ' + ($elm$core$String$fromInt(w.m.bv + 1) + '人')))
-							]));
-				case 6:
-					return A2(
-						$elm$html$Html$span,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('card-level')
-							]),
-						_List_fromArray(
-							[
-								$elm$html$Html$text('すぐ開く')
-							]));
-				case 7:
-					return A2(
-						$elm$html$Html$span,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('card-level')
-							]),
-						_List_fromArray(
-							[
-								$elm$html$Html$text('券1枚')
-							]));
-				case 8:
-					return A2(
-						$elm$html$Html$span,
-						_List_fromArray(
-							[
-								$elm$html$Html$Attributes$class('card-level')
-							]),
-						_List_fromArray(
-							[
-								$elm$html$Html$text(
-								'池のコイ ' + ($elm$core$String$fromInt(w.by) + '匹'))
-							]));
+					switch (boon.a) {
+						case 0:
+							var _v4 = boon.a;
+							return note('すぐ開く');
+						case 1:
+							var _v5 = boon.a;
+							return note('券1枚');
+						default:
+							var _v6 = boon.a;
+							return note(
+								'池のコイ ' + ($elm$core$String$fromInt(w.by) + '匹'));
+					}
 				default:
 					return $elm$html$Html$text('');
 			}
@@ -14731,12 +14872,25 @@ var $author$project$Main$levelUpView = function (model) {
 					_List_fromArray(
 						[
 							$elm$html$Html$Attributes$class('boon-card'),
+							$elm$html$Html$Attributes$class(
+							kindClass(boon)),
 							$elm$html$Html$Events$onClick(
 							$author$project$Main$Issue(
 								$author$project$Domain$Management$ChooseBoon(i)))
 						]),
 					_List_fromArray(
 						[
+							A2(
+							$elm$html$Html$div,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('card-kind')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text(
+									$author$project$Domain$Management$boonKind(boon))
+								])),
 							A2(
 							$elm$html$Html$div,
 							_List_fromArray(

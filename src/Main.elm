@@ -434,31 +434,31 @@ boonToast boon gained world =
             "⭐ Lv." ++ String.fromInt world.claimed ++ " " ++ M.boonIcon boon ++ " "
     in
     case boon of
-        M.DerbyNow ->
-            head ++ "釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました"
+        M.ToolCard (M.NewTool extra) ->
+            head ++ M.methodLabel (Catch (M.extraTool extra)) ++ "が使えるようになりました"
 
-        M.MoreTraps ->
-            head ++ "かご罠が増えました（持っている罠 " ++ String.fromInt (world.owned.cage + world.owned.continuous) ++ "個）。罠のボタンを選んで池に置きましょう"
-
-        M.NewTool tool ->
-            head ++ M.methodLabel (Catch tool) ++ "が使えるようになりました"
-
-        M.ToolLevel tool ->
+        M.ToolCard (M.ToolLevel tool) ->
             head ++ M.methodLabel (Catch tool) ++ "が Lv." ++ String.fromInt (World.toolLevel tool world) ++ " になりました"
 
-        M.Conversion ->
+        M.TrapCard M.MoreTraps ->
+            head ++ "かご罠が増えました（持っている罠 " ++ String.fromInt (world.owned.cage + world.owned.continuous) ++ "個）。罠のボタンを選んで池に置きましょう"
+
+        M.TrapCard M.Conversion ->
             head ++ "改造券をもらいました（" ++ String.fromInt world.conversions ++ "枚）。「連続捕獲装置」を選び、かご罠をクリック"
 
-        M.GearUp u ->
+        M.TrapCard (M.GearUp u) ->
             head ++ M.upgradeLabel u ++ "を " ++ String.fromInt (M.upgradeLevel u world.gear) ++ "段目にしました"
 
-        M.Volunteer ->
+        M.CrewCard ->
             head ++ "観察会を開き、協力者が " ++ String.fromInt world.crew.volunteers ++ "人になりました"
 
-        M.KaiboriTicket ->
+        M.EventCard M.DerbyNow ->
+            head ++ "釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました"
+
+        M.EventCard M.KaiboriTicket ->
             head ++ "池干しの段取りがつきました。10月中旬〜2月に「池干し」から始められます"
 
-        M.ReleaseCarpBoon ->
+        M.EventCard M.CarpStocking ->
             head ++ "コイを3匹放流しました（池のコイ " ++ String.fromInt world.carp ++ "匹）"
 
         M.Rest ->
@@ -1323,41 +1323,51 @@ levelUpView model =
 
                 -- カードの右上：新しいものは NEW、レベルのあるものは今のレベル → 次のレベル
                 badge boon =
-                    case boon of
-                        M.NewTool _ ->
+                    let
+                        isNew =
                             span [ class "card-new" ] [ text "NEW" ]
 
-                        M.ToolLevel tool ->
+                        note t =
+                            span [ class "card-level" ] [ text t ]
+
+                        traps =
+                            w.owned.cage + w.owned.continuous
+                    in
+                    case boon of
+                        M.ToolCard (M.NewTool _) ->
+                            isNew
+
+                        M.ToolCard (M.ToolLevel tool) ->
                             levelBadge (World.toolLevel tool w) M.toolMaxLevel
 
-                        M.GearUp u ->
-                            levelBadge (M.upgradeLevel u w.gear) M.upgradeMax
-
-                        M.MoreTraps ->
-                            if w.owned.cage + w.owned.continuous == 0 then
-                                span [ class "card-new" ] [ text "NEW" ]
+                        M.TrapCard M.MoreTraps ->
+                            if traps == 0 then
+                                isNew
 
                             else
-                                span [ class "card-level" ] [ text ("持っている " ++ String.fromInt (w.owned.cage + w.owned.continuous) ++ "個") ]
+                                note ("持っている " ++ String.fromInt traps ++ "個")
 
-                        M.Conversion ->
+                        M.TrapCard M.Conversion ->
                             if w.owned.continuous + w.conversions == 0 then
-                                span [ class "card-new" ] [ text "NEW" ]
+                                isNew
 
                             else
                                 text ""
 
-                        M.Volunteer ->
-                            span [ class "card-level" ] [ text (String.fromInt w.crew.volunteers ++ "人 → " ++ String.fromInt (w.crew.volunteers + 1) ++ "人") ]
+                        M.TrapCard (M.GearUp u) ->
+                            levelBadge (M.upgradeLevel u w.gear) M.upgradeMax
 
-                        M.DerbyNow ->
-                            span [ class "card-level" ] [ text "すぐ開く" ]
+                        M.CrewCard ->
+                            note (String.fromInt w.crew.volunteers ++ "人 → " ++ String.fromInt (w.crew.volunteers + 1) ++ "人")
 
-                        M.KaiboriTicket ->
-                            span [ class "card-level" ] [ text "券1枚" ]
+                        M.EventCard M.DerbyNow ->
+                            note "すぐ開く"
 
-                        M.ReleaseCarpBoon ->
-                            span [ class "card-level" ] [ text ("池のコイ " ++ String.fromInt w.carp ++ "匹") ]
+                        M.EventCard M.KaiboriTicket ->
+                            note "券1枚"
+
+                        M.EventCard M.CarpStocking ->
+                            note ("池のコイ " ++ String.fromInt w.carp ++ "匹")
 
                         M.Rest ->
                             text ""
@@ -1369,7 +1379,7 @@ levelUpView model =
                 -- 初めてのかご罠には、罠そのものの説明を出す
                 describe boon =
                     case boon of
-                        M.MoreTraps ->
+                        M.TrapCard M.MoreTraps ->
                             if w.owned.cage + w.owned.continuous == 0 then
                                 M.methodDescription (SetTrap CageTrap)
 
@@ -1379,9 +1389,28 @@ levelUpView model =
                         _ ->
                             M.boonDescription boon
 
+                -- 種類ごとに色を変える
+                kindClass boon =
+                    case boon of
+                        M.ToolCard _ ->
+                            "kind-tool"
+
+                        M.TrapCard _ ->
+                            "kind-trap"
+
+                        M.CrewCard ->
+                            "kind-crew"
+
+                        M.EventCard _ ->
+                            "kind-event"
+
+                        M.Rest ->
+                            "kind-rest"
+
                 card i boon =
-                    button [ class "boon-card", onClick (Issue (ChooseBoon i)) ]
-                        [ div [ class "card-head" ]
+                    button [ class "boon-card", class (kindClass boon), onClick (Issue (ChooseBoon i)) ]
+                        [ div [ class "card-kind" ] [ text (M.boonKind boon) ]
+                        , div [ class "card-head" ]
                             [ span [ class "card-icon" ] [ text (M.boonIcon boon) ]
                             , span [ class "card-name" ] [ text (M.boonLabel boon) ]
                             , badge boon

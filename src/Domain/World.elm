@@ -1480,26 +1480,26 @@ refreshOffer w =
 isDebut : M.Boon -> World -> Bool
 isDebut boon w =
     case boon of
-        M.NewTool _ ->
+        M.ToolCard (M.NewTool _) ->
             True
 
-        M.MoreTraps ->
+        M.TrapCard M.MoreTraps ->
             w.owned.cage + w.owned.continuous == 0
 
-        M.Conversion ->
+        M.TrapCard M.Conversion ->
             w.owned.continuous + w.conversions == 0
 
-        M.DerbyNow ->
+        M.EventCard M.DerbyNow ->
             True
 
-        M.KaiboriTicket ->
+        M.EventCard M.KaiboriTicket ->
             True
 
         _ ->
             False
 
 
-{-| 今出せるカード
+{-| 今出せるカード（その時点で意味のあるものだけ）
 -}
 eligibleBoons : World -> List M.Boon
 eligibleBoons w =
@@ -1517,35 +1517,50 @@ eligibleBoons w =
 
             else
                 []
-    in
-    List.concat
-        [ [ DipNet, Spade ]
-            |> List.filter (\t -> has (Catch t) && not (owns t w))
-            |> List.map M.NewTool
-        , w.tools
-            |> List.filter (\( _, lv ) -> lv < M.toolMaxLevel)
-            |> List.map (Tuple.first >> M.ToolLevel)
-        , onlyIf (has (SetTrap CageTrap) && w.owned.cage + w.owned.continuous < M.maxTraps) M.MoreTraps
-        , onlyIf (has (SetTrap ContinuousTrap) && w.owned.cage > w.conversions) M.Conversion
-        , if hasTraps then
-            M.allUpgrades
-                |> List.filter (\u -> M.upgradeLevel u w.gear < M.upgradeMax)
-                |> List.map M.GearUp
 
-          else
-            []
-        , -- 協力者が働くのは、罠の巡回と、釣り大会・巣穴掘りの準備。そのどれかがあるときだけ
-          onlyIf (w.crew.volunteers < M.maxVolunteers && (hasTraps || has Derby || owns Spade w)) M.Volunteer
-        , onlyIf (has Derby && Result.toMaybe (derbyReady w) /= Nothing) M.DerbyNow
-        , onlyIf
-            (has Kaibori
-                && w.kaiboriTickets
-                == 0
-                && not (List.member (Calendar.gameYear w.date) w.kaiboriYears)
-            )
-            M.KaiboriTicket
-        , onlyIf (w.water == Full) M.ReleaseCarpBoon
-        ]
+        toolCards =
+            List.concat
+                [ M.allExtraTools
+                    |> List.filter (\extra -> has (Catch (M.extraTool extra)) && not (owns (M.extraTool extra) w))
+                    |> List.map M.NewTool
+                , w.tools
+                    |> List.filter (\( _, lv ) -> lv < M.toolMaxLevel)
+                    |> List.map (Tuple.first >> M.ToolLevel)
+                ]
+
+        trapCards =
+            List.concat
+                [ onlyIf (has (SetTrap CageTrap) && w.owned.cage + w.owned.continuous < M.maxTraps) M.MoreTraps
+                , onlyIf (has (SetTrap ContinuousTrap) && w.owned.cage > w.conversions) M.Conversion
+                , if hasTraps then
+                    M.allUpgrades
+                        |> List.filter (\u -> M.upgradeLevel u w.gear < M.upgradeMax)
+                        |> List.map M.GearUp
+
+                  else
+                    []
+                ]
+
+        -- 協力者が働くのは、罠の巡回と、釣り大会・巣穴掘りの準備。そのどれかがあるときだけ
+        crewCards =
+            onlyIf (w.crew.volunteers < M.maxVolunteers && (hasTraps || has Derby || owns Spade w)) M.CrewCard
+
+        eventCards =
+            List.concat
+                [ onlyIf (has Derby && Result.toMaybe (derbyReady w) /= Nothing) M.DerbyNow
+                , onlyIf
+                    (has Kaibori
+                        && (w.kaiboriTickets == 0)
+                        && not (List.member (Calendar.gameYear w.date) w.kaiboriYears)
+                    )
+                    M.KaiboriTicket
+                , onlyIf (w.water == Full) M.CarpStocking
+                ]
+    in
+    List.map M.ToolCard toolCards
+        ++ List.map M.TrapCard trapCards
+        ++ crewCards
+        ++ List.map M.EventCard eventCards
 
 
 {-| 重みに従って、重ならないように `n` 枚引く
@@ -1571,11 +1586,34 @@ drawBoons n pool =
 grant : M.Boon -> World -> ( World, List Story )
 grant boon w =
     case boon of
-        M.NewTool tool ->
-            ( { w | tools = w.tools ++ [ ( tool, 1 ) ] }, [] )
+        M.ToolCard toolCard ->
+            ( grantTool toolCard w, [] )
+
+        M.TrapCard trapCard ->
+            ( grantTrap trapCard w, [] )
+
+        M.CrewCard ->
+            let
+                crew =
+                    w.crew
+            in
+            ( { w | crew = { crew | volunteers = min M.maxVolunteers (crew.volunteers + 1) } }, [] )
+
+        M.EventCard event ->
+            grantEvent event w
+
+        M.Rest ->
+            ( w, [] )
+
+
+grantTool : M.ToolBoon -> World -> World
+grantTool card w =
+    case card of
+        M.NewTool extra ->
+            { w | tools = w.tools ++ [ ( M.extraTool extra, 1 ) ] }
 
         M.ToolLevel tool ->
-            ( { w
+            { w
                 | tools =
                     List.map
                         (\( t, lv ) ->
@@ -1586,10 +1624,12 @@ grant boon w =
                                 ( t, lv )
                         )
                         w.tools
-              }
-            , []
-            )
+            }
 
+
+grantTrap : M.TrapBoon -> World -> World
+grantTrap card w =
+    case card of
         M.MoreTraps ->
             let
                 owned =
@@ -1598,25 +1638,22 @@ grant boon w =
                 room =
                     M.maxTraps - owned.cage - owned.continuous
             in
-            ( { w | owned = { owned | cage = owned.cage + clamp 0 M.trapsPerBoon room } }, [] )
+            { w | owned = { owned | cage = owned.cage + clamp 0 M.trapsPerBoon room } }
 
         M.Conversion ->
-            ( { w | conversions = w.conversions + 1 }, [] )
+            { w | conversions = w.conversions + 1 }
 
         M.GearUp u ->
             let
                 gear =
                     M.raise u w.gear
             in
-            ( { w | gear = gear, traps = WaterDict.map (Trap.regear gear) w.traps }, [] )
+            { w | gear = gear, traps = WaterDict.map (Trap.regear gear) w.traps }
 
-        M.Volunteer ->
-            let
-                crew =
-                    w.crew
-            in
-            ( { w | crew = { crew | volunteers = min M.maxVolunteers (crew.volunteers + 1) } }, [] )
 
+grantEvent : M.Event -> World -> ( World, List Story )
+grantEvent event w =
+    case event of
         M.DerbyNow ->
             derbyReady w
                 |> Result.map fishingDerby
@@ -1625,11 +1662,8 @@ grant boon w =
         M.KaiboriTicket ->
             ( { w | kaiboriTickets = w.kaiboriTickets + 1 }, [] )
 
-        M.ReleaseCarpBoon ->
+        M.CarpStocking ->
             ( { w | carp = w.carp + 3 }, [ CarpReleased ] )
-
-        M.Rest ->
-            ( w, [] )
 
 
 {-| 釣り大会を開けるか（開けるなら準備の1回分を使った状態を返す）

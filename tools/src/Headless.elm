@@ -103,79 +103,79 @@ preference strategy w boon =
             Maybe.withDefault 0 (World.loopDays w) > 2.5
     in
     case ( strategy, boon ) of
-        ( HandsOnly, M.NewTool DipNet ) ->
+        ( HandsOnly, M.ToolCard (M.NewTool M.ExtraDipNet) ) ->
             10
 
-        ( HandsOnly, M.ToolLevel DipNet ) ->
+        ( HandsOnly, M.ToolCard (M.ToolLevel DipNet) ) ->
             8
 
-        ( HandsOnly, M.ToolLevel Hands ) ->
+        ( HandsOnly, M.ToolCard (M.ToolLevel Hands) ) ->
             6
 
-        ( HandsOnly, M.Volunteer ) ->
+        ( HandsOnly, M.CrewCard ) ->
             1
 
         ( HandsOnly, _ ) ->
             0
 
-        ( TrapsOnly, M.MoreTraps ) ->
+        ( TrapsOnly, M.TrapCard M.MoreTraps ) ->
             if slow then 3 else 10
 
-        ( TrapsOnly, M.Volunteer ) ->
+        ( TrapsOnly, M.CrewCard ) ->
             if slow then 9 else 4
 
-        ( TrapsOnly, M.GearUp _ ) ->
+        ( TrapsOnly, M.TrapCard (M.GearUp _) ) ->
             6
 
-        ( TrapsOnly, M.NewTool Spade ) ->
+        ( TrapsOnly, M.ToolCard (M.NewTool M.ExtraSpade) ) ->
             7
 
-        ( TrapsOnly, M.ToolLevel Spade ) ->
+        ( TrapsOnly, M.ToolCard (M.ToolLevel Spade) ) ->
             5
 
-        ( TrapsOnly, M.NewTool DipNet ) ->
+        ( TrapsOnly, M.ToolCard (M.NewTool M.ExtraDipNet) ) ->
             5
 
-        ( TrapsOnly, M.ToolLevel DipNet ) ->
+        ( TrapsOnly, M.ToolCard (M.ToolLevel DipNet) ) ->
             3
 
-        ( TrapsOnly, M.ToolLevel Hands ) ->
+        ( TrapsOnly, M.ToolCard (M.ToolLevel Hands) ) ->
             2
 
         ( TrapsOnly, _ ) ->
             0.5
 
-        ( _, M.KaiboriTicket ) ->
+        ( _, M.EventCard M.KaiboriTicket ) ->
             12
 
-        ( _, M.MoreTraps ) ->
+        ( _, M.TrapCard M.MoreTraps ) ->
             if slow then 3 else 10
 
-        ( _, M.Volunteer ) ->
+        ( _, M.CrewCard ) ->
             if slow then 9 else 4
 
-        ( _, M.Conversion ) ->
+        ( _, M.TrapCard M.Conversion ) ->
             9
 
-        ( _, M.DerbyNow ) ->
+        ( _, M.EventCard M.DerbyNow ) ->
             8
 
-        ( _, M.NewTool _ ) ->
+        ( _, M.ToolCard (M.NewTool _) ) ->
             7
 
-        ( _, M.GearUp _ ) ->
+        ( _, M.TrapCard (M.GearUp _) ) ->
             6
 
-        ( _, M.ToolLevel Spade ) ->
+        ( _, M.ToolCard (M.ToolLevel Spade) ) ->
             5
 
-        ( _, M.ToolLevel DipNet ) ->
+        ( _, M.ToolCard (M.ToolLevel DipNet) ) ->
             4
 
-        ( _, M.ToolLevel Hands ) ->
+        ( _, M.ToolCard (M.ToolLevel Hands) ) ->
             2
 
-        ( _, M.ReleaseCarpBoon ) ->
+        ( _, M.EventCard M.CarpStocking ) ->
             0.2
 
         ( _, M.Rest ) ->

@@ -7,6 +7,13 @@ module Domain.Management exposing
     , unlocked
     , nextLocked
     , Boon(..)
+    , ToolBoon(..)
+    , ExtraTool(..)
+    , allExtraTools
+    , extraTool
+    , TrapBoon(..)
+    , Event(..)
+    , boonKind
     , boonIcon
     , boonLabel
     , boonDescription
@@ -88,7 +95,7 @@ module Domain.Management exposing
 時間が止まって、ランダムに選ばれた3枚のカード（`Boon`）から1枚を選ぶ。
 新しい道具、道具のレベルアップ、罠、協力者、改良、イベントがカードとして出る。
 
-@docs Boon, boonIcon, boonLabel, boonDescription, boonWeight, levelAt, levelOf, toolMaxLevel, toolPower, trapsPerBoon, maxTraps
+@docs Boon, ToolBoon, ExtraTool, allExtraTools, extraTool, TrapBoon, Event, boonKind, boonIcon, boonLabel, boonDescription, boonWeight, levelAt, levelOf, toolMaxLevel, toolPower, trapsPerBoon, maxTraps
 
 
 # 道具の性質
@@ -681,19 +688,72 @@ maxVolunteers =
 -- LEVEL UP
 
 
-{-| レベルアップで選ぶカード
+{-| レベルアップで選ぶカード。何に効くかで5つに分ける。
+
+    type Boon
+        = ToolCard ToolBoon -- 道具：新しい道具、道具のレベルアップ
+        | TrapCard TrapBoon -- 罠：かご罠を増やす、改造券、改良
+        | CrewCard -- 仲間：観察会を開いて協力者を1人招く
+        | EventCard Event -- 出来事：釣り大会、池干しの段取り、コイの放流
+        | Rest -- ほかに出せるカードがないとき
+
+種類ごとに型を分けることで、意味のないカードは書けない。
+たとえば「新しい道具」は `ExtraTool`（たも網・巣穴掘り）しか受け取らないので、
+最初から持っている手づかみを「新しい道具」として出すことはできない。
+罠の改良は `Upgrade`（餌・かご）、出来事は `Event` の中からしか選べない。
+
 -}
 type Boon
-    = NewTool Tool -- 新しい道具（たも網・巣穴掘り）
+    = ToolCard ToolBoon
+    | TrapCard TrapBoon
+    | CrewCard
+    | EventCard Event
+    | Rest
+
+
+{-| 道具のカード
+-}
+type ToolBoon
+    = NewTool ExtraTool -- 新しい道具が使えるようになる
     | ToolLevel Tool -- 道具のレベルアップ：1回に捕れる数の上限が増える
-    | MoreTraps -- かご罠が増える
+
+
+{-| あとから手に入る道具（手づかみは最初から持っている）
+-}
+type ExtraTool
+    = ExtraDipNet
+    | ExtraSpade
+
+
+allExtraTools : List ExtraTool
+allExtraTools =
+    [ ExtraDipNet, ExtraSpade ]
+
+
+extraTool : ExtraTool -> Tool
+extraTool extra =
+    case extra of
+        ExtraDipNet ->
+            DipNet
+
+        ExtraSpade ->
+            Spade
+
+
+{-| 罠のカード
+-}
+type TrapBoon
+    = MoreTraps -- かご罠が増える
     | Conversion -- 連続捕獲装置の改造券
     | GearUp Upgrade -- 罠の改良（餌・かご）
-    | Volunteer -- 観察会を開いて協力者を1人招く
-    | DerbyNow -- その場で釣り大会を開く
+
+
+{-| 出来事のカード
+-}
+type Event
+    = DerbyNow -- その場で釣り大会を開く
     | KaiboriTicket -- 池干しの段取り（農閑期に始められる券）
-    | ReleaseCarpBoon -- コイを放流する（稚ザリを食べるが、国内外来種）
-    | Rest -- ほかに出せるカードがないとき
+    | CarpStocking -- コイを放流する（稚ザリを食べるが、国内外来種）
 
 
 {-| レベル `level` になるのに必要な累計捕獲数。
@@ -760,34 +820,55 @@ toolIcon tool =
             "⛏️"
 
 
+{-| カードの種類の名前（カードの上に小さく出す）
+-}
+boonKind : Boon -> String
+boonKind boon =
+    case boon of
+        ToolCard _ ->
+            "道具"
+
+        TrapCard _ ->
+            "罠"
+
+        CrewCard ->
+            "仲間"
+
+        EventCard _ ->
+            "出来事"
+
+        Rest ->
+            "休み"
+
+
 boonIcon : Boon -> String
 boonIcon boon =
     case boon of
-        NewTool tool ->
+        ToolCard (NewTool extra) ->
+            toolIcon (extraTool extra)
+
+        ToolCard (ToolLevel tool) ->
             toolIcon tool
 
-        ToolLevel tool ->
-            toolIcon tool
-
-        MoreTraps ->
+        TrapCard MoreTraps ->
             "🪤"
 
-        Conversion ->
+        TrapCard Conversion ->
             "⚙️"
 
-        GearUp u ->
+        TrapCard (GearUp u) ->
             upgradeIcon u
 
-        Volunteer ->
+        CrewCard ->
             "👥"
 
-        DerbyNow ->
+        EventCard DerbyNow ->
             "🎣"
 
-        KaiboriTicket ->
+        EventCard KaiboriTicket ->
             "🚰"
 
-        ReleaseCarpBoon ->
+        EventCard CarpStocking ->
             "🐟"
 
         Rest ->
@@ -797,31 +878,31 @@ boonIcon boon =
 boonLabel : Boon -> String
 boonLabel boon =
     case boon of
-        NewTool tool ->
-            methodLabel (Catch tool)
+        ToolCard (NewTool extra) ->
+            methodLabel (Catch (extraTool extra))
 
-        ToolLevel tool ->
+        ToolCard (ToolLevel tool) ->
             methodLabel (Catch tool) ++ "のレベルアップ"
 
-        MoreTraps ->
+        TrapCard MoreTraps ->
             "かご罠 ＋" ++ String.fromInt trapsPerBoon ++ "個"
 
-        Conversion ->
+        TrapCard Conversion ->
             "連続捕獲装置の改造券"
 
-        GearUp u ->
+        TrapCard (GearUp u) ->
             upgradeLabel u
 
-        Volunteer ->
+        CrewCard ->
             "観察会（協力者 ＋1人）"
 
-        DerbyNow ->
+        EventCard DerbyNow ->
             "ザリガニ釣り大会を開く"
 
-        KaiboriTicket ->
+        EventCard KaiboriTicket ->
             "池干し（かいぼり）の段取り"
 
-        ReleaseCarpBoon ->
+        EventCard CarpStocking ->
             "コイを放流（3匹）"
 
         Rest ->
@@ -831,31 +912,31 @@ boonLabel boon =
 boonDescription : Boon -> String
 boonDescription boon =
     case boon of
-        NewTool tool ->
-            methodDescription (Catch tool)
+        ToolCard (NewTool extra) ->
+            methodDescription (Catch (extraTool extra))
 
-        ToolLevel _ ->
+        ToolCard (ToolLevel _) ->
             "慣れて手際がよくなり、1回に捕れる数の上限が増える（1レベルごとに5割増し、Lv." ++ String.fromInt toolMaxLevel ++ "で3倍）。"
 
-        MoreTraps ->
+        TrapCard MoreTraps ->
             "かご罠が" ++ String.fromInt trapsPerBoon ++ "個増える（" ++ String.fromInt maxTraps ++ "個まで）。持っている数まで池に置ける。罠が多すぎて巡回が1周3日を超えると、餌が切れたり罠がいっぱいになったりするので、協力者も増やそう。"
 
-        Conversion ->
+        TrapCard Conversion ->
             "改造券を1枚もらう。ツールバーの「連続捕獲装置」を選び、置いてあるかご罠をクリックすると改造できる。" ++ methodDescription (SetTrap ContinuousTrap)
 
-        GearUp u ->
+        TrapCard (GearUp u) ->
             upgradeDescription u
 
-        Volunteer ->
+        CrewCard ->
             "池の生きもの観察会を開いて、協力者を1人招く。協力者が増えると、巡回で1日に引き上げられる罠が1.2個増え、釣り大会や巣穴掘りの準備も速くなる。"
 
-        DerbyNow ->
+        EventCard DerbyNow ->
             "今すぐ開く。" ++ methodDescription Derby
 
-        KaiboriTicket ->
+        EventCard KaiboriTicket ->
             "段取りをつけて、池干しの券を1枚もらう。10月中旬〜2月の農閑期に、ツールバーの「池干し」から始める（1シーズン1回まで）。" ++ methodDescription Kaibori
 
-        ReleaseCarpBoon ->
+        EventCard CarpStocking ->
             "コイを3匹放す。コイは稚ザリを食べるのでザリガニは減るが、コイ自身も国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。手軽だが、在来生物の回復にはかえって遠回りになる。"
 
         Rest ->
@@ -867,34 +948,34 @@ boonDescription boon =
 boonWeight : Boon -> Float
 boonWeight boon =
     case boon of
-        NewTool _ ->
+        ToolCard (NewTool _) ->
             4
 
-        ToolLevel Hands ->
+        ToolCard (ToolLevel Hands) ->
             1.5
 
-        ToolLevel _ ->
+        ToolCard (ToolLevel _) ->
             2
 
-        MoreTraps ->
+        TrapCard MoreTraps ->
             4
 
-        Conversion ->
+        TrapCard Conversion ->
             3
 
-        GearUp _ ->
+        TrapCard (GearUp _) ->
             2
 
-        Volunteer ->
+        CrewCard ->
             2.5
 
-        DerbyNow ->
+        EventCard DerbyNow ->
             3
 
-        KaiboriTicket ->
+        EventCard KaiboriTicket ->
             4
 
-        ReleaseCarpBoon ->
+        EventCard CarpStocking ->
             1.5
 
         Rest ->

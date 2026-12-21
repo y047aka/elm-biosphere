@@ -182,6 +182,19 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 
 - **ありえない組み合わせを書けないようにする**：駆除の方法を `Method = Catch Tool | SetTrap TrapKind | Derby | Kaibori` に分けたので、
   `CatchAt` には道具（`Tool`）しか、`PlaceTrap` には罠（`TrapKind`）しか渡せません。「池干しをクリックしたマスで使う」といった操作は型の上で書けません。
+- **レベルアップのカードも種類ごとに型を分ける**：カードは何に効くかで5つに分けた代数型です。
+
+  ```elm
+  type Boon
+      = ToolCard ToolBoon   -- 道具：NewTool ExtraTool | ToolLevel Tool
+      | TrapCard TrapBoon   -- 罠：MoreTraps | Conversion | GearUp Upgrade
+      | CrewCard            -- 仲間：観察会（協力者 ＋1人）
+      | EventCard Event     -- 出来事：DerbyNow | KaiboriTicket | CarpStocking
+      | Rest                -- ひと休み（ほかに出せるカードがないとき）
+  ```
+
+  「新しい道具」は `ExtraTool`（たも網・巣穴掘り）しか受け取らないので、最初から持っている手づかみを「新しい道具」として出すことは型の上で書けません。
+  効果（`grant`）も種類ごとに `grantTool`・`grantTrap`・`grantEvent` に分かれ、カードの上部には種類（道具・罠・仲間・出来事）が色分けして出ます。
 - **届かないことを値で表す**：`reach : Tool -> Footing -> Maybe Efficiency` は、道具が届かない足場では `Nothing` を返します（効率0の値で代用しない）。
 - **ワイルドカードに頼らない**：捕獲数の記録（`tally`）や使用制限（`usage`）、アンロック条件は方法ごとに漏れなく場合分けしています。方法を1つ増やすと、決め忘れた箇所がコンパイルエラーで分かります。
 - **フラグや関数フィールドの代わりに意味のある型を使う**：大型個体がいるときの小型個体の反応は `Crowding = SmallOnesAvoid | NoEffect`、餌の入れ方は `Feeder = ByHand | SlowRelease Int`（穴あき容器から何日もつか）で表し、`Bool` や匿名関数を持たせていません。
