@@ -134,6 +134,28 @@ spend continuous w =
         |> inviteWhileSlow 2
 
 
+{-| 池干しがお店に並んでいて、今シーズンまだ行っていなければ、その費用を残しておく
+-}
+kaiboriReserve : World -> Int
+kaiboriReserve w =
+    if M.unlocked (World.totalCaught w) Kaibori && not (List.member (Calendar.gameYear w.date) w.kaiboriYears) then
+        M.kaiboriPrice
+
+    else
+        0
+
+
+{-| 手持ちのうち `reserve` 匹分を残して、`f` で使う
+-}
+keeping : Int -> (World -> World) -> World -> World
+keeping reserve f w =
+    let
+        w_ =
+            f { w | spent = w.spent + toFloat reserve }
+    in
+    { w_ | spent = w_.spent - toFloat reserve }
+
+
 placeTraps : World -> World
 placeTraps w =
     List.foldl (\i acc -> try (PlaceTrap i) acc) w (freeSpots w)
@@ -142,7 +164,11 @@ placeTraps w =
 {-| 巣穴掘り：巣穴の個体（巣穴にこもった成体・抱卵メス）が多い浅場から、チャージがある分だけ掘る
 -}
 dig : World -> World
-dig w =
+dig w0 =
+    let
+        w =
+            try (BuyTool Spade) w0
+    in
     shallowSpots
         |> List.map (\c -> ( c, (World.patchAt c w).crayfish ))
         |> List.map (\( c, cf ) -> ( c, Crayfish.burrowed cf + Crayfish.brooding cf ))
@@ -258,7 +284,7 @@ useGearsAt day w0 =
         (\tool acc ->
             List.foldl (\k acc2 -> try (CatchAt tool (spotFor (k + M.unlockAt (Catch tool)))) acc2) acc (List.range 0 4)
         )
-        w0
+        (try (BuyTool DipNet) w0)
         [ DipNet, Hands ]
 
 
@@ -267,7 +293,7 @@ integrated day w =
     w
         |> try StartKaibori
         |> try HoldFishingDerby
-        |> spend True
+        |> keeping (kaiboriReserve w) (spend True)
         |> placeTraps
         |> useGearsAt day
         |> dig

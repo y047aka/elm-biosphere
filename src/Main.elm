@@ -95,7 +95,9 @@ type alias Model =
     , dragging : Maybe WaterCell -- ドラッグで動かしている罠
     , pondRect : Maybe { x : Float, y : Float, width : Float } -- タッチの座標からマスを求めるための池の位置
     , popups : List PondView.Popup
-    , shopOpen : Bool -- 改良のお店を開いている（開いている間は時間が止まる）
+    , shopOpen : Bool -- お店を開いている（開いている間は時間が止まる）
+    , shopMilestone : Maybe Int -- 累計捕獲数の節目に達して、お店が自動で開いたとき
+    , shopSince : Float -- 前にお店を閉じたときの累計捕獲数（それより後に入荷した品物に NEW を付ける）
     }
 
 
@@ -115,6 +117,8 @@ init seed =
       , pondRect = Nothing
       , popups = []
       , shopOpen = False
+      , shopMilestone = Nothing
+      , shopSince = 0
       }
     , Cmd.none
     )
@@ -149,6 +153,28 @@ type Msg
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
+    update_ msg model
+        |> Tuple.mapFirst (reachMilestone model)
+
+
+{-| 累計捕獲数が節目を越えたら、お店を開く（ローグライクの報酬選択のように、そこで次の一手を選ぶ）
+-}
+reachMilestone : Model -> Model -> Model
+reachMilestone before after =
+    if after.screen /= Playing then
+        after
+
+    else
+        case M.milestoneCrossed (World.totalCaught before.world) (World.totalCaught after.world) of
+            Just m ->
+                { after | shopOpen = True, shopMilestone = Just m }
+
+            Nothing ->
+                after
+
+
+update_ : Msg -> Model -> ( Model, Cmd Msg )
+update_ msg model =
     case msg of
         StartGame ->
             -- タイトル画面でスクロールした位置が残らないよう、先頭に戻す
@@ -284,21 +310,24 @@ update msg model =
                 _ ->
                     ( { model | dragging = Nothing }, Cmd.none )
 
-        Issue HoldFishingDerby ->
-            ( whileRunning (command HoldFishingDerby Nothing) model, Cmd.none )
-
         Issue cmd ->
-            let
-                after =
-                    command cmd Nothing model
-            in
-            ( after, Cmd.none )
+            if isEvent cmd then
+                -- お店で開くイベント：うまく始まったらお店を閉じて、池の様子を見せる
+                case World.refusal cmd model.world of
+                    Nothing ->
+                        ( whileRunning (command cmd Nothing >> closeShop) model, Cmd.none )
+
+                    Just _ ->
+                        ( command cmd Nothing model, Cmd.none )
+
+            else
+                ( command cmd Nothing model, Cmd.none )
 
         OpenShop ->
-            ( { model | shopOpen = True }, Cmd.none )
+            ( { model | shopOpen = True, shopMilestone = Nothing }, Cmd.none )
 
         CloseShop ->
-            ( { model | shopOpen = False, accumulator = 0 }, Cmd.none )
+            ( closeShop model, Cmd.none )
 
         CloseDialog ->
             ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
@@ -331,6 +360,24 @@ removeTrap c model =
 {-| 捕獲は時間が流れているときだけ。一時停止中の連打で捕り放題にならないようにする
 （罠の設置・移動、空の罠の撤去、かいぼりの開始などの計画は一時停止中もできる）
 -}
+isEvent : Command -> Bool
+isEvent cmd =
+    case cmd of
+        HoldFishingDerby ->
+            True
+
+        StartKaibori ->
+            True
+
+        _ ->
+            False
+
+
+closeShop : Model -> Model
+closeShop model =
+    { model | shopOpen = False, shopMilestone = Nothing, shopSince = World.totalCaught model.world, accumulator = 0 }
+
+
 whileRunning : (Model -> Model) -> Model -> Model
 whileRunning act model =
     if model.speed == Paused then
@@ -625,9 +672,10 @@ titleScreen =
             , p []
                 [ text "里山のため池で、特定外来生物アメリカザリガニが大繁殖しています。水草は食べ尽くされ、メダカやゲンゴロウ、トンボのヤゴが姿を消しつつあります。" ]
             , p []
-                [ text "地域の仲間と力を合わせてザリガニを減らし、ため池の生きものを取り戻しましょう。はじめは手づかみだけ。捕まえた数に応じて、網・釣り大会・罠・池干しが使えるようになります。" ]
+                [ text "地域の仲間と力を合わせてザリガニを減らし、ため池の生きものを取り戻しましょう。はじめは手づかみだけ。捕まえたザリガニは手持ちになり、累計が節目に達するたびにお店が開きます。網・罠などの道具や、釣り大会・池干しなどのイベントから、次の一手を選びましょう。" ]
             , div [ class "howto" ]
                 [ div [] [ text "🖱️ 池をクリックして捕獲・罠の設置" ]
+                , div [] [ text "🛒 節目ごとにお店が開く。捕獲数で道具・罠・イベントを選ぶ" ]
                 , div [] [ text "⏳ 道具は使うと準備中に。協力者が増えると準備が速くなる" ]
                 , div [] [ text "📈 右のパネルで生きものの増減を確認" ]
                 , div [] [ text "🏁 生態系の回復、または根絶でクリア" ]
@@ -810,8 +858,13 @@ toolbar model =
         modeButton mode method icon extra =
             methodButton (SelectMode mode) (model.mode == mode) False method icon extra
 
+        -- 道具はお店で買ったものだけ並べる
         catchButton tool icon =
-            modeButton (Catching tool) (Catch tool) icon ""
+            if World.owns tool w then
+                modeButton (Catching tool) (Catch tool) icon ""
+
+            else
+                text ""
 
         trapsUnlocked =
             M.unlocked caught (SetTrap CageTrap)
@@ -831,7 +884,7 @@ toolbar model =
                 affordable =
                     World.wallet w >= toFloat price
             in
-            if trapsUnlocked then
+            if owned > 0 then
                 div [ class "tool-group" ]
                     [ modeButton Trapping (SetTrap CageTrap) "🪤" ("置いた " ++ String.fromInt placed ++ "/" ++ String.fromInt owned ++ "個")
                     , button
@@ -843,7 +896,7 @@ toolbar model =
                     ]
 
             else
-                modeButton Trapping (SetTrap CageTrap) "🪤" ""
+                text ""
 
         -- 連続捕獲装置：置いてあるかご罠をクリックして改造する
         upgradeButton =
@@ -851,17 +904,18 @@ toolbar model =
                 price =
                     M.trapPrice ContinuousTrap w.owned.continuous
             in
-            modeButton Upgrading
-                (SetTrap ContinuousTrap)
-                "⚙️"
-                ("改造 " ++ String.fromInt price ++ "匹分（" ++ String.fromInt w.owned.continuous ++ "個）")
+            if M.unlocked caught (SetTrap ContinuousTrap) && w.owned.cage + w.owned.continuous > 0 then
+                modeButton Upgrading
+                    (SetTrap ContinuousTrap)
+                    "⚙️"
+                    ("改造 " ++ String.fromInt price ++ "匹分（" ++ String.fromInt w.owned.continuous ++ "個）")
 
-        actionButton cmd method icon extra =
-            methodButton (Issue cmd) False True method icon extra
+            else
+                text ""
     in
     div [ class "toolbar" ]
         [ div [ class "crew" ]
-            [ span [ class "wallet", title "捕ったザリガニの数がそのまま手持ちになり、罠を買うのに使えます（アンロックは使った分を引かない累計で決まります）" ]
+            [ span [ class "wallet", title "捕ったザリガニの数がそのまま手持ちになり、お店で道具や罠、イベントに使えます（お店が開く節目と入荷は、使った分を引かない累計で決まります）" ]
                 [ text ("🦞 手持ち " ++ String.fromInt (floor (World.wallet w)) ++ "匹分") ]
             , span [ title "協力者が多いほど、罠の巡回で1日に引き上げられる罠が増え、釣り大会や巣穴掘りの準備も速くなります" ]
                 [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人") ]
@@ -881,11 +935,7 @@ toolbar model =
                 text ""
             , roundsView w
             , unlockProgress caught
-            , if trapsUnlocked then
-                button [ class "tool small", onClick OpenShop, title "捕獲数を使って、罠の道具を改良します" ] [ text "🔧 改良" ]
-
-              else
-                text ""
+            , button [ class "tool small shop-open", onClick OpenShop, title "捕獲数を使って、道具・罠・イベント・改良・協力者を選びます" ] [ text "🛒 お店" ]
             , button
                 [ class "tool small carp", onClick (Issue ReleaseCarp), title "コイを3匹放流します（国内外来種）" ]
                 [ text "🐟 コイを放流" ]
@@ -893,10 +943,8 @@ toolbar model =
         , div [ class "tools" ]
             [ catchButton Hands "✋"
             , catchButton DipNet "🥅"
-            , actionButton HoldFishingDerby Derby "🎣" ""
             , trapButton
             , catchButton Spade "⛏️"
-            , actionButton StartKaibori Kaibori "🚰" "年1回（10月中旬〜2月）"
             , upgradeButton
             ]
         ]
@@ -965,28 +1013,50 @@ lockText method =
     "累計" ++ String.fromInt (M.unlockAt method) ++ "匹"
 
 
+{-| 次にお店が開くまでの進み具合（と、そのとき入荷する品物）
+-}
 unlockProgress : Float -> Html Msg
 unlockProgress caught =
-    case M.nextLocked caught of
-        Just method ->
-            let
-                previous =
-                    M.allMethods
-                        |> List.filter (M.unlocked caught)
-                        |> List.map M.unlockAt
-                        |> List.maximum
-                        |> Maybe.withDefault 0
+    let
+        next =
+            M.nextMilestone caught
 
-                ratio =
-                    (caught - toFloat previous) / toFloat (M.unlockAt method - previous)
-            in
-            div [ class "unlock" ]
-                [ span [] [ text ("次のアンロック: " ++ M.methodLabel method ++ " (" ++ String.fromInt (round caught) ++ "/" ++ String.fromInt (M.unlockAt method) ++ ")") ]
-                , div [ class "bar" ] [ div [ class "fill", style "width" (pct ratio) ] [] ]
-                ]
+        previous =
+            if next > 2000 then
+                next - 1000
 
-        Nothing ->
-            div [ class "unlock" ] [ text "すべての方法がアンロック済み" ]
+            else
+                M.milestones
+                    |> List.filter (\m -> toFloat m <= caught)
+                    |> List.maximum
+                    |> Maybe.withDefault 0
+
+        ratio =
+            (caught - toFloat previous) / toFloat (next - previous)
+
+        arriving =
+            M.allMethods
+                |> List.filter (\m -> M.unlockAt m == next)
+                |> List.map M.methodLabel
+    in
+    div [ class "unlock", title "累計捕獲数がこの数に達すると、お店が開きます" ]
+        [ span []
+            [ text
+                ("🛒 次のお店: "
+                    ++ String.fromInt (floor caught)
+                    ++ "/"
+                    ++ String.fromInt next
+                    ++ (case arriving of
+                            [] ->
+                                ""
+
+                            labels ->
+                                "（" ++ String.join "・" labels ++ " 入荷）"
+                       )
+                )
+            ]
+        , div [ class "bar" ] [ div [ class "fill", style "width" (pct ratio) ] [] ]
+        ]
 
 
 pct : Float -> String
@@ -1336,11 +1406,12 @@ logView model =
         ]
 
 
-{-| 改良のお店：捕獲数を使って、罠の道具を改良し、協力者を招く。開いている間は時間が止まる
+{-| お店：手持ちの捕獲数で、道具・罠・イベント・改良・協力者を選ぶ。開いている間は時間が止まる。
+累計捕獲数が節目に達すると自動で開く。押せない品物には、その理由を出す
 -}
 shopView : Model -> Html Msg
 shopView model =
-    if not model.shopOpen then
+    if not model.shopOpen || not (List.isEmpty model.dialog) then
         text ""
 
     else
@@ -1348,74 +1419,208 @@ shopView model =
             w =
                 model.world
 
+            caught =
+                World.totalCaught w
+
             have =
                 World.wallet w
 
-            buyButton msg price enabled label =
-                button
-                    [ classList [ ( "start", True ), ( "shop-buy", True ) ]
-                    , onClick (Issue msg)
-                    , disabled (not enabled || have < toFloat price)
+            price n =
+                String.fromInt n ++ "匹分"
+
+            -- 押せないときは、ボタンの下にその理由を出す
+            buy cmd label =
+                let
+                    why =
+                        if isEvent cmd && model.speed == Paused then
+                            Just "⏸ 一時停止中は開けません。▶で時間を進めてください"
+
+                        else
+                            World.refusal cmd w |> Maybe.map M.refusalText
+                in
+                div [ class "shop-action" ]
+                    [ button
+                        [ classList [ ( "start", True ), ( "shop-buy", True ) ]
+                        , onClick (Issue cmd)
+                        , disabled (why /= Nothing)
+                        ]
+                        [ text label ]
+                    , case why of
+                        Just reason ->
+                            div [ class "shop-why" ] [ text reason ]
+
+                        Nothing ->
+                            text ""
                     ]
-                    [ text label ]
+
+            done message =
+                div [ class "shop-done" ] [ text message ]
+
+            -- 品物1つ。`method` がまだ入荷していなければ灰色にして、入荷する累計捕獲数を出す
+            item method icon name status desc action =
+                let
+                    arrived =
+                        M.unlocked caught method
+
+                    isNew =
+                        arrived && toFloat (M.unlockAt method) > model.shopSince
+                in
+                div [ classList [ ( "shop-item", True ), ( "locked", not arrived ), ( "new", isNew ) ] ]
+                    [ div [ class "shop-head" ]
+                        [ span [ class "shop-name" ]
+                            [ text
+                                ((if arrived then
+                                    icon
+
+                                  else
+                                    "🔒"
+                                 )
+                                    ++ " "
+                                    ++ name
+                                )
+                            , if isNew then
+                                span [ class "shop-new" ] [ text "NEW" ]
+
+                              else
+                                text ""
+                            ]
+                        , span [ class "shop-level" ]
+                            [ text
+                                (if arrived then
+                                    status
+
+                                 else
+                                    "累計" ++ String.fromInt (M.unlockAt method) ++ "匹で入荷"
+                                )
+                            ]
+                        ]
+                    , if arrived then
+                        -- まだ入荷していない品物は1行だけ（説明は入荷してから）
+                        div [] [ p [ class "shop-desc" ] [ text desc ], action ]
+
+                      else
+                        text ""
+                    ]
+
+            section label items =
+                div [ class "shop-section" ]
+                    [ h3 [ class "shop-heading" ] [ text label ]
+                    , div [ class "shop-items" ] items
+                    ]
+
+            toolItem tool icon =
+                let
+                    owned =
+                        World.owns tool w
+                in
+                item (Catch tool)
+                    icon
+                    (M.methodLabel (Catch tool))
+                    (if owned then
+                        "持っています"
+
+                     else
+                        price (M.toolPrice tool)
+                    )
+                    (M.methodDescription (Catch tool))
+                    (if owned then
+                        done "ツールバーから使えます"
+
+                     else
+                        buy (BuyTool tool) ("買う（" ++ price (M.toolPrice tool) ++ "）")
+                    )
+
+            cagePrice =
+                M.trapPrice CageTrap w.owned.cage
+
+            cageItem =
+                item (SetTrap CageTrap)
+                    "🪤"
+                    "かご罠"
+                    ("持っている " ++ String.fromInt (w.owned.cage + w.owned.continuous) ++ "個")
+                    (M.methodDescription (SetTrap CageTrap) ++ "買うたびに値上がりします。")
+                    (buy BuyTrap ("1個買う（" ++ price cagePrice ++ "）"))
+
+            continuousItem =
+                item (SetTrap ContinuousTrap)
+                    "⚙️"
+                    "連続捕獲装置（かご罠の改造）"
+                    ("改造 " ++ price (M.trapPrice ContinuousTrap w.owned.continuous))
+                    (M.methodDescription (SetTrap ContinuousTrap))
+                    (done "ツールバーの「連続捕獲装置」を選び、置いてあるかご罠をクリックすると改造できます")
+
+            derby =
+                M.chargeOf M.DerbyDays w.crew
+
+            derbyItem =
+                item Derby
+                    "🎣"
+                    (M.methodLabel Derby)
+                    ("1回 " ++ price M.derbyPrice ++ "・" ++ String.repeat derby.stock "●" ++ String.repeat ((M.chargeSpec M.DerbyDays).max - derby.stock) "○")
+                    (M.methodDescription Derby ++ "1回開くと、次の準備に約3週間かかります。")
+                    (buy HoldFishingDerby ("開く（" ++ price M.derbyPrice ++ "）"))
+
+            kaiboriItem =
+                item Kaibori
+                    "🚰"
+                    (M.methodLabel Kaibori)
+                    ("1回 " ++ price M.kaiboriPrice ++ "・年1回")
+                    (M.methodDescription Kaibori ++ "10月中旬〜2月に、1シーズン1回まで。")
+                    (buy StartKaibori ("始める（" ++ price M.kaiboriPrice ++ "）"))
 
             upgradeItem u =
                 let
                     lv =
                         M.upgradeLevel u w.gear
-
-                    price =
-                        M.upgradePrice u w.gear
                 in
-                div [ class "shop-item" ]
-                    [ div [ class "shop-head" ]
-                        [ span [ class "shop-name" ] [ text (M.upgradeIcon u ++ " " ++ M.upgradeLabel u) ]
-                        , span [ class "shop-level" ] [ text (String.repeat lv "★" ++ String.repeat (M.upgradeMax - lv) "☆") ]
-                        ]
-                    , p [ class "shop-desc" ] [ text (M.upgradeDescription u) ]
-                    , if lv >= M.upgradeMax then
-                        div [ class "shop-done" ] [ text "これ以上は改良できません" ]
+                item (SetTrap CageTrap)
+                    (M.upgradeIcon u)
+                    (M.upgradeLabel u)
+                    (String.repeat lv "★" ++ String.repeat (M.upgradeMax - lv) "☆")
+                    (M.upgradeDescription u)
+                    (if lv >= M.upgradeMax then
+                        done "これ以上は改良できません"
 
-                      else
-                        buyButton (BuyUpgrade u) price True (String.fromInt (lv + 1) ++ "段目にする（" ++ String.fromInt price ++ "匹分）")
-                    ]
-
-            invitePrice =
-                M.invitePrice w.invited
+                     else
+                        buy (BuyUpgrade u) (String.fromInt (lv + 1) ++ "段目にする（" ++ price (M.upgradePrice u w.gear) ++ "）")
+                    )
 
             inviteItem =
-                div [ class "shop-item" ]
-                    [ div [ class "shop-head" ]
-                        [ span [ class "shop-name" ] [ text "👥 観察会を開く" ]
-                        , span [ class "shop-level" ] [ text ("協力者 " ++ String.fromInt w.crew.volunteers ++ "人") ]
-                        ]
-                    , p [ class "shop-desc" ]
-                        [ text "池の生きもの観察会を開いて、地域の人に活動を知ってもらい、協力者を1人招く。協力者が増えると、巡回で1日に引き上げられる罠が1.2個増え、釣り大会や巣穴掘りの準備も速くなる。" ]
-                    , if w.crew.volunteers >= M.maxVolunteers then
-                        div [ class "shop-done" ] [ text ("協力者は" ++ String.fromInt M.maxVolunteers ++ "人までです") ]
+                item (SetTrap CageTrap)
+                    "👥"
+                    "観察会を開く"
+                    ("協力者 " ++ String.fromInt w.crew.volunteers ++ "人")
+                    "池の生きもの観察会を開いて、地域の人に活動を知ってもらい、協力者を1人招く。協力者が増えると、巡回で1日に引き上げられる罠が1.2個増え、釣り大会や巣穴掘りの準備も速くなる。"
+                    (if w.crew.volunteers >= M.maxVolunteers then
+                        done ("協力者は" ++ String.fromInt M.maxVolunteers ++ "人までです")
 
-                      else
-                        buyButton InviteVolunteer invitePrice True ("1人招く（" ++ String.fromInt invitePrice ++ "匹分）")
-                    ]
+                     else
+                        buy InviteVolunteer ("1人招く（" ++ price (M.invitePrice w.invited) ++ "）")
+                    )
+
+            ( headIcon, heading, lead ) =
+                case model.shopMilestone of
+                    Just m ->
+                        ( "🎉", "累計 " ++ String.fromInt m ++ "匹！お店が開きました", "手持ちの捕獲数で、次の一手を選びましょう。" )
+
+                    Nothing ->
+                        ( "🛒", "お店", "" )
         in
         div [ class "overlay" ]
             [ div [ class "dialog shop" ]
-                [ div [ class "dialog-icon" ] [ text "🔧" ]
-                , h2 [] [ text "改良・協力者" ]
-                , p [ class "shop-wallet" ] [ text ("🦞 手持ち " ++ String.fromInt (floor have) ++ "匹分（開いている間は時間が止まります）") ]
-                , div [ class "shop-items" ] (List.map upgradeItem M.allUpgrades ++ [ inviteItem ])
-                , p [ class "shop-note" ]
-                    [ text
-                        ("⚙️ 連続捕獲装置は、置いてあるかご罠を改造して作ります（"
-                            ++ (if M.unlocked (World.totalCaught w) (SetTrap ContinuousTrap) then
-                                    "ツールバーの「連続捕獲装置」を選び、かご罠をクリック"
+                [ div [ class "dialog-icon" ] [ text headIcon ]
+                , h2 [] [ text heading ]
+                , if lead == "" then
+                    text ""
 
-                                else
-                                    "累計" ++ String.fromInt (M.unlockAt (SetTrap ContinuousTrap)) ++ "匹でアンロック"
-                               )
-                            ++ "）。"
-                        )
-                    ]
+                  else
+                    p [ class "shop-lead" ] [ text lead ]
+                , p [ class "shop-wallet" ] [ text ("🦞 手持ち " ++ price (floor have) ++ "（開いている間は時間が止まります）") ]
+                , section "道具" [ toolItem DipNet "🥅", toolItem Spade "⛏️" ]
+                , section "罠" [ cageItem, continuousItem ]
+                , section "イベント" [ derbyItem, kaiboriItem ]
+                , section "改良" (List.map upgradeItem M.allUpgrades)
+                , section "仲間" [ inviteItem ]
                 , div [ class "dialog-buttons" ] [ button [ class "start", onClick CloseShop ] [ text "閉じる" ] ]
                 ]
             ]

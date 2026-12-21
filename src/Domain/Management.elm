@@ -6,6 +6,12 @@ module Domain.Management exposing
     , unlockAt
     , unlocked
     , nextLocked
+    , toolPrice
+    , derbyPrice
+    , kaiboriPrice
+    , milestones
+    , nextMilestone
+    , milestoneCrossed
     , methodLabel
     , methodDescription
     , trapLabel
@@ -68,9 +74,18 @@ module Domain.Management exposing
 `CatchAt` には道具しか、`PlaceTrap` には罠しか渡せないようにしている。
 
 ゲーミフィケーション：最初は「手づかみ」だけ。
-ザリガニの累計捕獲数に応じて、より効率のよい方法が順にアンロックされる。
+ザリガニの累計捕獲数に応じて、より効率のよい方法が順にお店に並ぶ（アンロック）。
 
 @docs Method, Tool, TrapKind, allMethods, unlockAt, unlocked, nextLocked, methodLabel, methodDescription, trapLabel
+
+
+# お店
+
+累計捕獲数が節目（`milestones`）に達するとお店が開き、そのとき並んでいる品物から選んで、
+手持ちの捕獲数で買う。道具（たも網・巣穴掘り）は1回買えばずっと使え、
+釣り大会と池干しは開くたびに費用がかかるイベントとして並ぶ。
+
+@docs toolPrice, derbyPrice, kaiboriPrice, milestones, nextMilestone, milestoneCrossed
 
 
 # 道具の性質
@@ -194,6 +209,75 @@ unlocked caught method =
 nextLocked : Float -> Maybe Method
 nextLocked caught =
     allMethods |> List.filter (not << unlocked caught) |> List.head
+
+
+{-| 道具の値段（捕獲数）。1回買えばずっと使える
+-}
+toolPrice : Tool -> Int
+toolPrice tool =
+    case tool of
+        Hands ->
+            0
+
+        DipNet ->
+            30
+
+        Spade ->
+            200
+
+
+{-| 釣り大会を1回開く費用（捕獲数）。餌や道具、参加者へのお礼
+-}
+derbyPrice : Int
+derbyPrice =
+    30
+
+
+{-| 池干しを1回行う費用（捕獲数）。人手と、水を抜く段取り
+-}
+kaiboriPrice : Int
+kaiboriPrice =
+    300
+
+
+{-| お店が開く累計捕獲数の節目。新しい品物が入荷する数と、その間を埋める数。2000匹からあとは1000匹ごと
+-}
+milestones : List Int
+milestones =
+    [ 40, 150, 300, 500, 750, 1000, 1500, 2000 ]
+
+
+milestoneAfter : Int -> Int
+milestoneAfter n =
+    milestones
+        |> List.filter (\m -> m > n)
+        |> List.head
+        |> Maybe.withDefault ((n // 1000 + 1) * 1000)
+
+
+{-| 次の節目（累計捕獲数）
+-}
+nextMilestone : Float -> Int
+nextMilestone caught =
+    milestoneAfter (floor caught)
+
+
+{-| 累計捕獲数が `before` から `after` に増えたとき、越えた節目（いちばん大きいもの）
+-}
+milestoneCrossed : Float -> Float -> Maybe Int
+milestoneCrossed before after =
+    let
+        go m found =
+            if toFloat m > after then
+                found
+
+            else
+                go (milestoneAfter m) (Just m)
+
+        first =
+            nextMilestone before
+    in
+    go first Nothing
 
 
 methodLabel : Method -> String
@@ -714,6 +798,7 @@ type Command
     = CatchAt Tool WaterCell
     | PlaceTrap WaterCell -- 手元の罠を置く（連続捕獲装置があればそちらを先に）
     | BuyTrap -- 捕獲数を使ってかご罠を1個買う
+    | BuyTool Tool -- 捕獲数を使って道具を買う（1回買えばずっと使える）
     | UpgradeTrap WaterCell -- 置いてあるかご罠を連続捕獲装置に改造する
     | BuyUpgrade Upgrade -- 道具を改良する（すべての罠に効く）
     | InviteVolunteer -- 観察会を開いて協力者を1人招く
@@ -741,13 +826,21 @@ type Refusal
     | NotACageTrap
     | FullyUpgraded Upgrade
     | CrewFull
+    | NotOwned Tool
+    | AlreadyOwned Tool
 
 
 refusalText : Refusal -> String
 refusalText r =
     case r of
         Locked method ->
-            methodLabel method ++ "はまだ使えません（累計" ++ String.fromInt (unlockAt method) ++ "匹でアンロック）"
+            methodLabel method ++ "はまだお店に並んでいません（累計" ++ String.fromInt (unlockAt method) ++ "匹で入荷）"
+
+        NotOwned tool ->
+            methodLabel (Catch tool) ++ "はまだ持っていません（🛒お店で" ++ String.fromInt (toolPrice tool) ++ "匹分で買えます）"
+
+        AlreadyOwned tool ->
+            methodLabel (Catch tool) ++ "はもう持っています"
 
         NoCharge method days ->
             methodLabel method ++ "は準備中です（あと約" ++ String.fromInt (max 1 (ceiling days)) ++ "日）。協力者が増えると準備が速くなります"

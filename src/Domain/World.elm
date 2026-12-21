@@ -4,6 +4,8 @@ module Domain.World exposing
     , Snapshot
     , World
     , apply
+    , refusal
+    , owns
     , crayfishTotals
     , crayfishCensus
     , crayfishDensity
@@ -134,6 +136,7 @@ type alias World =
     , rounds : Rounds -- 協力者の巡回
     , gear : M.Gear -- 道具の改良の段階
     , invited : Int -- 観察会で招いた協力者の数
+    , tools : List Tool -- 持っている道具（お店で買う）
     }
 
 
@@ -242,6 +245,7 @@ init seedValue =
             , rounds = { bearing = 0, carry = 0, hauled = [], from = Nothing }
             , gear = M.noGear
             , invited = 0
+            , tools = [ Hands ]
             }
 
         spunUp =
@@ -1401,6 +1405,37 @@ narrateCommand before w stories =
     )
 
 
+{-| 道具を持っているか
+-}
+owns : Tool -> World -> Bool
+owns tool w =
+    List.member tool w.tools
+
+
+requireOwned : Tool -> World -> Result Refusal ()
+requireOwned tool w =
+    if owns tool w then
+        Ok ()
+
+    else if M.unlocked (totalCaught w) (Catch tool) then
+        Err (NotOwned tool)
+
+    else
+        Err (Locked (Catch tool))
+
+
+{-| 操作が今できないなら、その理由（お店で、押せないボタンに理由を出すのに使う）
+-}
+refusal : Command -> World -> Maybe Refusal
+refusal cmd w =
+    case apply cmd w of
+        Ok _ ->
+            Nothing
+
+        Err r ->
+            Just r
+
+
 {-| 手持ちの捕獲数で支払う
 -}
 pay : Int -> World -> Result Refusal World
@@ -1433,7 +1468,7 @@ applyCommand : Command -> World -> Result Refusal ( World, List Story )
 applyCommand cmd w =
     case cmd of
         CatchAt tool i ->
-            requireUnlocked (Catch tool) w
+            requireOwned tool w
                 |> Result.andThen (\_ -> withCharge (Catch tool) w)
                 |> Result.andThen (catchAround tool i)
                 |> Result.map (\w_ -> ( w_, [] ))
@@ -1465,6 +1500,18 @@ applyCommand cmd w =
                         else
                             Err (NoSpareTrap CageTrap)
                     )
+
+        BuyTool tool ->
+            requireUnlocked (Catch tool) w
+                |> Result.andThen
+                    (\_ ->
+                        if owns tool w then
+                            Err (AlreadyOwned tool)
+
+                        else
+                            pay (M.toolPrice tool) w
+                    )
+                |> Result.map (\w_ -> ( { w_ | tools = w_.tools ++ [ tool ] }, [] ))
 
         BuyTrap ->
             requireUnlocked (SetTrap CageTrap) w
@@ -1584,6 +1631,7 @@ applyCommand cmd w =
                             Ok ()
                     )
                 |> Result.andThen (\_ -> withCharge Derby w)
+                |> Result.andThen (pay M.derbyPrice)
                 |> Result.map fishingDerby
 
         StartKaibori ->
@@ -1605,9 +1653,10 @@ applyCommand cmd w =
                         else
                             Ok ()
                     )
+                |> Result.andThen (\_ -> pay M.kaiboriPrice w)
                 |> Result.map
-                    (\_ ->
-                        ( { w | water = Draining 0, kaiboriYears = Calendar.gameYear w.date :: w.kaiboriYears }
+                    (\w_ ->
+                        ( { w_ | water = Draining 0, kaiboriYears = Calendar.gameYear w_.date :: w_.kaiboriYears }
                         , [ KaiboriStarted ]
                         )
                     )
