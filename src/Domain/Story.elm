@@ -32,6 +32,7 @@ type Story
     | SpringAwakening
     | BroodingInBurrows
     | JuvenileRelease
+    | BroodReleased { juveniles : Int, mothers : Int }
     | Compensation
     | LowDensityReached
     | KaiboriStarted
@@ -85,6 +86,9 @@ icon story =
 
         JuvenileRelease ->
             "🥚"
+
+        BroodReleased _ ->
+            "🦞"
 
         Compensation ->
             "⚖️"
@@ -156,6 +160,9 @@ title story =
         JuvenileRelease ->
             "稚ザリが巣穴から出てきた"
 
+        BroodReleased _ ->
+            "残っていたメスが稚ザリを放った！"
+
         Compensation ->
             "大きな個体が減ると、稚ザリが増える？"
 
@@ -224,7 +231,18 @@ body story =
             "秋はアメリカザリガニの主な繁殖期です。交尾を終えたメスは巣穴にこもり、200〜500個ほどの卵をお腹に抱えて守ります。\n\n巣穴の中のメスは罠にかかりません。この時期までにどれだけ成体を減らせたかが、来年の数を左右します。"
 
         JuvenileRelease ->
-            "孵化した稚ザリは、しばらく母親のお腹につかまって過ごした後、独り立ちします。1匹のメスから100匹以上の稚ザリが出てくることも。\n\nこれが「繁殖能力が高い」と言われる理由です。"
+            "孵化した稚ザリは、しばらく母親のお腹につかまって過ごした後、独り立ちします。1匹のメスが抱える卵は200〜500個。ひと腹で300匹ほどの稚ザリが一度に出てきます。\n\nこれが「繁殖能力が高い」と言われる理由です。"
+
+        BroodReleased b ->
+            (if b.mothers > 1 then
+                "見つけきれなかったメス" ++ String.fromInt b.mothers ++ "匹が"
+
+             else
+                "見つけきれなかったメスが"
+            )
+                ++ "巣穴の中で卵を抱えていて、稚ザリ約"
+                ++ String.fromInt b.juveniles
+                ++ "匹がいっせいに出てきました。\n\n残りがわずか数匹でも、オスとメスが出会って交尾・産卵すれば、ひと腹で数百匹に戻ってしまいます。低密度になってからも捕獲を続けることが大切です。稚ザリは罠に入りにくいので、たも網で巣穴のまわりの浅場を探しましょう。"
 
         Compensation ->
             "大きなザリガニは、小さな稚ザリを食べてしまいます（共食い）。そのため、罠や釣りで大きな個体ばかりを捕ると、共食いが減って稚ザリが生き残りやすくなる「補償作用」が起こることがあります。\n\n稚ザリも捕れる「たも網」や、細目のトラップを組み合わせることが大切です。"
@@ -325,6 +343,9 @@ recurrence story =
             EveryTime
 
         KaiboriHarvest _ ->
+            EveryTime
+
+        BroodReleased _ ->
             EveryTime
 
         SeedBankSprouts ->

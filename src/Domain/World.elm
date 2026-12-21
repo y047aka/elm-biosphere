@@ -313,9 +313,6 @@ stepEcology world =
         pondAdults =
             (crayfishTotals world).adults
 
-        mate =
-            Crayfish.mateChance pondAdults
-
         habitatOf : Tile -> Patch -> Crayfish.Habitat
         habitatOf t p =
             { temperature = temperature
@@ -325,7 +322,6 @@ stepEcology world =
             , shore = t.shore
             , plant = p.plant
             , carp = toFloat world.carp / 2
-            , mateChance = mate
             , draining = draining
             }
 
@@ -364,17 +360,26 @@ stepEcology world =
                         h =
                             habitatOf t p
 
-                        ( c, _ ) =
-                            Crayfish.demography h p.crayfish
                     in
                     { plant = growPlant temperature act (toFloat afterEvent.carp) world.clarity t h.footing p
-                    , crayfish = c
+                    , crayfish = Crayfish.demography h p.crayfish
                     }
                 )
                 afterEvent.patches
 
+        -- 5b. 稚ザリの誕生：ひと腹ずつ、まとめて巣穴のまわりに出てくる
+        ( ( spawned, broods ), spawnSeed ) =
+            Random.step (releaseBroods doy dd pondAdults grown) afterEvent.seed
+
+        broodStories =
+            if pondAdults < 20 && not (List.isEmpty broods) then
+                [ BroodReleased { juveniles = round (List.sum broods), mothers = List.length broods } ]
+
+            else
+                []
+
         w3 =
-            murkiness act { afterEvent | patches = grown }
+            murkiness act { afterEvent | patches = spawned, seed = spawnSeed }
 
         -- 6. 在来種
         ( natives, arrived, seed ) =
@@ -410,8 +415,81 @@ stepEcology world =
             , trapDays = w3.trapWeek.trapDays + toFloat (activeTrapCount dd world.traps)
             }
       }
-    , eventStories ++ List.map NativeReturned arrived
+    , eventStories ++ broodStories ++ List.map NativeReturned arrived
     )
+
+
+{-| その日に稚ザリを放つメスの数をくじで決め、母親のいそうなマス（成体の多い、
+水のあるマス）を選んでひと腹分の稚ザリを加える。ひと腹の半分は母親の巣穴のマスに、
+残りはまわりの水のあるマスに散らばる。戻り値の2番目はそれぞれのひと腹の数。
+-}
+releaseBroods : Int -> Float -> Float -> WaterMap Patch -> Random.Generator ( WaterMap Patch, List Float )
+releaseBroods doy dd pondAdults patches =
+    let
+        expected =
+            Crayfish.broodsExpected doy pondAdults
+
+        whole =
+            floor expected
+
+        submerged c =
+            Pond.footing dd (Pond.waterTile c) /= Exposed
+
+        nests =
+            Pond.waterCells
+                |> List.filter submerged
+                |> List.map (\c -> ( Crayfish.adultsTotal (WaterMap.get c patches).crayfish, c ))
+                |> List.filter (\( wgt, _ ) -> wgt > 0)
+
+        count =
+            Random.float 0 1
+                |> Random.map
+                    (\u ->
+                        if u < expected - toFloat whole then
+                            whole + 1
+
+                        else
+                            whole
+                    )
+
+        oneBrood =
+            case nests of
+                first :: rest ->
+                    Random.map2 Tuple.pair
+                        (Random.weighted first rest)
+                        (Random.float Crayfish.broodSize.low Crayfish.broodSize.high)
+                        |> Random.map Just
+
+                [] ->
+                    Random.constant Nothing
+
+        addJuveniles n c ps =
+            WaterMap.update c (\p -> { p | crayfish = Crayfish.add { juveniles = n, adults = 0, burrowed = 0 } p.crayfish }) ps
+
+        place ( nest, size ) ps =
+            let
+                around =
+                    List.filter submerged (Pond.neighbors nest)
+
+                share =
+                    if List.isEmpty around then
+                        0
+
+                    else
+                        size / 2 / toFloat (List.length around)
+            in
+            List.foldl (addJuveniles share) (addJuveniles (size - share * toFloat (List.length around)) nest ps) around
+    in
+    count
+        |> Random.andThen (\n -> Random.list n oneBrood)
+        |> Random.map
+            (\drawn ->
+                let
+                    broods =
+                        List.filterMap identity drawn
+                in
+                ( List.foldl place patches broods, List.map Tuple.second broods )
+            )
 
 
 {-| 池の中のマスごとに更新する（マスの地形情報つき）

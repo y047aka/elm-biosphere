@@ -8,8 +8,10 @@ module Domain.Crayfish exposing
     , burrow
     , demography
     , empty
+    , broodSize
+    , broodSuccess
+    , broodsExpected
     , isBreedingRelease
-    , juvenilesPerFemale
     , mateChance
     , scale
     , total
@@ -111,12 +113,22 @@ activity temperature =
 -- REPRODUCTION
 
 
-{-| 母親の保護を離れて独り立ちする稚ザリの数（メス1匹・1年あたり）。
-抱卵数300前後 × 孵化・保育期の生残 約0.5。
+{-| 1匹のメスが一度に放つ稚ザリの数（ひと腹）。抱卵数は体の大きさで変わり
+200〜500個ほど（中くらいのメスで300前後）。実際の数は `broodSize` の範囲から
+くじで決める。
 -}
-juvenilesPerFemale : Float
-juvenilesPerFemale =
-    150
+broodSize : { low : Float, high : Float }
+broodSize =
+    { low = 200, high = 400 }
+
+
+{-| 交尾したメスが、その年にひと腹の稚ザリを独り立ちさせるまでこぎつける割合。
+抱卵中の卵の脱落・孵化の失敗・母親の死亡で、半分ほどは途中で失敗する。
+ひと腹300匹 × 0.5 で、交尾したメス1匹あたり年に平均150匹が加わる。
+-}
+broodSuccess : Float
+broodSuccess =
+    0.5
 
 
 {-| 稚ザリが巣穴から出てくる時期。通日の範囲と、年間加入に占める割合。
@@ -141,9 +153,20 @@ releaseRate doy =
         |> List.sum
 
 
+{-| この日に稚ザリを放つメスの数の期待値。
+成体の半数がメスで、交尾できた（`mateChance`）メスのうち `broodSuccess` の割合が、
+年に一度（秋7割・春3割の時期のどこか）ひと腹を放つ。
+-}
+broodsExpected : Int -> Float -> Float
+broodsExpected doy pondAdults =
+    0.5 * pondAdults * mateChance pondAdults * broodSuccess * releaseRate doy
+
+
 {-| 池全体の成体数から、メスが交尾相手に出会える確率（アリー効果）。
 相手になるのは自分以外の成体なので「成体数−1」で数え、1匹以下なら繁殖しない
-（数を平均値で扱うモデルで、最後の1匹が単独で増えないようにする）
+（数を平均値で扱うモデルで、最後の1匹が単独で増えないようにする）。
+ため池ほどの広さなら、雌雄が2匹残っていればひと夏のうちに出会えることも多い。
+2匹で約25%（雌雄がそろう確率込み）、4匹で50%、10匹で75%。
 -}
 mateChance : Float -> Float
 mateChance pondAdults =
@@ -151,7 +174,7 @@ mateChance pondAdults =
         others =
             max 0 (pondAdults - 1)
     in
-    others / (others + 12)
+    others / (others + 3)
 
 
 
@@ -168,7 +191,6 @@ type alias Habitat =
     , shore : Shore
     , plant : Float
     , carp : Float
-    , mateChance : Float
     , draining : Bool
     }
 
@@ -249,10 +271,10 @@ burrow h c =
     }
 
 
-{-| 出生・成長・死亡（1日分）。
-戻り値の2番目はこの日に加入した稚ザリの数。
+{-| 成長・死亡（1日分）。稚ザリの誕生は池全体のできごととして
+`World` が `broodsExpected` からくじで決め、ひと腹ずつまとめて加える。
 -}
-demography : Habitat -> Crayfish -> ( Crayfish, Float )
+demography : Habitat -> Crayfish -> Crayfish
 demography h c =
     let
         act =
@@ -268,14 +290,6 @@ demography h c =
 
                 Submerged _ ->
                     True
-
-        -- 出生：メスは半数。干上がったマスでは稚ザリは出てこない
-        births =
-            if submerged then
-                0.5 * adultsHere * h.mateChance * juvenilesPerFemale * releaseRate h.dayOfYear
-
-            else
-                0
 
         -- 成長：15℃以上の水温で進む。夏の暖かい日を約90日積算すると成熟
         warmth =
@@ -333,14 +347,12 @@ demography h c =
                   )
 
         juveniles_ =
-            c.juveniles + births - maturation - c.juveniles * min 1 juvenileMortality
+            c.juveniles - maturation - c.juveniles * min 1 juvenileMortality
 
         adults_ =
             c.adults + maturation - c.adults * min 1 adultMortality
     in
-    ( { juveniles = max 0 juveniles_
-      , adults = max 0 adults_
-      , burrowed = max 0 (c.burrowed * (1 - burrowMortality))
-      }
-    , births
-    )
+    { juveniles = max 0 juveniles_
+    , adults = max 0 adults_
+    , burrowed = max 0 (c.burrowed * (1 - burrowMortality))
+    }
