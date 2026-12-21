@@ -76,6 +76,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
   成体が1マスあたり1匹程度まで減ると回復に転じる＝ **低密度化で回復できる** 仕組み。
 - **在来生物**（池全体の個体数）：メダカ・フナ・ドジョウ・ゲンゴロウ・ミズカマキリ・トンボ（ヤゴ）・マルタニシ。
   繁殖期のロジスティック成長、水草への依存度に応じた環境収容力、ザリガニとコイによる捕食（低密度ほど隠れて逃れやすい）。
+  フナは成魚が大きくザリガニに食べられませんが、卵と稚魚が食べられるため、ザリガニが多いと若い魚が加わらず少しずつ減ります。一度にたくさん産卵するので、ザリガニが減るとメダカより早く回復します。
   魚は一度いなくなると戻れませんが、水生昆虫やトンボは環境が良くなると周辺から飛来します。
 - **コイ**：稚ザリ・成体を捕食する一方、在来の昆虫・貝を食べ、水草を荒らす。少数でも水を強く濁らせる。
 - **水の濁り（透明度）**：池全体で1つの値。ザリガニが泥をかき回し（数×活性）、コイが底を掘り返すと濁り、水草が泥を押さえて澄ませる。
@@ -94,7 +95,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | `Pond` | `Cell`・`WaterCell`（不透明型：盤面のマス・池の中のマス）, `water : Cell -> Maybe WaterCell`, `Terrain = Land \| Embankment \| Water`, `Shore = DamShore \| NaturalShore \| Offshore`, `Zone`, `Footing = Submerged Float \| Exposed` |
 | `WaterMap` / `WaterDict` | 池の中のマスごとの値の入れ物（全マスに必ず値がある／一部のマスだけ） |
 | `Crayfish` | `Crayfish`（稚ザリ/成体/巣穴）, `Habitat`, `Stage` |
-| `Natives` | `Native`（7種）, `Group`, `Mobility = Swimmer \| Flier \| Crawler` |
+| `Natives` | `Native`（7種）, `Group`, `Mobility = Swimmer \| Flier \| Crawler`, `CrayfishThreat = Eaten Float \| BroodOnly Float`（成体まで食べられるか、卵・稚魚だけか） |
 | `Management` | `Method = Catch Tool \| SetTrap TrapKind \| Derby \| Kaibori`, `Tool = Hands \| DipNet \| Seine`, `Technique = Picking Float \| Dragging`, `Usage = Unlimited \| Charged Charged \| TrapSlots \| OncePerSeason`, `Crew`, `Command`, `Refusal` |
 | `Water` | `Regime = Full \| Draining Int \| Dry Int \| Refilling Int`, `Event = DryReached \| RefillComplete`, `Clarity`（不透明型：濁りと底泥の締まり） |
 | `Disturbance` | `Disturbance`（不透明型：マスごとの警戒） |

@@ -162,7 +162,7 @@ note n =
             "水草に卵を産みつける。ザリガニに卵や稚魚を食べられ、水草が消えると産卵できない。"
 
         Funa ->
-            "比較的大きく丈夫だが、春の産卵には水草が必要。"
+            "一度にたくさんの卵を産み、条件がよければ一気に増える。成魚は大きくザリガニに食べられないが、卵や稚魚は食べられる。春の産卵には水草が必要。"
 
         Loach ->
             "泥の中に潜る底生魚。底を歩き回るザリガニと生活場所が重なる。"
@@ -245,12 +245,24 @@ target n =
             600
 
 
+{-| ザリガニがどの成長段階を食べるか。
+
+  - `Eaten c`：成体も含めて食べられる。c はザリガニ1匹/マスあたりの捕食係数。
+  - `BroodOnly k`：成体は大きすぎて食べられず、卵と稚魚だけが食べられる。
+    繁殖による増加が `e^(-k × 活動度 × 密度)` 倍に抑えられる（加入の阻害）。
+
+-}
+type CrayfishThreat
+    = Eaten Float
+    | BroodOnly Float
+
+
 type alias Params =
     { growth : Float -- 繁殖期の内的増加率（1日あたり）
     , capacity : Float -- 水草が十分にあるときの環境収容力
     , plantDependence : Float -- 0〜1
     , breeding : ( Int, Int ) -- 繁殖期（通日）
-    , byCrayfish : Float -- ザリガニ1匹/マスあたりの捕食係数
+    , byCrayfish : CrayfishThreat
     , byCarp : Float -- コイ1匹あたりの捕食係数
     , refuge : Float -- 低密度での隠れやすさ
     , immigration : Float -- 飛来（1日あたりの期待個体数 or 確率）
@@ -261,25 +273,25 @@ params : Native -> Params
 params n =
     case n of
         Medaka ->
-            { growth = 0.035, capacity = 1500, plantDependence = 0.9, breeding = ( 120, 250 ), byCrayfish = 0.004, byCarp = 0.002, refuge = 12, immigration = 0 }
+            { growth = 0.035, capacity = 1500, plantDependence = 0.9, breeding = ( 120, 250 ), byCrayfish = Eaten 0.004, byCarp = 0.002, refuge = 12, immigration = 0 }
 
         Funa ->
-            { growth = 0.012, capacity = 300, plantDependence = 0.5, breeding = ( 100, 170 ), byCrayfish = 0.0012, byCarp = 0.0005, refuge = 20, immigration = 0 }
+            { growth = 0.05, capacity = 300, plantDependence = 0.5, breeding = ( 100, 170 ), byCrayfish = BroodOnly 0.35, byCarp = 0.0005, refuge = 20, immigration = 0 }
 
         Loach ->
-            { growth = 0.02, capacity = 600, plantDependence = 0.3, breeding = ( 130, 220 ), byCrayfish = 0.0025, byCarp = 0.002, refuge = 15, immigration = 0 }
+            { growth = 0.02, capacity = 600, plantDependence = 0.3, breeding = ( 130, 220 ), byCrayfish = Eaten 0.0025, byCarp = 0.002, refuge = 15, immigration = 0 }
 
         DivingBeetle ->
-            { growth = 0.015, capacity = 60, plantDependence = 0.9, breeding = ( 130, 230 ), byCrayfish = 0.006, byCarp = 0.003, refuge = 3, immigration = 0.004 }
+            { growth = 0.015, capacity = 60, plantDependence = 0.9, breeding = ( 130, 230 ), byCrayfish = Eaten 0.006, byCarp = 0.003, refuge = 3, immigration = 0.004 }
 
         WaterScorpion ->
-            { growth = 0.02, capacity = 150, plantDependence = 0.95, breeding = ( 130, 230 ), byCrayfish = 0.004, byCarp = 0.002, refuge = 5, immigration = 0.006 }
+            { growth = 0.02, capacity = 150, plantDependence = 0.95, breeding = ( 130, 230 ), byCrayfish = Eaten 0.004, byCarp = 0.002, refuge = 5, immigration = 0.006 }
 
         Dragonfly ->
-            { growth = 0.05, capacity = 3000, plantDependence = 0.5, breeding = ( 120, 270 ), byCrayfish = 0.006, byCarp = 0.003, refuge = 40, immigration = 1.0 }
+            { growth = 0.05, capacity = 3000, plantDependence = 0.5, breeding = ( 120, 270 ), byCrayfish = Eaten 0.006, byCarp = 0.003, refuge = 40, immigration = 1.0 }
 
         Snail ->
-            { growth = 0.02, capacity = 2000, plantDependence = 0.3, breeding = ( 140, 240 ), byCrayfish = 0.0035, byCarp = 0.006, refuge = 30, immigration = 0 }
+            { growth = 0.02, capacity = 2000, plantDependence = 0.3, breeding = ( 140, 240 ), byCrayfish = Eaten 0.0035, byCarp = 0.006, refuge = 30, immigration = 0 }
 
 
 {-| 在来種が受ける池全体の環境条件
@@ -338,9 +350,20 @@ stepOne p n count seed =
         breeding =
             p.waterPresent && inWindow pr.breeding p.dayOfYear
 
+        crayfishPressure =
+            p.crayfishDensity * p.activity
+
+        ( adultRate, broodSurvival ) =
+            case pr.byCrayfish of
+                Eaten c ->
+                    ( c, 1 )
+
+                BroodOnly k ->
+                    ( 0, e ^ (-k * crayfishPressure) )
+
         growth =
             if breeding then
-                pr.growth * count * (1 - count / capacity)
+                pr.growth * broodSurvival * count * (1 - count / capacity)
 
             else
                 0
@@ -349,7 +372,7 @@ stepOne p n count seed =
             count * count / (count + pr.refuge)
 
         predation =
-            (pr.byCrayfish * p.crayfishDensity + pr.byCarp * p.carp) * p.activity * exposure
+            (adultRate * p.crayfishDensity + pr.byCarp * p.carp) * p.activity * exposure
 
         baseline =
             0.0007 * count
