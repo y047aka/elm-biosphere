@@ -136,12 +136,14 @@ type alias World =
   - `bearing`：最後に引き上げた罠の向き（池の中心から見た角度）。次はこの先の罠から回る
   - `carry`：使い切れなかった作業量（1日分まで持ち越す）
   - `hauled`：最後の1日に引き上げた罠と、回収した数（画面の表示用）
+  - `from`：その日の巡回を始めた場所（前の日に最後に引き上げた罠。画面で人影を途切れなく歩かせるため）
 
 -}
 type alias Rounds =
     { bearing : Float
     , carry : Float
     , hauled : List ( WaterCell, Float )
+    , from : Maybe WaterCell
     }
 
 
@@ -222,7 +224,7 @@ init seedValue =
             , matedShare = Crayfish.matedShare 1000
             , owned = M.noTraps
             , spent = 0
-            , rounds = { bearing = 0, carry = 0, hauled = [] }
+            , rounds = { bearing = 0, carry = 0, hauled = [], from = Nothing }
             }
 
         spunUp =
@@ -1063,7 +1065,20 @@ crewRounds w =
                 (WaterDict.toList w.traps |> List.sortBy (Tuple.first >> Pond.bearing >> ahead))
                 ( w, [], ( min daily (w.rounds.carry + daily), start ) )
     in
-    { hauledWorld | rounds = { bearing = lastBearing, carry = min daily left, hauled = List.reverse hauled } }
+    { hauledWorld
+        | rounds =
+            { bearing = lastBearing
+            , carry = min daily left
+            , hauled = List.reverse hauled
+            , from =
+                case List.reverse w.rounds.hauled of
+                    ( c, _ ) :: _ ->
+                        Just c
+
+                    [] ->
+                        w.rounds.from
+            }
+    }
 
 
 {-| 協力者が罠を1周するのにかかる日数（罠がなければ Nothing）

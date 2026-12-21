@@ -781,29 +781,44 @@ volunteers world =
 
 
 
-{-| 協力者の巡回：巡回する人影は1人だけ。その日に引き上げた罠を、1日かけて順に歩く。
+{-| 協力者の巡回：巡回する人影は1人だけ。前の日に最後に引き上げた罠から歩き出し、
+その日に引き上げた罠を1日かけて順にたどる。日が変わっても、人影は前の日に着いた所から続けて歩くので途切れない。
 協力者が多いほど1日に回る罠が多いので、人影の歩みが速くなる。
 人影が罠に着いたところで、回収した数を浮かべる。動きは見た目だけ（引き上げは1日の終わりに済んでいる）
 -}
 crewRounds : Float -> World -> List (Svg msg)
 crewRounds progress world =
-    walk progress world.rounds.hauled
+    case ( world.rounds.from, world.rounds.hauled ) of
+        ( _, [] ) ->
+            -- その日は何も引き上げていない：最後に引き上げた罠のそばで待つ
+            world.rounds.from |> Maybe.map (\c -> walk 0 [ ( c, 0 ) ]) |> Maybe.withDefault []
+
+        ( Just c, hauled ) ->
+            walk progress (( c, 0 ) :: hauled)
+
+        ( Nothing, (( first, _ ) :: _) as hauled ) ->
+            walk progress (( first, 0 ) :: hauled)
 
 
+{-| 罠の並び（先頭が出発点）を1日かけてたどる。2番目以降の罠に着いたとき回収した数を浮かべる
+-}
 walk : Float -> List ( WaterCell, Float ) -> List (Svg msg)
-walk progress segment =
+walk progress path =
     let
         points =
-            List.map (\( c, got ) -> ( centerOf c, got )) segment
+            List.map (\( c, got ) -> ( centerOf c, got )) path
 
         len =
             List.length points
+
+        legs =
+            max 1 (len - 1)
 
         at i =
             List.drop i points |> List.head |> Maybe.map Tuple.first |> Maybe.withDefault ( 0, 0 )
 
         t =
-            clamp 0 (toFloat (len - 1)) (progress * toFloat len - 0.5)
+            clamp 0 (toFloat (len - 1)) (progress * toFloat legs)
 
         i0 =
             floor t
@@ -838,9 +853,9 @@ walk progress segment =
                     (\i ( ( x, y ), got ) ->
                         let
                             since =
-                                progress * toFloat len - (toFloat i + 0.5)
+                                progress * toFloat legs - toFloat i
                         in
-                        if got >= 0.5 && since >= 0 && since < 1.5 then
+                        if i > 0 && got >= 0.5 && since >= 0 && since < 1.5 then
                             Just
                                 (Svg.text_
                                     [ A.x (f x)
