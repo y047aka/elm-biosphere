@@ -1,7 +1,6 @@
 module Domain.Trap exposing
     ( Trap
     , Held
-    , Lure(..)
     , set
     , kind
     , held
@@ -46,13 +45,6 @@ type Trap
     = Trap { kind : TrapKind, held : Held, soak : Int }
 
 
-{-| 罠が周りのザリガニを引き寄せる仕組み
--}
-type Lure
-    = Bait -- 餌のにおいで誘う。活発な時期ほど強く効き、日がたつと弱まる
-    | Shelter -- 隠れ家として入る。誘う力は弱いが、肌寒い時期にもある程度入り、餌切れもない
-
-
 {-| 中に大きな個体がいるとき、小さな個体がどうするか
 -}
 type Crowding
@@ -66,9 +58,7 @@ type alias Spec =
     , adultCap : Float -- 1日に入る成体の上限
     , juvenileCap : Float -- 1日に入る稚ザリの上限
     , capacity : Float -- 罠に入りきる数（成体換算。稚ザリは0.3匹分）
-    , lure : Lure
     , crowding : Crowding
-    , shoreBonus : Float -- 岸辺のマスに置いたときの効率の倍率（沖の浅場に比べて）
     }
 
 
@@ -77,22 +67,17 @@ type alias Spec =
   - かご罠：餌で誘う。大型個体に偏り、中に大きな個体がいると小さな個体が入らなくなる
     （農林水産省・自治体の防除手引き）。
   - 入口ネット付きアナゴカゴ：入口のネットで大型個体を締め出す（同手引き）。
-  - 人工巣穴トラップ：餌を使わず、隠れ家として入った個体を捕る。太さの違う筒で
-    大小の個体を集められ、サイズの偏りが小さい（応用生態工学 18(2) ほか）。
-    筒1本に1匹ずつ入るので、入りきる数は少ない。
 
 -}
 spec : TrapKind -> Spec
 spec k =
     case k of
         CageTrap ->
-            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, capacity = 30, lure = Bait, crowding = SmallOnesAvoid, shoreBonus = 1 }
+            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, capacity = 30, crowding = SmallOnesAvoid }
 
         NettedAnagoTrap ->
-            { adultQ = 0.1, juvenileQ = 0.45, adultCap = 3, juvenileCap = 40, capacity = 20, lure = Bait, crowding = NoEffect, shoreBonus = 1 }
+            { adultQ = 0.1, juvenileQ = 0.45, adultCap = 3, juvenileCap = 40, capacity = 20, crowding = NoEffect }
 
-        ArtificialBurrow ->
-            { adultQ = 0.2, juvenileQ = 0.2, adultCap = 8, juvenileCap = 15, capacity = 12, lure = Shelter, crowding = NoEffect, shoreBonus = 1.5 }
 
 
 {-| 新しい餌を入れて、空の罠を置く
@@ -127,16 +112,11 @@ soakDays (Trap t) =
 
 
 {-| 餌の効き（0〜1）。餌を入れた日が1で、1日ごとに0.7倍
-（2日目0.7、3日目0.5、1週間で約0.1）。餌を使わない罠は常に1
+（2日目0.7、3日目0.5、1週間で約0.1）
 -}
 bait : Trap -> Float
 bait (Trap t) =
-    case (spec t.kind).lure of
-        Bait ->
-            0.7 ^ toFloat t.soak
-
-        Shelter ->
-            1
+    0.7 ^ toFloat t.soak
 
 
 {-| 罠の空き（0〜1）。いっぱいなら0
@@ -152,34 +132,19 @@ isFull trap =
 
 
 {-| 周囲からザリガニを引き寄せる強さ（移動の重み）。
+餌のにおいで誘うので、活発な時期ほど強く効き、餌が古くなると弱まる。
 岸際を歩き回る個体を呼び込むので、岸から離れた所ほど弱い
 -}
 attraction : Float -> Siting -> Trap -> Float
-attraction act place ((Trap t) as trap) =
-    let
-        reachable =
-            min 1 (siting t.kind place)
-    in
-    case (spec t.kind).lure of
-        Bait ->
-            1 + 2.5 * act * bait trap * reachable
-
-        Shelter ->
-            1 + 0.5 * reachable
+attraction act place trap =
+    1 + 2.5 * act * bait trap * siting place
 
 
 {-| 罠への入りやすさ
 -}
 readiness : Float -> Trap -> Float
-readiness act ((Trap t) as trap) =
-    (case (spec t.kind).lure of
-        Bait ->
-            act * bait trap
-
-        Shelter ->
-            0.4 + 0.6 * act
-    )
-        * room trap
+readiness act trap =
+    act * bait trap * room trap
 
 
 {-| 罠を置いた場所
@@ -188,17 +153,17 @@ type alias Siting =
     { shore : Shore, depth : Float }
 
 
-{-| 置き場所による入りやすさ（岸辺を基準に、かご罠なら1）。
+{-| 置き場所による入りやすさ（岸辺を1とする）。
 
 ザリガニは岸際の浅い所を歩き回り、岸の斜面や堤に巣穴を掘る。罠は岸際に沿って
 置くのが基本で（防除の手引き）、岸から離れた沖ほど、深い所ほど罠に入りにくい。
 
-  - 岸辺：罠の種類ごとの倍率（人工巣穴トラップは1.5）
+  - 岸辺：1
   - 沖：水深50cm未満は0.5、1m未満は0.3、それより深いと0.15
 
 -}
-siting : TrapKind -> Siting -> Float
-siting k { shore, depth } =
+siting : Siting -> Float
+siting { shore, depth } =
     case shore of
         Offshore ->
             if depth < 0.5 then
@@ -211,7 +176,7 @@ siting k { shore, depth } =
                 0.15
 
         _ ->
-            (spec k).shoreBonus
+            1
 
 
 {-| 1日分の捕獲。マスにいる成体・稚ザリから罠に入った数を返し、罠の中身に足す
@@ -223,7 +188,7 @@ fish activity place here ((Trap t) as trap) =
             spec t.kind
 
         k =
-            readiness activity trap * siting t.kind place
+            readiness activity trap * siting place
 
         ca =
             min (s.adultCap * room trap) (here.adults * (1 - e ^ (-s.adultQ * k)))

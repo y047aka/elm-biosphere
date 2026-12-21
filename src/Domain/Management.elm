@@ -93,7 +93,6 @@ type Tool
 type TrapKind
     = CageTrap
     | NettedAnagoTrap
-    | ArtificialBurrow
 
 
 type Method
@@ -114,7 +113,6 @@ allMethods =
     , SetTrap CageTrap
     , Patrol
     , Catch Seine
-    , SetTrap ArtificialBurrow
     , Kaibori
     , SetTrap NettedAnagoTrap
     ]
@@ -142,9 +140,6 @@ unlockAt method =
 
         Catch Seine ->
             800
-
-        SetTrap ArtificialBurrow ->
-            1000
 
         Kaibori ->
             1500
@@ -184,9 +179,6 @@ methodLabel method =
         Patrol ->
             "罠の見回り"
 
-        SetTrap ArtificialBurrow ->
-            "人工巣穴トラップ"
-
         SetTrap NettedAnagoTrap ->
             "入口ネット付きアナゴカゴ"
 
@@ -215,9 +207,6 @@ methodDescription method =
         Patrol ->
             "協力者と手分けして、置いてある罠を全部まとめて引き上げ、餌を入れ替える。数日に1回しかできないが、1個ずつクリックする手間が省ける。"
 
-        SetTrap ArtificialBurrow ->
-            "ザリガニが隠れ家に使う筒（人工巣穴）を沈めておき、入った個体を回収する。餌を使わないので周りから呼び寄せる力は弱いが、太さの違う筒を組み合わせて大小どちらの個体も捕れる。隠れ家を探す肌寒い時期にもある程度効き、岸辺に置くと効果が高い。"
-
         SetTrap NettedAnagoTrap ->
             "アナゴカゴの入口に17〜22mm程度のネットを張り、大きな個体を入れないようにした小型個体用の罠。大きな個体を怖がらずに稚ザリが入るので、成体を減らした後の「補償的な増加」を抑えられる。"
 
@@ -233,9 +222,6 @@ trapLabel kind =
 
         NettedAnagoTrap ->
             "小型個体用アナゴカゴ"
-
-        ArtificialBurrow ->
-            "人工巣穴トラップ"
 
 
 

@@ -800,7 +800,6 @@ toolbar model =
             , trapButton CageTrap "🪤"
             , actionButton PatrolTraps Patrol "🚶" ""
             , catchButton Seine "🪢"
-            , trapButton ArtificialBurrow "🕳️"
             , actionButton StartKaibori Kaibori "🚰" "年1回（10月中旬〜2月）"
             , trapButton NettedAnagoTrap "🕸️"
             ]
@@ -1057,7 +1056,7 @@ inspectPanel model =
                 ]
                     ++ (case ( placing, Pond.footing dd t ) of
                             ( Just kind, Submerged d ) ->
-                                [ row ("ここに" ++ M.trapLabel kind ++ "を置くと") (sitingText (Trap.siting kind { shore = t.shore, depth = d })) ]
+                                [ row ("ここに" ++ M.trapLabel kind ++ "を置くと") (sitingText (Trap.siting { shore = t.shore, depth = d })) ]
 
                             _ ->
                                 []

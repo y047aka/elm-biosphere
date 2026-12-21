@@ -27,7 +27,6 @@ type Strategy
     | Integrated
     | IntegratedWeekly
     | CarpOnly
-    | TrapsAndBurrows
 
 
 pick : List Int -> List ( String, Strategy )
@@ -47,7 +46,6 @@ strategies =
     , ( "総合(網+罠+釣り+かいぼり)", Integrated )
     , ( "総合・週1回だけ操作", IntegratedWeekly )
     , ( "コイ放流のみ", CarpOnly )
-    , ( "かご罠＋人工巣穴トラップ", TrapsAndBurrows )
     ]
 
 
@@ -152,29 +150,6 @@ act strategy w =
 
         HandsOnly ->
             daily useGears
-
-        TrapsAndBurrows ->
-            if Calendar.isWeekStart w.date then
-                w
-                    |> useGears
-                    |> (\w1 ->
-                            if M.unlocked (World.totalCaught w1) (SetTrap ArtificialBurrow) then
-                                w1
-                                    |> (\w2 ->
-                                            List.foldl (\i acc -> try (PlaceTrap ArtificialBurrow i) acc)
-                                                w2
-                                                (everyNth 2 trapSpots |> List.filter (\i -> Maybe.map Trap.kind (WaterDict.get i w2.traps) /= Just ArtificialBurrow))
-                                       )
-                                    |> placeTraps CageTrap
-
-                            else
-                                placeTraps CageTrap w1
-                       )
-
-                    |> tend 2
-
-            else
-                w |> useGears |> tend 2
 
         TrapsOnly ->
             daily (useGears >> placeTraps CageTrap >> tend 2)

@@ -592,23 +592,10 @@ trap opacity ( c, tr ) =
                             NettedAnagoTrap ->
                                 "#7fd1ae"
 
-                            ArtificialBurrow ->
-                                "#4a4a4a"
-
                     full =
                         Trap.isFull tr
 
                     body =
-                        case kind of
-                            ArtificialBurrow ->
-                                -- 太さの違う筒の束
-                                Svg.g [ A.transform ("translate(" ++ f (cellX t + 15) ++ "," ++ f (cellY t + 15) ++ ")") ]
-                                    [ Svg.circle [ A.cx "-4", A.cy "2", A.r "5", A.fill color, A.stroke (edge "#bdbdbd"), A.strokeWidth "1.5" ] []
-                                    , Svg.circle [ A.cx "4", A.cy "3", A.r "3.5", A.fill color, A.stroke (edge "#bdbdbd"), A.strokeWidth "1.5" ] []
-                                    , Svg.circle [ A.cx "1", A.cy "-5", A.r "2.5", A.fill color, A.stroke (edge "#bdbdbd"), A.strokeWidth "1.5" ] []
-                                    ]
-
-                            _ ->
                                 Svg.g [ A.transform ("translate(" ++ f (cellX t + 8) ++ "," ++ f (cellY t + 9) ++ ")") ]
                                     [ Svg.rect [ A.x "0", A.y "0", A.width "14", A.height "11", A.rx "3", A.fill color, A.stroke (edge "#5a4300"), A.strokeWidth "1.2" ] []
                                     , Svg.line [ A.x1 "4.5", A.y1 "0", A.x2 "4.5", A.y2 "11", A.stroke "#5a4300", A.strokeWidth "0.8" ] []
