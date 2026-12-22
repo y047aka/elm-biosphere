@@ -8,7 +8,7 @@
 - **確認範囲**：
   - 要旨＝要旨・抜粋・図表の一部を読んだもの。
   - 要約のみ＝検索結果の要約から得た情報で、原典の該当箇所を確認していないもの。
-  - 全文＝原典を通読したもの（R42〜R46 の短い発表要旨のみ）。
+  - 全文＝原典を通読したもの（R42〜R46 の短い発表要旨と、R53・R54 の論文）。
   - ゲーム以外の用途に使う場合は、必ず原典で確認してください。
 - **章**：その文献を使ったテーマのページ（[01](01-life-history.md) 生活史 ／ [02](02-tolerance-and-burrows.md) 耐性と巣穴 ／ [03](03-movement.md) 移動 ／ [04](04-water-and-plants.md) 水質と水草 ／ [05](05-native-species.md) 在来生物 ／ [06](06-removal-methods.md) 駆除の方法 ／ [07](07-recovery-cases.md) 回復の事例 ／ [08](08-assumptions.md) 仮定とした値）
 
@@ -89,8 +89,8 @@
 | R44 | 高橋清孝・長谷川政智・久保田龍二「アメリカザリガニ連続捕獲装置の改良」発表要旨 (2018). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2018_10/231.pdf | 学会要旨 | 全文（4ページ） | 06 |
 | R45 | 高橋清孝・長谷川政智・内藤朝陽「アメリカザリガニ捕獲ツールの開発と防除戦略」発表要旨 (2019). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2019_10/42_taka.pdf | 学会要旨 | 全文（6ページ） | 06, 08 |
 | R46 | 高橋清孝・長谷川政智「ザリガニ連続捕獲装置の構造と使い方」発表要旨 (2020). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2020_10/222.pdf | 学会要旨 | 全文（3ページ） | 06, 08 |
-| R53 | King's College London「Popular method of trapping invasive species fails」（シグナルザリガニの罠調査の解説）. <br> https://www.kcl.ac.uk/news/popular-method-of-trapping-invasive-species-fails | 報道・解説記事 | 要約のみ | 06 |
-| R54 | シグナルザリガニの除去の研究（Knowledge and Management of Aquatic Ecosystems, 2017）. <br> https://eprints.bournemouth.ac.uk/30336/7/kmae170112.pdf | 論文 | 要約のみ | 06 |
+| R53 | Chadwick DDA, Pritchard EG, Bradley P, Sayer CD, Chadwick MA, Eagle LJB, Axmacher JC (2021). A novel ‘triple drawdown’ method highlights deficiencies in invasive alien crayfish survey and control techniques. *Journal of Applied Ecology*. DOI: 10.1111/1365-2664.13758 <br> https://discovery.ucl.ac.uk/10107775/ （著者稿 PDF） <br>（解説記事 King's College London「Popular method of ‘trapping’ invasive species fails to deliver intended results」2020 https://www.kcl.ac.uk/news/popular-method-of-trapping-invasive-species-fails ） | 論文 | 全文 | 06, 08 |
+| R54 | Green N, Bentley M, Stebbing P, Andreou D, Britton R (2018). Trapping for invasive crayfish: comparisons of efficacy and selectivity of baited traps versus novel artificial refuge traps. *Knowledge and Management of Aquatic Ecosystems* 419: 15. DOI: 10.1051/kmae/2018007 <br> https://eprints.bournemouth.ac.uk/30336/ | 論文 | 全文 | 06, 08 |
 | R47 | シナイモツゴ郷の会「アメリカザリガニ防除技術開発と実践」（動画）. YouTube. <br> https://www.youtube.com/watch?v=OmxW7ILql5k | 報道・解説記事 | タイトルのみ（内容は R42〜R46 で確認） | 06 |
 
 ## G. 駆除と回復の事例
