@@ -70,27 +70,11 @@ type alias SeasonLooks =
     { spring : Palette.Look, summer : Palette.Look, autumn : Palette.Look, winter : Palette.Look }
 
 
-type Speed
-    = Paused
-    | Slow
-    | Normal
-    | Fast
-
-
-daysPerSecond : Speed -> Float
-daysPerSecond speed =
-    case speed of
-        Paused ->
-            0
-
-        Slow ->
-            1
-
-        Normal ->
-            3
-
-        Fast ->
-            8
+{-| 1秒に進む日数
+-}
+daysPerSecond : Float
+daysPerSecond =
+    1
 
 
 type alias LogEntry =
@@ -101,7 +85,6 @@ type alias Model =
     { world : World
     , flags : Flags
     , screen : Screen
-    , speed : Speed
     , accumulator : Float
     , dialog : List Story
     , log : List LogEntry
@@ -120,7 +103,6 @@ init flags =
     ( { world = World.init flags.seed
       , flags = flags
       , screen = TitleScreen
-      , speed = Slow
       , accumulator = 0
       , dialog = []
       , log = []
@@ -162,7 +144,6 @@ type Msg
     = StartGame
     | GotLooks (Result WebGL.Texture.Error SeasonLooks)
     | Frame Float
-    | SetSpeed Speed
     | ClickCell Cell
     | HoverCell (Maybe Cell)
     | PressCell Cell
@@ -205,9 +186,6 @@ update msg model =
             , Cmd.none
             )
 
-        SetSpeed speed ->
-            ( { model | speed = speed, accumulator = 0 }, Cmd.none )
-
         HoverCell cell ->
             ( { model | hover = cell }, Cmd.none )
 
@@ -219,10 +197,10 @@ update msg model =
 
                 Just c ->
                     if WaterDict.member c model.world.traps then
-                        ( whileRunning (command (HaulTrap c) (Just c)) model, Cmd.none )
+                        ( command (HaulTrap c) (Just c) model, Cmd.none )
 
                     else
-                        ( whileRunning (command (Gather c) (Just c)) model, Cmd.none )
+                        ( command (Gather c) (Just c) model, Cmd.none )
 
         PressCell cell ->
             -- 罠のあるマスで押したら、ドラッグを始める（そのまま離せば普通のクリック）
@@ -251,7 +229,7 @@ update msg model =
 
                             Nothing ->
                                 -- 陸に出した：撤去
-                                ( removeTrap from { model | dragging = Nothing }, Cmd.none )
+                                ( command (RemoveTrap from) Nothing { model | dragging = Nothing }, Cmd.none )
 
                 Nothing ->
                     ( model, Cmd.none )
@@ -260,7 +238,7 @@ update msg model =
             -- 池の絵の外で離した：撤去
             case model.dragging of
                 Just from ->
-                    ( removeTrap from { model | dragging = Nothing }, Cmd.none )
+                    ( command (RemoveTrap from) Nothing { model | dragging = Nothing }, Cmd.none )
 
                 Nothing ->
                     ( model, Cmd.none )
@@ -328,35 +306,6 @@ update msg model =
                     init { flags | seed = flags.seed + 1 }
             in
             ( receive [ Welcome ] { fresh | screen = Playing, looks = model.looks }, Cmd.none )
-
-
-{-| 罠を撤去する（池の外へドラッグしたとき）。中身は回収されて捕獲になるので、
-中身の入った罠は時間が流れているときだけ撤去できる。一時停止中に撤去して置き直すと、
-時間を使わずに引き上げと餌の入れ替えができてしまうため
--}
-removeTrap : WaterCell -> Model -> Model
-removeTrap c model =
-    let
-        full =
-            (WaterDict.get c model.world.traps |> Maybe.map Trap.count |> Maybe.withDefault 0) >= 0.5
-    in
-    if full && model.speed == Paused then
-        { model | toast = Just { text = "⏸ 中身の入った罠は、一時停止中は撤去できません。▶で時間を進めてください", age = 0 } }
-
-    else
-        command (RemoveTrap c) Nothing model
-
-
-{-| 捕獲は時間が流れているときだけ。一時停止中の連打で捕り放題にならないようにする
-（罠の設置・移動、空の罠の撤去、かいぼりの開始などの計画は一時停止中もできる）
--}
-whileRunning : (Model -> Model) -> Model -> Model
-whileRunning act model =
-    if model.speed == Paused then
-        { model | toast = Just { text = "⏸ 一時停止中は捕獲できません。▶で時間を進めてください", age = 0 } }
-
-    else
-        act model
 
 
 command : Command -> Maybe WaterCell -> Model -> Model
@@ -537,31 +486,26 @@ age dt model =
 
 running : Model -> Bool
 running model =
-    model.screen == Playing && currentLook model /= Nothing && List.isEmpty model.dialog && model.speed /= Paused && model.world.offer == Nothing && model.world.plan == Nothing
+    model.screen == Playing && currentLook model /= Nothing && List.isEmpty model.dialog && model.world.offer == Nothing && model.world.plan == Nothing
 
 
 advance : Float -> Model -> Model
 advance dt model =
     if running model then
         let
-            acc =
-                model.accumulator + min 250 dt / 1000 * daysPerSecond model.speed
-
-            loop n m =
-                if n <= 0 || not (List.isEmpty m.dialog) || m.world.offer /= Nothing then
-                    m
-
-                else
-                    let
-                        ( world, stories ) =
-                            World.step m.world
-                    in
-                    loop (n - 1) (receive stories { m | world = world })
-
-            steps =
-                floor acc
+            -- 1コマで進むのは最大0.25日。タブを離れていた間の時間はまとめて進めない
+            progress =
+                model.accumulator + min 250 dt / 1000 * daysPerSecond
         in
-        loop steps { model | accumulator = acc - toFloat steps }
+        if progress >= 1 then
+            let
+                ( world, stories ) =
+                    World.step model.world
+            in
+            receive stories { model | world = world, accumulator = progress - 1 }
+
+        else
+            { model | accumulator = progress }
 
     else
         model
@@ -589,11 +533,11 @@ subscriptions model =
 
 
 
-{-| カードや知らせを読んでいる間も水面を揺らす。一時停止中は池も止める
+{-| カードや知らせを読んでいる間も水面を揺らす。「視差効果を減らす」設定のときは揺らさない
 -}
 lively : Model -> Bool
 lively model =
-    model.screen == Playing && currentLook model /= Nothing && model.speed /= Paused && not model.flags.calm
+    model.screen == Playing && currentLook model /= Nothing && not model.flags.calm
 
 
 
@@ -740,13 +684,6 @@ header model =
 
         phase =
             World.currentPhase w
-
-        speedButton speed label =
-            button
-                [ classList [ ( "speed", True ), ( "active", model.speed == speed ) ]
-                , onClick (SetSpeed speed)
-                ]
-                [ text label ]
     in
     div [ class "header" ]
         [ div [ class "brand" ] [ text "🏞️", span [ class "brand-name" ] [ text " ため池よみがえり大作戦" ] ]
@@ -758,12 +695,6 @@ header model =
             [ text ("🔍 透明度 " ++ String.fromInt (round (World.transparency w)) ++ "cm（" ++ clarityText (World.transparency w) ++ "）") ]
         , div [ class ("phase phase-" ++ phaseClass phase), title (Progress.phaseDescription phase) ]
             [ text ("駆除段階: " ++ Progress.phaseLabel phase) ]
-        , div [ class "speeds" ]
-            [ speedButton Paused "⏸"
-            , speedButton Slow "▶"
-            , speedButton Normal "▶▶"
-            , speedButton Fast "▶▶▶"
-            ]
         ]
 
 

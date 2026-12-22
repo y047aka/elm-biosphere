@@ -399,7 +399,7 @@ reach tool foot =
 {-| 使える回数の決まり方
 -}
 type Usage
-    = Unlimited -- 時間が流れている間は何度でも（一時停止中は不可）
+    = Unlimited -- 何度でも
     | Charged Charged -- ためておける回数があり、日数で回復する
     | TrapSlots -- 持っている個数まで置ける
     | OncePerSeason -- 年1回
