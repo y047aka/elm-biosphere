@@ -89,6 +89,8 @@
 | R44 | 高橋清孝・長谷川政智・久保田龍二「アメリカザリガニ連続捕獲装置の改良」発表要旨 (2018). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2018_10/231.pdf | 学会要旨 | 全文（4ページ） | 06 |
 | R45 | 高橋清孝・長谷川政智・内藤朝陽「アメリカザリガニ捕獲ツールの開発と防除戦略」発表要旨 (2019). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2019_10/42_taka.pdf | 学会要旨 | 全文（6ページ） | 06, 08 |
 | R46 | 高橋清孝・長谷川政智「ザリガニ連続捕獲装置の構造と使い方」発表要旨 (2020). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2020_10/222.pdf | 学会要旨 | 全文（3ページ） | 06, 08 |
+| R53 | King's College London「Popular method of trapping invasive species fails」（シグナルザリガニの罠調査の解説）. <br> https://www.kcl.ac.uk/news/popular-method-of-trapping-invasive-species-fails | 報道・解説記事 | 要約のみ | 06 |
+| R54 | シグナルザリガニの除去の研究（Knowledge and Management of Aquatic Ecosystems, 2017）. <br> https://eprints.bournemouth.ac.uk/30336/7/kmae170112.pdf | 論文 | 要約のみ | 06 |
 | R47 | シナイモツゴ郷の会「アメリカザリガニ防除技術開発と実践」（動画）. YouTube. <br> https://www.youtube.com/watch?v=OmxW7ILql5k | 報道・解説記事 | タイトルのみ（内容は R42〜R46 で確認） | 06 |
 
 ## G. 駆除と回復の事例

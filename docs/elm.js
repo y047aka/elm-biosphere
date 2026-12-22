@@ -6134,6 +6134,11 @@ var $author$project$Domain$Water$advance = function (regime) {
 				$elm$core$Maybe$Nothing);
 	}
 };
+var $author$project$Domain$Trap$halfAppetite = 0.1;
+var $author$project$Domain$Trap$appetite = function (ratio) {
+	var r = A2($elm$core$Basics$max, 0, ratio);
+	return ((r + $author$project$Domain$Trap$halfAppetite) <= 0) ? 1 : (r / (r + $author$project$Domain$Trap$halfAppetite));
+};
 var $author$project$Domain$Crayfish$broodDegreeDays = {p: 480, s: 742};
 var $elm$core$Basics$clamp = F3(
 	function (low, high, number) {
@@ -7284,8 +7289,8 @@ var $author$project$Domain$World$zonePreference = function (depth) {
 			return 0.45;
 	}
 };
-var $author$project$Domain$World$move = F4(
-	function (act, dd, traps, patches) {
+var $author$project$Domain$World$move = F5(
+	function (act, lure, dd, traps, patches) {
 		var weights = A2(
 			$author$project$Domain$WaterMap$indexedMap,
 			F2(
@@ -7302,7 +7307,7 @@ var $author$project$Domain$World$move = F4(
 								var trap = _v7.a;
 								return A3(
 									$author$project$Domain$Trap$attraction,
-									act,
+									lure,
 									{bZ: depth, bt: t.bt},
 									trap);
 							} else {
@@ -8169,6 +8174,8 @@ var $author$project$Domain$World$stepEcology = function (world) {
 	var mated = _Utils_eq(doy, $author$project$Domain$Crayfish$matingSeasonEnd) ? $author$project$Domain$Crayfish$matedShare(pondAdults) : world.bp;
 	var temperature = $author$project$Domain$Calendar$waterTemperature(date);
 	var act = $author$project$Domain$Crayfish$activity(temperature);
+	var lure = act * $author$project$Domain$Trap$appetite(
+		pondAdults / A2($elm$core$Basics$max, 1, world.cI));
 	var _v0 = $author$project$Domain$Water$advance(world.bS);
 	var water = _v0.a;
 	var waterEvent = _v0.b;
@@ -8206,8 +8213,8 @@ var $author$project$Domain$World$stepEcology = function (world) {
 					});
 			}),
 		world.c);
-	var moved = A4($author$project$Domain$World$move, act, dd, world.bP, burrowed);
-	var _v1 = A4($author$project$Domain$World$runTraps, act, dd, world.bP, moved);
+	var moved = A5($author$project$Domain$World$move, act, lure, dd, world.bP, burrowed);
+	var _v1 = A4($author$project$Domain$World$runTraps, lure, dd, world.bP, moved);
 	var trapped = _v1.a;
 	var traps = _v1.b;
 	var trapCatch = _v1.c;
@@ -13781,7 +13788,7 @@ var $author$project$Domain$Story$body = function (story) {
 		case 7:
 			return '大きなザリガニは、小さな稚ザリを食べてしまいます（共食い）。そのため、罠や釣りで大きな個体ばかりを捕ると、共食いが減って稚ザリが生き残りやすくなる「補償作用」が起こることがあります。\n\n稚ザリも捕れる「たも網」や、細目のトラップを組み合わせることが大切です。';
 		case 8:
-			return 'ザリガニの成体が最初の1割以下になりました。\n\n数が少なくなると、メスが交尾相手に出会えない「アリー効果」が働き、繁殖が追いつかなくなります。ここで手を緩めず駆除を続けることが根絶への近道です。水草や在来生物の回復にも注目しましょう。';
+			return 'ザリガニの成体が最初の1割以下になりました。\n\n数が少なくなると、メスが交尾相手に出会えない「アリー効果」が働き、繁殖が追いつかなくなります。ここで手を緩めず駆除を続けることが根絶への近道です。\n\nただし、数が減ると罠の餌に寄ってくる個体も減り、罠だけでは捕れにくくなります。罠で数を減らすことはできても、罠だけで根絶するのはむずかしいと言われています。ここからは、たも網で浅場を探したり、シャベルで巣穴を掘ったり、池干しをしたりと、ほかの方法も組み合わせましょう。水草や在来生物の回復にも注目しましょう。';
 		case 9:
 			return '池の水を抜き始めました。水位が下がると、浅場が干上がり、ザリガニや魚は残った水たまりに集まります。\n\nザリガニの一部は乾燥を避けて巣穴に逃げ込みます。水がなくても湿った巣穴の中で生き延びられるのが、アメリカザリガニの手強いところです。';
 		case 10:

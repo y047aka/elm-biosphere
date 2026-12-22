@@ -449,13 +449,17 @@ stepEcology world =
         burrowed =
             mapWater (\t p -> { p | crayfish = Crayfish.burrow (habitatOf t p) p.crayfish }) world.patches
 
+        -- 罠の餌への反応（数が減ると、1匹あたりの食べ物が増えて餌に寄ってこなくなる）
+        lure =
+            act * Trap.appetite (pondAdults / max 1 world.initialAdults)
+
         -- 2. 移動（好みの場所・罠の餌に引き寄せられる）
         moved =
-            move act dd world.traps burrowed
+            move act lure dd world.traps burrowed
 
         -- 3. 罠
         ( trapped, traps, trapCatch ) =
-            runTraps act dd world.traps moved
+            runTraps lure dd world.traps moved
 
         -- 4. 池干しの一斉捕獲など
         w0 =
@@ -911,8 +915,8 @@ shoreBonus s =
             1
 
 
-move : Float -> Float -> WaterDict Trap -> WaterMap Patch -> WaterMap Patch
-move act dd traps patches =
+move : Float -> Float -> Float -> WaterDict Trap -> WaterMap Patch -> WaterMap Patch
+move act lure dd traps patches =
     let
         weights =
             WaterMap.indexedMap
@@ -931,7 +935,7 @@ move act dd traps patches =
                                 * shoreBonus t.shore
                                 * (case WaterDict.get c traps of
                                     Just trap ->
-                                        Trap.attraction act { shore = t.shore, depth = depth } trap
+                                        Trap.attraction lure { shore = t.shore, depth = depth } trap
 
                                     Nothing ->
                                         1

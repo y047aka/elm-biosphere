@@ -274,7 +274,12 @@ act strategy w =
             daily useGears
 
         TrapsOnly ->
-            daily (useGears >> placeTraps >> dig >> tend 2)
+            -- 罠が手に入るまでは手で探り、そのあとは罠だけ（網で探らず、巣穴も掘らない）
+            if w.owned.cage + w.owned.continuous == 0 then
+                daily useGears
+
+            else
+                daily (placeTraps >> tend 2)
 
         Integrated ->
             daily (integrated day >> tend 2)
