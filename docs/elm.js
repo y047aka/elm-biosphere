@@ -11513,9 +11513,9 @@ var $author$project$Domain$World$applyCommand = F2(
 		switch (cmd.$) {
 			case 0:
 				var i = cmd.a;
-				var _v7 = function () {
-					var _v8 = w.x.bK;
-					if (!_v8.$) {
+				var _v10 = function () {
+					var _v11 = w.x.bK;
+					if (!_v11.$) {
 						return (A2($author$project$Domain$World$burrowedAt, i, w) >= 0.5) ? A2(
 							$elm$core$Result$withDefault,
 							_Utils_Tuple2(w, false),
@@ -11535,19 +11535,19 @@ var $author$project$Domain$World$applyCommand = F2(
 						return _Utils_Tuple2(w, false);
 					}
 				}();
-				var dug = _v7.a;
-				var didDig = _v7.b;
-				var _v9 = A3(
+				var dug = _v10.a;
+				var didDig = _v10.b;
+				var _v12 = A3(
 					$author$project$Domain$World$catchAround,
 					$author$project$Domain$Management$handTool(w.x.b0),
 					i,
 					dug);
-				if (!_v9.$) {
-					var w_ = _v9.a;
+				if (!_v12.$) {
+					var w_ = _v12.a;
 					return $elm$core$Result$Ok(
 						_Utils_Tuple2(w_, _List_Nil));
 				} else {
-					var r = _v9.a;
+					var r = _v12.a;
 					return didDig ? $elm$core$Result$Ok(
 						_Utils_Tuple2(dug, _List_Nil)) : $elm$core$Result$Err(r);
 				}
@@ -11559,7 +11559,7 @@ var $author$project$Domain$World$applyCommand = F2(
 					},
 					A2(
 						$elm$core$Result$andThen,
-						function (_v10) {
+						function (_v13) {
 							return $author$project$Domain$World$placeSpare(w);
 						},
 						A2(
@@ -11570,7 +11570,7 @@ var $author$project$Domain$World$applyCommand = F2(
 				var i = cmd.a;
 				return A2(
 					$elm$core$Result$andThen,
-					function (_v11) {
+					function (_v14) {
 						var spare = function (kind) {
 							return _Utils_cmp(
 								A2($author$project$Domain$World$trapsPlaced, kind, w),
@@ -11604,15 +11604,15 @@ var $author$project$Domain$World$applyCommand = F2(
 						w));
 			case 3:
 				var index = cmd.a;
-				var _v12 = A2(
+				var _v15 = A2(
 					$elm$core$Maybe$andThen,
 					A2(
 						$elm$core$Basics$composeR,
 						$elm$core$List$drop(index),
 						$elm$core$List$head),
 					w.aB);
-				if (!_v12.$) {
-					var boon = _v12.a;
+				if (!_v15.$) {
+					var boon = _v15.a;
 					return $elm$core$Result$Ok(
 						A2(
 							$author$project$Domain$World$grant,
@@ -11625,9 +11625,9 @@ var $author$project$Domain$World$applyCommand = F2(
 				}
 			case 4:
 				var i = cmd.a;
-				var _v13 = A2($author$project$Domain$WaterDict$get, i, w.bO);
-				if (!_v13.$) {
-					var trap = _v13.a;
+				var _v16 = A2($author$project$Domain$WaterDict$get, i, w.bO);
+				if (!_v16.$) {
+					var trap = _v16.a;
 					return $elm$core$Result$Ok(
 						_Utils_Tuple2(
 							A3(
@@ -11642,11 +11642,11 @@ var $author$project$Domain$World$applyCommand = F2(
 			case 6:
 				var from = cmd.a;
 				var to = cmd.b;
-				var _v14 = A2($author$project$Domain$WaterDict$get, from, w.bO);
-				if (_v14.$ === 1) {
+				var _v17 = A2($author$project$Domain$WaterDict$get, from, w.bO);
+				if (_v17.$ === 1) {
 					return $elm$core$Result$Err($author$project$Domain$Management$NoTrapHere);
 				} else {
-					var trap = _v14.a;
+					var trap = _v17.a;
 					return _Utils_eq(from, to) ? $elm$core$Result$Ok(
 						_Utils_Tuple2(w, _List_Nil)) : (A2($author$project$Domain$WaterDict$member, to, w.bO) ? $elm$core$Result$Err($author$project$Domain$Management$TrapAlreadyThere) : (_Utils_eq(
 						A2(
@@ -11668,9 +11668,9 @@ var $author$project$Domain$World$applyCommand = F2(
 				}
 			case 5:
 				var i = cmd.a;
-				var _v15 = A2($author$project$Domain$WaterDict$get, i, w.bO);
-				if (!_v15.$) {
-					var trap = _v15.a;
+				var _v18 = A2($author$project$Domain$WaterDict$get, i, w.bO);
+				if (!_v18.$) {
+					var trap = _v18.a;
 					return $elm$core$Result$Ok(
 						_Utils_Tuple2(
 							function (w_) {
@@ -11691,9 +11691,9 @@ var $author$project$Domain$World$applyCommand = F2(
 				}
 			case 8:
 				var yes = cmd.a;
-				var _v16 = w.an;
-				if (!_v16.$) {
-					var _v17 = _v16.a;
+				var _v19 = w.an;
+				if (!_v19.$) {
+					var _v20 = _v19.a;
 					return yes ? $author$project$Domain$World$startKaibori(
 						_Utils_update(
 							w,
@@ -11710,7 +11710,7 @@ var $author$project$Domain$World$applyCommand = F2(
 			default:
 				return A2(
 					$elm$core$Result$map,
-					function (_v18) {
+					function (_v21) {
 						return _Utils_Tuple2(
 							_Utils_update(
 								w,
@@ -11771,11 +11771,11 @@ var $author$project$Domain$World$grantTrap = F2(
 								})
 						}));
 			case 1:
-				var _v3 = $author$project$Domain$World$conversionTarget(w);
-				if (!_v3.$) {
-					var _v4 = _v3.a;
-					var i = _v4.a;
-					var trap = _v4.b;
+				var _v6 = $author$project$Domain$World$conversionTarget(w);
+				if (!_v6.$) {
+					var _v7 = _v6.a;
+					var i = _v7.a;
+					var trap = _v7.b;
 					var owned = w.k;
 					return _Utils_update(
 						w,
@@ -11807,18 +11807,27 @@ var $author$project$Domain$World$grantTrap = F2(
 		}
 	});
 var $author$project$Domain$World$placeSpare = function (w) {
-	var _v1 = $author$project$Domain$World$spareSpot(w);
-	if (!_v1.$) {
-		var c = _v1.a;
-		return A2(
-			$elm$core$Result$map,
-			$elm$core$Tuple$first,
-			A2(
-				$author$project$Domain$World$applyCommand,
-				$author$project$Domain$Management$PlaceTrap(c),
-				w));
+	var _v1 = _Utils_Tuple2(
+		w.bR,
+		$author$project$Domain$World$spareSpot(w));
+	if (!_v1.a.$) {
+		if (!_v1.b.$) {
+			var _v2 = _v1.a;
+			var c = _v1.b.a;
+			return A2(
+				$elm$core$Result$map,
+				$elm$core$Tuple$first,
+				A2(
+					$author$project$Domain$World$applyCommand,
+					$author$project$Domain$Management$PlaceTrap(c),
+					w));
+		} else {
+			var _v3 = _v1.a;
+			var _v4 = _v1.b;
+			return $elm$core$Result$Err($author$project$Domain$Management$NoRoom);
+		}
 	} else {
-		return $elm$core$Result$Err($author$project$Domain$Management$NoRoom);
+		return $elm$core$Result$Err($author$project$Domain$Management$WaterBusy);
 	}
 };
 var $author$project$Domain$World$placeSpares = function (w) {
@@ -12065,7 +12074,7 @@ var $author$project$Domain$Management$refusalText = function (r) {
 			var why = r.a;
 			return why;
 		case 3:
-			return '池干しの最中はできません';
+			return '池干しの最中（水抜き・干し上げ・注水）はできません。満水に戻ってからにしましょう';
 		case 4:
 			var kind = r.a;
 			return '持っている' + ($author$project$Domain$Management$trapLabel(kind) + 'はすべて置いています（レベルアップのカードで増やせます）');

@@ -1778,7 +1778,7 @@ spareSpot w =
         |> Maybe.map Tuple.second
 
 
-{-| 手元の罠を、置ける限りすべて置く（協力者が置いてくれる）
+{-| 手元の罠を、置ける限りすべて置く（協力者が置いてくれる）。池干しで水位が下がっている間は置かない
 -}
 placeSpares : World -> World
 placeSpares w =
@@ -1792,12 +1792,16 @@ placeSpares w =
 
 placeSpare : World -> Result Refusal World
 placeSpare w =
-    case spareSpot w of
-        Just c ->
+    case ( w.water, spareSpot w ) of
+        ( Full, Just c ) ->
             applyCommand (PlaceTrap c) w |> Result.map Tuple.first
 
-        Nothing ->
+        ( Full, Nothing ) ->
             Err NoRoom
+
+        _ ->
+            -- 水位が下がっている間に置くと、満水に戻ったとき沖の深い所に残ってしまう
+            Err WaterBusy
 
 
 {-| 池干しを始められるか（始められるなら、水を抜き始めた状態を返す）
