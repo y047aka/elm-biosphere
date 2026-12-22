@@ -1,6 +1,7 @@
-module View.PondView exposing (Config, Popup, cellAtPoint, cellSize, height, uncollected, view, width)
+module View.PondView exposing (Config, Popup, cellAtPoint, cellSize, crewRoute, dotCount, height, legend, legendDots, touchDragEvents, uncollected, unitFor, view, width)
 
-{-| ため池の俯瞰図（SVG）。
+{-| ため池の平面図（SVG）。立体の池（`View.PondScene`）と切り替えて使う。
+WebGL が使えないときの代わりにもなる。
 -}
 
 import Array
@@ -804,16 +805,23 @@ volunteers world =
 -}
 crewRounds : Float -> World -> List (Svg msg)
 crewRounds progress world =
+    walk progress (crewRoute world)
+
+
+{-| その日の巡回の道順（先頭が出発点）と、罠ごとに回収した数。まだ巡回していなければ空
+-}
+crewRoute : World -> List ( WaterCell, Float )
+crewRoute world =
     case ( world.rounds.from, world.rounds.hauled ) of
-        ( _, [] ) ->
+        ( from, [] ) ->
             -- その日は何も引き上げていない：最後に引き上げた罠のそばで待つ
-            world.rounds.from |> Maybe.map (\c -> walk 0 [ ( c, 0 ) ]) |> Maybe.withDefault []
+            from |> Maybe.map (\c -> [ ( c, 0 ) ]) |> Maybe.withDefault []
 
         ( Just c, hauled ) ->
-            walk progress (( c, 0 ) :: hauled)
+            ( c, 0 ) :: hauled
 
         ( Nothing, (( first, _ ) :: _) as hauled ) ->
-            walk progress (( first, 0 ) :: hauled)
+            ( first, 0 ) :: hauled
 
 
 {-| 罠の並び（先頭が出発点）を1日かけてたどる。2番目以降の罠に着いたとき回収した数を浮かべる
@@ -1029,6 +1037,11 @@ popup p =
 
 legend : Int -> Int -> Int -> Svg msg
 legend adultUnit juvenileUnit burrowUnit =
+    Svg.g [] [ legendDots adultUnit juvenileUnit burrowUnit, legendDepth ]
+
+
+legendDots : Int -> Int -> Int -> Svg msg
+legendDots adultUnit juvenileUnit burrowUnit =
     let
         y =
             height + 17
@@ -1052,7 +1065,17 @@ legend adultUnit juvenileUnit burrowUnit =
         , Svg.text_ [ A.x "396", A.y (f y) ] [ Svg.text "罠" ]
         , Svg.ellipse [ A.cx "432", A.cy (f (y - 4)), A.rx "4", A.ry "2.6", A.fill "#64a84a" ] []
         , Svg.text_ [ A.x "440", A.y (f y) ] [ Svg.text "水草" ]
-        , Svg.text_ [ A.x "490", A.y (f y) ] [ Svg.text "浅" ]
+        ]
+
+
+legendDepth : Svg msg
+legendDepth =
+    let
+        y =
+            height + 17
+    in
+    Svg.g [ A.class "legend" ]
+        [ Svg.text_ [ A.x "490", A.y (f y) ] [ Svg.text "浅" ]
         , Svg.rect [ A.x "506", A.y (f (y - 10)), A.width "14", A.height "10", A.fill (depthColor 0.1) ] []
         , Svg.rect [ A.x "520", A.y (f (y - 10)), A.width "14", A.height "10", A.fill (depthColor 0.8) ] []
         , Svg.rect [ A.x "534", A.y (f (y - 10)), A.width "14", A.height "10", A.fill (depthColor 1.6) ] []

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>ため池よみがえり大作戦 〜アメリカザリガニ駆除シミュレーション〜</title>
-  <meta name="claude:search" content="A casual ecosystem simulation game about removing invasive red swamp crayfish from a Japanese farm pond. Players view the pond from above and click to catch crayfish by hand, then unlock nets, fishing events, traps and pond drawdown as their catch grows. Panels and weekly charts show how crayfish, aquatic plants, native fish, insects and carp rise and fall. An educational management sim in the spirit of god games.">
+  <meta name="claude:search" content="A casual ecosystem simulation game about removing invasive red swamp crayfish from a Japanese farm pond. Players look down on a 3D diorama of the pond, with seasonal woods, water, animals and volunteers, and click to catch crayfish by hand, then unlock nets, fishing events, traps and pond drawdown as their catch grows. Panels and weekly charts show how crayfish, aquatic plants, native fish, insects and carp rise and fall. An educational management sim in the spirit of god games.">
 
   <style>
     :root {
@@ -85,6 +85,32 @@
     .pond-svg .drop-ng { fill: rgba(229,57,53,.15); stroke: #e53935; stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
     .pond-svg .popup { font-size: 15px; font-weight: bold; fill: #fff; stroke: #5b1a10; stroke-width: 3px; paint-order: stroke; pointer-events: none; }
     .pond-svg .legend text { font-size: 11px; fill: var(--muted); }
+    /* 立体の池：WebGL の絵に、レンズのぼけと光を重ね、いちばん上の透明な SVG で操作を受ける */
+    .pond-3d { position: relative; }
+    .pond-3d .scene { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 720 / 480; overflow: hidden; pointer-events: none; }
+    .pond-3d .scene-canvas { display: block; width: 100%; height: 100%; }
+    .pond-3d .pond-svg { position: relative; }
+    .lens, .lens-light { position: absolute; inset: 0; }
+    .lens-far { backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); mask-image: linear-gradient(#000 0%, transparent 26%); -webkit-mask-image: linear-gradient(#000 0%, transparent 26%); }
+    .lens-near { backdrop-filter: blur(2.5px); -webkit-backdrop-filter: blur(2.5px); mask-image: linear-gradient(transparent 91%, #000 100%); -webkit-mask-image: linear-gradient(transparent 91%, #000 100%); }
+    .lens-light { background:
+      linear-gradient(180deg, var(--haze) 0%, transparent 34%),
+      radial-gradient(90% 80% at 12% 0%, var(--sunbeam) 0%, transparent 60%),
+      radial-gradient(75% 85% at 50% 52%, transparent 62%, rgba(20,24,40,.34) 100%); }
+    .spring { --haze: rgba(255,238,244,.5); --sunbeam: rgba(255,246,214,.34); }
+    .summer { --haze: rgba(220,244,255,.42); --sunbeam: rgba(255,250,205,.34); }
+    .autumn { --haze: rgba(255,226,186,.5); --sunbeam: rgba(255,214,140,.38); }
+    .winter { --haze: rgba(238,244,252,.62); --sunbeam: rgba(255,250,240,.26); }
+    .pond-svg polygon.hit, .pond-svg polygon.land { fill: transparent; }
+    .pond-svg polygon.hit:hover { fill: rgba(255,255,255,.2); stroke: rgba(255,255,255,.9); stroke-width: 1.4; stroke-linejoin: round; }
+    .pond-svg.dragging polygon.hit, .pond-svg.dragging polygon.land { cursor: grabbing; }
+    .trap-badge { pointer-events: none; }
+    .trap-badge rect { fill: #fffdf5; stroke: #6b4a12; stroke-width: 1.2; }
+    .trap-badge text { font-size: 11px; font-weight: bold; fill: #a3271c; }
+    .trap-badge.full rect { fill: #e53935; stroke: #7d1512; }
+    .trap-badge.full text { fill: #fff; }
+    .drawing-switch { position: absolute; right: 8px; top: 8px; border: 0; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: bold; color: #fff; background: rgba(40,34,26,.62); }
+    .drawing-switch:hover { background: rgba(40,34,26,.85); }
     .toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(40,34,26,.88); color: #fff;
       padding: 6px 14px; border-radius: 999px; font-size: 13px; pointer-events: none; max-width: 92%; text-align: center; }
 
@@ -220,9 +246,17 @@
   <div id="app"></div>
   <script src="elm.js"></script>
   <script>
+    // WebGL が使えなければ、池は平面図で描く
+    const canUseWebGL = () => {
+      try { return !!document.createElement("canvas").getContext("webgl"); } catch { return false; }
+    };
     Elm.Main.init({
       node: document.getElementById("app"),
-      flags: Math.floor(Math.random() * 1000000)
+      flags: {
+        seed: Math.floor(Math.random() * 1000000),
+        webgl: canUseWebGL(),
+        calm: matchMedia("(prefers-reduced-motion: reduce)").matches
+      }
     });
   </script>
 </body>

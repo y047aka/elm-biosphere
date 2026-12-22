@@ -184,7 +184,14 @@ offset ( dx, dy ) (Cell i) =
 -}
 tileAt : Cell -> Tile
 tileAt (Cell i) =
-    Array.get i tiles |> Maybe.withDefault (makeTile terrains 0)
+    Array.get i tiles |> Maybe.withDefault firstTile
+
+
+{-| 既定値用。呼ぶたびに作り直さないよう、ここで1回だけ作る
+-}
+firstTile : Tile
+firstTile =
+    makeTile terrains 0
 
 
 {-| 池の中かどうかを判定する

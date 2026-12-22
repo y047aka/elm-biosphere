@@ -1,0 +1,361 @@
+module View.Scene.Ground exposing (Look, bedOf, centerOf, extent, height, image, levelAt, terrain, waterVertices)
+
+{-| 立体の池の地形。
+
+`Domain.Pond` の深さと地形から、なめらかな高さの面を作る。
+深さは見やすいように、実際の比率より少し深く描く。
+池の外（盤面の外側）は、奥が里山の斜面、手前が堤の下の田んぼ。
+
+-}
+
+import Array exposing (Array)
+import Domain.Calendar exposing (Season(..))
+import Domain.Pond as Pond exposing (Cell, Terrain(..), Tile)
+import Length exposing (Meters)
+import Point3d
+import Scene3d.Mesh as Mesh
+import TriangularMesh
+import Vector3d
+import View.Scene.Palette as Palette exposing (hash)
+import View.Scene.Shape exposing (Space)
+
+
+type alias Look =
+    Palette.Look
+
+
+{-| 地形の広がり
+-}
+extent : { west : Float, east : Float, south : Float, north : Float }
+extent =
+    { west = -24, east = 24, south = -13, north = 21 }
+
+
+{-| マスの中心の位置
+-}
+centerOf : Tile -> ( Float, Float )
+centerOf t =
+    ( toFloat t.x - 11.5, 7.5 - toFloat t.y )
+
+
+{-| 深さ（m）→ 池底の高さ
+-}
+bedAt : Float -> Float
+bedAt depth =
+    -0.12 - 0.85 * depth
+
+
+bedOf : Tile -> Float
+bedOf t =
+    bedAt t.baseDepth
+
+
+{-| 水位の下がり（m）→ 水面の高さ。底の高さと同じ縮尺なので、干上がるマスは `Pond.footing` とほぼ合う。
+池干しのとき取水口の前に残る水たまりが見えるよう、わずかに高くする
+-}
+levelAt : Float -> Float
+levelAt drawdown =
+    if drawdown < 0.1 then
+        -2.05 * drawdown
+
+    else
+        bedAt drawdown + 0.05
+
+
+{-| 盤面のマスごとの高さ
+-}
+cellHeights : Array Float
+cellHeights =
+    Pond.allTiles
+        |> List.map
+            (\t ->
+                case t.terrain of
+                    Water ->
+                        bedOf t
+
+                    Embankment ->
+                        0.45
+
+                    Land ->
+                        if t.y == Pond.rows - 1 then
+                            -0.1
+
+                        else
+                            0.4 + 0.12 * hash (t.seed * 5)
+            )
+        |> Array.fromList
+
+
+outside : Float -> Float -> Float
+outside x y =
+    let
+        rise from to v =
+            let
+                k =
+                    clamp 0 1 ((v - from) / (to - from))
+            in
+            k * k * (3 - 2 * k)
+    in
+    if y < -7 then
+        -0.35
+
+    else
+        0.44 + 4.2 * rise 9 21 y + 1.6 * rise 14 24 (abs x) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
+
+
+height : Float -> Float -> Float
+height x y =
+    let
+        ( gx, gy ) =
+            ( x + 11.5, 7.5 - y )
+
+        ( ix, iy ) =
+            ( floor gx, floor gy )
+
+        ease k =
+            k * k * (3 - 2 * k)
+
+        ( kx, ky ) =
+            ( ease (gx - toFloat ix), ease (gy - toFloat iy) )
+
+        at cx cy =
+            if cx < 0 || cy < 0 || cx >= Pond.cols || cy >= Pond.rows then
+                outside (toFloat cx - 11.5) (7.5 - toFloat cy)
+
+            else
+                Array.get (cy * Pond.cols + cx) cellHeights |> Maybe.withDefault 0
+
+        mix a b k =
+            a + (b - a) * k
+    in
+    mix
+        (mix (at ix iy) (at (ix + 1) iy) kx)
+        (mix (at ix (iy + 1)) (at (ix + 1) (iy + 1)) kx)
+        ky
+
+
+step : Float
+step =
+    0.4
+
+
+grid : (Float -> Float -> a) -> { west : Float, east : Float, south : Float, north : Float } -> TriangularMesh.TriangularMesh a
+grid vertex area =
+    let
+        nx =
+            round ((area.east - area.west) / step)
+
+        ny =
+            round ((area.north - area.south) / step)
+    in
+    TriangularMesh.grid nx
+        ny
+        (\u v -> vertex (area.west + u * (area.east - area.west)) (area.south + v * (area.north - area.south)))
+
+
+terrain : Mesh.Textured Space
+terrain =
+    grid
+        (\x y ->
+            let
+                d =
+                    0.2
+            in
+            { position = Point3d.meters x y (height x y)
+            , normal =
+                Vector3d.unitless
+                    ((height (x - d) y - height (x + d) y) / (2 * d))
+                    ((height x (y - d) - height x (y + d)) / (2 * d))
+                    1
+                    |> Vector3d.normalize
+            , uv =
+                ( (x - extent.west) / (extent.east - extent.west)
+                , (y - extent.south) / (extent.north - extent.south)
+                )
+            }
+        )
+        extent
+        |> Mesh.texturedFaces
+
+
+{-| 水面の格子（位置と、その下の地面の高さ）
+-}
+waterVertices : TriangularMesh.TriangularMesh { x : Float, y : Float, ground : Float }
+waterVertices =
+    grid (\x y -> { x = x, y = y, ground = height x y }) { west = -12.8, east = 12.8, south = -6.6, north = 9 }
+
+
+
+-- 地面の絵
+
+
+{-| 地面の絵（SVG）。上から見た草地・岸の砂・池底の泥・堤の道・田んぼを、季節の色で描く
+-}
+image : Season -> String
+image season =
+    let
+        ( imageWidth, imageHeight ) =
+            ( 2048, 1024 )
+
+        sx =
+            imageWidth / (extent.east - extent.west)
+
+        sy =
+            imageHeight / (extent.north - extent.south)
+
+        n v =
+            String.fromFloat (toFloat (round (v * 100)) / 100)
+
+        blob color opacity ( x, y ) r =
+            "<ellipse cx='" ++ n (x - extent.west) ++ "' cy='" ++ n (extent.north - y) ++ "' rx='" ++ n r ++ "' ry='" ++ n (r * 0.8) ++ "' fill='" ++ color ++ "' opacity='" ++ n opacity ++ "'/>"
+
+        rect color ( x0, y0 ) ( x1, y1 ) =
+            "<rect x='" ++ n (x0 - extent.west) ++ "' y='" ++ n (extent.north - y1) ++ "' width='" ++ n (x1 - x0) ++ "' height='" ++ n (y1 - y0) ++ "' fill='" ++ color ++ "'/>"
+
+        c =
+            colors season
+
+        spot salt k =
+            ( extent.west + (extent.east - extent.west) * hash (salt + k * 2)
+            , extent.south + (extent.north - extent.south) * hash (salt + k * 2 + 1)
+            )
+
+        -- 大きな色むら
+        patches =
+            List.range 1 260
+                |> List.map
+                    (\k ->
+                        blob
+                            (if modBy 2 k == 0 then
+                                c.grassLight
+
+                             else
+                                c.grassDark
+                            )
+                            0.35
+                            (spot 100 k)
+                            (0.6 + 1.6 * hash (k * 17))
+                    )
+
+        -- 草の葉（短い線）
+        tufts =
+            List.range 1 2600
+                |> List.map
+                    (\k ->
+                        let
+                            ( x, y ) =
+                                spot 5000 k
+                        in
+                        "<path d='M" ++ n (x - extent.west) ++ " " ++ n (extent.north - y) ++ "l-.07 -.17m.07 .17l.01 -.22m-.01 .22l.08 -.16' stroke='" ++ (if modBy 3 k == 0 then c.grassDark else c.grassLight) ++ "'/>"
+                    )
+
+        flowers =
+            List.range 1 c.flowerCount
+                |> List.map (\k -> blob (if modBy 3 k == 0 then c.flower2 else c.flower) 0.95 (spot 20000 k) 0.065)
+
+        ofWater fn =
+            Pond.waterCells |> List.map (Pond.waterTile >> fn)
+
+        shore color opacity r =
+            ofWater (\t -> blob color opacity (centerOf t) r)
+
+        pebbles =
+            Pond.waterCells
+                |> List.map Pond.waterTile
+                |> List.filter (\t -> t.shore /= Pond.Offshore)
+                |> List.concatMap
+                    (\t ->
+                        let
+                            ( x, y ) =
+                                centerOf t
+                        in
+                        List.range 1 9
+                            |> List.map
+                                (\k ->
+                                    blob
+                                        (if modBy 2 k == 0 then
+                                            "#b9ab8c"
+
+                                         else
+                                            "#7d6c52"
+                                        )
+                                        0.8
+                                        ( x - 0.8 + 1.6 * hash (t.seed * 31 + k), y - 0.8 + 1.6 * hash (t.seed * 37 + k) )
+                                        (0.03 + 0.06 * hash (t.seed * 41 + k))
+                                )
+                    )
+
+        paddies =
+            rect c.ridge ( -24, -13 ) ( 24, -8.1 )
+                :: (List.range 0 6
+                        |> List.concatMap
+                            (\k ->
+                                let
+                                    x0 =
+                                        -23.5 + toFloat k * 6.8
+                                in
+                                rect c.paddy ( x0, -13 ) ( x0 + 6.4, -8.7 )
+                                    :: (List.range 0 90
+                                            |> List.map
+                                                (\i ->
+                                                    blob c.rice 0.9 ( x0 + 0.35 + 0.42 * toFloat (modBy 15 i), -9 - 0.45 * toFloat (i // 15) ) 0.13
+                                                )
+                                       )
+                            )
+                   )
+    in
+    String.concat
+        ([ "<svg xmlns='http://www.w3.org/2000/svg' width='" ++ n imageWidth ++ "' height='" ++ n imageHeight ++ "'>"
+         , "<filter id='soft' x='-20%' y='-20%' width='140%' height='140%'><feGaussianBlur stdDeviation='.45'/></filter>"
+         , "<filter id='grain'><feTurbulence type='fractalNoise' baseFrequency='.035 .05' numOctaves='4' seed='3'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  .9 0 0 0 -.33'/></filter>"
+         , "<rect width='100%' height='100%' fill='" ++ c.grass ++ "'/>"
+         , "<g transform='scale(" ++ String.fromFloat sx ++ " " ++ String.fromFloat sy ++ ")'>"
+         , "<g filter='url(#soft)'>"
+         ]
+            ++ patches
+            ++ [ "</g><g fill='none' stroke-width='.045' stroke-linecap='round' opacity='.75'>" ]
+            ++ tufts
+            ++ [ "</g>" ]
+            ++ flowers
+            -- 堤の上の道
+            ++ [ "<g filter='url(#soft)'>", rect c.path ( -24, -6.85 ) ( 24, -6.25 ), "</g>" ]
+            ++ paddies
+            ++ [ "<g filter='url(#soft)'>" ]
+            ++ shore c.sand 0.55 1.15
+            ++ shore "#6f5638" 1 0.7
+            ++ ofWater (\t -> blob "#3f3022" (0.75 * clamp 0 1 (t.baseDepth / 1.1)) (centerOf t) 0.9)
+            ++ [ "</g>" ]
+            ++ pebbles
+            ++ [ "</g><rect width='100%' height='100%' filter='url(#grain)' opacity='.38'/></svg>" ]
+        )
+
+
+type alias Colors =
+    { grass : String
+    , grassLight : String
+    , grassDark : String
+    , flower : String
+    , flower2 : String
+    , flowerCount : Int
+    , path : String
+    , sand : String
+    , ridge : String
+    , paddy : String
+    , rice : String
+    }
+
+
+colors : Season -> Colors
+colors season =
+    case season of
+        Spring ->
+            { grass = "#8cc25a", grassLight = "#b4dc72", grassDark = "#5f9f45", flower = "#ffe45c", flower2 = "#ffffff", flowerCount = 700, path = "#d8bd86", sand = "#d3b582", ridge = "#7fae4f", paddy = "#8fb7bd", rice = "#a9d66a" }
+
+        Summer ->
+            { grass = "#6fae48", grassLight = "#93cb58", grassDark = "#46873a", flower = "#ffffff", flower2 = "#c3b4ff", flowerCount = 260, path = "#cfb27a", sand = "#c9aa76", ridge = "#5f9a43", paddy = "#4f8f3f", rice = "#8fd057" }
+
+        Autumn ->
+            { grass = "#b3a852", grassLight = "#d6c468", grassDark = "#8b8a3e", flower = "#e2622e", flower2 = "#f0b13c", flowerCount = 900, path = "#cda871", sand = "#c7a572", ridge = "#a39a4a", paddy = "#c99b36", rice = "#f4d060" }
+
+        Winter ->
+            { grass = "#dcdccb", grassLight = "#fbfcfa", grassDark = "#b5ae8a", flower = "#f6f8f8", flower2 = "#ffffff", flowerCount = 900, path = "#ddd6c4", sand = "#bda883", ridge = "#cbc8b4", paddy = "#8f7a58", rice = "#c9b27c" }
