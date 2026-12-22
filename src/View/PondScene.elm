@@ -1,4 +1,4 @@
-module View.PondScene exposing (Config, Popup, cellAtPoint, uncollected, view)
+module View.PondScene exposing (Config, Popup, Stage, cellAtPoint, legend, stage, uncollected, view)
 
 {-| ため池の立体図。
 
@@ -7,7 +7,7 @@ module View.PondScene exposing (Config, Popup, cellAtPoint, uncollected, view)
   - 操作と文字は、その上に重ねた透明な SVG で受け持つ。マス目をカメラで画面に投影して、
     `Config` のイベントを出す。
 
-カメラは動かないので、マスを押し間違えにくく、投影も軽い。
+カメラは画面の大きさに合わせて決め（`stage`）、遊んでいる間は動かさない。マスを押し間違えにくく、投影も軽い。
 
 -}
 
@@ -42,7 +42,6 @@ import Scene3d.Mesh as Mesh
 import Svg exposing (Svg)
 import Svg.Attributes as A
 import Svg.Events as E
-import Svg.Lazy
 import Temperature
 import Triangle3d
 import Vector3d
@@ -83,35 +82,98 @@ type alias Config msg =
 -- CAMERA
 
 
-{-| 池の絵の大きさ（SVG の座標）
+{-| 画面の大きさに合わせた、池の写し方。
+
+`width`・`height` は SVG の座標での大きさ。池の幅がどの画面でもおよそ720になるようにして、
+文字や印の大きさを池に揃える（小さな画面では `label` 倍に拡大する）
+
 -}
-width : Float
-width =
-    720
+type alias Stage =
+    { width : Float
+    , height : Float
+    , label : Float
+    , pixels : ( Int, Int )
+    , camera : Camera3d Meters Space
+    , projection : Mat4
+    }
 
 
-height : Float
-height =
-    480
+{-| 画面いっぱいに風景を描き、上下に重ねるパネル（`top`・`bottom`）の間に池と堤の人が収まるように、
+カメラの画角・角度・位置を決める。大きさは CSS のピクセル
+-}
+stage : { width : Float, height : Float, top : Float, bottom : Float, pixelRatio : Float } -> Stage
+stage area =
+    let
+        -- 縦長の画面ほど上から見下ろし、池を縦に大きく見せる
+        pitch =
+            clamp 39 60 (39 + (1.45 - area.width / area.height) * 32)
 
+        -- 収めたい範囲の大きさ（SVG の座標）
+        ( pondWidth, pondHeight ) =
+            ( 752, 262 * sin (degrees pitch) / sin (degrees 39) )
 
-camera : Camera3d Meters Space
-camera =
-    Camera3d.lookAt
-        { eyePoint = Point3d.meters 0 -32.5 27.5
-        , focalPoint = Point3d.meters 0 1.15 0
-        , upDirection = Direction3d.positiveZ
-        , projection = Camera3d.Perspective
-        , fov = Camera3d.angle (Angle.degrees 23.5)
-        }
+        scale =
+            min (area.width / pondWidth) (max 60 (area.height - area.top - area.bottom) / pondHeight)
+
+        ( w, h ) =
+            ( area.width / scale, area.height / scale )
+
+        -- 描く細かさ。大きな画面では重くなりすぎないよう抑える
+        density =
+            min (min 2 area.pixelRatio) (sqrt (2600000 / (area.width * area.height)))
+
+        at y =
+            let
+                distance =
+                    43.5
+
+                cam =
+                    Camera3d.lookAt
+                        { eyePoint = Point3d.meters 0 (y - distance * cos (degrees pitch)) (distance * sin (degrees pitch))
+                        , focalPoint = Point3d.meters 0 y 0
+                        , upDirection = Direction3d.positiveZ
+                        , projection = Camera3d.Perspective
+                        , fov = Camera3d.angle (Angle.radians (2 * atan (tan (degrees 11.75) * h / 480)))
+                        }
+            in
+            { width = w
+            , height = h
+            , label = clamp 1 1.7 (0.85 / scale)
+            , pixels = ( round (area.width * density), round (area.height * density) )
+            , camera = cam
+            , projection = viewProjection cam (w / h)
+            }
+
+        target =
+            (area.top + (area.height - area.top - area.bottom) / 2) / scale
+
+        middle st =
+            (Tuple.second (project st 0 8.2 0) + Tuple.second (project st 0 -8.2 0)) / 2
+
+        -- カメラを奥へ動かすほど、池は画面の下へ動く
+        search n low high =
+            let
+                y =
+                    (low + high) / 2
+            in
+            if n <= 0 then
+                at y
+
+            else if middle (at y) < target then
+                search (n - 1) y high
+
+            else
+                search (n - 1) low y
+    in
+    search 16 -12 14
 
 
 {-| elm-3d-scene が場面の大きさから決める手前と奥の限界を、同じ式で求める。
 自作のシェーダーで描く水面の深度を、elm-3d-scene の描いたものと合わせるため。
 地形がいちばん大きいので、`backdrop` がいつも場面の大きさを決める
 -}
-viewProjection : Mat4
-viewProjection =
+viewProjection : Camera3d Meters Space -> Float -> Mat4
+viewProjection camera aspect =
     let
         b =
             BoundingBox3d.extrema sceneBounds
@@ -139,7 +201,7 @@ viewProjection =
                 |> Quantity.multiplyBy 1.01
     in
     Mat4.mul
-        (WebGL.Matrices.projectionMatrix camera { nearClipDepth = near, farClipDepth = far, aspectRatio = width / height })
+        (WebGL.Matrices.projectionMatrix camera { nearClipDepth = near, farClipDepth = far, aspectRatio = aspect })
         (WebGL.Matrices.viewMatrix camera)
 
 
@@ -173,22 +235,22 @@ backdrop =
 
 {-| 池の中の位置 → 絵の座標
 -}
-project : Float -> Float -> Float -> ( Float, Float )
-project x y z =
+project : Stage -> Float -> Float -> Float -> ( Float, Float )
+project st x y z =
     let
         p =
-            Mat4.transform viewProjection (vec3 x y z)
+            Mat4.transform st.projection (vec3 x y z)
     in
-    ( (Vec3.getX p + 1) / 2 * width, (1 - Vec3.getY p) / 2 * height )
+    ( (Vec3.getX p + 1) / 2 * st.width, (1 - Vec3.getY p) / 2 * st.height )
 
 
 {-| 画面上の池の位置（ページ座標）から、指の下のマスを求める
 -}
-cellAtPoint : World -> { x : Float, y : Float, width : Float } -> ( Float, Float ) -> Maybe Cell
-cellAtPoint world rect ( px, py ) =
+cellAtPoint : Stage -> World -> { x : Float, y : Float, width : Float } -> ( Float, Float ) -> Maybe Cell
+cellAtPoint st world rect ( px, py ) =
     let
         scale =
-            rect.width / width
+            rect.width / st.width
 
         ( sx, sy ) =
             ( (px - rect.x) / scale, (py - rect.y) / scale )
@@ -202,7 +264,7 @@ cellAtPoint world rect ( px, py ) =
                     Ground.centerOf t
 
                 ( cx, cy ) =
-                    project x y (max level (Ground.height x y))
+                    project st x y (max level (Ground.height x y))
             in
             -- 奥行き方向は縮んで見えるので、その分だけ縦の差を大きく数える
             (sx - cx) ^ 2 + ((sy - cy) * 1.45) ^ 2
@@ -244,25 +306,29 @@ nearest =
 
 {-| `time` は眺めの時計（秒）。水面の揺れや人の動きに使い、池の中の日付とは別に進む
 -}
-view : { look : Palette.Look, time : Float } -> Config msg -> World -> Html msg
-view { look, time } config world =
+view : { look : Palette.Look, time : Float, stage : Stage } -> Config msg -> World -> Html msg
+view scene config world =
     let
+        look =
+            scene.look
+
+        time =
+            scene.time
+
+        viewpoint =
+            scene.stage
+
+        unit =
+            units world
+
         frame =
             { look = look
+            , stage = viewpoint
             , time = time
             , level = Ground.levelAt (World.drawdownNow world)
             , season = Calendar.season world.date
             , moment = toFloat (Calendar.daysElapsed world.date) + config.dayProgress
             }
-
-        adultUnit =
-            unitFor 150 (World.crayfishTotals world).active
-
-        juvenileUnit =
-            unitFor 120 (World.crayfishTotals world).juveniles
-
-        burrowUnit =
-            unitFor 60 ((World.crayfishTotals world).burrowed + Crayfish.brooding (World.crayfishCensus world))
 
         entities =
             List.concat
@@ -276,14 +342,14 @@ view { look, time } config world =
 
         creatures =
             backdrop
-                :: crayfish frame { adult = adultUnit, juvenile = juvenileUnit, burrow = burrowUnit } world
+                :: crayfish frame unit world
                 ++ plants frame world
                 ++ natives frame world
 
         water layer =
             Water.surface layer
-                { view = viewProjection
-                , eye = Vec3.fromRecord (Point3d.toMeters (Camera3d.eyePoint camera))
+                { view = viewpoint.projection
+                , eye = Vec3.fromRecord (Point3d.toMeters (Camera3d.eyePoint viewpoint.camera))
                 , level = frame.level
                 , murk = clamp 0 1 (World.turbidity world)
                 , time = time
@@ -293,26 +359,26 @@ view { look, time } config world =
         drifting =
             case frame.season of
                 Spring ->
-                    [ Water.drift Water.Petals viewProjection time ]
+                    [ Water.drift Water.Petals viewpoint.projection time ]
 
                 Summer ->
                     []
 
                 Autumn ->
-                    [ Water.drift Water.Leaves viewProjection time ]
+                    [ Water.drift Water.Leaves viewpoint.projection time ]
 
                 Winter ->
-                    [ Water.drift Water.Snow viewProjection time ]
+                    [ Water.drift Water.Snow viewpoint.projection time ]
     in
     Html.div [ H.class "pond-3d", H.class (seasonClass frame.season) ]
         [ Html.div [ H.class "scene" ]
             [ WebGL.toHtmlWith
                 [ WebGL.depth 1, WebGL.stencil 0, WebGL.alpha True, WebGL.antialias, WebGL.clearColor 0.35 0.5 0.38 1 ]
-                [ H.width 1440, H.height 960, H.class "scene-canvas" ]
+                [ H.width (Tuple.first viewpoint.pixels), H.height (Tuple.second viewpoint.pixels), H.class "scene-canvas" ]
                 (List.concat
-                    [ render frame.season True entities
+                    [ render viewpoint frame.season True entities
                     , [ water Water.Body ]
-                    , render frame.season False creatures
+                    , render viewpoint frame.season False creatures
                     , water Water.Skin :: drifting
                     ]
                 )
@@ -320,8 +386,22 @@ view { look, time } config world =
             , Html.div [ H.class "lens lens-near" ] []
             , Html.div [ H.class "lens-light" ] []
             ]
-        , overlay frame config world { adult = adultUnit, juvenile = juvenileUnit, burrow = burrowUnit }
+        , overlay frame config world
         ]
+
+
+{-| 模型1つが表す数
+-}
+units : World -> { adult : Int, juvenile : Int, burrow : Int }
+units world =
+    let
+        totals =
+            World.crayfishTotals world
+    in
+    { adult = unitFor 150 totals.active
+    , juvenile = unitFor 120 totals.juveniles
+    , burrow = unitFor 60 (totals.burrowed + Crayfish.brooding (World.crayfishCensus world))
+    }
 
 
 seasonClass : Season -> String
@@ -375,8 +455,8 @@ stubble =
 
 {-| 季節ごとの日差しで描く。水の中のものは影を落とさない
 -}
-render : Season -> Bool -> List (Entity Space) -> List WebGL.Entity
-render season shadows entities =
+render : Stage -> Season -> Bool -> List (Entity Space) -> List WebGL.Entity
+render st season shadows entities =
     let
         ( sunTemperature, sunLux, skyLux ) =
             case season of
@@ -415,12 +495,12 @@ render season shadows entities =
     in
     Scene3d.toWebGLEntities
         { lights = Scene3d.threeLights sun sky bounce
-        , camera = camera
+        , camera = st.camera
         , clipDepth = clipDepth
         , exposure = Scene3d.exposureValue 14.75
         , toneMapping = Scene3d.noToneMapping
         , whiteBalance = Light.daylight
-        , aspectRatio = width / height
+        , aspectRatio = st.width / st.height
         , supersampling = 1
         , entities = entities
         }
@@ -432,6 +512,7 @@ render season shadows entities =
 
 type alias Frame =
     { look : Palette.Look
+    , stage : Stage
     , time : Float
     , level : Float -- 水面の高さ
     , season : Season
@@ -960,8 +1041,8 @@ walker frame progress world =
 -- OVERLAY：操作と文字
 
 
-overlay : Frame -> Config msg -> World -> { adult : Int, juvenile : Int, burrow : Int } -> Html msg
-overlay frame config world unit =
+overlay : Frame -> Config msg -> World -> Html msg
+overlay frame config world =
     let
         corners t =
             let
@@ -972,7 +1053,7 @@ overlay frame config world unit =
                     max frame.level (Ground.height x y)
             in
             [ ( -0.5, -0.5 ), ( 0.5, -0.5 ), ( 0.5, 0.5 ), ( -0.5, 0.5 ) ]
-                |> List.map (\( dx, dy ) -> project (x + dx) (y + dy) z)
+                |> List.map (\( dx, dy ) -> project frame.stage (x + dx) (y + dy) z)
                 |> List.map (\( sx, sy ) -> f sx ++ "," ++ f sy)
                 |> String.join " "
 
@@ -981,10 +1062,11 @@ overlay frame config world unit =
                 ( x, y ) =
                     Ground.centerOf t
             in
-            project x y (max frame.level (Ground.height x y) + up)
+            project frame.stage x y (max frame.level (Ground.height x y) + up)
     in
     Svg.svg
-        ([ A.viewBox ("0 0 " ++ f width ++ " " ++ f (height + 26))
+        ([ A.viewBox ("0 0 " ++ f frame.stage.width ++ " " ++ f frame.stage.height)
+         , A.style ("--label:" ++ f frame.stage.label)
          , A.id "pond-svg"
          , A.class
             (if config.dragging == Nothing then
@@ -1004,12 +1086,11 @@ overlay frame config world unit =
             ]
         , Svg.g [] (List.filterMap (stirred above world) Pond.waterCells)
         , Svg.g [] (List.concatMap (ripple above) config.popups)
-        , Svg.g [] (List.filterMap (badge above config world) (WaterDict.toList world.traps))
+        , Svg.g [] (List.filterMap (badge frame.stage.label above config world) (WaterDict.toList world.traps))
         , Svg.g [] (List.map (hitArea corners config world) Pond.allTiles)
         , Svg.g [] (dropMark corners above config world)
         , Svg.g [] (gains above config.dayProgress world)
         , Svg.g [] (List.map (popup above) config.popups)
-        , Svg.Lazy.lazy3 legendDots unit.adult unit.juvenile unit.burrow
         ]
 
 
@@ -1074,8 +1155,8 @@ ripple above p =
     List.concatMap ring [ 0, 220, 440 ]
 
 
-badge : Above -> Config msg -> World -> ( WaterCell, Trap ) -> Maybe (Svg msg)
-badge above config world ( c, tr ) =
+badge : Float -> Above -> Config msg -> World -> ( WaterCell, Trap ) -> Maybe (Svg msg)
+badge scale above config world ( c, tr ) =
     let
         n =
             round (Trap.count tr + uncollected config.dayProgress world c)
@@ -1098,7 +1179,7 @@ badge above config world ( c, tr ) =
     else
         Just
             (Svg.g
-                [ A.transform ("translate(" ++ f x ++ "," ++ f y ++ ")")
+                [ A.transform ("translate(" ++ f x ++ "," ++ f y ++ ") scale(" ++ f scale ++ ")")
                 , A.class
                     (if full then
                         "trap-badge full"
@@ -1267,31 +1348,22 @@ touchDragEvents config =
             []
 
 
-{-| 絵の下の凡例。1つの模型が何匹を表すか
+{-| 凡例：模型1つが何匹を表すか
 -}
-legendDots : Int -> Int -> Int -> Svg msg
-legendDots adultUnit juvenileUnit burrowUnit =
+legend : World -> Html msg
+legend world =
     let
-        y =
-            height + 17
+        unit =
+            units world
 
-        unitText u =
-            if u == 1 then
-                "1匹"
-
-            else
-                String.fromInt u ++ "匹"
+        item color name n =
+            Html.span [ H.class "unit" ]
+                [ Html.span [ H.class "swatch", H.style "background" color ] []
+                , Html.text (name ++ " = " ++ String.fromInt n ++ "匹")
+                ]
     in
-    Svg.g [ A.class "legend" ]
-        [ Svg.rect [ A.x "0", A.y (f height), A.width (f width), A.height "26", A.fill "#fbf8f1" ] []
-        , Svg.ellipse [ A.cx "14", A.cy (f (y - 4)), A.rx "4", A.ry "2.4", A.fill "#c62828" ] []
-        , Svg.text_ [ A.x "24", A.y (f y) ] [ Svg.text ("成体 = " ++ unitText adultUnit) ]
-        , Svg.circle [ A.cx "134", A.cy (f (y - 4)), A.r "1.6", A.fill "#ef6c5a" ] []
-        , Svg.text_ [ A.x "142", A.y (f y) ] [ Svg.text ("稚ザリ = " ++ unitText juvenileUnit) ]
-        , Svg.circle [ A.cx "262", A.cy (f (y - 4)), A.r "2.6", A.fill "#2e1f12", A.stroke "#b33" ] []
-        , Svg.text_ [ A.x "272", A.y (f y) ] [ Svg.text ("巣穴 = " ++ unitText burrowUnit) ]
-        , Svg.rect [ A.x "380", A.y (f (y - 9)), A.width "10", A.height "8", A.rx "2", A.fill "#f2c14e", A.stroke "#5a4300" ] []
-        , Svg.text_ [ A.x "396", A.y (f y) ] [ Svg.text "罠" ]
-        , Svg.ellipse [ A.cx "432", A.cy (f (y - 4)), A.rx "4", A.ry "2.6", A.fill "#64a84a" ] []
-        , Svg.text_ [ A.x "440", A.y (f y) ] [ Svg.text "水草" ]
+    Html.div [ H.class "units", H.title "池の中の模型1つが、およそ何匹を表しているか" ]
+        [ item "#c62828" "成体" unit.adult
+        , item "#ff9a78" "稚ザリ" unit.juvenile
+        , item "#2e1f12" "巣穴" unit.burrow
         ]

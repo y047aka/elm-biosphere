@@ -355,14 +355,21 @@ person shirt =
 
 {-| 広葉樹（形は種で変わる）
 -}
-broadleaf : Int -> Paint -> Float -> Shape
-broadleaf seed paint size =
+broadleaf : Bool -> Int -> Paint -> Float -> Shape
+broadleaf far seed paint size =
     let
         r k =
             hash (seed * 53 + k)
 
         puff ( x, y, z ) s =
-            ball 8 5 paint |> stretch s s (s * 0.86) |> turn (r 9 * 3) |> move x y z
+            -- 奥の林は小さくしか見えないので、粗い形で済ませる
+            (if far then
+                ball 6 3 paint
+
+             else
+                ball 8 5 paint
+            )
+                |> stretch s s (s * 0.86) |> turn (r 9 * 3) |> move x y z
     in
     List.concat
         [ stick 6 Bark ( 0.13, 0.08 ) ( 0, 0, -0.2 ) ( 0.05, 0, 0.9 )
@@ -469,13 +476,13 @@ tree seed x y =
                 conifer (size * 0.95)
 
             else if pick < 0.4 then
-                broadleaf seed Blossom size
+                broadleaf (y > 15) seed Blossom size
 
             else if pick < 0.68 then
-                broadleaf seed Leaf size
+                broadleaf (y > 15) seed Leaf size
 
             else
-                broadleaf seed LeafWarm size
+                broadleaf (y > 15) seed LeafWarm size
     }
 
 
@@ -528,12 +535,12 @@ woods =
             tree (1000 + k) (x + 1.0 * (hash (k * 5 + 7) - 0.5)) (y + 0.9 * (hash (k * 9 + 5) - 0.5))
 
         north =
-            List.range 0 5
-                |> List.concatMap (\j -> List.range -14 14 |> List.map (\i -> ( toFloat i * 1.55 + 0.7 * toFloat (modBy 2 j), 9.6 + toFloat j * 1.55 )))
+            List.range 0 13
+                |> List.concatMap (\j -> List.range -20 20 |> List.map (\i -> ( toFloat i * 1.55 + 0.7 * toFloat (modBy 2 j), 9.6 + toFloat j * 1.55 )))
 
         sides =
             List.range -2 5
-                |> List.concatMap (\j -> [ 14, 15.8, 17.6 ] |> List.concatMap (\x -> [ ( x, toFloat j * 1.6 ), ( -x, toFloat j * 1.6 ) ]))
+                |> List.concatMap (\j -> [ 14, 15.8, 17.6, 19.4, 21.2, 23 ] |> List.concatMap (\x -> [ ( x, toFloat j * 1.6 ), ( -x, toFloat j * 1.6 ) ]))
     in
     List.indexedMap spot (north ++ sides)
         |> List.filter (\p -> hash (p.seed * 19) < 0.86 && not (hidesHut p))
@@ -676,7 +683,7 @@ damWorks =
 -}
 grass : Shape
 grass =
-    List.range 1 1500
+    List.range 1 1800
         |> List.concatMap
             (\k ->
                 let
@@ -684,7 +691,7 @@ grass =
                         hash (k * 13 + salt)
 
                     ( x, y ) =
-                        ( -17 + 34 * r 1, -8.3 + 18 * r 2 )
+                        ( -21 + 42 * r 1, -8.3 + 18 * r 2 )
 
                     h =
                         0.16 + 0.16 * r 3
@@ -715,15 +722,15 @@ grass =
 rice : Float -> Model
 rice h =
     unshaded
-        (List.range 0 6
+        (List.range -1 7
             |> List.concatMap
                 (\field ->
-                    List.range 0 74
+                    List.range 0 329
                         |> List.map
                             (\i ->
                                 let
                                     ( x, y ) =
-                                        ( -23.15 + 6.8 * toFloat field + 0.42 * toFloat (modBy 15 i), -9 - 0.45 * toFloat (i // 15) )
+                                        ( -23.15 + 6.8 * toFloat field + 0.42 * toFloat (modBy 15 i), Ground.riceRow (i // 15) )
 
                                     lean =
                                         0.12 * (hash (i * 7 + field) - 0.5)
@@ -783,7 +790,7 @@ winterScenery =
 
 nearTrees : List Plant
 nearTrees =
-    trees ++ List.filter (\p -> p.y < 13) woods
+    trees ++ List.filter (\p -> p.y < 15 && abs p.x < 21) woods
 
 
 alwaysThere : Shape

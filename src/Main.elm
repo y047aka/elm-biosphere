@@ -18,8 +18,8 @@ import Domain.Pond as Pond exposing (Cell, Footing(..), WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
 import Domain.Story as Story exposing (Story(..))
 import Domain.World as World exposing (World)
-import Html exposing (Html, a, button, div, h1, h2, h3, p, span, text)
-import Html.Attributes exposing (class, classList, disabled, href, id, style, title)
+import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
+import Html.Attributes exposing (class, classList, style, title)
 import Html.Events exposing (onClick)
 import Json.Decode
 import Task
@@ -35,6 +35,9 @@ import WebGL.Texture
 type alias Flags =
     { seed : Int
     , webgl : Bool -- 立体で描けるか
+    , width : Float -- 画面の大きさ
+    , height : Float
+    , pixelRatio : Float
     , calm : Bool -- 動きを減らす設定か（水面などを揺らし続けない）
     }
 
@@ -94,12 +97,19 @@ type alias Model =
     , pondRect : Maybe { x : Float, y : Float, width : Float } -- タッチの座標からマスを求めるための池の位置
     , popups : List PondScene.Popup
     , looks : Looks
+    , layout : Layout
+    , stage : PondScene.Stage
+    , details : Bool -- 「くわしい情報」を開いているか（開いている間は時間が止まる）
     , scenery : Float -- 眺めの時計（秒）。水面の揺れなどに使う
     }
 
 
 init : Flags -> ( Model, Cmd Msg )
 init flags =
+    let
+        ( layout, stage ) =
+            arrange flags
+    in
     ( { world = World.init flags.seed
       , flags = flags
       , screen = TitleScreen
@@ -117,6 +127,9 @@ init flags =
 
             else
                 Unavailable
+      , layout = layout
+      , stage = stage
+      , details = False
       , scenery = 0
       }
     , if flags.webgl then
@@ -125,6 +138,40 @@ init flags =
       else
         Cmd.none
     )
+
+
+{-| 画面の形に合わせたパネルの置き方
+-}
+type Layout
+    = Wide -- 池を画面いっぱいに描き、上端と下端にパネルを重ねる
+    | Low -- 高さの足りない横長（横向きのスマホなど）。パネルを1行ずつに絞る
+    | Tall -- 縦長（スマホなど）。上に池、下にパネル
+
+
+{-| 画面の大きさから、パネルの置き方と池の写し方を決める。
+パネルの高さは docs/index.html の CSS（.wide・.low・.tall）と揃えること
+-}
+arrange : Flags -> ( Layout, PondScene.Stage )
+arrange screen =
+    let
+        on layout height top bottom =
+            ( layout
+            , PondScene.stage { width = screen.width, height = height, top = top, bottom = bottom, pixelRatio = screen.pixelRatio }
+            )
+    in
+    if screen.width < 0.95 * screen.height || screen.width < 700 then
+        on Tall (tallPondHeight screen) 62 8
+
+    else if screen.height < 600 then
+        on Low screen.height 44 48
+
+    else
+        on Wide screen.height 150 78
+
+
+tallPondHeight : Flags -> Float
+tallPondHeight screen =
+    min (0.56 * screen.height) screen.width
 
 
 loadLooks : Cmd Msg
@@ -152,11 +199,12 @@ type Msg
     | CancelDrag
     | TouchStartCell Cell
     | GotPondRect (Result Browser.Dom.Error Browser.Dom.Element)
-    | NoOp
     | TouchMoveTo Float Float
     | TouchEndAt Float Float
     | Issue Command
     | CloseDialog
+    | ShowDetails Bool
+    | Resized Int Int
     | Restart
 
 
@@ -164,11 +212,23 @@ update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
         StartGame ->
-            -- タイトル画面でスクロールした位置が残らないよう、先頭に戻す
-            ( receive [ Welcome ] { model | screen = Playing }, Task.perform (\_ -> NoOp) (Browser.Dom.setViewport 0 0) )
+            ( receive [ Welcome ] { model | screen = Playing }, Cmd.none )
 
-        NoOp ->
-            ( model, Cmd.none )
+        Resized width height ->
+            let
+                flags =
+                    model.flags
+
+                resized =
+                    { flags | width = toFloat width, height = toFloat height }
+
+                ( layout, stage ) =
+                    arrange resized
+            in
+            ( { model | flags = resized, layout = layout, stage = stage, dragging = Nothing }, Cmd.none )
+
+        ShowDetails open ->
+            ( { model | details = open, dragging = Nothing }, Cmd.none )
 
         Frame dt ->
             ( { model | scenery = model.scenery + min 100 dt / 1000 } |> age dt |> advance dt, Cmd.none )
@@ -484,9 +544,12 @@ age dt model =
     }
 
 
+{-| 時間が流れているか。罠を持ち上げている間も止める。ドラッグ中に解説が割り込むと、
+手を離したときに罠を池の外へ出した（撤去した）ことになってしまうため
+-}
 running : Model -> Bool
 running model =
-    model.screen == Playing && currentLook model /= Nothing && List.isEmpty model.dialog && model.world.offer == Nothing && model.world.plan == Nothing
+    model.screen == Playing && currentLook model /= Nothing && not model.details && model.dragging == Nothing && List.isEmpty model.dialog && model.world.offer == Nothing && model.world.plan == Nothing
 
 
 advance : Float -> Model -> Model
@@ -523,6 +586,7 @@ subscriptions model =
 
           else
             Sub.none
+        , Browser.Events.onResize Resized
         , if model.dragging /= Nothing then
             -- 池の外で離したらドラッグをやめる
             Browser.Events.onMouseUp (Json.Decode.succeed DropOutside)
@@ -551,36 +615,66 @@ view model =
             titleScreen
 
         Playing ->
-            div [ class "game" ]
-                [ -- 1画面に収める部分：池・駆除手段・最新の情報
-                  div [ class "play" ]
-                    [ header model
-                    , div [ class "stage" ]
-                        [ div [ class "pond-area" ]
-                            [ div [ class "pond-wrap" ]
-                            [ pond model
-                            , toastView model
-                            ]
-                            ]
-                        , div [ class "side" ]
-                            [ crayfishPanel model.world
-                            , latestLog model
-                            , a [ class "more-link", href "#more" ] [ text "📊 くわしい情報・グラフ（下へ） ▼" ]
-                            ]
-                        ]
-                    , toolbar model
-                    ]
+            div [ class ("game " ++ layoutClass model.layout) ]
+                [ div
+                    [ class "stage"
+                    , style "height"
+                        (if model.layout == Tall then
+                            String.fromFloat (tallPondHeight model.flags) ++ "px"
 
-                -- スクロールした先：副次的な情報
-                , div [ class "more", id "more" ]
-                    [ goalsPanel model.world
-                    , chartsPanel model.world
-                    , logView model
+                         else
+                            "100%"
+                        )
                     ]
+                    [ pond model, toastView model ]
+                , div [ class "top" ]
+                    [ statusPanel model.world
+                    , crayfishPanel model.world
+                    , latestLog model
+                    ]
+                , toolbar model
+                , detailsView model
                 , levelUpView model
                 , planView model
                 , dialogView model
                 ]
+
+
+layoutClass : Layout -> String
+layoutClass layout =
+    case layout of
+        Wide ->
+            "wide"
+
+        Low ->
+            "low"
+
+        Tall ->
+            "tall"
+
+
+{-| くわしい情報：回復の目標、全期間のグラフ、できごとの履歴。読んでいる間は時間が止まる
+-}
+detailsView : Model -> Html Msg
+detailsView model =
+    if model.details then
+        div [ class "overlay" ]
+            [ div [ class "dialog details" ]
+                [ div [ class "details-head" ]
+                    [ h2 [] [ text "📊 くわしい情報" ]
+                    , span [ class "hint" ] [ text "開いている間は時間が止まります" ]
+                    , button [ class "start", onClick (ShowDetails False) ] [ text "池にもどる" ]
+                    ]
+                , div [ class "more" ]
+                    [ goalsPanel model.world
+                    , chartsPanel model.world
+                    , logView model
+                    ]
+                ]
+            ]
+
+    else
+        text ""
 
 
 pond : Model -> Html Msg
@@ -603,7 +697,7 @@ pond model =
     in
     case ( currentLook model, model.looks ) of
         ( Just look, _ ) ->
-            PondScene.view { look = look, time = model.scenery } config model.world
+            PondScene.view { look = look, time = model.scenery, stage = model.stage } config model.world
 
         ( Nothing, Unavailable ) ->
             div [ class "pond-note" ] [ text "この池は WebGL で描いています。お使いの環境では WebGL が使えないため、表示できません。別のブラウザか、ブラウザの「ハードウェア アクセラレーション」を有効にしてお試しください。" ]
@@ -652,7 +746,7 @@ titleScreen =
                 [ div [] [ text "🖱️ 池をクリックして捕獲・罠の設置" ]
                 , div [] [ text "⭐ レベルアップごとに、3枚のカードから1枚を選ぶ" ]
                 , div [] [ text "⏳ 道具は使うと準備中に。協力者が増えると準備が速くなる" ]
-                , div [] [ text "📈 右のパネルで生きものの増減を確認" ]
+                , div [] [ text "📈 画面の上のパネルと「くわしい情報」で生きものの増減を確認" ]
                 , div [] [ text "🏁 生態系の回復、または根絶でクリア" ]
                 ]
             , button [ class "start", onClick StartGame ] [ text "はじめる" ]
@@ -660,12 +754,11 @@ titleScreen =
         ]
 
 
-header : Model -> Html Msg
-header model =
+{-| 日付・水温・水位・透明度・駆除段階
+-}
+statusPanel : World -> Html Msg
+statusPanel w =
     let
-        w =
-            model.world
-
         temperature =
             World.waterTemperature w
 
@@ -685,11 +778,10 @@ header model =
         phase =
             World.currentPhase w
     in
-    div [ class "header" ]
-        [ div [ class "brand" ] [ text "🏞️", span [ class "brand-name" ] [ text " ため池よみがえり大作戦" ] ]
-        , div [ class "stat" ] [ text ("📅 " ++ Calendar.format w.date ++ "（" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "）") ]
+    div [ class "panel status" ]
+        [ div [ class "stat date" ] [ text ("📅 " ++ Calendar.format w.date ++ "（" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "）") ]
         , div [ class "stat", title "表層水温。ザリガニの活性を左右します" ]
-            [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃ ・ ザリガニ: " ++ activityText) ]
+            [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃（ザリガニは" ++ activityText ++ "）") ]
         , div [ class "stat" ] [ text ("💧 " ++ Water.label w.water) ]
         , div [ class "stat", title "水の透明度。ザリガニやコイが泥をかき回すと濁り、水草が戻ると澄みます。濁ると光が届かず水草が育ちにくくなります" ]
             [ text ("🔍 透明度 " ++ String.fromInt (round (World.transparency w)) ++ "cm（" ++ clarityText (World.transparency w) ++ "）") ]
@@ -731,7 +823,7 @@ phaseClass phase =
 
 touchedCell : Model -> ( Float, Float ) -> Maybe Cell
 touchedCell model point =
-    model.pondRect |> Maybe.andThen (\rect -> PondScene.cellAtPoint model.world rect point)
+    model.pondRect |> Maybe.andThen (\rect -> PondScene.cellAtPoint model.stage model.world rect point)
 
 
 toastView : Model -> Html Msg
@@ -854,17 +946,19 @@ toolbar model =
                     )
     in
     div [ class "toolbar" ]
-        [ div [ class "crew" ]
-            [ levelView w
-            , span [ title "協力者が多いほど、罠の巡回で1日に引き上げられる罠が増え、釣り大会や巣穴掘りの準備も速くなります" ]
-                [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人") ]
-            , roundsView w
-            ]
+        [ levelView w
         , div [ class "tools" ]
             [ handChip
             , spadeChip
             , trapChip
             ]
+        , div [ class "crew" ]
+            [ span [ title "協力者が多いほど、罠の巡回で1日に引き上げられる罠が増え、釣り大会や巣穴掘りの準備も速くなります" ]
+                [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人") ]
+            , roundsView w
+            ]
+        , PondScene.legend w
+        , button [ class "details-button", onClick (ShowDetails True) ] [ text "📊 くわしい情報" ]
         ]
 
 
@@ -1276,7 +1370,7 @@ sitingText s =
         "× ほとんど入らない（沖の深場）"
 
 
-{-| 最近のできごと（全履歴はスクロールした先の `logView`）
+{-| 最近のできごと（全履歴は「くわしい情報」の `logView`）
 -}
 latestLog : Model -> Html Msg
 latestLog model =

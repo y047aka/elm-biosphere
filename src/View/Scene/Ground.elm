@@ -1,4 +1,4 @@
-module View.Scene.Ground exposing (Look, bedOf, centerOf, extent, height, image, levelAt, terrain, waterVertices)
+module View.Scene.Ground exposing (Look, bedOf, centerOf, extent, height, image, levelAt, riceRow, terrain, waterVertices)
 
 {-| 立体の池の地形。
 
@@ -28,7 +28,7 @@ type alias Look =
 -}
 extent : { west : Float, east : Float, south : Float, north : Float }
 extent =
-    { west = -24, east = 24, south = -13, north = 21 }
+    { west = -34, east = 34, south = -19, north = 32 }
 
 
 {-| マスの中心の位置
@@ -100,7 +100,7 @@ outside x y =
         -0.35
 
     else
-        0.44 + 4.2 * rise 9 21 y + 1.6 * rise 14 24 (abs x) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
+        0.44 + 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
 
 
 height : Float -> Float -> Float
@@ -189,6 +189,21 @@ waterVertices =
 -- 地面の絵
 
 
+{-| 田んぼの稲の列（0〜21）の奥行き方向の位置。10列目と11列目の間にあぜがある
+-}
+riceRow : Int -> Float
+riceRow k =
+    -9
+        - 0.45
+        * toFloat k
+        - (if k > 9 then
+            0.9
+
+           else
+            0
+          )
+
+
 {-| 地面の絵（SVG）。上から見た草地・岸の砂・池底の泥・堤の道・田んぼを、季節の色で描く
 -}
 image : Season -> String
@@ -222,7 +237,7 @@ image season =
 
         -- 大きな色むら
         patches =
-            List.range 1 260
+            List.range 1 560
                 |> List.map
                     (\k ->
                         blob
@@ -239,7 +254,7 @@ image season =
 
         -- 草の葉（短い線）
         tufts =
-            List.range 1 2600
+            List.range 1 4200
                 |> List.map
                     (\k ->
                         let
@@ -286,19 +301,20 @@ image season =
                     )
 
         paddies =
-            rect c.ridge ( -24, -13 ) ( 24, -8.1 )
-                :: (List.range 0 6
+            rect c.ridge ( -34, -19 ) ( 34, -8.1 )
+                :: (List.range -2 8
                         |> List.concatMap
                             (\k ->
                                 let
                                     x0 =
                                         -23.5 + toFloat k * 6.8
                                 in
-                                rect c.paddy ( x0, -13 ) ( x0 + 6.4, -8.7 )
-                                    :: (List.range 0 90
+                                rect c.paddy ( x0, -13.4 ) ( x0 + 6.4, -8.7 )
+                                    :: rect c.paddy ( x0, -19 ) ( x0 + 6.4, -13.9 )
+                                    :: (List.range 0 329
                                             |> List.map
                                                 (\i ->
-                                                    blob c.rice 0.9 ( x0 + 0.35 + 0.42 * toFloat (modBy 15 i), -9 - 0.45 * toFloat (i // 15) ) 0.13
+                                                    blob c.rice 0.9 ( x0 + 0.35 + 0.42 * toFloat (modBy 15 i), riceRow (i // 15) ) 0.13
                                                 )
                                        )
                             )
@@ -318,7 +334,7 @@ image season =
             ++ [ "</g>" ]
             ++ flowers
             -- 堤の上の道
-            ++ [ "<g filter='url(#soft)'>", rect c.path ( -24, -6.85 ) ( 24, -6.25 ), "</g>" ]
+            ++ [ "<g filter='url(#soft)'>", rect c.path ( -34, -6.85 ) ( 34, -6.25 ), "</g>" ]
             ++ paddies
             ++ [ "<g filter='url(#soft)'>" ]
             ++ shore c.sand 0.55 1.15
