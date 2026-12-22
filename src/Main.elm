@@ -25,7 +25,6 @@ import Json.Decode
 import Task
 import View.Charts as Charts
 import View.PondScene as PondScene
-import View.PondView as PondView
 import View.Scene.Ground as Ground
 import View.Scene.Palette as Palette
 import WebGL.Texture
@@ -59,16 +58,15 @@ type Screen
     | Playing
 
 
-{-| 池の見せ方
+{-| 池の見た目の準備。色と地面の画像を季節ごとに作る
 -}
-type Drawing
-    = Solid -- 立体（WebGL）
-    | Flat -- 平面図（SVG）
+type Looks
+    = Preparing
+    | Ready SeasonLooks
+    | Unavailable -- WebGL が使えない
 
 
-{-| 季節ごとの立体の見た目（読み込めたもの）
--}
-type alias Looks =
+type alias SeasonLooks =
     { spring : Palette.Look, summer : Palette.Look, autumn : Palette.Look, winter : Palette.Look }
 
 
@@ -111,9 +109,8 @@ type alias Model =
     , hover : Maybe Cell -- ドラッグ中の罠の移動先
     , dragging : Maybe WaterCell -- ドラッグで動かしている罠
     , pondRect : Maybe { x : Float, y : Float, width : Float } -- タッチの座標からマスを求めるための池の位置
-    , popups : List PondView.Popup
-    , drawing : Drawing
-    , looks : Maybe Looks -- 読み込めるまで（または読み込めなければ）平面図で描く
+    , popups : List PondScene.Popup
+    , looks : Looks
     , scenery : Float -- 眺めの時計（秒）。水面の揺れなどに使う
     }
 
@@ -132,8 +129,12 @@ init flags =
       , dragging = Nothing
       , pondRect = Nothing
       , popups = []
-      , drawing = Solid
-      , looks = Nothing
+      , looks =
+            if flags.webgl then
+                Preparing
+
+            else
+                Unavailable
       , scenery = 0
       }
     , if flags.webgl then
@@ -150,7 +151,7 @@ loadLooks =
         look season =
             Palette.load (Ground.image season) season
     in
-    Task.attempt GotLooks (Task.map4 Looks (look Spring) (look Summer) (look Autumn) (look Winter))
+    Task.attempt GotLooks (Task.map4 SeasonLooks (look Spring) (look Summer) (look Autumn) (look Winter))
 
 
 
@@ -159,8 +160,7 @@ loadLooks =
 
 type Msg
     = StartGame
-    | GotLooks (Result WebGL.Texture.Error Looks)
-    | Draw Drawing
+    | GotLooks (Result WebGL.Texture.Error SeasonLooks)
     | Frame Float
     | SetSpeed Speed
     | ClickCell Cell
@@ -193,10 +193,17 @@ update msg model =
             ( { model | scenery = model.scenery + min 100 dt / 1000 } |> age dt |> advance dt, Cmd.none )
 
         GotLooks result ->
-            ( { model | looks = Result.toMaybe result }, Cmd.none )
+            ( { model
+                | looks =
+                    case result of
+                        Ok looks ->
+                            Ready looks
 
-        Draw drawing ->
-            ( { model | drawing = drawing, dragging = Nothing }, Cmd.none )
+                        Err _ ->
+                            Unavailable
+              }
+            , Cmd.none
+            )
 
         SetSpeed speed ->
             ( { model | speed = speed, accumulator = 0 }, Cmd.none )
@@ -320,7 +327,7 @@ update msg model =
                     in
                     init { flags | seed = flags.seed + 1 }
             in
-            ( receive [ Welcome ] { fresh | screen = Playing, drawing = model.drawing, looks = model.looks }, Cmd.none )
+            ( receive [ Welcome ] { fresh | screen = Playing, looks = model.looks }, Cmd.none )
 
 
 {-| 罠を撤去する（池の外へドラッグしたとき）。中身は回収されて捕獲になるので、
@@ -361,10 +368,10 @@ command cmd popupCell model =
                 early =
                     case cmd of
                         HaulTrap c ->
-                            PondView.uncollected model.accumulator model.world c
+                            PondScene.uncollected model.accumulator model.world c
 
                         RemoveTrap c ->
-                            PondView.uncollected model.accumulator model.world c
+                            PondScene.uncollected model.accumulator model.world c
 
                         _ ->
                             0
@@ -530,7 +537,7 @@ age dt model =
 
 running : Model -> Bool
 running model =
-    model.screen == Playing && List.isEmpty model.dialog && model.speed /= Paused && model.world.offer == Nothing && model.world.plan == Nothing
+    model.screen == Playing && currentLook model /= Nothing && List.isEmpty model.dialog && model.speed /= Paused && model.world.offer == Nothing && model.world.plan == Nothing
 
 
 advance : Float -> Model -> Model
@@ -582,11 +589,11 @@ subscriptions model =
 
 
 
-{-| 立体の池では、カードや知らせを読んでいる間も水面を揺らす。一時停止中は池も止める
+{-| カードや知らせを読んでいる間も水面を揺らす。一時停止中は池も止める
 -}
 lively : Model -> Bool
 lively model =
-    model.screen == Playing && model.drawing == Solid && model.looks /= Nothing && model.speed /= Paused && not model.flags.calm
+    model.screen == Playing && currentLook model /= Nothing && model.speed /= Paused && not model.flags.calm
 
 
 
@@ -608,7 +615,6 @@ view model =
                         [ div [ class "pond-area" ]
                             [ div [ class "pond-wrap" ]
                             [ pond model
-                            , drawingSwitch model
                             , toastView model
                             ]
                             ]
@@ -651,20 +657,23 @@ pond model =
             , dayProgress = model.accumulator
             }
     in
-    case solidLook model of
-        Just look ->
+    case ( currentLook model, model.looks ) of
+        ( Just look, _ ) ->
             PondScene.view { look = look, time = model.scenery } config model.world
 
-        Nothing ->
-            PondView.view config model.world
+        ( Nothing, Unavailable ) ->
+            div [ class "pond-note" ] [ text "この池は WebGL で描いています。お使いの環境では WebGL が使えないため、表示できません。別のブラウザか、ブラウザの「ハードウェア アクセラレーション」を有効にしてお試しください。" ]
+
+        ( Nothing, _ ) ->
+            div [ class "pond-note" ] [ text "池を準備しています…" ]
 
 
-{-| 立体で描くなら、いまの季節の見た目
+{-| いまの季節の見た目
 -}
-solidLook : Model -> Maybe Palette.Look
-solidLook model =
-    case ( model.drawing, model.looks ) of
-        ( Solid, Just looks ) ->
+currentLook : Model -> Maybe Palette.Look
+currentLook model =
+    case model.looks of
+        Ready looks ->
             Just
                 (case Calendar.season model.world.date of
                     Spring ->
@@ -682,19 +691,6 @@ solidLook model =
 
         _ ->
             Nothing
-
-
-drawingSwitch : Model -> Html Msg
-drawingSwitch model =
-    case ( model.looks, model.drawing ) of
-        ( Nothing, _ ) ->
-            text ""
-
-        ( Just _, Solid ) ->
-            button [ class "drawing-switch", onClick (Draw Flat) ] [ text "🗺️ 平面図" ]
-
-        ( Just _, Flat ) ->
-            button [ class "drawing-switch", onClick (Draw Solid) ] [ text "🏞️ 立体" ]
 
 
 titleScreen : Html Msg
@@ -804,15 +800,7 @@ phaseClass phase =
 
 touchedCell : Model -> ( Float, Float ) -> Maybe Cell
 touchedCell model point =
-    let
-        find =
-            if solidLook model == Nothing then
-                PondView.cellAtPoint
-
-            else
-                PondScene.cellAtPoint model.world
-    in
-    model.pondRect |> Maybe.andThen (\rect -> find rect point)
+    model.pondRect |> Maybe.andThen (\rect -> PondScene.cellAtPoint model.world rect point)
 
 
 toastView : Model -> Html Msg

@@ -12,7 +12,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 # docs/index.html をブラウザで開く
 ```
 
-- 池は **立体の箱庭** として、堤の側から見下ろします（[elm-3d-scene](https://package.elm-lang.org/packages/ianmackenzie/elm-3d-scene/latest/)）。右上のボタンで **平面図** に切り替えられます。WebGL が使えない環境では、はじめから平面図で表示します。
+- 池は **立体の箱庭** として、堤の側から見下ろします（[elm-3d-scene](https://package.elm-lang.org/packages/ianmackenzie/elm-3d-scene/latest/)）。表示には WebGL が必要です。
 - 池を **俯瞰（神視点）** し、**クリックで池を探ります**（そのとき手に持っている道具で捕る。罠のあるマスなら引き上げる）。道具を選ぶボタンはありません。1日=1ステップで時間が流れ、速度は一時停止と3段階（1日/秒・3日/秒・8日/秒）。初期設定は最も遅い1日/秒です。
 - **探るのは回数制限なし** です。そのかわり **一時停止中は捕獲できません**（罠の設置や移動など「計画」は一時停止中もできます。罠の引き上げは捕獲なので、一時停止中はできません）。
   時間が流れている間にどれだけ池を探せるかが勝負です。
@@ -231,7 +231,6 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | モジュール | 役割 |
 |---|---|
 | `View.PondScene` | 立体の池。カメラ、季節の日差し、生きもの・罠・人の配置と、操作を受ける透明な SVG |
-| `View.PondView` | 平面図（SVG）。`Config`（操作の受け渡し）は立体の池と共通 |
 | `View.Scene.Ground` | `Domain.Pond` の水深から作る地形と、季節ごとの地面の絵 |
 | `View.Scene.Models` | ザリガニ・魚・水草・罠・人・木・小屋などの模型 |
 | `View.Scene.Shape` | 球・箱・ろくろなどの部品から模型を組み立てる道具 |

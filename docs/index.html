@@ -78,7 +78,7 @@
     .pond-svg { display: block; width: 100%; height: auto; user-select: none; -webkit-user-select: none; }
     .pond-svg .hit { cursor: crosshair; }
     .pond-svg .has-trap { cursor: grab; }
-    .pond-svg.dragging .hit, .pond-svg.dragging rect { cursor: grabbing; }
+    .pond-svg.dragging .hit { cursor: grabbing; }
     .pond-svg .drop-ok { fill: rgba(129,199,132,.25); stroke: #66bb6a; stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
     .pond-svg .drop-remove { fill: rgba(229,57,53,.25); stroke: #e53935; stroke-width: 2.5; pointer-events: none; }
     .pond-svg .drop-remove-label { font-size: 13px; font-weight: bold; fill: #fff; stroke: #b71c1c; stroke-width: 3px; paint-order: stroke; pointer-events: none; }
@@ -109,8 +109,7 @@
     .trap-badge text { font-size: 11px; font-weight: bold; fill: #a3271c; }
     .trap-badge.full rect { fill: #e53935; stroke: #7d1512; }
     .trap-badge.full text { fill: #fff; }
-    .drawing-switch { position: absolute; right: 8px; top: 8px; border: 0; border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: bold; color: #fff; background: rgba(40,34,26,.62); }
-    .drawing-switch:hover { background: rgba(40,34,26,.85); }
+    .pond-note { aspect-ratio: 720 / 506; display: flex; align-items: center; justify-content: center; padding: 24px; line-height: 1.8; color: var(--muted); }
     .toast { position: absolute; left: 50%; top: 10px; transform: translateX(-50%); background: rgba(40,34,26,.88); color: #fff;
       padding: 6px 14px; border-radius: 999px; font-size: 13px; pointer-events: none; max-width: 92%; text-align: center; }
 
@@ -141,7 +140,6 @@
     .tool-group .tool { flex: 1 1 auto; }
     .wallet { font-weight: bold; }
     .rounds.slow { color: #b3261e; font-weight: bold; }
-    .pond-svg .crew-walker { pointer-events: none; }
     .pond-svg .crew-gain { font-size: 13px; stroke: #12507a; }
     /* 画面の高さが足りないときは、ボタンの説明を省いて低くする */
     @media (max-height: 560px) {
@@ -246,7 +244,7 @@
   <div id="app"></div>
   <script src="elm.js"></script>
   <script>
-    // WebGL が使えなければ、池は平面図で描く
+    // WebGL が使えなければ、池の代わりに案内を出す
     const canUseWebGL = () => {
       try { return !!document.createElement("canvas").getContext("webgl"); } catch { return false; }
     };

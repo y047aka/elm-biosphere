@@ -1,11 +1,11 @@
-module View.PondScene exposing (cellAtPoint, view)
+module View.PondScene exposing (Config, Popup, cellAtPoint, uncollected, view)
 
 {-| ため池の立体図。
 
   - 地形・木・生きもの・罠・人は elm-3d-scene で描く（日なたと影つき）。
   - 水面と舞い落ちるものは自作のシェーダー（`View.Scene.Water`）を、同じ深度で重ねる。
   - 操作と文字は、その上に重ねた透明な SVG で受け持つ。マス目をカメラで画面に投影して、
-    平面図（`View.PondView`）と同じ `Config` のイベントを出す。
+    `Config` のイベントを出す。
 
 カメラは動かないので、マスを押し間違えにくく、投影も軽い。
 
@@ -46,7 +46,6 @@ import Svg.Lazy
 import Temperature
 import Triangle3d
 import Vector3d
-import View.PondView as PondView
 import View.Scene.Ground as Ground
 import View.Scene.Models as Models exposing (Model)
 import View.Scene.Palette as Palette exposing (hash)
@@ -57,19 +56,43 @@ import WebGL.Matrices
 
 
 
+-- CONFIG
+
+
+type alias Popup =
+    { cell : Cell, text : String, age : Float }
+
+
+type alias Config msg =
+    { onClick : Cell -> msg
+    , onHover : Maybe Cell -> msg
+    , onPress : Cell -> msg -- マウスボタンを押した（罠のドラッグ開始）
+    , onRelease : Cell -> msg -- マウスボタンを離した（罠のドロップ）
+    , dragging : Maybe Cell -- ドラッグ中の罠があるマス
+    , onTouchStart : Cell -> msg -- 罠のあるマスに指で触れた
+    , onTouchMove : Float -> Float -> msg -- ドラッグ中に指が動いた（ページ上の座標）
+    , onTouchEnd : Float -> Float -> msg -- 指を離した（ページ上の座標）
+    , onTouchCancel : msg
+    , hover : Maybe Cell -- ドラッグ中、移動先の候補になっているマス
+    , popups : List Popup
+    , dayProgress : Float -- 1日のうちどこまで進んだか（0〜1）。協力者の巡回の動きに使う
+    }
+
+
+
 -- CAMERA
 
 
-{-| 池の絵の大きさ（SVG の座標）。平面図と同じ縦横比にして、切り替えても画面が動かないようにする
+{-| 池の絵の大きさ（SVG の座標）
 -}
 width : Float
 width =
-    PondView.width
+    720
 
 
 height : Float
 height =
-    PondView.height
+    480
 
 
 camera : Camera3d Meters Space
@@ -221,7 +244,7 @@ nearest =
 
 {-| `time` は眺めの時計（秒）。水面の揺れや人の動きに使い、池の中の日付とは別に進む
 -}
-view : { look : Palette.Look, time : Float } -> PondView.Config msg -> World -> Html msg
+view : { look : Palette.Look, time : Float } -> Config msg -> World -> Html msg
 view { look, time } config world =
     let
         frame =
@@ -233,13 +256,13 @@ view { look, time } config world =
             }
 
         adultUnit =
-            PondView.unitFor 150 (World.crayfishTotals world).active
+            unitFor 150 (World.crayfishTotals world).active
 
         juvenileUnit =
-            PondView.unitFor 120 (World.crayfishTotals world).juveniles
+            unitFor 120 (World.crayfishTotals world).juveniles
 
         burrowUnit =
-            PondView.unitFor 60 ((World.crayfishTotals world).burrowed + Crayfish.brooding (World.crayfishCensus world))
+            unitFor 60 ((World.crayfishTotals world).burrowed + Crayfish.brooding (World.crayfishCensus world))
 
         entities =
             List.concat
@@ -499,6 +522,31 @@ still seed =
 -- LIVING THINGS
 
 
+{-| 1つの模型が表す数。模型の数がおよそ `maxDots` に収まるようにする
+-}
+unitFor : Float -> Float -> Int
+unitFor maxDots count =
+    max 1 (ceiling (count / maxDots))
+
+
+{-| 端数は確率的に丸める（小数の個体も、時々1つの点として見える）
+-}
+dotCount : Int -> Float -> Int -> Int
+dotCount seed count unit =
+    let
+        x =
+            count / toFloat unit
+
+        whole =
+            floor x
+    in
+    if hash seed < x - toFloat whole then
+        whole + 1
+
+    else
+        whole
+
+
 weedModels : Array Model
 weedModels =
     Array.initialize 4 (\i -> Models.weeds (i + 1))
@@ -576,7 +624,7 @@ crayfish frame unit world =
                 still seed
 
         some model size salt count each t =
-            List.range 1 (PondView.dotCount (t.seed * 101 + salt) count each)
+            List.range 1 (dotCount (t.seed * 101 + salt) count each)
                 |> List.map
                     (\k ->
                         let
@@ -616,7 +664,7 @@ crayfish frame unit world =
                     [ some Models.crayfish 0.78 11 (Crayfish.get (Adult Larger Active) p) unit.adult t
                     , some Models.crayfish 0.56 23 (Crayfish.get (Adult Smaller Active) p) unit.adult t
                     , some Models.juvenile 0.55 37 (Crayfish.juveniles p) unit.juvenile t
-                    , List.range 1 (PondView.dotCount (t.seed * 7) (Crayfish.burrowed p + Crayfish.brooding p) unit.burrow)
+                    , List.range 1 (dotCount (t.seed * 7) (Crayfish.burrowed p + Crayfish.brooding p) unit.burrow)
                         |> List.map
                             (\k ->
                                 let
@@ -716,6 +764,38 @@ natives frame world =
 -- TRAPS AND PEOPLE
 
 
+{-| 巡回の人影がまだ着いていない罠の中身。引き上げは1日の終わりに済んでいるが、
+人影が着くまでは、引き上げた数を罠の中身として見せる
+-}
+uncollected : Float -> World -> WaterCell -> Float
+uncollected progress world c =
+    let
+        legs =
+            toFloat (List.length world.rounds.hauled)
+    in
+    world.rounds.hauled
+        |> List.indexedMap Tuple.pair
+        |> List.filter (\( i, ( hc, _ ) ) -> hc == c && progress * legs < toFloat (i + 1))
+        |> List.map (\( _, ( _, got ) ) -> got)
+        |> List.sum
+
+
+{-| その日の巡回の道順（先頭が出発点）と、罠ごとに回収した数。まだ巡回していなければ空
+-}
+crewRoute : World -> List ( WaterCell, Float )
+crewRoute world =
+    case ( world.rounds.from, world.rounds.hauled ) of
+        ( from, [] ) ->
+            -- その日は何も引き上げていない：最後に引き上げた罠のそばで待つ
+            from |> Maybe.map (\c -> [ ( c, 0 ) ]) |> Maybe.withDefault []
+
+        ( Just c, hauled ) ->
+            ( c, 0 ) :: hauled
+
+        ( Nothing, (( first, _ ) :: _) as hauled ) ->
+            ( first, 0 ) :: hauled
+
+
 cages : { fresh : Model, stale : Model }
 cages =
     { fresh = Models.cage True, stale = Models.cage False }
@@ -728,7 +808,7 @@ continuousTraps =
 
 {-| 罠。ドラッグ中は、水から持ち上げて指の下のマスに見せる
 -}
-trap : Frame -> PondView.Config msg -> ( WaterCell, Trap ) -> Entity Space
+trap : Frame -> Config msg -> ( WaterCell, Trap ) -> Entity Space
 trap frame config ( c, tr ) =
     let
         lifted =
@@ -826,7 +906,7 @@ walkerAt : Float -> World -> Maybe { x : Float, y : Float, heading : Float, legs
 walkerAt progress world =
     let
         route =
-            PondView.crewRoute world |> List.map (Tuple.first >> Pond.waterTile >> Ground.centerOf)
+            crewRoute world |> List.map (Tuple.first >> Pond.waterTile >> Ground.centerOf)
 
         legs =
             toFloat (List.length route - 1)
@@ -880,7 +960,7 @@ walker frame progress world =
 -- OVERLAY：操作と文字
 
 
-overlay : Frame -> PondView.Config msg -> World -> { adult : Int, juvenile : Int, burrow : Int } -> Html msg
+overlay : Frame -> Config msg -> World -> { adult : Int, juvenile : Int, burrow : Int } -> Html msg
 overlay frame config world unit =
     let
         corners t =
@@ -914,7 +994,7 @@ overlay frame config world unit =
                 "pond-svg dragging"
             )
          ]
-            ++ PondView.touchDragEvents config
+            ++ touchDragEvents config
         )
         [ Svg.defs []
             [ Svg.radialGradient [ A.id "stirred" ]
@@ -929,7 +1009,7 @@ overlay frame config world unit =
         , Svg.g [] (dropMark corners above config world)
         , Svg.g [] (gains above config.dayProgress world)
         , Svg.g [] (List.map (popup above) config.popups)
-        , Svg.Lazy.lazy3 PondView.legendDots unit.adult unit.juvenile unit.burrow
+        , Svg.Lazy.lazy3 legendDots unit.adult unit.juvenile unit.burrow
         ]
 
 
@@ -962,7 +1042,7 @@ stirred above world c =
 
 {-| 探ったところに広がる波紋
 -}
-ripple : Above -> PondView.Popup -> List (Svg msg)
+ripple : Above -> Popup -> List (Svg msg)
 ripple above p =
     let
         ( x, y ) =
@@ -994,11 +1074,11 @@ ripple above p =
     List.concatMap ring [ 0, 220, 440 ]
 
 
-badge : Above -> PondView.Config msg -> World -> ( WaterCell, Trap ) -> Maybe (Svg msg)
+badge : Above -> Config msg -> World -> ( WaterCell, Trap ) -> Maybe (Svg msg)
 badge above config world ( c, tr ) =
     let
         n =
-            round (Trap.count tr + PondView.uncollected config.dayProgress world c)
+            round (Trap.count tr + uncollected config.dayProgress world c)
 
         label =
             String.fromInt n
@@ -1033,7 +1113,7 @@ badge above config world ( c, tr ) =
             )
 
 
-hitArea : (Tile -> String) -> PondView.Config msg -> World -> Tile -> Svg msg
+hitArea : (Tile -> String) -> Config msg -> World -> Tile -> Svg msg
 hitArea corners config world t =
     let
         hasTrap =
@@ -1074,7 +1154,7 @@ hitArea corners config world t =
 
 {-| ドラッグ中：指の下のマスに、置けるか・撤去になるかを示す
 -}
-dropMark : (Tile -> String) -> Above -> PondView.Config msg -> World -> List (Svg msg)
+dropMark : (Tile -> String) -> Above -> Config msg -> World -> List (Svg msg)
 dropMark corners above config world =
     case ( config.dragging, config.hover ) of
         ( Just from, Just over ) ->
@@ -1120,7 +1200,7 @@ gains : Above -> Float -> World -> List (Svg msg)
 gains above progress world =
     let
         route =
-            PondView.crewRoute world
+            crewRoute world
 
         legs =
             toFloat (List.length route - 1)
@@ -1148,7 +1228,7 @@ gains above progress world =
         |> List.filterMap identity
 
 
-popup : Above -> PondView.Popup -> Svg msg
+popup : Above -> Popup -> Svg msg
 popup above p =
     let
         ( x, y ) =
@@ -1162,3 +1242,56 @@ popup above p =
         , A.opacity (f (clamp 0 1 (1 - p.age / 1500)))
         ]
         [ Svg.text p.text ]
+
+
+{-| ドラッグ中だけ、指の動きを池全体で受け取る。
+タッチでは指を動かしても別のマスに mouseover が届かないので、座標からマスを求める
+-}
+touchDragEvents : Config msg -> List (Svg.Attribute msg)
+touchDragEvents config =
+    let
+        point toMsg =
+            Decode.map2 toMsg
+                (Decode.at [ "changedTouches", "0", "pageX" ] Decode.float)
+                (Decode.at [ "changedTouches", "0", "pageY" ] Decode.float)
+                |> Decode.map (\m -> ( m, True ))
+    in
+    case config.dragging of
+        Just _ ->
+            [ E.preventDefaultOn "touchmove" (point config.onTouchMove)
+            , E.preventDefaultOn "touchend" (point config.onTouchEnd)
+            , E.on "touchcancel" (Decode.succeed config.onTouchCancel)
+            ]
+
+        Nothing ->
+            []
+
+
+{-| 絵の下の凡例。1つの模型が何匹を表すか
+-}
+legendDots : Int -> Int -> Int -> Svg msg
+legendDots adultUnit juvenileUnit burrowUnit =
+    let
+        y =
+            height + 17
+
+        unitText u =
+            if u == 1 then
+                "1匹"
+
+            else
+                String.fromInt u ++ "匹"
+    in
+    Svg.g [ A.class "legend" ]
+        [ Svg.rect [ A.x "0", A.y (f height), A.width (f width), A.height "26", A.fill "#fbf8f1" ] []
+        , Svg.ellipse [ A.cx "14", A.cy (f (y - 4)), A.rx "4", A.ry "2.4", A.fill "#c62828" ] []
+        , Svg.text_ [ A.x "24", A.y (f y) ] [ Svg.text ("成体 = " ++ unitText adultUnit) ]
+        , Svg.circle [ A.cx "134", A.cy (f (y - 4)), A.r "1.6", A.fill "#ef6c5a" ] []
+        , Svg.text_ [ A.x "142", A.y (f y) ] [ Svg.text ("稚ザリ = " ++ unitText juvenileUnit) ]
+        , Svg.circle [ A.cx "262", A.cy (f (y - 4)), A.r "2.6", A.fill "#2e1f12", A.stroke "#b33" ] []
+        , Svg.text_ [ A.x "272", A.y (f y) ] [ Svg.text ("巣穴 = " ++ unitText burrowUnit) ]
+        , Svg.rect [ A.x "380", A.y (f (y - 9)), A.width "10", A.height "8", A.rx "2", A.fill "#f2c14e", A.stroke "#5a4300" ] []
+        , Svg.text_ [ A.x "396", A.y (f y) ] [ Svg.text "罠" ]
+        , Svg.ellipse [ A.cx "432", A.cy (f (y - 4)), A.rx "4", A.ry "2.6", A.fill "#64a84a" ] []
+        , Svg.text_ [ A.x "440", A.y (f y) ] [ Svg.text "水草" ]
+        ]
