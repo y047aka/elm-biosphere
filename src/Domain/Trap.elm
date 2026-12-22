@@ -119,11 +119,33 @@ upgrade (Trap t) =
     Trap { t | kind = ContinuousTrap, soak = 0 }
 
 
-{-| 大きなかごの改良による、入りきる数・1日に入る数の倍率
+{-| 細かい網目の改良による、区分ごとの捕れやすさの倍率。
+網目から逃げていた小さな成体（1段ごとに＋0.5倍）と稚ザリ（＋0.3倍）が罠に残る。
+5mm目の網を足すと、罠で捕れる大きさの個体が全体の2.3%から10.1%に増えたが、それでも罠では駆除できない
+とされた（Chadwick ほか 2021）。倍率は仮定で、3段にしても罠だけでは根絶しにくい強さにしてある
 -}
-sizeFactor : Trap -> Float
-sizeFactor (Trap t) =
-    1 + toFloat t.gear.cage / 3
+meshFactor : Trap -> Crayfish.Class -> Float
+meshFactor (Trap t) cl =
+    let
+        m =
+            toFloat t.gear.mesh
+    in
+    case cl of
+        Crayfish.Adult Crayfish.Smaller _ ->
+            1 + 0.5 * m
+
+        Crayfish.Young _ ->
+            1 + 0.3 * m
+
+        _ ->
+            1
+
+
+{-| 餌の改良による、誘う力の倍率（1段ごとに＋2割、仮定）
+-}
+lureBoost : Trap -> Float
+lureBoost (Trap t) =
+    1 + 0.2 * toFloat t.gear.bait
 
 
 kind : Trap -> TrapKind
@@ -189,7 +211,7 @@ catchment k =
 -}
 room : Trap -> Float
 room ((Trap t) as trap) =
-    clamp 0 1 (1 - (Crayfish.adultsTotal t.held + 0.3 * Crayfish.juveniles t.held) / ((spec t.kind).capacity * sizeFactor trap))
+    clamp 0 1 (1 - (Crayfish.adultsTotal t.held + 0.3 * Crayfish.juveniles t.held) / ((spec t.kind).capacity))
 
 
 isFull : Trap -> Bool
@@ -203,14 +225,14 @@ isFull trap =
 -}
 attraction : Float -> Siting -> Trap -> Float
 attraction act place ((Trap t) as trap) =
-    1 + (spec t.kind).pull * act * bait trap * siting place
+    1 + (spec t.kind).pull * act * bait trap * lureBoost trap * siting place
 
 
 {-| 罠への入りやすさ
 -}
 readiness : Float -> Trap -> Float
 readiness act trap =
-    act * bait trap * room trap
+    act * bait trap * lureBoost trap * room trap
 
 
 {-| 罠を置いた場所
@@ -259,14 +281,14 @@ fish activity place here ((Trap t) as trap) =
         -- 区分ごとに、入ろうとする数
         willing =
             Crayfish.map
-                (\cl v -> v * (1 - e ^ (-(Crayfish.catchRate Crayfish.Baited { adult = s.adultQ, juvenile = s.juvenileQ } cl) * k)))
+                (\cl v -> v * (1 - e ^ (-(Crayfish.catchRate Crayfish.Baited { adult = s.adultQ, juvenile = s.juvenileQ } cl * meshFactor trap cl) * k)))
                 here
 
         willingAdults =
             Crayfish.adultsTotal willing
 
         ca =
-            min (s.adultCap * sizeFactor trap * room trap) willingAdults
+            min (s.adultCap * room trap) willingAdults
 
         deterrence =
             case s.crowding of
@@ -281,7 +303,7 @@ fish activity place here ((Trap t) as trap) =
             Crayfish.juveniles willing * deterrence
 
         cj =
-            min (s.juvenileCap * sizeFactor trap * room trap) willingYoung
+            min (s.juvenileCap * room trap) willingYoung
 
         -- 入れる数に上限があるので、成体・稚ザリそれぞれの中で区分の比に配分する
         share part whole =

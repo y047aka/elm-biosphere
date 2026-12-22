@@ -124,8 +124,9 @@ preference strategy w boon =
         ( HandsOnly, M.ToolCard M.Sharpen ) ->
             8
 
-        ( HandsOnly, M.CrewCard ) ->
-            1
+        -- コイは放さない（罠は置かれても撤去する）。ほかに出せるカードがないときだけ、しかたなく選ぶ
+        ( HandsOnly, M.EventCard M.CarpStocking ) ->
+            -10
 
         ( HandsOnly, _ ) ->
             0
@@ -141,9 +142,6 @@ preference strategy w boon =
 
         ( TrapsOnly, M.ToolCard (M.Evolve M.AddSpade) ) ->
             7
-
-        ( TrapsOnly, M.ToolCard M.SharpenSpade ) ->
-            5
 
         ( TrapsOnly, M.ToolCard (M.Evolve M.ToDipNet) ) ->
             5
@@ -172,9 +170,6 @@ preference strategy w boon =
         ( _, M.TrapCard (M.GearUp _) ) ->
             6
 
-        ( _, M.ToolCard M.SharpenSpade ) ->
-            5
-
         ( _, M.ToolCard M.Sharpen ) ->
             4
 
@@ -199,7 +194,7 @@ dig w =
     shallowSpots
         |> List.map (\c -> ( c, (World.patchAt c w).crayfish ))
         |> List.map (\( c, cf ) -> ( c, Crayfish.burrowed cf + Crayfish.brooding cf ))
-        |> List.filter (\( _, n ) -> n >= 0.1)
+        |> List.filter (\( _, n ) -> n >= 0.05)
         |> List.sortBy (Tuple.second >> negate)
         |> List.take 3
         |> List.foldl (\( c, _ ) acc -> try (Gather c) acc) w
@@ -231,6 +226,14 @@ tend n w =
         |> List.sortBy (\( _, tr ) -> negate (Trap.count tr))
         |> List.take n
         |> List.foldl (\( c, _ ) acc -> try (HaulTrap c) acc) w
+
+
+{-| 置いてある罠をすべて撤去する（手づかみ・網のみの戦略で、罠を使わないため）
+-}
+removeTraps : World -> World
+removeTraps w =
+    WaterDict.toList w.traps
+        |> List.foldl (\( c, _ ) acc -> try (RemoveTrap c) acc) w
 
 
 act : Strategy -> World -> World
@@ -271,7 +274,8 @@ act strategy w =
                 w
 
         HandsOnly ->
-            daily useGears
+            -- カードで増えた罠は協力者が置いてしまうので、すぐ撤去する
+            daily (removeTraps >> useGears)
 
         TrapsOnly ->
             -- 罠が手に入るまでは手で探り、そのあとは罠だけ（網で探らず、巣穴も掘らない）
@@ -361,7 +365,7 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ " 小" ++ r (Crayfish.adultsOf Crayfish.Smaller (World.crayfishCensus w)) ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ String.fromInt w.gear.bait ++ "/" ++ String.fromInt w.gear.cage ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " Lv" ++ String.fromInt (World.level w) ++ " " ++ M.handIcon w.gatherer.hand ++ String.fromInt w.gatherer.level ++ (w.gatherer.spade |> Maybe.map (\lv -> "⛏" ++ String.fromInt lv) |> Maybe.withDefault "")
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ String.fromInt w.gear.bait ++ "/" ++ String.fromInt w.gear.mesh ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " Lv" ++ String.fromInt (World.level w) ++ " " ++ M.handIcon w.gatherer.hand ++ String.fromInt w.gatherer.level ++ (if w.gatherer.spade then "⛏" else "")
         ++ " 1周" ++ (World.loopDays w |> Maybe.map (\d -> String.fromFloat (toFloat (round (d * 10)) / 10) ++ "日") |> Maybe.withDefault "-")
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat

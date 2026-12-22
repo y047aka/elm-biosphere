@@ -442,7 +442,7 @@ catchRate bias eff cl =
 
 
 {-| 成体の大きさによる捕れやすさ（大きな成体を1として）。
-餌の罠や釣りに寄ってくるのは、おもに大きな成体（`Stature`）。小さな成体は0.05倍（仮定）。
+餌の罠や釣りに寄ってくるのは、おもに大きな成体（`Stature`）。小さな成体は0.03倍（仮定）。
 網と手づかみは大きさによらない
 -}
 statureFactor : Bias -> Stature -> Float
@@ -457,7 +457,7 @@ statureFactor bias st =
 
 smallAdultBaited : Float
 smallAdultBaited =
-    0.05
+    0.03
 
 
 {-| 巣穴を掘ったときの見つけやすさ。巣穴にこもった成体と、巣穴で卵や子を抱えたメスが

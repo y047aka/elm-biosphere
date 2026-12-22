@@ -1220,6 +1220,13 @@ pickedUp i w =
     }
 
 
+{-| 巡回の1周がこれより長いと、罠の餌が古くなって（3日目で半分）罠が働かなくなる
+-}
+patrolLimit : Float
+patrolLimit =
+    3
+
+
 {-| 協力者が罠を1周するのにかかる日数（罠がなければ Nothing）
 -}
 loopDays : World -> Maybe Float
@@ -1606,9 +1613,8 @@ eligibleBoons w =
         toolCards =
             List.concat
                 [ onlyIf (has (Catch DipNet) && g.hand == M.Bare) (M.Evolve M.ToDipNet)
-                , onlyIf (has (Catch Spade) && g.spade == Nothing) (M.Evolve M.AddSpade)
+                , onlyIf (has (Catch Spade) && not g.spade) (M.Evolve M.AddSpade)
                 , onlyIf (g.level < M.toolMaxLevel) M.Sharpen
-                , onlyIf (Maybe.withDefault M.toolMaxLevel g.spade < M.toolMaxLevel) M.SharpenSpade
                 ]
 
         trapCards =
@@ -1635,9 +1641,13 @@ eligibleBoons w =
                 _ ->
                     False
 
-        -- 協力者が働くのは、罠の巡回と、釣り大会・巣穴掘りの準備。そのどれかがあるときだけ
+        -- 観察会は、巡回が回りきれない（1周に `patrolShort` 日より長くかかる）ときだけ出る。
+        -- 協力者は釣り大会やよい知らせでも増えるので、回りきれているときに増やしても池は変わらない
+        patrolShort =
+            loopDays w |> Maybe.map (\d -> d > patrolLimit) |> Maybe.withDefault False
+
         crewCards =
-            onlyIf (w.crew.volunteers < M.maxVolunteers && (hasTraps || has Derby || g.spade /= Nothing)) M.CrewCard
+            onlyIf (w.crew.volunteers < M.maxVolunteers && patrolShort) M.CrewCard
 
         eventCards =
             List.concat
@@ -1686,7 +1696,7 @@ grant boon w =
                 crew =
                     w.crew
             in
-            ( { w | crew = { crew | volunteers = min M.maxVolunteers (crew.volunteers + 1) } }, [] )
+            ( { w | crew = { crew | volunteers = min M.maxVolunteers (crew.volunteers + M.crewPerCard) } }, [] )
 
         M.EventCard event ->
             grantEvent event w
@@ -1709,13 +1719,10 @@ grantTool card w =
             { w | gatherer = { g | hand = M.Net } }
 
         M.Evolve M.AddSpade ->
-            { w | gatherer = { g | spade = Just 1 } }
+            { w | gatherer = { g | spade = True } }
 
         M.Sharpen ->
             { w | gatherer = { g | level = up g.level } }
-
-        M.SharpenSpade ->
-            { w | gatherer = { g | spade = Maybe.map up g.spade } }
 
 
 grantTrap : M.TrapBoon -> World -> World
@@ -1765,6 +1772,13 @@ grantEvent event w =
 
         M.CarpStocking ->
             ( { w | carp = w.carp + 3 }, [ CarpReleased ] )
+
+
+{-| 巣穴掘りをする目安：そのマスの巣穴にこれだけいれば、巣穴の穴や掘った跡が見つかる（仮定）
+-}
+digSign : Float
+digSign =
+    0.05
 
 
 {-| そのマスの巣穴にいる個体（巣穴にこもった成体と抱卵メス）
@@ -1939,19 +1953,14 @@ applyCommand cmd w =
             let
                 -- シャベルがあり、巣穴の個体がいて、準備ができていれば先に掘る
                 ( dug, didDig ) =
-                    case w.gatherer.spade of
-                        Just _ ->
-                            if burrowedAt i w >= 0.5 then
-                                withCharge (Catch Spade) w
-                                    |> Result.andThen (catchAround Spade i)
-                                    |> Result.map (\w_ -> ( w_, True ))
-                                    |> Result.withDefault ( w, False )
+                    if w.gatherer.spade && burrowedAt i w >= digSign then
+                        withCharge (Catch Spade) w
+                            |> Result.andThen (catchAround Spade i)
+                            |> Result.map (\w_ -> ( w_, True ))
+                            |> Result.withDefault ( w, False )
 
-                            else
-                                ( w, False )
-
-                        Nothing ->
-                            ( w, False )
+                    else
+                        ( w, False )
             in
             case catchAround (M.handTool w.gatherer.hand) i dug of
                 Ok w_ ->

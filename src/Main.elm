@@ -407,9 +407,6 @@ boonToast boon gained world =
         M.ToolCard M.Sharpen ->
             head ++ M.handLabel world.gatherer.hand ++ "が Lv." ++ String.fromInt world.gatherer.level ++ " になりました"
 
-        M.ToolCard M.SharpenSpade ->
-            head ++ "シャベルが Lv." ++ String.fromInt (Maybe.withDefault 1 world.gatherer.spade) ++ " になりました"
-
         M.TrapCard M.MoreTraps ->
             head
                 ++ "かご罠が増え、協力者が池に置きました（置いた罠 "
@@ -770,12 +767,11 @@ toolbar model =
             chip (M.handIcon g.hand) (M.handLabel g.hand ++ " Lv." ++ String.fromInt g.level) (Catch (M.handTool g.hand)) "クリックで探る"
 
         spadeChip =
-            case g.spade of
-                Just lv ->
-                    chip "⛏️" ("シャベル Lv." ++ String.fromInt lv) (Catch Spade) ""
+            if g.spade then
+                chip "⛏️" "シャベル" (Catch Spade) ""
 
-                Nothing ->
-                    text ""
+            else
+                text ""
 
         -- 罠：置いた数。手元に置ききれない罠があれば、押すと空いている良い場所に置く
         trapChip =
@@ -1298,9 +1294,6 @@ levelUpView model =
                         M.ToolCard M.Sharpen ->
                             levelBadge w.gatherer.level M.toolMaxLevel
 
-                        M.ToolCard M.SharpenSpade ->
-                            levelBadge (Maybe.withDefault 1 w.gatherer.spade) M.toolMaxLevel
-
                         M.TrapCard M.MoreTraps ->
                             if traps == 0 then
                                 isNew
@@ -1319,7 +1312,7 @@ levelUpView model =
                             levelBadge (M.upgradeLevel u w.gear) M.upgradeMax
 
                         M.CrewCard ->
-                            note (String.fromInt w.crew.volunteers ++ "人 → " ++ String.fromInt (w.crew.volunteers + 1) ++ "人")
+                            note (String.fromInt w.crew.volunteers ++ "人 → " ++ String.fromInt (min M.maxVolunteers (w.crew.volunteers + M.crewPerCard)) ++ "人")
 
                         M.EventCard M.DerbyNow ->
                             note "すぐ開く"

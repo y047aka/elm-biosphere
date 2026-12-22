@@ -67,6 +67,7 @@ module Domain.Management exposing
     , upgradeMax
     , raise
     , maxVolunteers
+    , crewPerCard
     , Command(..)
     , Refusal(..)
     , refusalText
@@ -134,10 +135,10 @@ module Domain.Management exposing
 
 # 改良と協力者
 
-道具の改良（餌・かごの大きさ）と協力者も、レベルアップのカードで増える。
+道具の改良（餌・網目）と協力者も、レベルアップのカードで増える。
 連続捕獲装置は、カードを選んだその場で、置いてあるかご罠のうちいちばん捕れている1個を改造して作る。
 
-@docs Gear, noGear, Upgrade, allUpgrades, upgradeLabel, upgradeIcon, upgradeDescription, upgradeLevel, upgradeMax, raise, maxVolunteers
+@docs Gear, noGear, Upgrade, allUpgrades, upgradeLabel, upgradeIcon, upgradeDescription, upgradeLevel, upgradeMax, raise, maxVolunteers, crewPerCard
 
 
 # 操作
@@ -611,22 +612,22 @@ addOwned kind owned =
 {-| 道具の改良の段階（0〜3）。すべての罠に効く
 -}
 type alias Gear =
-    { bait : Int, cage : Int }
+    { bait : Int, mesh : Int }
 
 
 noGear : Gear
 noGear =
-    { bait = 0, cage = 0 }
+    { bait = 0, mesh = 0 }
 
 
 type Upgrade
-    = BetterBait -- 餌の改良：餌が長持ちする
-    | BiggerCage -- 大きなかご：たくさん入る
+    = BetterBait -- 餌の改良：よく誘い、長持ちする
+    | FinerMesh -- 細かい網目：小さな個体も逃げない
 
 
 allUpgrades : List Upgrade
 allUpgrades =
-    [ BetterBait, BiggerCage ]
+    [ BetterBait, FinerMesh ]
 
 
 upgradeLabel : Upgrade -> String
@@ -635,8 +636,8 @@ upgradeLabel u =
         BetterBait ->
             "餌の改良"
 
-        BiggerCage ->
-            "大きなかご"
+        FinerMesh ->
+            "細かい網目"
 
 
 upgradeIcon : Upgrade -> String
@@ -645,18 +646,18 @@ upgradeIcon u =
         BetterBait ->
             "🐟"
 
-        BiggerCage ->
-            "🧺"
+        FinerMesh ->
+            "🕸️"
 
 
 upgradeDescription : Upgrade -> String
 upgradeDescription u =
     case u of
         BetterBait ->
-            "においの強い魚のあらを使い、傷みにくい容器に入れる。かご罠の餌が古くなりにくくなり（1日ごとの効きの落ち方 0.7倍 → 1段ごとに0.75・0.8・0.85倍）、連続捕獲装置の餌も1段ごとに2日長くもつ。巡回が1周に何日もかかるときに効く。"
+            "においの強い魚のあらを使い、傷みにくい容器に入れる。罠がザリガニを誘う力が1段ごとに2割増え、かご罠の餌も古くなりにくくなる（1日ごとの効きの落ち方 0.7倍 → 1段ごとに0.75・0.8・0.85倍）。連続捕獲装置の餌は1段ごとに2日長くもつ。"
 
-        BiggerCage ->
-            "かごを大きく、入口を2つにする。罠に入りきる数と、1日に入る数の上限が1段ごとに3分の1ずつ増える。ザリガニが多い時期に、罠がいっぱいになりにくくなる。"
+        FinerMesh ->
+            "罠の内側に目の細かい網（5mm目）を張る。網目から逃げていた小さな成体や稚ザリが、罠に残るようになる（小さな成体は1段ごとに＋0.5倍、稚ザリは＋0.3倍）。英国の川の調査では、5mm目の網を足すと、罠で捕れる大きさの個体が全体の2.3%から10.1%に増えた（それでも罠だけでは駆除できないとされた）。"
 
 
 upgradeMax : Int
@@ -670,8 +671,8 @@ upgradeLevel u gear =
         BetterBait ->
             gear.bait
 
-        BiggerCage ->
-            gear.cage
+        FinerMesh ->
+            gear.mesh
 
 
 raise : Upgrade -> Gear -> Gear
@@ -680,8 +681,15 @@ raise u gear =
         BetterBait ->
             { gear | bait = gear.bait + 1 }
 
-        BiggerCage ->
-            { gear | cage = gear.cage + 1 }
+        FinerMesh ->
+            { gear | mesh = gear.mesh + 1 }
+
+
+{-| 観察会のカード1枚で増える協力者の人数
+-}
+crewPerCard : Int
+crewPerCard =
+    2
 
 
 {-| 協力者の上限
@@ -699,13 +707,13 @@ maxVolunteers =
     type Boon
         = ToolCard ToolBoon -- 道具：探る道具を進化させる・みがく
         | TrapCard TrapBoon -- 罠：かご罠を増やす、改造、改良
-        | CrewCard -- 仲間：観察会を開いて協力者を1人招く
+        | CrewCard -- 仲間：観察会を開いて協力者を招く（`crewPerCard` 人）
         | EventCard Event -- 出来事：釣り大会、池干し、コイの放流
         | Rest -- ほかに出せるカードがないとき
 
 種類ごとに型を分けることで、意味のないカードは書けない。
 探る道具は1つだけで（`Gatherer`）、カードで進化する（手づかみ → たも網、シャベルを足す）。
-罠の改良は `Upgrade`（餌・かご）、出来事は `Event` の中からしか選べない。
+罠の改良は `Upgrade`（餌・網目）、出来事は `Event` の中からしか選べない。
 
 -}
 type Boon
@@ -721,7 +729,6 @@ type Boon
 type ToolBoon
     = Evolve Evolution -- 道具を進化させる
     | Sharpen -- 探る道具のレベルアップ：1回に捕れる数の上限が増える
-    | SharpenSpade -- シャベルのレベルアップ
 
 
 {-| 探る道具の進化（ヴァンパイアサバイバーの武器の進化のように、同じ道具が育つ）
@@ -745,13 +752,13 @@ type Hand
 type alias Gatherer =
     { hand : Hand
     , level : Int
-    , spade : Maybe Int
+    , spade : Bool
     }
 
 
 initialGatherer : Gatherer
 initialGatherer =
-    { hand = Bare, level = 1, spade = Nothing }
+    { hand = Bare, level = 1, spade = False }
 
 
 {-| 手の道具の、捕り方の性質（届く深さ・捕れやすさなど）を決める `Tool`
@@ -776,13 +783,13 @@ handIcon hand =
     toolIcon (handTool hand)
 
 
-{-| 道具ごとのレベル（捕れる数の上限の倍率に使う）
+{-| 道具ごとのレベル（捕れる数の上限の倍率に使う）。シャベルはレベルが上がらない
 -}
 gatherLevel : Tool -> Gatherer -> Int
 gatherLevel tool g =
     case tool of
         Spade ->
-            Maybe.withDefault 1 g.spade
+            1
 
         _ ->
             g.level
@@ -793,7 +800,7 @@ gatherLevel tool g =
 type TrapBoon
     = MoreTraps -- かご罠が増える（協力者が置く）
     | Conversion -- かご罠1個を連続捕獲装置に改造する
-    | GearUp Upgrade -- 罠の改良（餌・かご）
+    | GearUp Upgrade -- 罠の改良（餌・網目）
 
 
 {-| 出来事のカード
@@ -901,8 +908,6 @@ boonIcon boon =
         ToolCard Sharpen ->
             "✋"
 
-        ToolCard SharpenSpade ->
-            "⛏️"
 
         TrapCard MoreTraps ->
             "🪤"
@@ -938,8 +943,6 @@ boonLabel boon =
         ToolCard Sharpen ->
             "探る道具のレベルアップ"
 
-        ToolCard SharpenSpade ->
-            "シャベルのレベルアップ"
 
         TrapCard MoreTraps ->
             "かご罠 ＋" ++ String.fromInt trapsPerBoon ++ "個"
@@ -951,7 +954,7 @@ boonLabel boon =
             upgradeLabel u
 
         CrewCard ->
-            "観察会（協力者 ＋1人）"
+            "観察会（協力者 ＋" ++ String.fromInt crewPerCard ++ "人）"
 
         EventCard DerbyNow ->
             "ザリガニ釣り大会を開く"
@@ -975,8 +978,6 @@ boonDescription boon =
         ToolCard Sharpen ->
             "慣れて手際がよくなり、手づかみ・たも網で1回に捕れる数の上限が増える（1レベルごとに5割増し、Lv." ++ String.fromInt toolMaxLevel ++ "で3倍）。"
 
-        ToolCard SharpenSpade ->
-            "掘るのがうまくなり、1回に掘り出せる数の上限が増える（1レベルごとに5割増し、Lv." ++ String.fromInt toolMaxLevel ++ "で3倍）。"
 
         TrapCard MoreTraps ->
             "かご罠が" ++ String.fromInt trapsPerBoon ++ "個増え、協力者が岸辺の空いている所に置いてくれる（" ++ String.fromInt maxTraps ++ "個まで）。罠はドラッグで好きな所へ動かせる。罠が多すぎて巡回が1周3日を超えると、餌が切れたり罠がいっぱいになったりするので、協力者も増やそう。"
@@ -988,7 +989,7 @@ boonDescription boon =
             upgradeDescription u
 
         CrewCard ->
-            "池の生きもの観察会を開いて、協力者を1人招く。協力者が増えると、巡回で1日に引き上げられる罠が1.2個増え、釣り大会や巣穴掘りの準備も速くなる。"
+            "池の生きもの観察会を開いて、協力者を" ++ String.fromInt crewPerCard ++ "人招く。協力者が1人増えるごとに、巡回で1日に引き上げられる罠が1.2個増え、釣り大会や巣穴掘りの準備も速くなる。"
 
         EventCard DerbyNow ->
             "今すぐ開く。ザリガニが多いうちだけ出る（低密度になると出ない）。" ++ methodDescription Derby
@@ -1011,8 +1012,6 @@ boonWeight boon =
         ToolCard Sharpen ->
             2
 
-        ToolCard SharpenSpade ->
-            2
 
         TrapCard MoreTraps ->
             4
