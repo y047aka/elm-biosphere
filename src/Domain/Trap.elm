@@ -13,7 +13,6 @@ module Domain.Trap exposing
     , isFull
     , catchment
     , attraction
-    , appetite
     , Siting
     , siting
     , fish
@@ -196,35 +195,6 @@ room ((Trap t) as trap) =
 isFull : Trap -> Bool
 isFull trap =
     room trap < 0.05
-
-
-{-| 餌への反応（0〜1）。引数は成体の数の当初比。
-
-数が減ると1匹あたりの食べ物が増え、餌のにおいに寄ってこなくなる。数が多いうちはほぼ1で、
-当初の1割で約0.5、1%で約0.1になる（`ratio / (ratio + 0.1)`）。網・シャベル・池干しには関係しない。
-
-「罠だけでは根絶できない」ことを表すための仮定（仕組みも値も文献にはない）。
-文献（英国の川のシグナルザリガニ）が示す理由は大きさの偏りで、罠に入る大きさの個体は全体の2.3%、
-繁殖できるのに罠に入らない大きさの個体もいる（Chadwick ほか 2021、Green ほか 2018。
-docs/research/06-removal-methods.md）。成体を大きさで分けていないので、かわりにこの仕組みで近似している。
-
--}
-appetite : Float -> Float
-appetite ratio =
-    let
-        r =
-            max 0 ratio
-    in
-    if r + halfAppetite <= 0 then
-        1
-
-    else
-        r / (r + halfAppetite)
-
-
-halfAppetite : Float
-halfAppetite =
-    0.1
 
 
 {-| 周囲からザリガニを引き寄せる強さ（移動の重み）。

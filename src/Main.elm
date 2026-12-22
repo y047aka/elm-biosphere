@@ -1038,10 +1038,16 @@ classColor cl =
         Crayfish.Young Crayfish.Large ->
             "#e07a6b"
 
-        Crayfish.Adult Crayfish.InBurrow ->
+        Crayfish.Adult Crayfish.Smaller Crayfish.InBurrow ->
+            "#bca89e"
+
+        Crayfish.Adult Crayfish.Smaller Crayfish.Active ->
+            "#d9604f"
+
+        Crayfish.Adult Crayfish.Larger Crayfish.InBurrow ->
             "#8d6e63"
 
-        Crayfish.Adult Crayfish.Active ->
+        Crayfish.Adult Crayfish.Larger Crayfish.Active ->
             "#c62828"
 
         Crayfish.Brooding Crayfish.Eggs ->
@@ -1051,7 +1057,7 @@ classColor cl =
             "#6a2c91"
 
 
-{-| ザリガニの内訳の積み上げ折れ線グラフ（下から稚ザリ小・中・大、巣穴の成体、活動中の成体、抱卵メス（卵・子））と凡例
+{-| ザリガニの内訳の積み上げ折れ線グラフ（下から稚ザリ小・中・大、小さな成体（巣穴・活動中）、大きな成体（巣穴・活動中）、抱卵メス（卵・子））と凡例
 -}
 crayfishChart : String -> Float -> List World.Snapshot -> World -> Html Msg
 crayfishChart caption height history w =
@@ -1070,7 +1076,8 @@ crayfishChart caption height history w =
         -- 凡例は「抱卵メス・成体・稚ザリ」の3つにまとめ、グラフの積み上げと同じく上から並べる
         groups =
             [ ( "抱卵メス", [ Crayfish.Brooding Crayfish.Hatchlings, Crayfish.Brooding Crayfish.Eggs ] )
-            , ( "ほかの成体", [ Crayfish.Adult Crayfish.Active, Crayfish.Adult Crayfish.InBurrow ] )
+            , ( "大きな成体", [ Crayfish.Adult Crayfish.Larger Crayfish.Active, Crayfish.Adult Crayfish.Larger Crayfish.InBurrow ] )
+            , ( "小さな成体", [ Crayfish.Adult Crayfish.Smaller Crayfish.Active, Crayfish.Adult Crayfish.Smaller Crayfish.InBurrow ] )
             , ( "稚ザリ", [ Crayfish.Young Crayfish.Large, Crayfish.Young Crayfish.Medium, Crayfish.Young Crayfish.Small ] )
             ]
 
@@ -1110,10 +1117,10 @@ shortLabel cl =
         Crayfish.Young Crayfish.Large ->
             "大"
 
-        Crayfish.Adult Crayfish.Active ->
+        Crayfish.Adult _ Crayfish.Active ->
             "活動中"
 
-        Crayfish.Adult Crayfish.InBurrow ->
+        Crayfish.Adult _ Crayfish.InBurrow ->
             "巣穴"
 
         Crayfish.Brooding Crayfish.Eggs ->

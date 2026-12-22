@@ -260,7 +260,7 @@ init seedValue =
                 WaterMap.initialize
                     (\c ->
                         { plant = 0.05 * Pond.plantCeiling (Pond.waterTile c)
-                        , crayfish = Crayfish.fromList [ ( Young Crayfish.Small, 4 ), ( Adult Active, 6 ) ]
+                        , crayfish = Crayfish.fromList [ ( Young Crayfish.Small, 4 ), ( Adult Crayfish.Larger Active, 6 ) ]
                         }
                     )
             , natives = Natives.initial
@@ -449,17 +449,13 @@ stepEcology world =
         burrowed =
             mapWater (\t p -> { p | crayfish = Crayfish.burrow (habitatOf t p) p.crayfish }) world.patches
 
-        -- 罠の餌への反応（数が減ると、1匹あたりの食べ物が増えて餌に寄ってこなくなる）
-        lure =
-            act * Trap.appetite (pondAdults / max 1 world.initialAdults)
-
         -- 2. 移動（好みの場所・罠の餌に引き寄せられる）
         moved =
-            move act lure dd world.traps burrowed
+            move act dd world.traps burrowed
 
         -- 3. 罠
         ( trapped, traps, trapCatch ) =
-            runTraps lure dd world.traps moved
+            runTraps act dd world.traps moved
 
         -- 4. 池干しの一斉捕獲など
         w0 =
@@ -915,10 +911,11 @@ shoreBonus s =
             1
 
 
-move : Float -> Float -> Float -> WaterDict Trap -> WaterMap Patch -> WaterMap Patch
-move act lure dd traps patches =
+move : Float -> Float -> WaterDict Trap -> WaterMap Patch -> WaterMap Patch
+move act dd traps patches =
     let
-        weights =
+        -- 行きたさの重み。`lured` なら罠の餌にも引き寄せられる
+        weightsFor lured =
             WaterMap.indexedMap
                 (\c p ->
                     let
@@ -933,24 +930,36 @@ move act lure dd traps patches =
                             zonePreference depth
                                 * (1 + 1.5 * p.plant)
                                 * shoreBonus t.shore
-                                * (case WaterDict.get c traps of
-                                    Just trap ->
-                                        Trap.attraction lure { shore = t.shore, depth = depth } trap
+                                * (case ( lured, WaterDict.get c traps ) of
+                                    ( True, Just trap ) ->
+                                        Trap.attraction act { shore = t.shore, depth = depth } trap
 
-                                    Nothing ->
+                                    _ ->
                                         1
                                   )
                 )
                 patches
 
-        weightOf c =
-            WaterMap.get c weights
+        fieldFor lured =
+            let
+                weights =
+                    weightsFor lured
 
-        neighborWeight =
-            WaterMap.initialize (\c -> List.sum (List.map weightOf (Pond.neighbors c)))
+                weightOf c =
+                    WaterMap.get c weights
+            in
+            { weightOf = weightOf
+            , neighborWeight = WaterMap.initialize (\c -> List.sum (List.map weightOf (Pond.neighbors c)))
+            }
+
+        luredField =
+            fieldFor True
+
+        plainField =
+            fieldFor False
 
         exposedAt c =
-            weightOf c == 0
+            luredField.weightOf c == 0
 
         fraction base c =
             if exposedAt c then
@@ -959,12 +968,12 @@ move act lure dd traps patches =
             else
                 base * act
 
-        diffuse base field =
+        diffuse { weightOf, neighborWeight } base field_ =
             WaterMap.initialize
                 (\c ->
                     let
                         here =
-                            WaterMap.get c field
+                            WaterMap.get c field_
 
                         wSum =
                             WaterMap.get c neighborWeight
@@ -985,7 +994,7 @@ move act lure dd traps patches =
                                                 WaterMap.get n neighborWeight
                                         in
                                         if wn > 0 then
-                                            fraction base n * WaterMap.get n field * weightOf c / wn
+                                            fraction base n * WaterMap.get n field_ * weightOf c / wn
 
                                         else
                                             0
@@ -1001,10 +1010,10 @@ move act lure dd traps patches =
                 Young _ ->
                     Just 0.2
 
-                Adult Active ->
+                Adult _ Active ->
                     Just 0.6
 
-                Adult InBurrow ->
+                Adult _ InBurrow ->
                     Nothing
 
                 -- 卵を抱えたメスは巣穴から動かない。子を抱えたメスは水中に出てくるが動きは鈍い
@@ -1014,9 +1023,18 @@ move act lure dd traps patches =
                 Brooding Crayfish.Hatchlings ->
                     Just 0.2
 
+        -- 小さな成体は罠の餌にほとんど寄ってこない（`Crayfish.Stature`）
+        pulledBy cl =
+            case cl of
+                Adult Crayfish.Smaller _ ->
+                    plainField
+
+                _ ->
+                    luredField
+
         moving =
             Crayfish.allClasses
-                |> List.filterMap (\cl -> mobility cl |> Maybe.map (\base -> ( cl, diffuse base (WaterMap.map (.crayfish >> Crayfish.get cl) patches) )))
+                |> List.filterMap (\cl -> mobility cl |> Maybe.map (\base -> ( cl, diffuse (pulledBy cl) base (WaterMap.map (.crayfish >> Crayfish.get cl) patches) )))
     in
     WaterMap.indexedMap
         (\c p ->
@@ -2150,10 +2168,21 @@ fishingDerby w =
                             c =
                                 p.crayfish
 
+                            -- 釣りも餌で誘うので、釣れるのはおもに大きな成体
+                            caught st =
+                                Crayfish.get (Adult st Active) c * 0.3 * act * Crayfish.catchRate Crayfish.Baited { adult = 1, juvenile = 0 } (Adult st Active)
+
                             ca =
-                                Crayfish.active c * 0.3 * act
+                                caught Crayfish.Smaller + caught Crayfish.Larger
                         in
-                        ( { p | crayfish = Crayfish.update (Adult Active) (\v -> v - ca) c }, ca )
+                        ( { p
+                            | crayfish =
+                                c
+                                    |> Crayfish.update (Adult Crayfish.Smaller Active) (\v -> v - caught Crayfish.Smaller)
+                                    |> Crayfish.update (Adult Crayfish.Larger Active) (\v -> v - caught Crayfish.Larger)
+                          }
+                        , ca
+                        )
 
                     else
                         ( p, 0 )
