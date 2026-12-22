@@ -64,7 +64,7 @@ type Event
 
 drainDays : Int
 drainDays =
-    10
+    5
 
 
 dryDays : Int

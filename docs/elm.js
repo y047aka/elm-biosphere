@@ -784,11 +784,11 @@ function _Debug_crash_UNUSED(identifier, fact1, fact2, fact3, fact4)
 
 function _Debug_regionToString(region)
 {
-	if (region.t.aW === region.n.aW)
+	if (region.t.aX === region.n.aX)
 	{
-		return 'on line ' + region.t.aW;
+		return 'on line ' + region.t.aX;
 	}
-	return 'on lines ' + region.t.aW + ' through ' + region.n.aW;
+	return 'on lines ' + region.t.aX + ' through ' + region.n.aX;
 }
 
 
@@ -1861,9 +1861,9 @@ var _Platform_worker = F4(function(impl, flagDecoder, debugMetadata, args)
 	return _Platform_initialize(
 		flagDecoder,
 		args,
-		impl.cF,
-		impl.c1,
-		impl.cY,
+		impl.cH,
+		impl.c3,
+		impl.c_,
 		function() { return function() {} }
 	);
 });
@@ -2728,8 +2728,8 @@ var _VirtualDom_mapEventRecord = F2(function(func, record)
 {
 	return {
 		ab: func(record.ab),
-		bL: record.bL,
-		bH: record.bH
+		bM: record.bM,
+		bI: record.bI
 	}
 });
 
@@ -2998,10 +2998,10 @@ function _VirtualDom_makeCallback(eventNode, initialHandler)
 
 		var value = result.a;
 		var message = !tag ? value : tag < 3 ? value.a : value.ab;
-		var stopPropagation = tag == 1 ? value.b : tag == 3 && value.bL;
+		var stopPropagation = tag == 1 ? value.b : tag == 3 && value.bM;
 		var currentEventNode = (
 			stopPropagation && event.stopPropagation(),
-			(tag == 2 ? value.b : tag == 3 && value.bH) && event.preventDefault(),
+			(tag == 2 ? value.b : tag == 3 && value.bI) && event.preventDefault(),
 			eventNode
 		);
 		var tagger;
@@ -3951,11 +3951,11 @@ var _Browser_element = _Debugger_element || F4(function(impl, flagDecoder, debug
 	return _Platform_initialize(
 		flagDecoder,
 		args,
-		impl.cF,
-		impl.c1,
-		impl.cY,
+		impl.cH,
+		impl.c3,
+		impl.c_,
 		function(sendToApp, initialModel) {
-			var view = impl.c2;
+			var view = impl.c4;
 			/**/
 			var domNode = args['node'];
 			//*/
@@ -3987,12 +3987,12 @@ var _Browser_document = _Debugger_document || F4(function(impl, flagDecoder, deb
 	return _Platform_initialize(
 		flagDecoder,
 		args,
-		impl.cF,
-		impl.c1,
-		impl.cY,
+		impl.cH,
+		impl.c3,
+		impl.c_,
 		function(sendToApp, initialModel) {
-			var divertHrefToApp = impl.bJ && impl.bJ(sendToApp)
-			var view = impl.c2;
+			var divertHrefToApp = impl.bK && impl.bK(sendToApp)
+			var view = impl.c4;
 			var title = _VirtualDom_doc.title;
 			var bodyNode = _VirtualDom_doc.body;
 			var currNode = _VirtualDom_virtualize(bodyNode);
@@ -4000,12 +4000,12 @@ var _Browser_document = _Debugger_document || F4(function(impl, flagDecoder, deb
 			{
 				_VirtualDom_divertHrefToApp = divertHrefToApp;
 				var doc = view(model);
-				var nextNode = _VirtualDom_node('body')(_List_Nil)(doc.cv);
+				var nextNode = _VirtualDom_node('body')(_List_Nil)(doc.cx);
 				var patches = _VirtualDom_diff(currNode, nextNode);
 				bodyNode = _VirtualDom_applyPatches(bodyNode, currNode, patches, sendToApp);
 				currNode = nextNode;
 				_VirtualDom_divertHrefToApp = 0;
-				(title !== doc.cZ) && (_VirtualDom_doc.title = title = doc.cZ);
+				(title !== doc.c$) && (_VirtualDom_doc.title = title = doc.c$);
 			});
 		}
 	);
@@ -4061,12 +4061,12 @@ function _Browser_makeAnimator(model, draw)
 
 function _Browser_application(impl)
 {
-	var onUrlChange = impl.cU;
-	var onUrlRequest = impl.cV;
+	var onUrlChange = impl.cW;
+	var onUrlRequest = impl.cX;
 	var key = function() { key.a(onUrlChange(_Browser_getUrl())); };
 
 	return _Browser_document({
-		bJ: function(sendToApp)
+		bK: function(sendToApp)
 		{
 			key.a = sendToApp;
 			_Browser_window.addEventListener('popstate', key);
@@ -4082,9 +4082,9 @@ function _Browser_application(impl)
 					var next = $elm$url$Url$fromString(href).a;
 					sendToApp(onUrlRequest(
 						(next
-							&& curr.ce === next.ce
-							&& curr.b2 === next.b2
-							&& curr.cb.a === next.cb.a
+							&& curr.cf === next.cf
+							&& curr.b3 === next.b3
+							&& curr.cc.a === next.cc.a
 						)
 							? $elm$browser$Browser$Internal(next)
 							: $elm$browser$Browser$External(href)
@@ -4092,13 +4092,13 @@ function _Browser_application(impl)
 				}
 			});
 		},
-		cF: function(flags)
+		cH: function(flags)
 		{
-			return A3(impl.cF, flags, _Browser_getUrl(), key);
+			return A3(impl.cH, flags, _Browser_getUrl(), key);
 		},
-		c2: impl.c2,
-		c1: impl.c1,
-		cY: impl.cY
+		c4: impl.c4,
+		c3: impl.c3,
+		c_: impl.c_
 	});
 }
 
@@ -4164,17 +4164,17 @@ var _Browser_decodeEvent = F2(function(decoder, event)
 function _Browser_visibilityInfo()
 {
 	return (typeof _VirtualDom_doc.hidden !== 'undefined')
-		? { cC: 'hidden', cx: 'visibilitychange' }
+		? { cE: 'hidden', cz: 'visibilitychange' }
 		:
 	(typeof _VirtualDom_doc.mozHidden !== 'undefined')
-		? { cC: 'mozHidden', cx: 'mozvisibilitychange' }
+		? { cE: 'mozHidden', cz: 'mozvisibilitychange' }
 		:
 	(typeof _VirtualDom_doc.msHidden !== 'undefined')
-		? { cC: 'msHidden', cx: 'msvisibilitychange' }
+		? { cE: 'msHidden', cz: 'msvisibilitychange' }
 		:
 	(typeof _VirtualDom_doc.webkitHidden !== 'undefined')
-		? { cC: 'webkitHidden', cx: 'webkitvisibilitychange' }
-		: { cC: 'hidden', cx: 'visibilitychange' };
+		? { cE: 'webkitHidden', cz: 'webkitvisibilitychange' }
+		: { cE: 'hidden', cz: 'visibilitychange' };
 }
 
 
@@ -4255,12 +4255,12 @@ var _Browser_call = F2(function(functionName, id)
 function _Browser_getViewport()
 {
 	return {
-		cj: _Browser_getScene(),
-		co: {
-			aJ: _Browser_window.pageXOffset,
-			aK: _Browser_window.pageYOffset,
-			cr: _Browser_doc.documentElement.clientWidth,
-			b1: _Browser_doc.documentElement.clientHeight
+		ck: _Browser_getScene(),
+		cq: {
+			aK: _Browser_window.pageXOffset,
+			aL: _Browser_window.pageYOffset,
+			ct: _Browser_doc.documentElement.clientWidth,
+			b2: _Browser_doc.documentElement.clientHeight
 		}
 	};
 }
@@ -4270,8 +4270,8 @@ function _Browser_getScene()
 	var body = _Browser_doc.body;
 	var elem = _Browser_doc.documentElement;
 	return {
-		cr: Math.max(body.scrollWidth, body.offsetWidth, elem.scrollWidth, elem.offsetWidth, elem.clientWidth),
-		b1: Math.max(body.scrollHeight, body.offsetHeight, elem.scrollHeight, elem.offsetHeight, elem.clientHeight)
+		ct: Math.max(body.scrollWidth, body.offsetWidth, elem.scrollWidth, elem.offsetWidth, elem.clientWidth),
+		b2: Math.max(body.scrollHeight, body.offsetHeight, elem.scrollHeight, elem.offsetHeight, elem.clientHeight)
 	};
 }
 
@@ -4294,15 +4294,15 @@ function _Browser_getViewportOf(id)
 	return _Browser_withNode(id, function(node)
 	{
 		return {
-			cj: {
-				cr: node.scrollWidth,
-				b1: node.scrollHeight
+			ck: {
+				ct: node.scrollWidth,
+				b2: node.scrollHeight
 			},
-			co: {
-				aJ: node.scrollLeft,
-				aK: node.scrollTop,
-				cr: node.clientWidth,
-				b1: node.clientHeight
+			cq: {
+				aK: node.scrollLeft,
+				aL: node.scrollTop,
+				ct: node.clientWidth,
+				b2: node.clientHeight
 			}
 		};
 	});
@@ -4332,18 +4332,18 @@ function _Browser_getElement(id)
 		var x = _Browser_window.pageXOffset;
 		var y = _Browser_window.pageYOffset;
 		return {
-			cj: _Browser_getScene(),
-			co: {
-				aJ: x,
-				aK: y,
-				cr: _Browser_doc.documentElement.clientWidth,
-				b1: _Browser_doc.documentElement.clientHeight
+			ck: _Browser_getScene(),
+			cq: {
+				aK: x,
+				aL: y,
+				ct: _Browser_doc.documentElement.clientWidth,
+				b2: _Browser_doc.documentElement.clientHeight
 			},
-			bB: {
-				aJ: x + rect.left,
-				aK: y + rect.top,
-				cr: rect.width,
-				b1: rect.height
+			bC: {
+				aK: x + rect.left,
+				aL: y + rect.top,
+				ct: rect.width,
+				b2: rect.height
 			}
 		};
 	});
@@ -4919,7 +4919,7 @@ var $elm$url$Url$Http = 0;
 var $elm$url$Url$Https = 1;
 var $elm$url$Url$Url = F6(
 	function (protocol, host, port_, path, query, fragment) {
-		return {b_: fragment, b2: host, b8: path, cb: port_, ce: protocol, cf: query};
+		return {b$: fragment, b3: host, b9: path, cc: port_, cf: protocol, cg: query};
 	});
 var $elm$core$String$contains = _String_contains;
 var $elm$core$String$length = _String_length;
@@ -5519,10 +5519,10 @@ var $author$project$Domain$World$crayfishTotals = function (w) {
 	var sum = $author$project$Domain$World$crayfishCensus(w);
 	return {
 		B: $author$project$Domain$Crayfish$active(sum),
-		ct: $author$project$Domain$Crayfish$adultsTotal(sum),
+		cv: $author$project$Domain$Crayfish$adultsTotal(sum),
 		C: $author$project$Domain$Crayfish$burrowed(sum),
-		aS: $author$project$Domain$Crayfish$juveniles(sum),
-		c_: $author$project$Domain$Crayfish$total(sum)
+		aT: $author$project$Domain$Crayfish$juveniles(sum),
+		c0: $author$project$Domain$Crayfish$total(sum)
 	};
 };
 var $author$project$Domain$WaterDict$WaterDict = $elm$core$Basics$identity;
@@ -5599,31 +5599,31 @@ var $author$project$Domain$Crayfish$fromList = A2(
 				acc);
 		}),
 	$author$project$Domain$Crayfish$empty);
-var $author$project$Domain$Natives$initial = {bg: 0, bh: 80, bj: 70, bn: 40, bp: 60, bt: 150, bw: 6};
+var $author$project$Domain$Natives$initial = {bh: 0, bi: 80, bk: 70, bo: 40, bq: 60, bu: 150, bx: 6};
 var $author$project$Domain$Water$Clarity = $elm$core$Basics$identity;
-var $author$project$Domain$Water$initialClarity = {a$: 0, ae: 0.5};
+var $author$project$Domain$Water$initialClarity = {a0: 0, ae: 0.5};
 var $author$project$Domain$Management$DerbyDays = 0;
 var $author$project$Domain$Management$DigDays = 1;
 var $author$project$Domain$Management$chargeSpec = function (charged) {
 	if (!charged) {
-		return {aA: 1, a_: 21};
+		return {aB: 1, a$: 21};
 	} else {
-		return {aA: 3, a_: 2};
+		return {aB: 3, a$: 2};
 	}
 };
 var $author$project$Domain$Management$full = function (charged) {
 	return {
-		aC: 0,
-		V: $author$project$Domain$Management$chargeSpec(charged).aA
+		aD: 0,
+		V: $author$project$Domain$Management$chargeSpec(charged).aB
 	};
 };
 var $author$project$Domain$Management$initialCrew = {
-	be: $author$project$Domain$Management$full(0),
-	bf: $author$project$Domain$Management$full(1),
-	bv: 3
+	bf: $author$project$Domain$Management$full(0),
+	bg: $author$project$Domain$Management$full(1),
+	bw: 3
 };
 var $author$project$Domain$Management$Bare = 0;
-var $author$project$Domain$Management$initialGatherer = {b0: 0, bD: 1, bK: $elm$core$Maybe$Nothing};
+var $author$project$Domain$Management$initialGatherer = {b1: 0, bE: 1, bL: $elm$core$Maybe$Nothing};
 var $elm$random$Random$Seed = F2(
 	function (a, b) {
 		return {$: 0, a: a, b: b};
@@ -5668,13 +5668,13 @@ var $author$project$Domain$Crayfish$mateChance = function (pondAdults) {
 var $author$project$Domain$Crayfish$matedShare = function (pondAdults) {
 	return 0.5 * $author$project$Domain$Crayfish$mateChance(pondAdults);
 };
-var $author$project$Domain$World$noCatch = {ag: 0, ah: 0, aj: 0, ak: 0, al: 0, bO: 0};
-var $author$project$Domain$Management$noGear = {aM: 0, D: 0};
-var $author$project$Domain$Management$noTraps = {D: 0, aQ: 0};
+var $author$project$Domain$World$noCatch = {ag: 0, ah: 0, aj: 0, ak: 0, al: 0, bP: 0};
+var $author$project$Domain$Management$noGear = {aN: 0, D: 0};
+var $author$project$Domain$Management$noTraps = {D: 0, aR: 0};
 var $author$project$Domain$Disturbance$Disturbance = $elm$core$Basics$identity;
 var $author$project$Domain$Disturbance$none = $author$project$Domain$WaterDict$empty;
 var $author$project$Domain$Pond$plantCeiling = function (t) {
-	return (t.aN < 0.6) ? 1.0 : ((t.aN < 1.1) ? 0.6 : 0.15);
+	return (t.aO < 0.6) ? 1.0 : ((t.aO < 1.1) ? 0.6 : 0.15);
 };
 var $author$project$Domain$Calendar$daysElapsed = function (_v0) {
 	var d = _v0;
@@ -5694,7 +5694,7 @@ var $author$project$Domain$World$plantCover = function (w) {
 	return A2(
 		$author$project$Domain$WaterMap$sum,
 		function ($) {
-			return $.bG;
+			return $.bH;
 		},
 		w.c) / $author$project$Domain$Pond$waterTileCount;
 };
@@ -5711,18 +5711,18 @@ var $author$project$Domain$World$recordSnapshot = function (w) {
 	return _Utils_update(
 		w,
 		{
-			bk: A2(
+			bl: A2(
 				$elm$core$List$cons,
 				{
-					by: w.by,
+					bz: w.bz,
 					at: w.at,
 					b: census,
-					bX: $author$project$Domain$Calendar$daysElapsed(w.j),
-					cL: w.cL,
-					ca: $author$project$Domain$World$plantCover(w),
-					c$: $author$project$Domain$World$transparency(w)
+					bY: $author$project$Domain$Calendar$daysElapsed(w.j),
+					cN: w.cN,
+					cb: $author$project$Domain$World$plantCover(w),
+					c1: $author$project$Domain$World$transparency(w)
 				},
-				w.bk)
+				w.bl)
 		});
 };
 var $author$project$Domain$Calendar$Date = $elm$core$Basics$identity;
@@ -5784,7 +5784,7 @@ var $author$project$Domain$Pond$Submerged = function (a) {
 };
 var $author$project$Domain$Pond$footing = F2(
 	function (drawdown, t) {
-		var d = t.aN - drawdown;
+		var d = t.aO - drawdown;
 		return (d <= 0.03) ? $author$project$Domain$Pond$Exposed : $author$project$Domain$Pond$Submerged(d);
 	});
 var $elm$core$Basics$neq = _Utils_notEqual;
@@ -6045,20 +6045,20 @@ var $author$project$Domain$Pond$makeTile = F2(
 						[-1, 0, 1]))));
 		var shore = A2($elm$core$List$member, 1, around) ? 0 : (A2($elm$core$List$member, 0, around) ? 1 : 2);
 		return {
-			aN: (terrain === 2) ? A2($author$project$Domain$Pond$depthAt, x, y) : 0,
-			bV: i,
-			ck: i,
-			bs: shore,
-			bN: terrain,
-			bR: A2(
+			aO: (terrain === 2) ? A2($author$project$Domain$Pond$depthAt, x, y) : 0,
+			bW: i,
+			cl: i,
+			bt: shore,
+			bO: terrain,
+			bS: A2(
 				$elm$core$Maybe$map,
 				$elm$core$Basics$identity,
 				A2(
 					$elm$core$Maybe$andThen,
 					$elm$core$Basics$identity,
 					A2($elm$core$Array$get, i, $author$project$Domain$Pond$ordinalOfGrid))),
-			aJ: x,
-			aK: y
+			aK: x,
+			aL: y
 		};
 	});
 var $author$project$Domain$Pond$terrains = A2($elm$core$Array$initialize, $author$project$Domain$Pond$cols * $author$project$Domain$Pond$rows, $author$project$Domain$Pond$terrainAt);
@@ -6104,7 +6104,7 @@ var $author$project$Domain$Water$RefillComplete = 1;
 var $author$project$Domain$Water$Refilling = function (a) {
 	return {$: 3, a: a};
 };
-var $author$project$Domain$Water$drainDays = 10;
+var $author$project$Domain$Water$drainDays = 5;
 var $author$project$Domain$Water$dryDays = 21;
 var $author$project$Domain$Water$refillDays = 25;
 var $author$project$Domain$Water$advance = function (regime) {
@@ -6150,7 +6150,7 @@ var $author$project$Domain$Crayfish$development = F2(
 var $author$project$Domain$Crayfish$hatchSuccess = 0.3;
 var $author$project$Domain$Crayfish$spawnWindows = _List_fromArray(
 	[
-		{aw: 205, cl: 1, aG: 300}
+		{aw: 205, cm: 1, aH: 300}
 	]);
 var $elm$core$List$sum = function (numbers) {
 	return A3($elm$core$List$foldl, $elm$core$Basics$add, 0, numbers);
@@ -6160,26 +6160,26 @@ var $author$project$Domain$Crayfish$spawnRate = function (doy) {
 		A2(
 			$elm$core$List$map,
 			function (w) {
-				return w.cl / ((w.aG - w.aw) + 1);
+				return w.cm / ((w.aH - w.aw) + 1);
 			},
 			A2(
 				$elm$core$List$filter,
 				function (w) {
-					return (_Utils_cmp(doy, w.aw) > -1) && (_Utils_cmp(doy, w.aG) < 1);
+					return (_Utils_cmp(doy, w.aw) > -1) && (_Utils_cmp(doy, w.aH) < 1);
 				},
 				$author$project$Domain$Crayfish$spawnWindows)));
 };
 var $author$project$Domain$Crayfish$brood = F3(
 	function (h, _v0, c) {
-		var mated = _v0.cJ;
-		var gathering = _v0.cB;
+		var mated = _v0.cL;
+		var gathering = _v0.cD;
 		var released = A2(
 			$author$project$Domain$Crayfish$get,
 			$author$project$Domain$Crayfish$Brooding(1),
 			c) * A2($author$project$Domain$Crayfish$development, $author$project$Domain$Crayfish$broodDegreeDays.s, h.aq);
 		var free = $author$project$Domain$Crayfish$active(c) + $author$project$Domain$Crayfish$burrowed(c);
 		var spawning = function () {
-			var _v1 = _Utils_Tuple2(h.av, h.bs);
+			var _v1 = _Utils_Tuple2(h.av, h.bt);
 			_v1$2:
 			while (true) {
 				if (!_v1.a.$) {
@@ -6189,13 +6189,13 @@ var $author$project$Domain$Crayfish$brood = F3(
 							return A2(
 								$elm$core$Basics$min,
 								0.5 * free,
-								((free * mated) * gathering) * $author$project$Domain$Crayfish$spawnRate(h.bz));
+								((free * mated) * gathering) * $author$project$Domain$Crayfish$spawnRate(h.bA));
 						case 1:
 							var _v3 = _v1.b;
 							return A2(
 								$elm$core$Basics$min,
 								0.5 * free,
-								((free * mated) * gathering) * $author$project$Domain$Crayfish$spawnRate(h.bz));
+								((free * mated) * gathering) * $author$project$Domain$Crayfish$spawnRate(h.bA));
 						default:
 							break _v1$2;
 					}
@@ -6248,17 +6248,17 @@ var $author$project$Domain$Crayfish$burrow = F2(
 			if (_v1.$ === 1) {
 				return 0;
 			} else {
-				return ((h.aq >= 13) && (!h.bA)) ? (0.08 * h.bx) : 0;
+				return ((h.aq >= 13) && (!h.bB)) ? (0.08 * h.by) : 0;
 			}
 		}();
-		var nearBank = h.bs !== 2;
+		var nearBank = h.bt !== 2;
 		var drying = function () {
 			var _v0 = h.av;
 			if (_v0.$ === 1) {
 				return nearBank ? 0.35 : 0.15;
 			} else {
 				var depth = _v0.a;
-				return (h.bA && (depth < 0.3)) ? 0.08 : 0;
+				return (h.bB && (depth < 0.3)) ? 0.08 : 0;
 			}
 		}();
 		var comingOut = $author$project$Domain$Crayfish$burrowed(c) * rateOut;
@@ -6284,11 +6284,11 @@ var $author$project$Domain$Water$consolidate = function (_v0) {
 	var c = _v0;
 	return _Utils_update(
 		c,
-		{a$: 1});
+		{a0: 1});
 };
 var $author$project$Domain$World$crayfishDensity = function (w) {
 	var t = $author$project$Domain$World$crayfishTotals(w);
-	return (t.B + (0.3 * t.aS)) / $author$project$Domain$Pond$waterTileCount;
+	return (t.B + (0.3 * t.aT)) / $author$project$Domain$Pond$waterTileCount;
 };
 var $author$project$Domain$Calendar$startOffset = 120;
 var $author$project$Domain$Calendar$dayOfYear = function (_v0) {
@@ -6320,7 +6320,7 @@ var $author$project$Domain$Crayfish$demography = F2(
 				return true;
 			}
 		}();
-		var refuge = 1 + (4 * h.bG);
+		var refuge = 1 + (4 * h.bH);
 		var growth = ($elm$core$List$length($author$project$Domain$Crayfish$sizes) * warmth) / $author$project$Domain$Crayfish$maturationDays;
 		var maturation = A2(
 			$author$project$Domain$Crayfish$get,
@@ -6345,19 +6345,19 @@ var $author$project$Domain$Crayfish$demography = F2(
 		var burrowMortality = 0.0006 + function () {
 			var _v0 = h.av;
 			if (_v0.$ === 1) {
-				return (h.bs === 2) ? 0.012 : 0.002;
+				return (h.bt === 2) ? 0.012 : 0.002;
 			} else {
 				return 0;
 			}
 		}();
 		var adultsHere = $author$project$Domain$Crayfish$adultsTotal(c);
-		var act = h.bx;
+		var act = h.by;
 		var broodingMortality = burrowMortality + ((0.0004 * act) * adultsHere);
-		var foodShortage = (0.0012 * act) / ((1 + (3 * h.bG)) + ((0.15 * youngHere) / (adultsHere + 1)));
-		var adultMortality = (((0.0011 + ((0.0004 * act) * adultsHere)) + foodShortage) + ((0.0004 * act) * h.by)) + (submerged ? 0 : 0.06);
+		var foodShortage = (0.0012 * act) / ((1 + (3 * h.bH)) + ((0.15 * youngHere) / (adultsHere + 1)));
+		var adultMortality = (((0.0011 + ((0.0004 * act) * adultsHere)) + foodShortage) + ((0.0004 * act) * h.bz)) + (submerged ? 0 : 0.06);
 		var adults_ = ($author$project$Domain$Crayfish$active(c) + maturation) - ($author$project$Domain$Crayfish$active(c) * A2($elm$core$Basics$min, 1, adultMortality));
 		var juvenileMortality = function (size) {
-			return ((((0.003 + (0.008 * act)) + ((((0.006 * act) * adultsHere) / refuge) * $author$project$Domain$Crayfish$preyFactor(size))) + (((0.0006 * act) * youngHere) / refuge)) + (((0.004 * act) * h.by) * $author$project$Domain$Crayfish$preyFactor(size))) + (submerged ? 0 : 0.25);
+			return ((((0.003 + (0.008 * act)) + ((((0.006 * act) * adultsHere) / refuge) * $author$project$Domain$Crayfish$preyFactor(size))) + (((0.0006 * act) * youngHere) / refuge)) + (((0.004 * act) * h.bz) * $author$project$Domain$Crayfish$preyFactor(size))) + (submerged ? 0 : 0.25);
 		};
 		var young_ = function (size) {
 			var n = A2(
@@ -6447,7 +6447,7 @@ var $author$project$Domain$Water$light = F2(
 var $author$project$Domain$World$growPlant = F7(
 	function (temperature, act, carp, clarity, t, foot, p) {
 		var warmth = A3($elm$core$Basics$clamp, 0, 1, (temperature - 12) / 10);
-		var v = p.bG;
+		var v = p.bH;
 		var ceiling = $author$project$Domain$Pond$plantCeiling(t);
 		var carpDamage = ((0.0012 * carp) * act) * v;
 		var c = p.b;
@@ -6604,37 +6604,37 @@ var $author$project$Domain$Crayfish$catchRate = F3(
 		switch (cl.$) {
 			case 0:
 				var size = cl.a;
-				return eff.cH * A2($author$project$Domain$Crayfish$sizeFactor, bias, size);
+				return eff.cJ * A2($author$project$Domain$Crayfish$sizeFactor, bias, size);
 			case 1:
 				if (!cl.a) {
 					var _v1 = cl.a;
-					return eff.bT;
+					return eff.bU;
 				} else {
 					var _v2 = cl.a;
 					return 0;
 				}
 			default:
 				var clutch = cl.a;
-				return eff.bT * $author$project$Domain$Crayfish$broodingCatch(clutch);
+				return eff.bU * $author$project$Domain$Crayfish$broodingCatch(clutch);
 		}
 	});
 var $author$project$Domain$Natives$get = F2(
 	function (n, ns) {
 		switch (n) {
 			case 0:
-				return ns.bp;
+				return ns.bq;
 			case 1:
-				return ns.bj;
+				return ns.bk;
 			case 2:
-				return ns.bn;
+				return ns.bo;
 			case 3:
-				return ns.bg;
-			case 4:
-				return ns.bw;
-			case 5:
 				return ns.bh;
+			case 4:
+				return ns.bx;
+			case 5:
+				return ns.bi;
 			default:
-				return ns.bt;
+				return ns.bu;
 		}
 	});
 var $author$project$Domain$Management$SetTrap = function (a) {
@@ -6805,7 +6805,7 @@ var $author$project$Domain$World$tally = F3(
 			case 1:
 				return _Utils_update(
 					c,
-					{bO: c.bO + n});
+					{bP: c.bP + n});
 			default:
 				return _Utils_update(
 					c,
@@ -6820,13 +6820,13 @@ var $author$project$Domain$World$haulAt = F3(
 		return _Utils_update(
 			w,
 			{
-				a9: A3(
+				ba: A3(
 					$author$project$Domain$World$tally,
 					$author$project$Domain$Management$SetTrap(
 						$author$project$Domain$Trap$kind(trap)),
 					$author$project$Domain$Crayfish$total(got),
-					w.a9),
-				bO: A3($author$project$Domain$WaterDict$insert, wc, fresh, w.bO)
+					w.ba),
+				bP: A3($author$project$Domain$WaterDict$insert, wc, fresh, w.bP)
 			});
 	});
 var $author$project$Domain$Crayfish$map = F2(
@@ -6920,31 +6920,31 @@ var $author$project$Domain$Natives$set = F3(
 			case 0:
 				return _Utils_update(
 					ns,
-					{bp: v});
+					{bq: v});
 			case 1:
 				return _Utils_update(
 					ns,
-					{bj: v});
+					{bk: v});
 			case 2:
 				return _Utils_update(
 					ns,
-					{bn: v});
+					{bo: v});
 			case 3:
 				return _Utils_update(
 					ns,
-					{bg: v});
+					{bh: v});
 			case 4:
 				return _Utils_update(
 					ns,
-					{bw: v});
+					{bx: v});
 			case 5:
 				return _Utils_update(
 					ns,
-					{bh: v});
+					{bi: v});
 			default:
 				return _Utils_update(
 					ns,
-					{bt: v});
+					{bu: v});
 		}
 	});
 var $elm$core$Dict$sizeHelp = F2(
@@ -6977,11 +6977,11 @@ var $author$project$Domain$Crayfish$sub = $author$project$Domain$Crayfish$map2(
 			return A2($elm$core$Basics$max, 0, a - b);
 		}));
 var $author$project$Domain$World$totalCaught = function (w) {
-	var c = w.a9;
-	return ((((c.aj + c.al) + c.ah) + c.bO) + c.ak) + c.ag;
+	var c = w.ba;
+	return ((((c.aj + c.al) + c.ah) + c.bP) + c.ak) + c.ag;
 };
 var $author$project$Domain$World$kaiboriHarvest = function (w) {
-	var withTrapsCleared = A3($author$project$Domain$WaterDict$foldl, $author$project$Domain$World$haulAt, w, w.bO);
+	var withTrapsCleared = A3($author$project$Domain$WaterDict$foldl, $author$project$Domain$World$haulAt, w, w.bP);
 	var trapHaul = $author$project$Domain$World$totalCaught(withTrapsCleared) - $author$project$Domain$World$totalCaught(w);
 	var natives = A3(
 		$elm$core$List$foldl,
@@ -7007,9 +7007,9 @@ var $author$project$Domain$World$kaiboriHarvest = function (w) {
 					A2($author$project$Domain$Natives$get, n, ns) * survival,
 					ns);
 			}),
-		w.cL,
+		w.cN,
 		$author$project$Domain$Natives$all);
-	var dd = $author$project$Domain$Water$drawdown(w.bR);
+	var dd = $author$project$Domain$Water$drawdown(w.bS);
 	var results = A2(
 		$author$project$Domain$World$mapWaterWithCatch,
 		F2(
@@ -7030,7 +7030,7 @@ var $author$project$Domain$World$kaiboriHarvest = function (w) {
 							return v * A3(
 								$author$project$Domain$Crayfish$catchRate,
 								0,
-								{bT: eff, cH: eff},
+								{bU: eff, cJ: eff},
 								cl);
 						}),
 					c);
@@ -7049,24 +7049,25 @@ var $author$project$Domain$World$kaiboriHarvest = function (w) {
 	var w_ = _Utils_update(
 		withTrapsCleared,
 		{
-			by: 0,
-			a9: A3($author$project$Domain$World$tally, $author$project$Domain$Management$Kaibori, harvested, withTrapsCleared.a9),
-			cL: natives,
+			bz: 0,
+			ba: A3($author$project$Domain$World$tally, $author$project$Domain$Management$Kaibori, harvested, withTrapsCleared.ba),
+			cN: natives,
 			c: patches,
-			bO: $author$project$Domain$WaterDict$empty
+			bP: $author$project$Domain$WaterDict$empty
 		});
-	var hidden = $author$project$Domain$World$crayfishTotals(w_).c_;
+	var hidden = $author$project$Domain$World$crayfishTotals(w_).c0;
 	return _Utils_Tuple2(
 		w_,
 		_List_fromArray(
 			[
 				$author$project$Domain$Story$KaiboriHarvest(
 				{
-					by: w.by,
-					a9: $elm$core$Basics$round(harvested),
-					cC: $elm$core$Basics$round(hidden),
-					c0: $elm$core$Basics$round(trapHaul),
-					bO: $author$project$Domain$WaterDict$size(w.bO)
+					bz: w.bz,
+					ba: $elm$core$Basics$round(harvested),
+					cE: $elm$core$Basics$round(hidden),
+					cn: $elm$core$Basics$round(w.az),
+					c2: $elm$core$Basics$round(trapHaul),
+					bP: $author$project$Domain$WaterDict$size(w.bP)
 				}),
 				A2($author$project$Domain$Story$VolunteersJoined, 2, 'かいぼりは地域のお祭りのような一大イベントになりました。')
 			]));
@@ -7100,25 +7101,25 @@ var $author$project$Domain$Trap$SlowRelease = function (a) {
 var $author$project$Domain$Trap$SmallOnesAvoid = 0;
 var $author$project$Domain$Trap$spec = function (k) {
 	if (!k) {
-		return {a5: 20, a6: 0.6, O: 30, bc: 0, bi: $author$project$Domain$Trap$ByHand, bl: 10, bm: 0.04, bq: 2.5, br: 0};
+		return {a6: 20, a7: 0.6, O: 30, bd: 0, bj: $author$project$Domain$Trap$ByHand, bm: 10, bn: 0.04, br: 2.5, bs: 0};
 	} else {
 		return {
-			a5: 60,
-			a6: 0.5,
+			a6: 60,
+			a7: 0.5,
 			O: 200,
-			bc: 1,
-			bi: $author$project$Domain$Trap$SlowRelease(7),
-			bl: 40,
-			bm: 0.01,
-			bq: 8,
-			br: 1
+			bd: 1,
+			bj: $author$project$Domain$Trap$SlowRelease(7),
+			bm: 40,
+			bn: 0.01,
+			br: 8,
+			bs: 1
 		};
 	}
 };
 var $author$project$Domain$Trap$bait = function (_v0) {
 	var t = _v0;
-	var keep = 0.7 + (0.05 * t.ax.aM);
-	var _v1 = $author$project$Domain$Trap$spec(t.aa).bi;
+	var keep = 0.7 + (0.05 * t.ax.aN);
+	var _v1 = $author$project$Domain$Trap$spec(t.aa).bj;
 	if (!_v1.$) {
 		return A2($elm$core$Basics$pow, keep, t.ap);
 	} else {
@@ -7126,12 +7127,12 @@ var $author$project$Domain$Trap$bait = function (_v0) {
 		return A2(
 			$elm$core$Basics$pow,
 			keep,
-			A2($elm$core$Basics$max, 0, (t.ap - (days + (2 * t.ax.aM))) + 1));
+			A2($elm$core$Basics$max, 0, (t.ap - (days + (2 * t.ax.aN))) + 1));
 	}
 };
 var $author$project$Domain$Trap$siting = function (_v0) {
-	var shore = _v0.bs;
-	var depth = _v0.bY;
+	var shore = _v0.bt;
+	var depth = _v0.bZ;
 	if (shore === 2) {
 		return (depth < 0.5) ? 0.5 : ((depth < 1.0) ? 0.3 : 0.15);
 	} else {
@@ -7141,7 +7142,7 @@ var $author$project$Domain$Trap$siting = function (_v0) {
 var $author$project$Domain$Trap$attraction = F3(
 	function (act, place, trap) {
 		var t = trap;
-		return 1 + ((($author$project$Domain$Trap$spec(t.aa).bq * act) * $author$project$Domain$Trap$bait(trap)) * $author$project$Domain$Trap$siting(place));
+		return 1 + ((($author$project$Domain$Trap$spec(t.aa).br * act) * $author$project$Domain$Trap$bait(trap)) * $author$project$Domain$Trap$siting(place));
 	});
 var $elm$core$List$maybeCons = F3(
 	function (f, mx, xs) {
@@ -7227,7 +7228,7 @@ var $author$project$Domain$Pond$offset = F2(
 			((i / $author$project$Domain$Pond$cols) | 0) + dy);
 	});
 var $author$project$Domain$Pond$water = function (cell) {
-	return $author$project$Domain$Pond$tileAt(cell).bR;
+	return $author$project$Domain$Pond$tileAt(cell).bS;
 };
 var $author$project$Domain$Pond$neighborTable = A2(
 	$elm$core$Array$map,
@@ -7295,14 +7296,14 @@ var $author$project$Domain$World$move = F4(
 						return 0;
 					} else {
 						var depth = _v6.a;
-						return (($author$project$Domain$World$zonePreference(depth) * (1 + (1.5 * p.bG))) * $author$project$Domain$World$shoreBonus(t.bs)) * function () {
+						return (($author$project$Domain$World$zonePreference(depth) * (1 + (1.5 * p.bH))) * $author$project$Domain$World$shoreBonus(t.bt)) * function () {
 							var _v7 = A2($author$project$Domain$WaterDict$get, c, traps);
 							if (!_v7.$) {
 								var trap = _v7.a;
 								return A3(
 									$author$project$Domain$Trap$attraction,
 									act,
-									{bY: depth, bs: t.bs},
+									{bZ: depth, bt: t.bt},
 									trap);
 							} else {
 								return 1;
@@ -7422,7 +7423,7 @@ var $author$project$Domain$Water$stepClarity = F2(
 	function (d, _v0) {
 		var c = _v0;
 		var target = function () {
-			var _v1 = d.cg;
+			var _v1 = d.ch;
 			switch (_v1.$) {
 				case 1:
 					return 0.9;
@@ -7431,11 +7432,11 @@ var $author$project$Domain$Water$stepClarity = F2(
 				case 3:
 					return 0.7;
 				default:
-					return A3($elm$core$Basics$clamp, 0.05, 1, (((0.35 * (1 - (0.6 * c.a$))) + (((0.6 * d.bx) * d.bb) / (d.bb + 4))) + ((0.35 * d.by) / (d.by + 3))) - (0.55 * d.ca));
+					return A3($elm$core$Basics$clamp, 0.05, 1, (((0.35 * (1 - (0.6 * c.a0))) + (((0.6 * d.by) * d.bc) / (d.bc + 4))) + ((0.35 * d.bz) / (d.bz + 3))) - (0.55 * d.cb));
 			}
 		}();
 		return {
-			a$: A2($elm$core$Basics$max, 0, c.a$ - (1 / (3 * 365))),
+			a0: A2($elm$core$Basics$max, 0, c.a0 - (1 / (3 * 365))),
 			ae: c.ae + (0.04 * (target - c.ae))
 		};
 	});
@@ -7447,11 +7448,11 @@ var $author$project$Domain$World$murkiness = F2(
 				P: A2(
 					$author$project$Domain$Water$stepClarity,
 					{
-						bx: act,
-						by: w.by,
-						bb: $author$project$Domain$World$crayfishDensity(w),
-						ca: $author$project$Domain$World$plantCover(w),
-						cg: w.bR
+						by: act,
+						bz: w.bz,
+						bc: $author$project$Domain$World$crayfishDensity(w),
+						cb: $author$project$Domain$World$plantCover(w),
+						ch: w.bS
 					},
 					w.P)
 			});
@@ -7473,7 +7474,7 @@ var $elm$random$Random$andThen = F2(
 			return genB(newSeed);
 		};
 	});
-var $author$project$Domain$Crayfish$broodSize = {cD: 400, cI: 200};
+var $author$project$Domain$Crayfish$broodSize = {cF: 400, cK: 200};
 var $elm$random$Random$constant = function (value) {
 	return function (seed) {
 		return _Utils_Tuple2(value, seed);
@@ -7662,7 +7663,7 @@ var $author$project$Domain$World$releaseBroods = F3(
 						$elm$random$Random$map2,
 						$elm$core$Tuple$pair,
 						A2($elm$random$Random$weighted, first, rest),
-						A2($elm$random$Random$float, $author$project$Domain$Crayfish$broodSize.cI, $author$project$Domain$Crayfish$broodSize.cD)));
+						A2($elm$random$Random$float, $author$project$Domain$Crayfish$broodSize.cK, $author$project$Domain$Crayfish$broodSize.cF)));
 			} else {
 				return $elm$random$Random$constant($elm$core$Maybe$Nothing);
 			}
@@ -7728,7 +7729,7 @@ var $author$project$Domain$World$releaseBroods = F3(
 				count));
 	});
 var $author$project$Domain$Trap$catchment = function (k) {
-	var r = $author$project$Domain$Trap$spec(k).br;
+	var r = $author$project$Domain$Trap$spec(k).bs;
 	var others = A2(
 		$elm$core$List$filter,
 		function (d) {
@@ -7789,17 +7790,17 @@ var $author$project$Domain$Trap$fish = F4(
 						(-A3(
 							$author$project$Domain$Crayfish$catchRate,
 							2,
-							{bT: s.a6, cH: s.bm},
+							{bU: s.a7, cJ: s.bn},
 							cl)) * k));
 				}),
 			here);
 		var willingAdults = $author$project$Domain$Crayfish$adultsTotal(willing);
 		var ca = A2(
 			$elm$core$Basics$min,
-			(s.a5 * $author$project$Domain$Trap$sizeFactor(trap)) * $author$project$Domain$Trap$room(trap),
+			(s.a6 * $author$project$Domain$Trap$sizeFactor(trap)) * $author$project$Domain$Trap$room(trap),
 			willingAdults);
 		var deterrence = function () {
-			var _v0 = s.bc;
+			var _v0 = s.bd;
 			if (!_v0) {
 				return A2(
 					$elm$core$Basics$pow,
@@ -7812,7 +7813,7 @@ var $author$project$Domain$Trap$fish = F4(
 		var willingYoung = $author$project$Domain$Crayfish$juveniles(willing) * deterrence;
 		var cj = A2(
 			$elm$core$Basics$min,
-			(s.bl * $author$project$Domain$Trap$sizeFactor(trap)) * $author$project$Domain$Trap$room(trap),
+			(s.bm * $author$project$Domain$Trap$sizeFactor(trap)) * $author$project$Domain$Trap$room(trap),
 			willingYoung);
 		var entered = A2(
 			$author$project$Domain$Crayfish$map,
@@ -7866,7 +7867,7 @@ var $author$project$Domain$World$runTraps = F4(
 								return 0;
 							}
 						}();
-						var place = {bY: depth, bs: t.bs};
+						var place = {bZ: depth, bt: t.bt};
 						var fishAt = F2(
 							function (cell, _v3) {
 								var ps1 = _v3.a;
@@ -7938,7 +7939,7 @@ var $author$project$Domain$World$sprout = F2(
 		return (ceiling >= 0.6) ? _Utils_update(
 			p,
 			{
-				bG: A2($elm$core$Basics$min, ceiling, p.bG + (0.12 * ceiling))
+				bH: A2($elm$core$Basics$min, ceiling, p.bH + (0.12 * ceiling))
 			}) : p;
 	});
 var $author$project$Domain$Natives$Flier = 1;
@@ -8077,18 +8078,18 @@ var $elm$random$Random$step = F2(
 var $author$project$Domain$Natives$stepOne = F4(
 	function (p, n, count, seed) {
 		var pr = $author$project$Domain$Natives$params(n);
-		var habitat = (1 - pr.I) + (pr.I * A2($elm$core$Basics$min, 1, p.ca / 0.35));
+		var habitat = (1 - pr.I) + (pr.I * A2($elm$core$Basics$min, 1, p.cb / 0.35));
 		var exposure = (count * count) / (count + pr.T);
-		var crayfishPressure = p.bb * p.bx;
+		var crayfishPressure = p.bc * p.by;
 		var capacity = A2($elm$core$Basics$max, 1, pr.O * habitat);
-		var breeding = p.cq && A2($author$project$Domain$Natives$inWindow, pr.L, p.bz);
+		var breeding = p.cs && A2($author$project$Domain$Natives$inWindow, pr.L, p.bA);
 		var baseline = 0.0007 * count;
 		var _v0 = function () {
 			if (($author$project$Domain$Natives$mobility(n) === 1) && breeding) {
 				if (pr.y >= 1) {
 					return _Utils_Tuple3(pr.y * habitat, false, seed);
 				} else {
-					var welcoming = (habitat > 0.6) && (p.bb < 1.5);
+					var welcoming = (habitat > 0.6) && (p.bc < 1.5);
 					var _v1 = A2(
 						$elm$random$Random$step,
 						A2($elm$random$Random$float, 0, 1),
@@ -8118,7 +8119,7 @@ var $author$project$Domain$Natives$stepOne = F4(
 		}();
 		var adultRate = _v2.a;
 		var broodSurvival = _v2.b;
-		var predation = (((adultRate * p.bb) + (pr.M * p.by)) * p.bx) * exposure;
+		var predation = (((adultRate * p.bc) + (pr.M * p.bz)) * p.by) * exposure;
 		var growth = breeding ? (((pr.Q * broodSurvival) * count) * (1 - (count / capacity))) : 0;
 		var next = (((count + growth) - predation) - baseline) + immigrants;
 		return _Utils_Tuple3(
@@ -8159,21 +8160,21 @@ var $author$project$Domain$Calendar$waterTemperature = function (date) {
 	return 16 - (11 * $elm$core$Basics$cos(((2 * $elm$core$Basics$pi) * (doy - 25)) / 365));
 };
 var $author$project$Domain$World$stepEcology = function (world) {
-	var pondAdults = $author$project$Domain$World$crayfishTotals(world).ct;
+	var pondAdults = $author$project$Domain$World$crayfishTotals(world).cv;
 	var freeAdults = function (p) {
 		return $author$project$Domain$Crayfish$active(p.b) + $author$project$Domain$Crayfish$burrowed(p.b);
 	};
 	var date = $author$project$Domain$Calendar$next(world.j);
 	var doy = $author$project$Domain$Calendar$dayOfYear(date);
-	var mated = _Utils_eq(doy, $author$project$Domain$Crayfish$matingSeasonEnd) ? $author$project$Domain$Crayfish$matedShare(pondAdults) : world.bo;
+	var mated = _Utils_eq(doy, $author$project$Domain$Crayfish$matingSeasonEnd) ? $author$project$Domain$Crayfish$matedShare(pondAdults) : world.bp;
 	var temperature = $author$project$Domain$Calendar$waterTemperature(date);
 	var act = $author$project$Domain$Crayfish$activity(temperature);
-	var _v0 = $author$project$Domain$Water$advance(world.bR);
+	var _v0 = $author$project$Domain$Water$advance(world.bS);
 	var water = _v0.a;
 	var waterEvent = _v0.b;
 	var dd = $author$project$Domain$Water$drawdown(water);
 	var spawnShore = function (t) {
-		return (t.bs !== 2) && (!_Utils_eq(
+		return (t.bt !== 2) && (!_Utils_eq(
 			A2($author$project$Domain$Pond$footing, dd, t),
 			$author$project$Domain$Pond$Exposed));
 	};
@@ -8181,13 +8182,13 @@ var $author$project$Domain$World$stepEcology = function (world) {
 	var habitatOf = F2(
 		function (t, p) {
 			return {
-				bx: act,
-				by: world.by / 2,
-				bz: doy,
-				bA: draining,
+				by: act,
+				bz: world.bz / 2,
+				bA: doy,
+				bB: draining,
 				av: A2($author$project$Domain$Pond$footing, dd, t),
-				bG: p.bG,
-				bs: t.bs,
+				bH: p.bH,
+				bt: t.bt,
 				aq: temperature
 			};
 		});
@@ -8205,14 +8206,14 @@ var $author$project$Domain$World$stepEcology = function (world) {
 					});
 			}),
 		world.c);
-	var moved = A4($author$project$Domain$World$move, act, dd, world.bO, burrowed);
-	var _v1 = A4($author$project$Domain$World$runTraps, act, dd, world.bO, moved);
+	var moved = A4($author$project$Domain$World$move, act, dd, world.bP, burrowed);
+	var _v1 = A4($author$project$Domain$World$runTraps, act, dd, world.bP, moved);
 	var trapped = _v1.a;
 	var traps = _v1.b;
 	var trapCatch = _v1.c;
 	var w0 = _Utils_update(
 		world,
-		{j: date, c: trapped, bO: traps, bR: water});
+		{j: date, c: trapped, bP: traps, bS: water});
 	var _v2 = function () {
 		if (!waterEvent.$) {
 			if (!waterEvent.a) {
@@ -8258,19 +8259,24 @@ var $author$project$Domain$World$stepEcology = function (world) {
 			function (c, p) {
 				var t = $author$project$Domain$Pond$waterTile(c);
 				var h = A2(habitatOf, t, p);
+				var survived = A2($author$project$Domain$Crayfish$demography, h, p.b);
+				var stranded = (draining && _Utils_eq(h.av, $author$project$Domain$Pond$Exposed)) ? A2(
+					$elm$core$Basics$max,
+					0,
+					$author$project$Domain$Crayfish$total(p.b) - $author$project$Domain$Crayfish$total(survived)) : 0;
 				var _v11 = A3(
 					$author$project$Domain$Crayfish$brood,
 					h,
-					{cB: gathering, cJ: mated},
-					A2($author$project$Domain$Crayfish$demography, h, p.b));
+					{cD: gathering, cL: mated},
+					survived);
 				var crayfish = _v11.a;
 				var released = _v11.b;
 				return _Utils_Tuple2(
 					{
 						b: crayfish,
-						bG: A7($author$project$Domain$World$growPlant, temperature, act, afterEvent.by, world.P, t, h.av, p)
+						bH: A7($author$project$Domain$World$growPlant, temperature, act, afterEvent.bz, world.P, t, h.av, p)
 					},
-					released);
+					_Utils_Tuple2(released, stranded));
 			}),
 		afterEvent.c);
 	var _v8 = A2(
@@ -8278,9 +8284,12 @@ var $author$project$Domain$World$stepEcology = function (world) {
 		A3(
 			$author$project$Domain$World$releaseBroods,
 			dd,
-			A2($author$project$Domain$WaterMap$map, $elm$core$Tuple$second, grownAndReleased),
+			A2(
+				$author$project$Domain$WaterMap$map,
+				A2($elm$core$Basics$composeR, $elm$core$Tuple$second, $elm$core$Tuple$first),
+				grownAndReleased),
 			A2($author$project$Domain$WaterMap$map, $elm$core$Tuple$first, grownAndReleased)),
-		afterEvent.ck);
+		afterEvent.cl);
 	var _v9 = _v8.a;
 	var spawned = _v9.a;
 	var broods = _v9.b;
@@ -8289,34 +8298,38 @@ var $author$project$Domain$World$stepEcology = function (world) {
 		[
 			$author$project$Domain$Story$BroodReleased(
 			{
-				aS: $elm$core$Basics$round(
+				aT: $elm$core$Basics$round(
 					$elm$core$List$sum(broods)),
-				b6: $elm$core$List$length(broods)
+				b7: $elm$core$List$length(broods)
 			})
 		]) : _List_Nil;
+	var strandedToday = A2(
+		$author$project$Domain$WaterMap$sum,
+		A2($elm$core$Basics$composeR, $elm$core$Tuple$second, $elm$core$Tuple$second),
+		grownAndReleased);
 	var w3 = A2(
 		$author$project$Domain$World$murkiness,
 		act,
 		_Utils_update(
 			afterEvent,
-			{bo: mated, c: spawned, ck: spawnSeed}));
+			{az: afterEvent.az + strandedToday, bp: mated, c: spawned, cl: spawnSeed, cn: afterEvent.cn + strandedToday}));
 	var _v10 = A3(
 		$author$project$Domain$Natives$step,
 		{
-			bx: act,
-			by: w3.by,
-			bb: $author$project$Domain$World$crayfishDensity(w3),
-			bz: doy,
-			ca: $author$project$Domain$World$plantCover(w3),
-			cq: !draining
+			by: act,
+			bz: w3.bz,
+			bc: $author$project$Domain$World$crayfishDensity(w3),
+			bA: doy,
+			cb: $author$project$Domain$World$plantCover(w3),
+			cs: !draining
 		},
-		w3.cL,
-		w3.ck);
+		w3.cN,
+		w3.cl);
 	var natives = _v10.a;
 	var arrived = _v10.b;
 	var seed = _v10.c;
 	var totals = $author$project$Domain$World$crayfishTotals(w3);
-	var patches = (totals.c_ < 0.5) ? A2(
+	var patches = (totals.c0 < 0.5) ? A2(
 		$author$project$Domain$WaterMap$map,
 		function (p) {
 			return _Utils_update(
@@ -8328,12 +8341,12 @@ var $author$project$Domain$World$stepEcology = function (world) {
 		_Utils_update(
 			w3,
 			{
-				cL: natives,
+				cN: natives,
 				c: patches,
-				ck: seed,
+				cl: seed,
 				W: {
-					aO: w3.W.aO + trapCatch,
-					aH: w3.W.aH + A2($author$project$Domain$World$activeTrapCount, dd, world.bO)
+					aP: w3.W.aP + trapCatch,
+					aI: w3.W.aI + A2($author$project$Domain$World$activeTrapCount, dd, world.bP)
 				}
 			}),
 		_Utils_ap(
@@ -8345,36 +8358,37 @@ var $author$project$Domain$World$stepEcology = function (world) {
 var $author$project$Domain$World$yearMark = function (w) {
 	var t = $author$project$Domain$World$crayfishTotals(w);
 	return {
-		ct: $elm$core$Basics$round(t.ct),
-		aS: $elm$core$Basics$round(t.aS),
-		ca: $elm$core$Basics$round(
+		cv: $elm$core$Basics$round(t.cv),
+		aT: $elm$core$Basics$round(t.aT),
+		cb: $elm$core$Basics$round(
 			$author$project$Domain$World$plantCover(w) * 100),
-		c$: $elm$core$Basics$round(
+		c1: $elm$core$Basics$round(
 			$author$project$Domain$World$transparency(w)),
-		bO: $author$project$Domain$WaterDict$size(w.bO),
-		bv: w.m.bv
+		bP: $author$project$Domain$WaterDict$size(w.bP),
+		bw: w.m.bw
 	};
 };
 var $author$project$Domain$World$init = function (seedValue) {
 	var blank = {
-		by: 0,
-		a9: $author$project$Domain$World$noCatch,
-		aP: 1,
+		bz: 0,
+		ba: $author$project$Domain$World$noCatch,
+		aQ: 1,
 		P: $author$project$Domain$Water$initialClarity,
 		at: $elm$core$Maybe$Nothing,
 		m: $author$project$Domain$Management$initialCrew,
 		j: $author$project$Domain$Calendar$start,
-		aR: _List_Nil,
+		aS: _List_Nil,
 		Z: $author$project$Domain$Disturbance$none,
 		x: $author$project$Domain$Management$initialGatherer,
 		ax: $author$project$Domain$Management$noGear,
-		bk: _List_Nil,
-		cG: 1,
-		aT: _List_Nil,
+		bl: _List_Nil,
+		cI: 1,
 		aU: _List_Nil,
-		bo: $author$project$Domain$Crayfish$matedShare(1000),
-		cL: $author$project$Domain$Natives$initial,
-		aB: $elm$core$Maybe$Nothing,
+		az: 0,
+		aV: _List_Nil,
+		bp: $author$project$Domain$Crayfish$matedShare(1000),
+		cN: $author$project$Domain$Natives$initial,
+		aC: $elm$core$Maybe$Nothing,
 		k: $author$project$Domain$Management$noTraps,
 		c: $author$project$Domain$WaterMap$initialize(
 			function (c) {
@@ -8389,23 +8403,24 @@ var $author$project$Domain$World$init = function (seedValue) {
 								$author$project$Domain$Crayfish$Adult(0),
 								6)
 							])),
-					bG: 0.05 * $author$project$Domain$Pond$plantCeiling(
+					bH: 0.05 * $author$project$Domain$Pond$plantCeiling(
 						$author$project$Domain$Pond$waterTile(c))
 				};
 			}),
 		an: $elm$core$Maybe$Nothing,
-		U: {a7: 0, a8: 0, aw: $elm$core$Maybe$Nothing, ay: _List_Nil},
-		ck: $elm$random$Random$initialSeed(seedValue),
-		aE: _List_Nil,
+		U: {a8: 0, a9: 0, aw: $elm$core$Maybe$Nothing, ay: _List_Nil},
+		cl: $elm$random$Random$initialSeed(seedValue),
+		aF: _List_Nil,
+		cn: 0,
 		z: _List_Nil,
-		W: {aO: 0, aH: 0},
-		bO: $author$project$Domain$WaterDict$empty,
-		bR: $author$project$Domain$Water$Full,
-		a4: 0,
+		W: {aP: 0, aI: 0},
+		bP: $author$project$Domain$WaterDict$empty,
+		bS: $author$project$Domain$Water$Full,
+		a5: 0,
 		as: {
-			a9: $author$project$Domain$World$noCatch,
-			aV: $elm$core$Maybe$Nothing,
-			aX: {ct: 0, aS: 0, ca: 0, c$: 0, bO: 0, bv: 0}
+			ba: $author$project$Domain$World$noCatch,
+			aW: $elm$core$Maybe$Nothing,
+			aY: {cv: 0, aT: 0, cb: 0, c1: 0, bP: 0, bw: 0}
 		}
 	};
 	var spunUp = A3(
@@ -8416,21 +8431,21 @@ var $author$project$Domain$World$init = function (seedValue) {
 			}),
 		blank,
 		A2($elm$core$List$range, 1, 365 * 3));
-	var adults = $author$project$Domain$World$crayfishTotals(spunUp).ct;
+	var adults = $author$project$Domain$World$crayfishTotals(spunUp).cv;
 	return $author$project$Domain$World$recordSnapshot(
 		_Utils_update(
 			spunUp,
 			{
-				by: 0,
+				bz: 0,
 				j: $author$project$Domain$Calendar$start,
-				cG: adults,
-				cL: $author$project$Domain$Natives$initial,
+				cI: adults,
+				cN: $author$project$Domain$Natives$initial,
 				z: _List_fromArray(
 					[$author$project$Domain$Story$Welcome]),
 				as: {
-					a9: $author$project$Domain$World$noCatch,
-					aV: $elm$core$Maybe$Nothing,
-					aX: $author$project$Domain$World$yearMark(spunUp)
+					ba: $author$project$Domain$World$noCatch,
+					aW: $elm$core$Maybe$Nothing,
+					aY: $author$project$Domain$World$yearMark(spunUp)
 				}
 			}));
 };
@@ -8443,11 +8458,11 @@ var $author$project$Main$init = function (seed) {
 			w: _List_Nil,
 			h: $elm$core$Maybe$Nothing,
 			_: $elm$core$Maybe$Nothing,
-			az: _List_Nil,
-			aZ: $elm$core$Maybe$Nothing,
+			aA: _List_Nil,
+			a_: $elm$core$Maybe$Nothing,
 			J: _List_Nil,
-			aD: 0,
-			ck: seed,
+			aE: 0,
+			cl: seed,
 			ad: 1,
 			v: $elm$core$Maybe$Nothing,
 			a: $author$project$Domain$World$init(seed)
@@ -8466,7 +8481,7 @@ var $elm$browser$Browser$AnimationManager$Delta = function (a) {
 };
 var $elm$browser$Browser$AnimationManager$State = F3(
 	function (subs, request, oldTime) {
-		return {bF: oldTime, ci: request, cm: subs};
+		return {bG: oldTime, cj: request, co: subs};
 	});
 var $elm$browser$Browser$AnimationManager$init = $elm$core$Task$succeed(
 	A3($elm$browser$Browser$AnimationManager$State, _List_Nil, $elm$core$Maybe$Nothing, 0));
@@ -8477,8 +8492,8 @@ var $elm$core$Platform$sendToSelf = _Platform_sendToSelf;
 var $elm$core$Process$spawn = _Scheduler_spawn;
 var $elm$browser$Browser$AnimationManager$onEffects = F3(
 	function (router, subs, _v0) {
-		var request = _v0.ci;
-		var oldTime = _v0.bF;
+		var request = _v0.cj;
+		var oldTime = _v0.bG;
 		var _v1 = _Utils_Tuple2(request, subs);
 		if (_v1.a.$ === 1) {
 			if (!_v1.b.b) {
@@ -8526,8 +8541,8 @@ var $elm$time$Time$Posix = $elm$core$Basics$identity;
 var $elm$time$Time$millisToPosix = $elm$core$Basics$identity;
 var $elm$browser$Browser$AnimationManager$onSelfMsg = F3(
 	function (router, newTime, _v0) {
-		var subs = _v0.cm;
-		var oldTime = _v0.bF;
+		var subs = _v0.co;
+		var oldTime = _v0.bG;
 		var send = function (sub) {
 			if (!sub.$) {
 				var tagger = sub.a;
@@ -8595,7 +8610,7 @@ var $elm$browser$Browser$Events$MySub = F3(
 	});
 var $elm$browser$Browser$Events$State = F2(
 	function (subs, pids) {
-		return {b9: pids, cm: subs};
+		return {ca: pids, co: subs};
 	});
 var $elm$browser$Browser$Events$init = $elm$core$Task$succeed(
 	A2($elm$browser$Browser$Events$State, _List_Nil, $elm$core$Dict$empty));
@@ -8690,7 +8705,7 @@ var $elm$core$Dict$merge = F6(
 	});
 var $elm$browser$Browser$Events$Event = F2(
 	function (key, event) {
-		return {bZ: event, b3: key};
+		return {b_: event, b4: key};
 	});
 var $elm$browser$Browser$Events$spawn = F3(
 	function (router, key, _v0) {
@@ -8764,7 +8779,7 @@ var $elm$browser$Browser$Events$onEffects = F3(
 			stepLeft,
 			stepBoth,
 			stepRight,
-			state.b9,
+			state.ca,
 			$elm$core$Dict$fromList(newSubs),
 			_Utils_Tuple3(_List_Nil, $elm$core$Dict$empty, _List_Nil));
 		var deadPids = _v0.a;
@@ -8792,8 +8807,8 @@ var $elm$browser$Browser$Events$onEffects = F3(
 	});
 var $elm$browser$Browser$Events$onSelfMsg = F3(
 	function (router, _v0, state) {
-		var key = _v0.b3;
-		var event = _v0.bZ;
+		var key = _v0.b4;
+		var event = _v0.b_;
 		var toMessage = function (_v2) {
 			var subKey = _v2.a;
 			var _v3 = _v2.b;
@@ -8802,7 +8817,7 @@ var $elm$browser$Browser$Events$onSelfMsg = F3(
 			var decoder = _v3.c;
 			return _Utils_eq(subKey, key) ? A2(_Browser_decodeEvent, decoder, event) : $elm$core$Maybe$Nothing;
 		};
-		var messages = A2($elm$core$List$filterMap, toMessage, state.cm);
+		var messages = A2($elm$core$List$filterMap, toMessage, state.co);
 		return A2(
 			$elm$core$Task$andThen,
 			function (_v1) {
@@ -8836,7 +8851,7 @@ var $elm$browser$Browser$Events$onMouseUp = A2($elm$browser$Browser$Events$on, 0
 var $author$project$Main$Paused = 0;
 var $author$project$Main$Playing = 1;
 var $author$project$Main$running = function (model) {
-	return (model.aD === 1) && ($elm$core$List$isEmpty(model.w) && ((!(!model.ad)) && (_Utils_eq(model.a.aB, $elm$core$Maybe$Nothing) && _Utils_eq(model.a.an, $elm$core$Maybe$Nothing))));
+	return (model.aE === 1) && ($elm$core$List$isEmpty(model.w) && ((!(!model.ad)) && (_Utils_eq(model.a.aC, $elm$core$Maybe$Nothing) && _Utils_eq(model.a.an, $elm$core$Maybe$Nothing))));
 };
 var $author$project$Main$subscriptions = function (model) {
 	return $elm$core$Platform$Sub$batch(
@@ -8887,7 +8902,7 @@ var $author$project$Main$daysPerSecond = function (speed) {
 };
 var $author$project$Main$LogEntry = F2(
 	function (date, story) {
-		return {j: date, bM: story};
+		return {j: date, bN: story};
 	});
 var $elm$core$List$drop = F2(
 	function (n, list) {
@@ -9098,7 +9113,7 @@ var $author$project$Main$receive = F2(
 				w: _Utils_ap(
 					model.w,
 					A2($elm$core$List$filter, $author$project$Domain$Story$isImportant, stories)),
-				az: A2(
+				aA: A2(
 					$elm$core$List$take,
 					40,
 					_Utils_ap(
@@ -9106,7 +9121,7 @@ var $author$project$Main$receive = F2(
 							$elm$core$List$map,
 							$author$project$Main$LogEntry(date),
 							$elm$core$List$reverse(stories)),
-						model.az))
+						model.aA))
 			});
 	});
 var $elm$core$Dict$filter = F2(
@@ -9185,11 +9200,11 @@ var $author$project$Domain$Pond$centroid = function () {
 		F2(
 			function (g, acc) {
 				return {
-					aJ: acc.aJ + (A2($elm$core$Basics$modBy, $author$project$Domain$Pond$cols, g) / n),
-					aK: acc.aK + (((g / $author$project$Domain$Pond$cols) | 0) / n)
+					aK: acc.aK + (A2($elm$core$Basics$modBy, $author$project$Domain$Pond$cols, g) / n),
+					aL: acc.aL + (((g / $author$project$Domain$Pond$cols) | 0) / n)
 				};
 			}),
-		{aJ: 0, aK: 0},
+		{aK: 0, aL: 0},
 		$author$project$Domain$Pond$waterGrid);
 }();
 var $author$project$Domain$Pond$bearing = function (wc) {
@@ -9197,8 +9212,8 @@ var $author$project$Domain$Pond$bearing = function (wc) {
 	var i = _v0;
 	var a = A2(
 		$elm$core$Basics$atan2,
-		((i / $author$project$Domain$Pond$cols) | 0) - $author$project$Domain$Pond$centroid.aK,
-		A2($elm$core$Basics$modBy, $author$project$Domain$Pond$cols, i) - $author$project$Domain$Pond$centroid.aJ);
+		((i / $author$project$Domain$Pond$cols) | 0) - $author$project$Domain$Pond$centroid.aL,
+		A2($elm$core$Basics$modBy, $author$project$Domain$Pond$cols, i) - $author$project$Domain$Pond$centroid.aK);
 	return (a < 0) ? (a + (2 * $elm$core$Basics$pi)) : a;
 };
 var $author$project$Domain$Trap$count = function (_v0) {
@@ -9206,7 +9221,7 @@ var $author$project$Domain$Trap$count = function (_v0) {
 	return $author$project$Domain$Crayfish$total(t.R);
 };
 var $author$project$Domain$Management$roundsPerDay = function (crew) {
-	return 1.2 * crew.bv;
+	return 1.2 * crew.bw;
 };
 var $elm$core$List$sortBy = _List_sortBy;
 var $author$project$Domain$WaterDict$toList = A2(
@@ -9223,7 +9238,7 @@ var $author$project$Domain$WaterDict$toList = A2(
 		_List_Nil),
 	$elm$core$List$reverse);
 var $author$project$Domain$World$crewRounds = function (w) {
-	var start = w.U.a7;
+	var start = w.U.a8;
 	var go = F2(
 		function (list, _v0) {
 			go:
@@ -9280,12 +9295,12 @@ var $author$project$Domain$World$crewRounds = function (w) {
 				$elm$core$Basics$composeR,
 				$elm$core$Tuple$first,
 				A2($elm$core$Basics$composeR, $author$project$Domain$Pond$bearing, ahead)),
-			$author$project$Domain$WaterDict$toList(w.bO)),
+			$author$project$Domain$WaterDict$toList(w.bP)),
 		_Utils_Tuple3(
 			w,
 			_List_Nil,
 			_Utils_Tuple2(
-				A2($elm$core$Basics$min, daily, w.U.a8 + daily),
+				A2($elm$core$Basics$min, daily, w.U.a9 + daily),
 				start)));
 	var hauledWorld = _v4.a;
 	var hauled = _v4.b;
@@ -9296,8 +9311,8 @@ var $author$project$Domain$World$crewRounds = function (w) {
 		hauledWorld,
 		{
 			U: {
-				a7: lastBearing,
-				a8: A2($elm$core$Basics$min, daily, left),
+				a8: lastBearing,
+				a9: A2($elm$core$Basics$min, daily, left),
 				aw: function () {
 					var _v6 = $elm$core$List$reverse(w.U.ay);
 					if (_v6.b) {
@@ -9322,17 +9337,17 @@ var $author$project$Domain$Management$xpRate = function (adultRatio) {
 };
 var $author$project$Domain$World$xpRate = function (w) {
 	return $author$project$Domain$Management$xpRate(
-		$author$project$Domain$World$crayfishTotals(w).ct / A2($elm$core$Basics$max, 1, w.cG));
+		$author$project$Domain$World$crayfishTotals(w).cv / A2($elm$core$Basics$max, 1, w.cI));
 };
 var $author$project$Domain$World$gainXp = F2(
 	function (before, after) {
 		return _Utils_update(
 			after,
 			{
-				a4: after.a4 + (A2(
+				a5: after.a5 + ((A2(
 					$elm$core$Basics$max,
 					0,
-					$author$project$Domain$World$totalCaught(after) - $author$project$Domain$World$totalCaught(before)) * $author$project$Domain$World$xpRate(before))
+					$author$project$Domain$World$totalCaught(after) - $author$project$Domain$World$totalCaught(before)) + A2($elm$core$Basics$max, 0, after.cn - before.cn)) * $author$project$Domain$World$xpRate(before))
 			});
 	});
 var $elm$core$Tuple$mapFirst = F2(
@@ -9374,7 +9389,7 @@ var $author$project$Domain$World$applyStory = F2(
 						m: _Utils_update(
 							crew,
 							{
-								bv: A2($elm$core$Basics$min, $author$project$Domain$Management$maxVolunteers, crew.bv + n)
+								bw: A2($elm$core$Basics$min, $author$project$Domain$Management$maxVolunteers, crew.bw + n)
 							})
 					});
 			case 23:
@@ -9383,9 +9398,9 @@ var $author$project$Domain$World$applyStory = F2(
 					w,
 					{
 						as: {
-							a9: w.a9,
-							aV: $elm$core$Maybe$Just(r.a9),
-							aX: r.n
+							ba: w.ba,
+							aW: $elm$core$Maybe$Just(r.ba),
+							aY: r.n
 						}
 					});
 			default:
@@ -9394,30 +9409,30 @@ var $author$project$Domain$World$applyStory = F2(
 	});
 var $author$project$Domain$Crayfish$releaseWindows = _List_fromArray(
 	[
-		{aw: 260, aG: 340},
-		{aw: 60, aG: 150}
+		{aw: 260, aH: 340},
+		{aw: 60, aH: 150}
 	]);
 var $author$project$Domain$Crayfish$isBreedingRelease = function (doy) {
 	return A2(
 		$elm$core$List$any,
 		function (w) {
-			return (_Utils_cmp(doy, w.aw) > -1) && (_Utils_cmp(doy, w.aG) < 1);
+			return (_Utils_cmp(doy, w.aw) > -1) && (_Utils_cmp(doy, w.aH) < 1);
 		},
 		$author$project$Domain$Crayfish$releaseWindows);
 };
 var $author$project$Domain$Progress$Declining = 1;
 var $author$project$Domain$Progress$HighDensity = 0;
 var $author$project$Domain$Progress$phase = function (_v0) {
-	var initialAdults = _v0.cG;
-	var adults = _v0.ct;
-	var total = _v0.c_;
+	var initialAdults = _v0.cI;
+	var adults = _v0.cv;
+	var total = _v0.c0;
 	var ratio = adults / A2($elm$core$Basics$max, 1, initialAdults);
 	return (total <= 0) ? 3 : ((ratio < 0.1) ? 2 : ((ratio < 0.5) ? 1 : 0));
 };
 var $author$project$Domain$World$currentPhase = function (w) {
 	var t = $author$project$Domain$World$crayfishTotals(w);
 	return $author$project$Domain$Progress$phase(
-		{ct: t.ct, cG: w.cG, c_: t.c_});
+		{cv: t.cv, cI: w.cI, c0: t.c0});
 };
 var $author$project$Domain$Natives$label = function (n) {
 	switch (n) {
@@ -9456,19 +9471,19 @@ var $author$project$Domain$Natives$target = function (n) {
 	}
 };
 var $author$project$Domain$Progress$recoveryGoals = function (_v0) {
-	var plantCover = _v0.ca;
-	var natives = _v0.cL;
+	var plantCover = _v0.cb;
+	var natives = _v0.cN;
 	var nativeGoal = function (n) {
 		return {
-			bd: A2($author$project$Domain$Natives$get, n, natives),
-			bC: $author$project$Domain$Natives$label(n),
-			bu: $author$project$Domain$Natives$target(n),
-			bP: '匹'
+			be: A2($author$project$Domain$Natives$get, n, natives),
+			bD: $author$project$Domain$Natives$label(n),
+			bv: $author$project$Domain$Natives$target(n),
+			bQ: '匹'
 		};
 	};
 	return _List_fromArray(
 		[
-			{bd: plantCover * 100, bC: '水草の被度', bu: 35, bP: '%'},
+			{be: plantCover * 100, bD: '水草の被度', bv: 35, bQ: '%'},
 			nativeGoal(0),
 			nativeGoal(5),
 			nativeGoal(3),
@@ -9478,8 +9493,8 @@ var $author$project$Domain$Progress$recoveryGoals = function (_v0) {
 var $author$project$Domain$World$goals = function (w) {
 	return $author$project$Domain$Progress$recoveryGoals(
 		{
-			cL: w.cL,
-			ca: $author$project$Domain$World$plantCover(w)
+			cN: w.cN,
+			cb: $author$project$Domain$World$plantCover(w)
 		});
 };
 var $elm$core$List$all = F2(
@@ -9491,15 +9506,15 @@ var $elm$core$List$all = F2(
 	});
 var $author$project$Domain$Progress$recovered = $elm$core$List$all(
 	function (g) {
-		return _Utils_cmp(g.bd, g.bu) > -1;
+		return _Utils_cmp(g.be, g.bv) > -1;
 	});
 var $author$project$Domain$World$observe = function (w) {
 	return {
-		a9: $author$project$Domain$World$totalCaught(w),
-		cL: w.cL,
-		aY: $author$project$Domain$World$currentPhase(w),
-		ca: $author$project$Domain$World$plantCover(w),
-		bI: $author$project$Domain$Progress$recovered(
+		ba: $author$project$Domain$World$totalCaught(w),
+		cN: w.cN,
+		aZ: $author$project$Domain$World$currentPhase(w),
+		cb: $author$project$Domain$World$plantCover(w),
+		bJ: $author$project$Domain$Progress$recovered(
 			$author$project$Domain$World$goals(w))
 	};
 };
@@ -9630,15 +9645,15 @@ var $author$project$Domain$Story$YearEnded = function (a) {
 	return {$: 23, a: a};
 };
 var $author$project$Domain$World$loopDays = function (w) {
-	var n = $author$project$Domain$WaterDict$size(w.bO);
+	var n = $author$project$Domain$WaterDict$size(w.bP);
 	return (!n) ? $elm$core$Maybe$Nothing : $elm$core$Maybe$Just(
 		n / $author$project$Domain$Management$roundsPerDay(w.m));
 };
 var $author$project$Domain$World$yearReview = function (w) {
 	var d = $author$project$Domain$Calendar$daysElapsed(w.j);
 	if ((d > 0) && (!A2($elm$core$Basics$modBy, 365, d))) {
-		var c1 = w.a9;
-		var c0 = w.as.a9;
+		var c1 = w.ba;
+		var c0 = w.as.ba;
 		var diff = function (f) {
 			return $elm$core$Basics$round(
 				f(c1) - f(c0));
@@ -9647,7 +9662,7 @@ var $author$project$Domain$World$yearReview = function (w) {
 			[
 				$author$project$Domain$Story$YearEnded(
 				{
-					cw: A2(
+					cy: A2(
 						$elm$core$List$filter,
 						function (_v0) {
 							var n = _v0.b;
@@ -9677,7 +9692,7 @@ var $author$project$Domain$World$yearReview = function (w) {
 								'罠',
 								diff(
 									function ($) {
-										return $.bO;
+										return $.bP;
 									})),
 								_Utils_Tuple2(
 								'巣穴掘り',
@@ -9692,13 +9707,13 @@ var $author$project$Domain$World$yearReview = function (w) {
 										return $.ak;
 									}))
 							])),
-					a9: $elm$core$Basics$round(
-						$author$project$Domain$World$totalCaught(w) - (((((c0.aj + c0.al) + c0.ah) + c0.bO) + c0.ak) + c0.ag)),
-					bU: w.as.aV,
+					ba: $elm$core$Basics$round(
+						$author$project$Domain$World$totalCaught(w) - (((((c0.aj + c0.al) + c0.ah) + c0.bP) + c0.ak) + c0.ag)),
+					bV: w.as.aW,
 					n: $author$project$Domain$World$yearMark(w),
-					b4: $author$project$Domain$World$loopDays(w),
-					t: w.as.aX,
-					cs: (d / 365) | 0
+					b5: $author$project$Domain$World$loopDays(w),
+					t: w.as.aY,
+					cu: (d / 365) | 0
 				})
 			]);
 	} else {
@@ -9717,38 +9732,38 @@ var $author$project$Domain$World$narrate = F3(
 		var candidates = $elm$core$List$concat(
 			_List_fromArray(
 				[
-					A2($author$project$Domain$World$unlockStories, before.a9, after.a9),
+					A2($author$project$Domain$World$unlockStories, before.ba, after.ba),
 					A2($author$project$Domain$World$when, (temperature < 10) && (doy > 300), $author$project$Domain$Story$WinterDormancy),
 					A2($author$project$Domain$World$when, (temperature > 15) && ((doy > 60) && (doy < 180)), $author$project$Domain$Story$SpringAwakening),
 					A2($author$project$Domain$World$when, doy === 245, $author$project$Domain$Story$BroodingInBurrows),
 					A2($author$project$Domain$World$when, doy === 276, $author$project$Domain$Story$JuvenileRelease),
 					A2(
 					$author$project$Domain$World$when,
-					(_Utils_cmp(totals.ct, 0.5 * w.cG) < 0) && ((_Utils_cmp(totals.aS, 2.5 * totals.ct) > 0) && (!$author$project$Domain$Crayfish$isBreedingRelease(doy))),
+					(_Utils_cmp(totals.cv, 0.5 * w.cI) < 0) && ((_Utils_cmp(totals.aT, 2.5 * totals.cv) > 0) && (!$author$project$Domain$Crayfish$isBreedingRelease(doy))),
 					$author$project$Domain$Story$Compensation),
-					A2($author$project$Domain$World$when, (after.aY === 2) || (after.aY === 3), $author$project$Domain$Story$LowDensityReached),
-					A2($author$project$Domain$World$when, after.ca >= 0.15, $author$project$Domain$Story$PlantsReturning),
+					A2($author$project$Domain$World$when, (after.aZ === 2) || (after.aZ === 3), $author$project$Domain$Story$LowDensityReached),
+					A2($author$project$Domain$World$when, after.cb >= 0.15, $author$project$Domain$Story$PlantsReturning),
 					A2(
 					$author$project$Domain$World$when,
 					($author$project$Domain$Calendar$daysElapsed(w.j) >= 20) && ($author$project$Domain$World$transparency(w) < 40),
 					$author$project$Domain$Story$MurkyWater),
 					A2(
 					$author$project$Domain$World$when,
-					($author$project$Domain$World$transparency(w) >= 80) && ((temperature >= 20) && (A2($elm$core$List$member, $author$project$Domain$Story$MurkyWater, w.z) && _Utils_eq(w.bR, $author$project$Domain$Water$Full))),
+					($author$project$Domain$World$transparency(w) >= 80) && ((temperature >= 20) && (A2($elm$core$List$member, $author$project$Domain$Story$MurkyWater, w.z) && _Utils_eq(w.bS, $author$project$Domain$Water$Full))),
 					$author$project$Domain$Story$WaterClearing),
 					A2(
 					$author$project$Domain$World$when,
-					A2($author$project$Domain$Natives$get, 5, after.cL) >= 500,
+					A2($author$project$Domain$Natives$get, 5, after.cN) >= 500,
 					$author$project$Domain$Story$DragonflyBoom),
-					A2($author$project$Domain$World$when, after.aY === 3, $author$project$Domain$Story$EradicationAchieved),
-					A2($author$project$Domain$World$when, after.bI, $author$project$Domain$Story$EcosystemRecovered),
+					A2($author$project$Domain$World$when, after.aZ === 3, $author$project$Domain$Story$EradicationAchieved),
+					A2($author$project$Domain$World$when, after.bJ, $author$project$Domain$Story$EcosystemRecovered),
 					A2(
 					$elm$core$List$map,
 					$author$project$Domain$Story$NativeLost,
 					A2(
 						$elm$core$List$filter,
 						function (n) {
-							return (A2($author$project$Domain$Natives$get, n, before.cL) > 0) && (A2($author$project$Domain$Natives$get, n, after.cL) <= 0);
+							return (A2($author$project$Domain$Natives$get, n, before.cN) > 0) && (A2($author$project$Domain$Natives$get, n, after.cN) <= 0);
 						},
 						$author$project$Domain$Natives$all)),
 					$author$project$Domain$World$yearReview(w)
@@ -9781,24 +9796,24 @@ var $author$project$Domain$World$narrate = F3(
 var $author$project$Domain$Management$chargeOf = F2(
 	function (charged, crew) {
 		if (!charged) {
-			return crew.be;
-		} else {
 			return crew.bf;
+		} else {
+			return crew.bg;
 		}
 	});
 var $author$project$Domain$Management$rechargeSpeed = function (crew) {
-	return 0.55 + (0.15 * crew.bv);
+	return 0.55 + (0.15 * crew.bw);
 };
 var $author$project$Domain$Management$setCharge = F3(
 	function (charged, c, crew) {
 		if (!charged) {
 			return _Utils_update(
 				crew,
-				{be: c});
+				{bf: c});
 		} else {
 			return _Utils_update(
 				crew,
-				{bf: c});
+				{bg: c});
 		}
 	});
 var $author$project$Domain$Management$recharge = function (crew) {
@@ -9807,15 +9822,15 @@ var $author$project$Domain$Management$recharge = function (crew) {
 		function (charged, acc) {
 			var spec = $author$project$Domain$Management$chargeSpec(charged);
 			var c = A2($author$project$Domain$Management$chargeOf, charged, crew);
-			if (_Utils_cmp(c.V, spec.aA) > -1) {
+			if (_Utils_cmp(c.V, spec.aB) > -1) {
 				return acc;
 			} else {
-				var p = c.aC + (speed / spec.a_);
+				var p = c.aD + (speed / spec.a$);
 				return (p >= 1) ? A3(
 					$author$project$Domain$Management$setCharge,
 					charged,
 					{
-						aC: (_Utils_cmp(c.V + 1, spec.aA) > -1) ? 0 : (p - 1),
+						aD: (_Utils_cmp(c.V + 1, spec.aB) > -1) ? 0 : (p - 1),
 						V: c.V + 1
 					},
 					acc) : A3(
@@ -9823,7 +9838,7 @@ var $author$project$Domain$Management$recharge = function (crew) {
 					charged,
 					_Utils_update(
 						c,
-						{aC: p}),
+						{aD: p}),
 					acc);
 			}
 		});
@@ -9965,7 +9980,7 @@ var $author$project$Domain$World$conversionTarget = function (w) {
 							var t = _v0.b;
 							return !$author$project$Domain$Trap$kind(t);
 						},
-						$author$project$Domain$WaterDict$toList(w.bO))))));
+						$author$project$Domain$WaterDict$toList(w.bP))))));
 };
 var $author$project$Domain$Management$OutOfSeason = function (a) {
 	return {$: 2, a: a};
@@ -9993,7 +10008,7 @@ var $author$project$Domain$World$requireUnlocked = F2(
 	});
 var $author$project$Domain$Management$WaterBusy = {$: 3};
 var $author$project$Domain$World$requireWaterFull = function (w) {
-	return _Utils_eq(w.bR, $author$project$Domain$Water$Full) ? $elm$core$Result$Ok(0) : $elm$core$Result$Err($author$project$Domain$Management$WaterBusy);
+	return _Utils_eq(w.bS, $author$project$Domain$Water$Full) ? $elm$core$Result$Ok(0) : $elm$core$Result$Err($author$project$Domain$Management$WaterBusy);
 };
 var $elm$core$Result$map = F2(
 	function (func, ra) {
@@ -10055,7 +10070,7 @@ var $author$project$Domain$Management$useCharge = F2(
 				A2(
 					$author$project$Domain$Management$NoCharge,
 					method,
-					((1 - c.aC) * $author$project$Domain$Management$chargeSpec(charged).a_) / $author$project$Domain$Management$rechargeSpeed(crew)));
+					((1 - c.aD) * $author$project$Domain$Management$chargeSpec(charged).a$) / $author$project$Domain$Management$rechargeSpeed(crew)));
 		} else {
 			return $elm$core$Result$Ok(crew);
 		}
@@ -10104,7 +10119,7 @@ var $author$project$Domain$Management$toolMaxLevel = 5;
 var $author$project$Domain$Management$upgradeLevel = F2(
 	function (u, gear) {
 		if (!u) {
-			return gear.aM;
+			return gear.aN;
 		} else {
 			return gear.D;
 		}
@@ -10116,7 +10131,7 @@ var $author$project$Domain$World$eligibleBoons = function (w) {
 			return cond ? _List_fromArray(
 				[boon]) : _List_Nil;
 		});
-	var hasTraps = (w.k.D + w.k.aQ) > 0;
+	var hasTraps = (w.k.D + w.k.aR) > 0;
 	var has = function (method) {
 		return A2(
 			$author$project$Domain$Management$unlocked,
@@ -10129,7 +10144,7 @@ var $author$project$Domain$World$eligibleBoons = function (w) {
 				A2(
 				onlyIf,
 				has(
-					$author$project$Domain$Management$SetTrap(0)) && (_Utils_cmp(w.k.D + w.k.aQ, $author$project$Domain$Management$maxTraps) < 0),
+					$author$project$Domain$Management$SetTrap(0)) && (_Utils_cmp(w.k.D + w.k.aR, $author$project$Domain$Management$maxTraps) < 0),
 				$author$project$Domain$Management$MoreTraps),
 				A2(
 				onlyIf,
@@ -10157,21 +10172,21 @@ var $author$project$Domain$World$eligibleBoons = function (w) {
 				A2(
 				onlyIf,
 				has(
-					$author$project$Domain$Management$Catch(1)) && (!g.b0),
+					$author$project$Domain$Management$Catch(1)) && (!g.b1),
 				$author$project$Domain$Management$Evolve(0)),
 				A2(
 				onlyIf,
 				has(
-					$author$project$Domain$Management$Catch(2)) && _Utils_eq(g.bK, $elm$core$Maybe$Nothing),
+					$author$project$Domain$Management$Catch(2)) && _Utils_eq(g.bL, $elm$core$Maybe$Nothing),
 				$author$project$Domain$Management$Evolve(1)),
 				A2(
 				onlyIf,
-				_Utils_cmp(g.bD, $author$project$Domain$Management$toolMaxLevel) < 0,
+				_Utils_cmp(g.bE, $author$project$Domain$Management$toolMaxLevel) < 0,
 				$author$project$Domain$Management$Sharpen),
 				A2(
 				onlyIf,
 				_Utils_cmp(
-					A2($elm$core$Maybe$withDefault, $author$project$Domain$Management$toolMaxLevel, g.bK),
+					A2($elm$core$Maybe$withDefault, $author$project$Domain$Management$toolMaxLevel, g.bL),
 					$author$project$Domain$Management$toolMaxLevel) < 0,
 				$author$project$Domain$Management$SharpenSpade)
 			]));
@@ -10198,12 +10213,12 @@ var $author$project$Domain$World$eligibleBoons = function (w) {
 				0),
 				A2(
 				onlyIf,
-				_Utils_eq(w.bR, $author$project$Domain$Water$Full),
+				_Utils_eq(w.bS, $author$project$Domain$Water$Full),
 				1)
 			]));
 	var crewCards = A2(
 		onlyIf,
-		(_Utils_cmp(w.m.bv, $author$project$Domain$Management$maxVolunteers) < 0) && (hasTraps || (has($author$project$Domain$Management$Derby) || (!_Utils_eq(g.bK, $elm$core$Maybe$Nothing)))),
+		(_Utils_cmp(w.m.bw, $author$project$Domain$Management$maxVolunteers) < 0) && (hasTraps || (has($author$project$Domain$Management$Derby) || (!_Utils_eq(g.bL, $elm$core$Maybe$Nothing)))),
 		$author$project$Domain$Management$CrewCard);
 	return _Utils_ap(
 		A2($elm$core$List$map, $author$project$Domain$Management$ToolCard, toolCards),
@@ -10228,10 +10243,10 @@ var $author$project$Domain$World$isDebut = F2(
 					switch (boon.a.$) {
 						case 0:
 							var _v1 = boon.a;
-							return !(w.k.D + w.k.aQ);
+							return !(w.k.D + w.k.aR);
 						case 1:
 							var _v2 = boon.a;
-							return !w.k.aQ;
+							return !w.k.aR;
 						default:
 							break _v0$4;
 					}
@@ -10275,12 +10290,12 @@ var $author$project$Domain$Management$levelOf = function (caught) {
 	return go(1);
 };
 var $author$project$Domain$World$level = function (w) {
-	return $author$project$Domain$Management$levelOf(w.a4);
+	return $author$project$Domain$Management$levelOf(w.a5);
 };
 var $author$project$Domain$World$refreshOffer = function (w) {
-	if (_Utils_eq(w.aB, $elm$core$Maybe$Nothing) && (_Utils_cmp(
+	if (_Utils_eq(w.aC, $elm$core$Maybe$Nothing) && (_Utils_cmp(
 		$author$project$Domain$World$level(w),
-		w.aP) > 0)) {
+		w.aQ) > 0)) {
 		var eligible = $author$project$Domain$World$eligibleBoons(w);
 		var debuts = A2(
 			$elm$core$List$take,
@@ -10288,7 +10303,7 @@ var $author$project$Domain$World$refreshOffer = function (w) {
 			A2(
 				$elm$core$List$filter,
 				function (b) {
-					return A2($author$project$Domain$World$isDebut, b, w) && (!A2($elm$core$List$member, b, w.aE));
+					return A2($author$project$Domain$World$isDebut, b, w) && (!A2($elm$core$List$member, b, w.aF));
 				},
 				eligible));
 		var _v0 = A2(
@@ -10302,25 +10317,25 @@ var $author$project$Domain$World$refreshOffer = function (w) {
 						return !A2($elm$core$List$member, b, debuts);
 					},
 					eligible)),
-			w.ck);
+			w.cl);
 		var drawn = _v0.a;
 		var seed = _v0.b;
 		var cards = _Utils_ap(debuts, drawn);
 		return _Utils_update(
 			w,
 			{
-				aB: $elm$core$Maybe$Just(
+				aC: $elm$core$Maybe$Just(
 					($elm$core$List$length(cards) < 2) ? _Utils_ap(
 						cards,
 						_List_fromArray(
 							[$author$project$Domain$Management$Rest])) : cards),
-				ck: seed,
-				aE: _Utils_ap(
-					w.aE,
+				cl: seed,
+				aF: _Utils_ap(
+					w.aF,
 					A2(
 						$elm$core$List$filter,
 						function (b) {
-							return !A2($elm$core$List$member, b, w.aE);
+							return !A2($elm$core$List$member, b, w.aF);
 						},
 						cards))
 			});
@@ -10351,11 +10366,12 @@ var $author$project$Domain$World$startKaibori = function (w) {
 				_Utils_update(
 					w,
 					{
-						aU: A2(
+						az: 0,
+						aV: A2(
 							$elm$core$List$cons,
 							$author$project$Domain$Calendar$gameYear(w.j),
-							w.aU),
-						bR: $author$project$Domain$Water$Draining(0)
+							w.aV),
+						bS: $author$project$Domain$Water$Draining(0)
 					}),
 				_List_fromArray(
 					[$author$project$Domain$Story$KaiboriStarted]));
@@ -10366,7 +10382,7 @@ var $author$project$Domain$World$startKaibori = function (w) {
 				return A2(
 					$elm$core$List$member,
 					$author$project$Domain$Calendar$gameYear(w.j),
-					w.aU) ? $elm$core$Result$Err(
+					w.aV) ? $elm$core$Result$Err(
 					$author$project$Domain$Management$OutOfSeason('池干しは1シーズンに1回までです。池の生きものや農業への影響も考えましょう')) : $elm$core$Result$Ok(0);
 			},
 			A2(
@@ -10382,13 +10398,13 @@ var $author$project$Domain$World$refreshPlan = function (w) {
 	return (_Utils_eq(w.an, $elm$core$Maybe$Nothing) && (A2(
 		$author$project$Domain$Management$unlocked,
 		$author$project$Domain$World$totalCaught(w),
-		$author$project$Domain$Management$Kaibori) && ((!A2($elm$core$List$member, year, w.aT)) && (!_Utils_eq(
+		$author$project$Domain$Management$Kaibori) && ((!A2($elm$core$List$member, year, w.aU)) && (!_Utils_eq(
 		$elm$core$Result$toMaybe(
 			$author$project$Domain$World$startKaibori(w)),
 		$elm$core$Maybe$Nothing))))) ? _Utils_update(
 		w,
 		{
-			aT: A2($elm$core$List$cons, year, w.aT),
+			aU: A2($elm$core$List$cons, year, w.aU),
 			an: $elm$core$Maybe$Just(0)
 		}) : w;
 };
@@ -10398,13 +10414,13 @@ var $author$project$Domain$Calendar$isWeekStart = function (_v0) {
 };
 var $author$project$Domain$World$weekly = function (w) {
 	if ($author$project$Domain$Calendar$isWeekStart(w.j)) {
-		var cpue = (w.W.aH > 0) ? $elm$core$Maybe$Just(w.W.aO / w.W.aH) : $elm$core$Maybe$Nothing;
+		var cpue = (w.W.aI > 0) ? $elm$core$Maybe$Just(w.W.aP / w.W.aI) : $elm$core$Maybe$Nothing;
 		return $author$project$Domain$World$recordSnapshot(
 			_Utils_update(
 				w,
 				{
 					at: cpue,
-					W: {aO: 0, aH: 0}
+					W: {aP: 0, aI: 0}
 				}));
 	} else {
 		return w;
@@ -10440,7 +10456,7 @@ var $author$project$Main$advance = F2(
 				function (n, m) {
 					loop:
 					while (true) {
-						if ((n <= 0) || ((!$elm$core$List$isEmpty(m.w)) || (!_Utils_eq(m.a.aB, $elm$core$Maybe$Nothing)))) {
+						if ((n <= 0) || ((!$elm$core$List$isEmpty(m.w)) || (!_Utils_eq(m.a.aC, $elm$core$Maybe$Nothing)))) {
 							return m;
 						} else {
 							var _v0 = $author$project$Domain$World$step(m.a);
@@ -10989,7 +11005,7 @@ var $author$project$Domain$Disturbance$disturb = F2(
 			cells);
 	});
 var $author$project$Domain$World$drawdownNow = function (w) {
-	return $author$project$Domain$Water$drawdown(w.bR);
+	return $author$project$Domain$Water$drawdown(w.bS);
 };
 var $author$project$Domain$Management$footprint = function (tool) {
 	switch (tool) {
@@ -11028,9 +11044,9 @@ var $author$project$Domain$World$footprint = F2(
 var $author$project$Domain$Management$gatherLevel = F2(
 	function (tool, g) {
 		if (tool === 2) {
-			return A2($elm$core$Maybe$withDefault, 1, g.bK);
+			return A2($elm$core$Maybe$withDefault, 1, g.bL);
 		} else {
-			return g.bD;
+			return g.bE;
 		}
 	});
 var $author$project$Domain$Crayfish$scale = function (k) {
@@ -11059,7 +11075,7 @@ var $author$project$Domain$Management$reach = F2(
 	function (tool, foot) {
 		var both = function (x) {
 			return $elm$core$Maybe$Just(
-				{bT: x, cH: x});
+				{bU: x, cJ: x});
 		};
 		var _v0 = _Utils_Tuple2(tool, foot);
 		if (_v0.b.$ === 1) {
@@ -11068,7 +11084,7 @@ var $author$project$Domain$Management$reach = F2(
 					var _v1 = _v0.a;
 					var _v2 = _v0.b;
 					return $elm$core$Maybe$Just(
-						{bT: 0.6, cH: 0.4});
+						{bU: 0.6, cJ: 0.4});
 				case 1:
 					var _v4 = _v0.a;
 					var _v5 = _v0.b;
@@ -11084,7 +11100,7 @@ var $author$project$Domain$Management$reach = F2(
 					var _v3 = _v0.a;
 					var d = _v0.b.a;
 					return (d < 0.4) ? $elm$core$Maybe$Just(
-						{bT: 0.35, cH: 0.2}) : $elm$core$Maybe$Nothing;
+						{bU: 0.35, cJ: 0.2}) : $elm$core$Maybe$Nothing;
 				case 1:
 					var _v6 = _v0.a;
 					var d = _v0.b.a;
@@ -11126,7 +11142,7 @@ var $author$project$Domain$World$catchAround = F3(
 				var ps = _v3.a;
 				var total = _v3.b;
 				var p = A2($author$project$Domain$WaterMap$get, wc, ps);
-				var k = (1 - (0.5 * p.bG)) * (0.5 + (0.5 * act));
+				var k = (1 - (0.5 * p.bH)) * (0.5 + (0.5 * act));
 				var c = p.b;
 				var found = function () {
 					if (tool === 2) {
@@ -11134,7 +11150,7 @@ var $author$project$Domain$World$catchAround = F3(
 							$author$project$Domain$Crayfish$map,
 							F2(
 								function (cl, v) {
-									return (v * $author$project$Domain$Crayfish$digRate(cl)) * eff.bT;
+									return (v * $author$project$Domain$Crayfish$digRate(cl)) * eff.bU;
 								}),
 							c);
 					} else {
@@ -11183,11 +11199,11 @@ var $author$project$Domain$World$catchAround = F3(
 				_Utils_update(
 					w,
 					{
-						a9: A3(
+						ba: A3(
 							$author$project$Domain$World$tally,
 							$author$project$Domain$Management$Catch(tool),
 							got,
-							w.a9),
+							w.ba),
 						Z: A2(
 							$author$project$Domain$Disturbance$disturb,
 							A2($elm$core$List$map, $elm$core$Tuple$first, reachable),
@@ -11206,7 +11222,7 @@ var $author$project$Domain$World$fishingDerby = function (w) {
 		$author$project$Domain$World$mapWaterWithCatch,
 		F2(
 			function (t, p) {
-				if ((t.bs !== 2) && (!_Utils_eq(
+				if ((t.bt !== 2) && (!_Utils_eq(
 					A2($author$project$Domain$Pond$footing, dd, t),
 					$author$project$Domain$Pond$Exposed))) {
 					var c = p.b;
@@ -11231,7 +11247,7 @@ var $author$project$Domain$World$fishingDerby = function (w) {
 		w.c);
 	var patches = _v0.a;
 	var got = _v0.b;
-	var joined = ((got >= 30) && (!A2($elm$core$List$member, year, w.aR))) ? _List_fromArray(
+	var joined = ((got >= 30) && (!A2($elm$core$List$member, year, w.aS))) ? _List_fromArray(
 		[
 			A2(
 			$author$project$Domain$Story$VolunteersJoined,
@@ -11243,8 +11259,8 @@ var $author$project$Domain$World$fishingDerby = function (w) {
 		_Utils_update(
 			w,
 			{
-				a9: A3($author$project$Domain$World$tally, $author$project$Domain$Management$Derby, got, w.a9),
-				aR: A2($elm$core$List$cons, year, w.aR),
+				ba: A3($author$project$Domain$World$tally, $author$project$Domain$Management$Derby, got, w.ba),
+				aS: A2($elm$core$List$cons, year, w.aS),
 				c: patches
 			}),
 		_Utils_ap(
@@ -11275,7 +11291,7 @@ var $author$project$Domain$World$grantEvent = F2(
 			return _Utils_Tuple2(
 				_Utils_update(
 					w,
-					{by: w.by + 3}),
+					{bz: w.bz + 3}),
 				_List_fromArray(
 					[$author$project$Domain$Story$CarpReleased]));
 		}
@@ -11296,7 +11312,7 @@ var $author$project$Domain$World$grantTool = F2(
 						{
 							x: _Utils_update(
 								g,
-								{b0: 1})
+								{b1: 1})
 						});
 				} else {
 					var _v2 = card.a;
@@ -11306,7 +11322,7 @@ var $author$project$Domain$World$grantTool = F2(
 							x: _Utils_update(
 								g,
 								{
-									bK: $elm$core$Maybe$Just(1)
+									bL: $elm$core$Maybe$Just(1)
 								})
 						});
 				}
@@ -11317,7 +11333,7 @@ var $author$project$Domain$World$grantTool = F2(
 						x: _Utils_update(
 							g,
 							{
-								bD: up(g.bD)
+								bE: up(g.bE)
 							})
 					});
 			default:
@@ -11327,7 +11343,7 @@ var $author$project$Domain$World$grantTool = F2(
 						x: _Utils_update(
 							g,
 							{
-								bK: A2($elm$core$Maybe$map, up, g.bK)
+								bL: A2($elm$core$Maybe$map, up, g.bL)
 							})
 					});
 		}
@@ -11361,7 +11377,7 @@ var $author$project$Domain$Management$ownedOf = F2(
 		if (!kind) {
 			return owned.D;
 		} else {
-			return owned.aQ;
+			return owned.aR;
 		}
 	});
 var $author$project$Domain$World$pickedUp = F2(
@@ -11389,7 +11405,7 @@ var $author$project$Domain$Management$raise = F2(
 		if (!u) {
 			return _Utils_update(
 				gear,
-				{aM: gear.aM + 1});
+				{aN: gear.aN + 1});
 		} else {
 			return _Utils_update(
 				gear,
@@ -11426,7 +11442,7 @@ var $author$project$Domain$World$spareSpot = function (w) {
 	var placed = A2(
 		$elm$core$List$map,
 		A2($elm$core$Basics$composeR, $elm$core$Tuple$first, $author$project$Domain$Pond$waterTile),
-		$author$project$Domain$WaterDict$toList(w.bO));
+		$author$project$Domain$WaterDict$toList(w.bP));
 	var distance = function (c) {
 		var t = $author$project$Domain$Pond$waterTile(c);
 		return A2(
@@ -11436,13 +11452,13 @@ var $author$project$Domain$World$spareSpot = function (w) {
 				A2(
 					$elm$core$List$map,
 					function (p) {
-						return A2($elm$core$Basics$pow, p.aJ - t.aJ, 2) + A2($elm$core$Basics$pow, p.aK - t.aK, 2);
+						return A2($elm$core$Basics$pow, p.aK - t.aK, 2) + A2($elm$core$Basics$pow, p.aL - t.aL, 2);
 					},
 					placed)));
 	};
 	var dd = $author$project$Domain$World$drawdownNow(w);
 	var free = function (c) {
-		return (!A2($author$project$Domain$WaterDict$member, c, w.bO)) && (!_Utils_eq(
+		return (!A2($author$project$Domain$WaterDict$member, c, w.bP)) && (!_Utils_eq(
 			A2(
 				$author$project$Domain$Pond$footing,
 				dd,
@@ -11458,8 +11474,8 @@ var $author$project$Domain$World$spareSpot = function (w) {
 			var d = _v2.a;
 			return $author$project$Domain$Trap$siting(
 				{
-					bY: d,
-					bs: $author$project$Domain$Pond$waterTile(c).bs
+					bZ: d,
+					bt: $author$project$Domain$Pond$waterTile(c).bt
 				});
 		} else {
 			return 0;
@@ -11500,7 +11516,7 @@ var $author$project$Domain$World$trapsPlaced = F2(
 						kind) ? (n + 1) : n;
 				}),
 			0,
-			w.bO);
+			w.bP);
 	});
 var $author$project$Domain$Trap$upgrade = function (_v0) {
 	var t = _v0;
@@ -11514,7 +11530,7 @@ var $author$project$Domain$World$applyCommand = F2(
 			case 0:
 				var i = cmd.a;
 				var _v10 = function () {
-					var _v11 = w.x.bK;
+					var _v11 = w.x.bL;
 					if (!_v11.$) {
 						return (A2($author$project$Domain$World$burrowedAt, i, w) >= 0.5) ? A2(
 							$elm$core$Result$withDefault,
@@ -11539,7 +11555,7 @@ var $author$project$Domain$World$applyCommand = F2(
 				var didDig = _v10.b;
 				var _v12 = A3(
 					$author$project$Domain$World$catchAround,
-					$author$project$Domain$Management$handTool(w.x.b0),
+					$author$project$Domain$Management$handTool(w.x.b1),
 					i,
 					dug);
 				if (!_v12.$) {
@@ -11582,11 +11598,11 @@ var $author$project$Domain$World$applyCommand = F2(
 									_Utils_update(
 										w,
 										{
-											bO: A3(
+											bP: A3(
 												$author$project$Domain$WaterDict$insert,
 												i,
 												A2($author$project$Domain$Trap$set, w.ax, kind),
-												w.bO)
+												w.bP)
 										}),
 									_List_Nil));
 						};
@@ -11595,7 +11611,7 @@ var $author$project$Domain$World$applyCommand = F2(
 								$author$project$Domain$Pond$footing,
 								$author$project$Domain$World$drawdownNow(w),
 								$author$project$Domain$Pond$waterTile(i)),
-							$author$project$Domain$Pond$Exposed) ? $elm$core$Result$Err($author$project$Domain$Management$NotSubmerged) : (A2($author$project$Domain$WaterDict$member, i, w.bO) ? $elm$core$Result$Err($author$project$Domain$Management$TrapAlreadyThere) : (spare(1) ? place(1) : (spare(0) ? place(0) : $elm$core$Result$Err(
+							$author$project$Domain$Pond$Exposed) ? $elm$core$Result$Err($author$project$Domain$Management$NotSubmerged) : (A2($author$project$Domain$WaterDict$member, i, w.bP) ? $elm$core$Result$Err($author$project$Domain$Management$TrapAlreadyThere) : (spare(1) ? place(1) : (spare(0) ? place(0) : $elm$core$Result$Err(
 							$author$project$Domain$Management$NoSpareTrap(0)))));
 					},
 					A2(
@@ -11610,7 +11626,7 @@ var $author$project$Domain$World$applyCommand = F2(
 						$elm$core$Basics$composeR,
 						$elm$core$List$drop(index),
 						$elm$core$List$head),
-					w.aB);
+					w.aC);
 				if (!_v15.$) {
 					var boon = _v15.a;
 					return $elm$core$Result$Ok(
@@ -11619,13 +11635,13 @@ var $author$project$Domain$World$applyCommand = F2(
 							boon,
 							_Utils_update(
 								w,
-								{aP: w.aP + 1, aB: $elm$core$Maybe$Nothing})));
+								{aQ: w.aQ + 1, aC: $elm$core$Maybe$Nothing})));
 				} else {
 					return $elm$core$Result$Err($author$project$Domain$Management$NoOffer);
 				}
 			case 4:
 				var i = cmd.a;
-				var _v16 = A2($author$project$Domain$WaterDict$get, i, w.bO);
+				var _v16 = A2($author$project$Domain$WaterDict$get, i, w.bP);
 				if (!_v16.$) {
 					var trap = _v16.a;
 					return $elm$core$Result$Ok(
@@ -11642,13 +11658,13 @@ var $author$project$Domain$World$applyCommand = F2(
 			case 6:
 				var from = cmd.a;
 				var to = cmd.b;
-				var _v17 = A2($author$project$Domain$WaterDict$get, from, w.bO);
+				var _v17 = A2($author$project$Domain$WaterDict$get, from, w.bP);
 				if (_v17.$ === 1) {
 					return $elm$core$Result$Err($author$project$Domain$Management$NoTrapHere);
 				} else {
 					var trap = _v17.a;
 					return _Utils_eq(from, to) ? $elm$core$Result$Ok(
-						_Utils_Tuple2(w, _List_Nil)) : (A2($author$project$Domain$WaterDict$member, to, w.bO) ? $elm$core$Result$Err($author$project$Domain$Management$TrapAlreadyThere) : (_Utils_eq(
+						_Utils_Tuple2(w, _List_Nil)) : (A2($author$project$Domain$WaterDict$member, to, w.bP) ? $elm$core$Result$Err($author$project$Domain$Management$TrapAlreadyThere) : (_Utils_eq(
 						A2(
 							$author$project$Domain$Pond$footing,
 							$author$project$Domain$World$drawdownNow(w),
@@ -11658,17 +11674,17 @@ var $author$project$Domain$World$applyCommand = F2(
 							_Utils_update(
 								w,
 								{
-									bO: A3(
+									bP: A3(
 										$author$project$Domain$WaterDict$insert,
 										to,
 										trap,
-										A2($author$project$Domain$WaterDict$remove, from, w.bO))
+										A2($author$project$Domain$WaterDict$remove, from, w.bP))
 								}),
 							_List_Nil))));
 				}
 			case 5:
 				var i = cmd.a;
-				var _v18 = A2($author$project$Domain$WaterDict$get, i, w.bO);
+				var _v18 = A2($author$project$Domain$WaterDict$get, i, w.bP);
 				if (!_v18.$) {
 					var trap = _v18.a;
 					return $elm$core$Result$Ok(
@@ -11677,7 +11693,7 @@ var $author$project$Domain$World$applyCommand = F2(
 								return _Utils_update(
 									w_,
 									{
-										bO: A2($author$project$Domain$WaterDict$remove, i, w_.bO)
+										bP: A2($author$project$Domain$WaterDict$remove, i, w_.bP)
 									});
 							}(
 								A3(
@@ -11714,7 +11730,7 @@ var $author$project$Domain$World$applyCommand = F2(
 						return _Utils_Tuple2(
 							_Utils_update(
 								w,
-								{by: w.by + 3}),
+								{bz: w.bz + 3}),
 							_List_fromArray(
 								[$author$project$Domain$Story$CarpReleased]));
 					},
@@ -11743,7 +11759,7 @@ var $author$project$Domain$World$grant = F2(
 							m: _Utils_update(
 								crew,
 								{
-									bv: A2($elm$core$Basics$min, $author$project$Domain$Management$maxVolunteers, crew.bv + 1)
+									bw: A2($elm$core$Basics$min, $author$project$Domain$Management$maxVolunteers, crew.bw + 1)
 								})
 						}),
 					_List_Nil);
@@ -11759,7 +11775,7 @@ var $author$project$Domain$World$grantTrap = F2(
 		switch (card.$) {
 			case 0:
 				var owned = w.k;
-				var room = ($author$project$Domain$Management$maxTraps - owned.D) - owned.aQ;
+				var room = ($author$project$Domain$Management$maxTraps - owned.D) - owned.aR;
 				return $author$project$Domain$World$placeSpares(
 					_Utils_update(
 						w,
@@ -11782,12 +11798,12 @@ var $author$project$Domain$World$grantTrap = F2(
 						{
 							k: _Utils_update(
 								owned,
-								{D: owned.D - 1, aQ: owned.aQ + 1}),
-							bO: A3(
+								{D: owned.D - 1, aR: owned.aR + 1}),
+							bP: A3(
 								$author$project$Domain$WaterDict$insert,
 								i,
 								$author$project$Domain$Trap$upgrade(trap),
-								w.bO)
+								w.bP)
 						});
 				} else {
 					return w;
@@ -11799,16 +11815,16 @@ var $author$project$Domain$World$grantTrap = F2(
 					w,
 					{
 						ax: gear,
-						bO: A2(
+						bP: A2(
 							$author$project$Domain$WaterDict$map,
 							$author$project$Domain$Trap$regear(gear),
-							w.bO)
+							w.bP)
 					});
 		}
 	});
 var $author$project$Domain$World$placeSpare = function (w) {
 	var _v1 = _Utils_Tuple2(
-		w.bR,
+		w.bS,
 		$author$project$Domain$World$spareSpot(w));
 	if (!_v1.a.$) {
 		if (!_v1.b.$) {
@@ -11853,7 +11869,7 @@ var $author$project$Domain$World$narrateCommand = F3(
 			},
 			A2(
 				$author$project$Domain$World$unlockStories,
-				before.a9,
+				before.ba,
 				$author$project$Domain$World$totalCaught(w)));
 		var all = _Utils_ap(stories, unlocks);
 		return _Utils_Tuple2(
@@ -11984,7 +12000,7 @@ var $author$project$Domain$World$spareTraps = function (w) {
 	return A2(
 		$elm$core$Basics$max,
 		0,
-		(w.k.D + w.k.aQ) - $author$project$Domain$WaterDict$size(w.bO));
+		(w.k.D + w.k.aR) - $author$project$Domain$WaterDict$size(w.bP));
 };
 var $author$project$Domain$Management$upgradeLabel = function (u) {
 	if (!u) {
@@ -11995,7 +12011,7 @@ var $author$project$Domain$Management$upgradeLabel = function (u) {
 };
 var $author$project$Main$boonToast = F3(
 	function (boon, gained, world) {
-		var head = '⭐ Lv.' + ($elm$core$String$fromInt(world.aP) + (' ' + ($author$project$Domain$Management$boonIcon(boon) + ' ')));
+		var head = '⭐ Lv.' + ($elm$core$String$fromInt(world.aQ) + (' ' + ($author$project$Domain$Management$boonIcon(boon) + ' ')));
 		switch (boon.$) {
 			case 0:
 				switch (boon.a.$) {
@@ -12009,29 +12025,29 @@ var $author$project$Main$boonToast = F3(
 						}
 					case 1:
 						var _v3 = boon.a;
-						return head + ($author$project$Domain$Management$handLabel(world.x.b0) + ('が Lv.' + ($elm$core$String$fromInt(world.x.bD) + ' になりました')));
+						return head + ($author$project$Domain$Management$handLabel(world.x.b1) + ('が Lv.' + ($elm$core$String$fromInt(world.x.bE) + ' になりました')));
 					default:
 						var _v4 = boon.a;
 						return head + ('シャベルが Lv.' + ($elm$core$String$fromInt(
-							A2($elm$core$Maybe$withDefault, 1, world.x.bK)) + ' になりました'));
+							A2($elm$core$Maybe$withDefault, 1, world.x.bL)) + ' になりました'));
 				}
 			case 1:
 				switch (boon.a.$) {
 					case 0:
 						var _v5 = boon.a;
 						return head + ('かご罠が増え、協力者が池に置きました（置いた罠 ' + ($elm$core$String$fromInt(
-							$author$project$Domain$WaterDict$size(world.bO)) + ('個）' + (($author$project$Domain$World$spareTraps(world) > 0) ? ('。置ききれなかった ' + ($elm$core$String$fromInt(
+							$author$project$Domain$WaterDict$size(world.bP)) + ('個）' + (($author$project$Domain$World$spareTraps(world) > 0) ? ('。置ききれなかった ' + ($elm$core$String$fromInt(
 							$author$project$Domain$World$spareTraps(world)) + '個は手元にあります')) : ''))));
 					case 1:
 						var _v6 = boon.a;
-						return head + ('いちばん捕れているかご罠を、連続捕獲装置に改造しました（' + ($elm$core$String$fromInt(world.k.aQ) + '個）'));
+						return head + ('いちばん捕れているかご罠を、連続捕獲装置に改造しました（' + ($elm$core$String$fromInt(world.k.aR) + '個）'));
 					default:
 						var u = boon.a.a;
 						return head + ($author$project$Domain$Management$upgradeLabel(u) + ('を ' + ($elm$core$String$fromInt(
 							A2($author$project$Domain$Management$upgradeLevel, u, world.ax)) + '段目にしました')));
 				}
 			case 2:
-				return head + ('観察会を開き、協力者が ' + ($elm$core$String$fromInt(world.m.bv) + '人になりました'));
+				return head + ('観察会を開き、協力者が ' + ($elm$core$String$fromInt(world.m.bw) + '人になりました'));
 			case 3:
 				if (!boon.a) {
 					var _v7 = boon.a;
@@ -12039,7 +12055,7 @@ var $author$project$Main$boonToast = F3(
 						$elm$core$Basics$round(gained)) + ' 匹釣れました'));
 				} else {
 					var _v8 = boon.a;
-					return head + ('コイを3匹放流しました（池のコイ ' + ($elm$core$String$fromInt(world.by) + '匹）'));
+					return head + ('コイを3匹放流しました（池のコイ ' + ($elm$core$String$fromInt(world.bz) + '匹）'));
 				}
 			default:
 				return head + 'ひと休みしました';
@@ -12102,7 +12118,7 @@ var $author$project$Main$sitingAt = F2(
 			var d = _v0.a;
 			return $author$project$Main$sitingText(
 				$author$project$Domain$Trap$siting(
-					{bY: d, bs: t.bs}));
+					{bZ: d, bt: t.bt}));
 		} else {
 			return '干上がっている';
 		}
@@ -12167,7 +12183,7 @@ var $author$project$Main$command = F3(
 						$elm$core$List$cons,
 						{
 							g: 0,
-							bV: $author$project$Domain$Pond$cellOf(cell),
+							bW: $author$project$Domain$Pond$cellOf(cell),
 							u: (gained >= 0.5) ? ('+' + ($elm$core$String$fromInt(
 								$elm$core$Basics$round(gained)) + '匹')) : missText(cell)
 						},
@@ -12204,7 +12220,7 @@ var $author$project$Main$command = F3(
 										$elm$core$Basics$composeR,
 										$elm$core$List$drop(i),
 										$elm$core$List$head),
-									model.a.aB));
+									model.a.aC));
 						case 2:
 							return $elm$core$Maybe$Just(
 								{
@@ -12223,7 +12239,7 @@ var $author$project$Main$command = F3(
 										A2(
 											$elm$core$Maybe$map,
 											A2($elm$core$Basics$composeR, $author$project$Domain$Trap$kind, $author$project$Domain$Management$trapLabel),
-											A2($author$project$Domain$WaterDict$get, c, world.bO))) + ('を置きました：' + A2($author$project$Main$sitingAt, c, model.a))
+											A2($author$project$Domain$WaterDict$get, c, world.bP))) + ('を置きました：' + A2($author$project$Main$sitingAt, c, model.a))
 								});
 						case 6:
 							var c = cmd.b;
@@ -12276,7 +12292,7 @@ var $author$project$Main$removeTrap = F2(
 			A2(
 				$elm$core$Maybe$map,
 				$author$project$Domain$Trap$count,
-				A2($author$project$Domain$WaterDict$get, c, model.a.bO))) >= 0.5;
+				A2($author$project$Domain$WaterDict$get, c, model.a.bP))) >= 0.5;
 		return (full && (!model.ad)) ? _Utils_update(
 			model,
 			{
@@ -12295,9 +12311,9 @@ var $author$project$View$PondView$cellAtPoint = F2(
 	function (rect, _v0) {
 		var px = _v0.a;
 		var py = _v0.b;
-		var scale = rect.cr / $author$project$View$PondView$width;
-		var row = $elm$core$Basics$floor(((py - rect.aK) / scale) / $author$project$View$PondView$cellSize);
-		var col = $elm$core$Basics$floor(((px - rect.aJ) / scale) / $author$project$View$PondView$cellSize);
+		var scale = rect.ct / $author$project$View$PondView$width;
+		var row = $elm$core$Basics$floor(((py - rect.aL) / scale) / $author$project$View$PondView$cellSize);
+		var col = $elm$core$Basics$floor(((px - rect.aK) / scale) / $author$project$View$PondView$cellSize);
 		return A2($author$project$Domain$Pond$cellAt, col, row);
 	});
 var $author$project$Main$touchedCell = F2(
@@ -12307,7 +12323,7 @@ var $author$project$Main$touchedCell = F2(
 			function (rect) {
 				return A2($author$project$View$PondView$cellAtPoint, rect, point);
 			},
-			model.aZ);
+			model.a_);
 	});
 var $author$project$Main$whileRunning = F2(
 	function (act, model) {
@@ -12331,7 +12347,7 @@ var $author$project$Main$update = F2(
 								[$author$project$Domain$Story$Welcome]),
 							_Utils_update(
 								model,
-								{aD: 1})),
+								{aE: 1})),
 						A2(
 							$elm$core$Task$perform,
 							function (_v1) {
@@ -12376,7 +12392,7 @@ var $author$project$Main$update = F2(
 							$elm$core$Platform$Cmd$none);
 					} else {
 						var c = _v2.a;
-						return A2($author$project$Domain$WaterDict$member, c, model.a.bO) ? _Utils_Tuple2(
+						return A2($author$project$Domain$WaterDict$member, c, model.a.bP) ? _Utils_Tuple2(
 							A2(
 								$author$project$Main$whileRunning,
 								A2(
@@ -12399,7 +12415,7 @@ var $author$project$Main$update = F2(
 					var _v3 = $author$project$Domain$Pond$water(cell);
 					if (!_v3.$) {
 						var c = _v3.a;
-						return A2($author$project$Domain$WaterDict$member, c, model.a.bO) ? _Utils_Tuple2(
+						return A2($author$project$Domain$WaterDict$member, c, model.a.bP) ? _Utils_Tuple2(
 							_Utils_update(
 								model,
 								{
@@ -12496,8 +12512,8 @@ var $author$project$Main$update = F2(
 							_Utils_update(
 								model,
 								{
-									aZ: $elm$core$Maybe$Just(
-										{cr: el.bB.cr, aJ: el.bB.aJ, aK: el.bB.aK})
+									a_: $elm$core$Maybe$Just(
+										{ct: el.bC.ct, aK: el.bC.aK, aL: el.bC.aL})
 								}),
 							$elm$core$Platform$Cmd$none);
 					} else {
@@ -12549,7 +12565,7 @@ var $author$project$Main$update = F2(
 						} else {
 							var from = _v9.a.a;
 							var _v10 = _v9.b;
-							if (_Utils_eq(model.aZ, $elm$core$Maybe$Nothing)) {
+							if (_Utils_eq(model.a_, $elm$core$Maybe$Nothing)) {
 								var $temp$msg = $author$project$Main$ClickCell(
 									$author$project$Domain$Pond$cellOf(from)),
 									$temp$model = _Utils_update(
@@ -12601,7 +12617,7 @@ var $author$project$Main$update = F2(
 							}),
 						$elm$core$Platform$Cmd$none);
 				default:
-					var _v11 = $author$project$Main$init(model.ck + 1);
+					var _v11 = $author$project$Main$init(model.cl + 1);
 					var fresh = _v11.a;
 					return _Utils_Tuple2(
 						A2(
@@ -12610,7 +12626,7 @@ var $author$project$Main$update = F2(
 								[$author$project$Domain$Story$Welcome]),
 							_Utils_update(
 								fresh,
-								{aD: 1})),
+								{aE: 1})),
 						$elm$core$Platform$Cmd$none);
 			}
 		}
@@ -12767,9 +12783,9 @@ var $elm$svg$Svg$Attributes$y1 = _VirtualDom_attribute('y1');
 var $elm$svg$Svg$Attributes$y2 = _VirtualDom_attribute('y2');
 var $author$project$View$Charts$stacked = F2(
 	function (_v0, layers) {
-		var w = _v0.cp;
-		var h = _v0.b$;
-		var label = _v0.bC;
+		var w = _v0.cr;
+		var h = _v0.b0;
+		var label = _v0.bD;
 		var tops = $elm$core$List$reverse(
 			A3(
 				$elm$core$List$foldl,
@@ -12779,11 +12795,11 @@ var $author$project$View$Charts$stacked = F2(
 							var prev = acc.a;
 							return A2(
 								$elm$core$List$cons,
-								A3($elm$core$List$map2, $elm$core$Basics$add, prev, layer.bQ),
+								A3($elm$core$List$map2, $elm$core$Basics$add, prev, layer.bR),
 								acc);
 						} else {
 							return _List_fromArray(
-								[layer.bQ]);
+								[layer.bR]);
 						}
 					}),
 				_List_Nil,
@@ -12847,7 +12863,7 @@ var $author$project$View$Charts$stacked = F2(
 											pointsOf(upper),
 											$elm$core$List$reverse(
 												pointsOf(lower))))),
-									$elm$svg$Svg$Attributes$fill(layer.ba),
+									$elm$svg$Svg$Attributes$fill(layer.bb),
 									$elm$svg$Svg$Attributes$opacity('0.75')
 								]),
 							_List_Nil),
@@ -12861,7 +12877,7 @@ var $author$project$View$Charts$stacked = F2(
 										' ',
 										pointsOf(upper))),
 									$elm$svg$Svg$Attributes$fill('none'),
-									$elm$svg$Svg$Attributes$stroke(layer.ba),
+									$elm$svg$Svg$Attributes$stroke(layer.bb),
 									$elm$svg$Svg$Attributes$strokeWidth('1.5'),
 									$elm$svg$Svg$Attributes$strokeLinejoin('round')
 								]),
@@ -13007,8 +13023,8 @@ var $author$project$Main$crayfishChart = F4(
 			$elm$core$List$map,
 			function (cl) {
 				return {
-					ba: $author$project$Main$classColor(cl),
-					bQ: A2(
+					bb: $author$project$Main$classColor(cl),
+					bR: A2(
 						$elm$core$List$map,
 						$author$project$Domain$Crayfish$get(cl),
 						snaps)
@@ -13071,11 +13087,11 @@ var $author$project$Main$crayfishChart = F4(
 						[
 							A2(
 							$author$project$View$Charts$stacked,
-							{b$: height, bC: 'ザリガニの内訳', cp: 240},
+							{b0: height, bD: 'ザリガニの内訳', cr: 240},
 							A2(
 								$elm$core$List$map,
 								function (l) {
-									return {ba: l.ba, bQ: l.bQ};
+									return {bb: l.bb, bR: l.bR};
 								},
 								layers))
 						])),
@@ -13098,10 +13114,10 @@ var $elm$svg$Svg$Attributes$strokeLinecap = _VirtualDom_attribute('stroke-lineca
 var $elm$svg$Svg$Attributes$width = _VirtualDom_attribute('width');
 var $author$project$View$Charts$sparkline = F2(
 	function (_v0, values) {
-		var color = _v0.ba;
-		var w = _v0.cp;
-		var h = _v0.b$;
-		var label = _v0.bC;
+		var color = _v0.bb;
+		var w = _v0.cr;
+		var h = _v0.b0;
+		var label = _v0.bD;
 		var top = A2(
 			$elm$core$Basics$max,
 			1,
@@ -13226,7 +13242,7 @@ var $author$project$View$Charts$sparkline = F2(
 	});
 var $author$project$Main$chartsPanel = function (w) {
 	var t = $author$project$Domain$World$crayfishTotals(w);
-	var history = $elm$core$List$reverse(w.bk);
+	var history = $elm$core$List$reverse(w.bl);
 	var series = F4(
 		function (label, color, pick, current) {
 			return A2(
@@ -13265,7 +13281,7 @@ var $author$project$Main$chartsPanel = function (w) {
 							])),
 						A2(
 						$author$project$View$Charts$sparkline,
-						{ba: color, b$: 30, bC: label, cp: 200},
+						{bb: color, b0: 30, bD: label, cr: 200},
 						A2($elm$core$List$map, pick, history))
 					]));
 		});
@@ -13276,10 +13292,10 @@ var $author$project$Main$chartsPanel = function (w) {
 				$author$project$Domain$Natives$label(n),
 				color,
 				function (s) {
-					return A2($author$project$Domain$Natives$get, n, s.cL);
+					return A2($author$project$Domain$Natives$get, n, s.cN);
 				},
 				$author$project$Main$int(
-					A2($author$project$Domain$Natives$get, n, w.cL)));
+					A2($author$project$Domain$Natives$get, n, w.cN)));
 		});
 	return A2(
 		$elm$html$Html$div,
@@ -13328,17 +13344,17 @@ var $author$project$Main$chartsPanel = function (w) {
 								_List_fromArray(
 									[
 										$elm$html$Html$text(
-										$author$project$Main$int(t.c_))
+										$author$project$Main$int(t.c0))
 									]))
 							])),
-						A4($author$project$Main$crayfishChart, 'これまでの全期間', 60, w.bk, w)
+						A4($author$project$Main$crayfishChart, 'これまでの全期間', 60, w.bl, w)
 					])),
 				A4(
 				series,
 				'水草の被度',
 				'#3f8f3a',
 				function (s) {
-					return s.ca * 100;
+					return s.cb * 100;
 				},
 				$author$project$Main$int(
 					$author$project$Domain$World$plantCover(w) * 100) + '%'),
@@ -13347,7 +13363,7 @@ var $author$project$Main$chartsPanel = function (w) {
 				'透明度',
 				'#4a90b8',
 				function ($) {
-					return $.c$;
+					return $.c1;
 				},
 				$author$project$Main$int(
 					$author$project$Domain$World$transparency(w)) + 'cm'),
@@ -13363,9 +13379,9 @@ var $author$project$Main$chartsPanel = function (w) {
 				'コイ',
 				'#b26a1e',
 				function (s) {
-					return s.by;
+					return s.bz;
 				},
-				$elm$core$String$fromInt(w.by))
+				$elm$core$String$fromInt(w.bz))
 			]));
 };
 var $author$project$Domain$Pond$cellArea = 6.25;
@@ -13375,14 +13391,14 @@ var $author$project$Main$crayfishPanel = function (w) {
 		A2(
 			$elm$core$List$filter,
 			function (s) {
-				return _Utils_cmp(s.bX, today - 7) < 1;
+				return _Utils_cmp(s.bY, today - 7) < 1;
 			},
-			w.bk));
+			w.bl));
 	var t = $author$project$Domain$World$crayfishTotals(w);
 	var trend = function () {
 		if (!weekAgo.$) {
 			var s = weekAgo.a;
-			var diff = $elm$core$Basics$round(t.ct) - $elm$core$Basics$round(
+			var diff = $elm$core$Basics$round(t.cv) - $elm$core$Basics$round(
 				$author$project$Domain$Crayfish$adultsTotal(s.b));
 			return (diff > 0) ? A2(
 				$elm$html$Html$span,
@@ -13499,7 +13515,7 @@ var $author$project$Main$crayfishPanel = function (w) {
 				$elm$core$Basics$round(v * 10) / 10) + '匹';
 		},
 		w.at);
-	var c = w.a9;
+	var c = w.ba;
 	var byMethod = A2(
 		$elm$core$List$map,
 		function (_v2) {
@@ -13518,13 +13534,13 @@ var $author$project$Main$crayfishPanel = function (w) {
 					_Utils_Tuple2('手', c.aj),
 					_Utils_Tuple2('網', c.al),
 					_Utils_Tuple2('釣り', c.ah),
-					_Utils_Tuple2('罠', c.bO),
+					_Utils_Tuple2('罠', c.bP),
 					_Utils_Tuple2('掘り', c.ag),
 					_Utils_Tuple2('池干し', c.ak)
 				])));
 	var area = $author$project$Domain$Pond$waterTileCount * $author$project$Domain$Pond$cellArea;
 	var density = $elm$core$String$fromFloat(
-		$elm$core$Basics$round((t.ct / area) * 100) / 100) + '匹/m²';
+		$elm$core$Basics$round((t.cv / area) * 100) / 100) + '匹/m²';
 	return A2(
 		$elm$html$Html$div,
 		_List_fromArray(
@@ -13561,24 +13577,24 @@ var $author$project$Main$crayfishPanel = function (w) {
 						A3(
 						kpiWithNote,
 						'成体',
-						$author$project$Main$int(t.ct),
+						$author$project$Main$int(t.cv),
 						density),
 						A2(
 						kpi,
 						'稚ザリ',
-						$author$project$Main$int(t.aS)),
+						$author$project$Main$int(t.aT)),
 						A2(
 						kpi,
 						'当初比',
 						$elm$core$String$fromInt(
 							$elm$core$Basics$round(
-								(100 * t.ct) / A2($elm$core$Basics$max, 1, w.cG))) + '%')
+								(100 * t.cv) / A2($elm$core$Basics$max, 1, w.cI))) + '%')
 					])),
 				A4(
 				$author$project$Main$crayfishChart,
 				'最近半年の推移',
 				36,
-				A2($elm$core$List$take, 26, w.bk),
+				A2($elm$core$List$take, 26, w.bl),
 				w),
 				A2(
 				$elm$html$Html$div,
@@ -13705,7 +13721,7 @@ var $author$project$Domain$Natives$note = function (n) {
 };
 var $author$project$Domain$Story$yearInsights = function (r) {
 	var rounds = function () {
-		var _v1 = r.b4;
+		var _v1 = r.b5;
 		if (!_v1.$) {
 			var days = _v1.a;
 			return (days > 3) ? $elm$core$Maybe$Just(
@@ -13715,29 +13731,29 @@ var $author$project$Domain$Story$yearInsights = function (r) {
 			return $elm$core$Maybe$Nothing;
 		}
 	}();
-	var plants = (_Utils_cmp(r.n.ca, r.t.ca + 10) > -1) ? $elm$core$Maybe$Just('水草が戻り始めています。水草はトンボのヤゴやメダカのすみかになります。') : $elm$core$Maybe$Nothing;
+	var plants = (_Utils_cmp(r.n.cb, r.t.cb + 10) > -1) ? $elm$core$Maybe$Just('水草が戻り始めています。水草はトンボのヤゴやメダカのすみかになります。') : $elm$core$Maybe$Nothing;
 	var pct = F2(
 		function (a, b) {
 			return (b <= 0) ? 0 : $elm$core$Basics$round((100 * a) / b);
 		});
-	var compensation = ((_Utils_cmp(r.n.ct, r.t.ct) < 0) && ((_Utils_cmp(r.n.aS, ((r.t.aS * 3) / 2) | 0) > 0) && (r.n.aS > 200))) ? $elm$core$Maybe$Just('成体は減りましたが、稚ザリは増えています。大きな個体が減ると、共食いや餌の取り合いが減って、稚ザリが生き残りやすくなるためです。たも網で稚ザリも捕りましょう。') : $elm$core$Maybe$Nothing;
+	var compensation = ((_Utils_cmp(r.n.cv, r.t.cv) < 0) && ((_Utils_cmp(r.n.aT, ((r.t.aT * 3) / 2) | 0) > 0) && (r.n.aT > 200))) ? $elm$core$Maybe$Just('成体は減りましたが、稚ザリは増えています。大きな個体が減ると、共食いや餌の取り合いが減って、稚ザリが生き残りやすくなるためです。たも網で稚ザリも捕りましょう。') : $elm$core$Maybe$Nothing;
 	var catchTrend = function () {
-		var _v0 = r.bU;
+		var _v0 = r.bV;
 		if (!_v0.$) {
 			var last = _v0.a;
-			return ((_Utils_cmp(r.a9, last) < 0) && (_Utils_cmp(r.n.ct, r.t.ct) < 0)) ? $elm$core$Maybe$Just(
-				'捕獲数は前の年（' + ($elm$core$String$fromInt(last) + '匹）より少なくなりました。池のザリガニが減ってきた証拠です。')) : ((_Utils_cmp(r.a9, last) > 0) ? $elm$core$Maybe$Just(
+			return ((_Utils_cmp(r.ba, last) < 0) && (_Utils_cmp(r.n.cv, r.t.cv) < 0)) ? $elm$core$Maybe$Just(
+				'捕獲数は前の年（' + ($elm$core$String$fromInt(last) + '匹）より少なくなりました。池のザリガニが減ってきた証拠です。')) : ((_Utils_cmp(r.ba, last) > 0) ? $elm$core$Maybe$Just(
 				'捕獲数は前の年（' + ($elm$core$String$fromInt(last) + '匹）より増えました。')) : $elm$core$Maybe$Nothing);
 		} else {
 			return $elm$core$Maybe$Nothing;
 		}
 	}();
-	var adults = (_Utils_cmp(r.n.ct, r.t.ct) > 0) ? $elm$core$Maybe$Just(
-		'成体は1年で約' + ($elm$core$String$fromInt(r.t.ct) + ('匹から約' + ($elm$core$String$fromInt(r.n.ct) + '匹に増えました。繁殖に駆除が追いついていません。メスが卵を産む夏の終わりまでに、成体を減らしておきましょう。')))) : ((_Utils_cmp(r.n.ct * 2, r.t.ct) < 1) ? $elm$core$Maybe$Just(
-		'成体は1年で約' + ($elm$core$String$fromInt(r.t.ct) + ('匹から約' + ($elm$core$String$fromInt(r.n.ct) + ('匹へ、半分以下に減りました（年のはじめの' + ($elm$core$String$fromInt(
-			A2(pct, r.n.ct, r.t.ct)) + '%）。')))))) : $elm$core$Maybe$Just(
-		'成体は1年で約' + ($elm$core$String$fromInt(r.t.ct) + ('匹から約' + ($elm$core$String$fromInt(r.n.ct) + ('匹になりました（年のはじめの' + ($elm$core$String$fromInt(
-			A2(pct, r.n.ct, r.t.ct)) + '%）。')))))));
+	var adults = (_Utils_cmp(r.n.cv, r.t.cv) > 0) ? $elm$core$Maybe$Just(
+		'成体は1年で約' + ($elm$core$String$fromInt(r.t.cv) + ('匹から約' + ($elm$core$String$fromInt(r.n.cv) + '匹に増えました。繁殖に駆除が追いついていません。メスが卵を産む夏の終わりまでに、成体を減らしておきましょう。')))) : ((_Utils_cmp(r.n.cv * 2, r.t.cv) < 1) ? $elm$core$Maybe$Just(
+		'成体は1年で約' + ($elm$core$String$fromInt(r.t.cv) + ('匹から約' + ($elm$core$String$fromInt(r.n.cv) + ('匹へ、半分以下に減りました（年のはじめの' + ($elm$core$String$fromInt(
+			A2(pct, r.n.cv, r.t.cv)) + '%）。')))))) : $elm$core$Maybe$Just(
+		'成体は1年で約' + ($elm$core$String$fromInt(r.t.cv) + ('匹から約' + ($elm$core$String$fromInt(r.n.cv) + ('匹になりました（年のはじめの' + ($elm$core$String$fromInt(
+			A2(pct, r.n.cv, r.t.cv)) + '%）。')))))));
 	return A2(
 		$elm$core$List$filterMap,
 		$elm$core$Basics$identity,
@@ -13761,7 +13777,7 @@ var $author$project$Domain$Story$body = function (story) {
 			return '孵化した稚ザリは、しばらく母親のお腹につかまって過ごした後、独り立ちします。1匹のメスが抱える卵は200〜500個。ひと腹で300匹ほどの稚ザリが一度に出てきます。\n\nこれが「繁殖能力が高い」と言われる理由です。';
 		case 6:
 			var b = story.a;
-			return ((b.b6 > 1) ? ('見つけきれなかったメス' + ($elm$core$String$fromInt(b.b6) + '匹が')) : '見つけきれなかったメスが') + ('巣穴の中で卵を抱えていて、稚ザリ約' + ($elm$core$String$fromInt(b.aS) + '匹がいっせいに出てきました。\n\n残りがわずか数匹でも、オスとメスが出会って交尾・産卵すれば、ひと腹で数百匹に戻ってしまいます。低密度になってからも捕獲を続けることが大切です。稚ザリは罠に入りにくいので、たも網で巣穴のまわりの浅場を探しましょう。'));
+			return ((b.b7 > 1) ? ('見つけきれなかったメス' + ($elm$core$String$fromInt(b.b7) + '匹が')) : '見つけきれなかったメスが') + ('巣穴の中で卵を抱えていて、稚ザリ約' + ($elm$core$String$fromInt(b.aT) + '匹がいっせいに出てきました。\n\n残りがわずか数匹でも、オスとメスが出会って交尾・産卵すれば、ひと腹で数百匹に戻ってしまいます。低密度になってからも捕獲を続けることが大切です。稚ザリは罠に入りにくいので、たも網で巣穴のまわりの浅場を探しましょう。'));
 		case 7:
 			return '大きなザリガニは、小さな稚ザリを食べてしまいます（共食い）。そのため、罠や釣りで大きな個体ばかりを捕ると、共食いが減って稚ザリが生き残りやすくなる「補償作用」が起こることがあります。\n\n稚ザリも捕れる「たも網」や、細目のトラップを組み合わせることが大切です。';
 		case 8:
@@ -13770,7 +13786,7 @@ var $author$project$Domain$Story$body = function (story) {
 			return '池の水を抜き始めました。水位が下がると、浅場が干上がり、ザリガニや魚は残った水たまりに集まります。\n\nザリガニの一部は乾燥を避けて巣穴に逃げ込みます。水がなくても湿った巣穴の中で生き延びられるのが、アメリカザリガニの手強いところです。';
 		case 10:
 			var r = story.a;
-			return '地域のみんなで一斉に捕獲し、ザリガニを' + ($elm$core$String$fromInt(r.a9) + ('匹捕まえました。' + (((r.by > 0) ? ('コイ' + ($elm$core$String$fromInt(r.by) + '匹も回収しました。')) : '') + (((r.bO > 0) ? ('\n\n池を干したので、置いてあった罠' + ($elm$core$String$fromInt(r.bO) + ('個はすべて引き上げて撤去し、中のザリガニ' + ($elm$core$String$fromInt(r.c0) + '匹を回収しました。水を入れ直したら、罠を置き直しましょう。')))) : '') + ('\n\nしかし、まだおよそ' + ($elm$core$String$fromInt(r.cC) + '匹が巣穴や泥の中に潜んでいます。池干しの間に、干上がった池底や水たまりを網で探しましょう。在来の魚は一時的に保護して、注水後に池へ戻します。'))))));
+			return '地域のみんなで一斉に捕獲し、ザリガニを' + ($elm$core$String$fromInt(r.ba) + ('匹捕まえました。' + (((r.cn > 0) ? ('水を抜く間に、干上がった浅場に取り残されて死んだザリガニ（多くは稚ザリ）も約' + ($elm$core$String$fromInt(r.cn) + '匹いました（経験値に入ります）。')) : '') + (((r.bz > 0) ? ('コイ' + ($elm$core$String$fromInt(r.bz) + '匹も回収しました。')) : '') + (((r.bP > 0) ? ('\n\n池を干したので、置いてあった罠' + ($elm$core$String$fromInt(r.bP) + ('個はすべて引き上げて撤去し、中のザリガニ' + ($elm$core$String$fromInt(r.c2) + '匹を回収しました。水を入れ直したら、罠を置き直しましょう。')))) : '') + ('\n\nしかし、まだおよそ' + ($elm$core$String$fromInt(r.cE) + '匹が巣穴や泥の中に潜んでいます。池干しの間に、干上がった池底や水たまりを網で探しましょう。在来の魚は一時的に保護して、注水後に池へ戻します。')))))));
 		case 11:
 			return '池底を干して日光に当てると、泥の中で眠っていた水草のタネ（埋土種子）が目を覚まします。かいぼりには水草を復活させる効果もあるのです。';
 		case 13:
@@ -13847,7 +13863,7 @@ var $author$project$Main$finalEvaluation = function (w) {
 		A2(
 			$elm$core$List$filter,
 			function (g) {
-				return _Utils_cmp(g.bd, g.bu) > -1;
+				return _Utils_cmp(g.be, g.bv) > -1;
 			},
 			goals));
 	var stars = function () {
@@ -14065,7 +14081,7 @@ var $author$project$Domain$Story$title = function (story) {
 			return 'ため池の生態系が回復しました！';
 		default:
 			var r = story.a;
-			return $elm$core$String$fromInt(r.cs) + '年目のふりかえり';
+			return $elm$core$String$fromInt(r.cu) + '年目のふりかえり';
 	}
 };
 var $elm$html$Html$table = _VirtualDom_node('table');
@@ -14120,7 +14136,7 @@ var $author$project$Main$yearTable = function (r) {
 							]))
 					]));
 		});
-	var caughtLine = 'この1年の捕獲：' + ($elm$core$String$fromInt(r.a9) + ('匹' + (($elm$core$List$isEmpty(r.cw) ? '' : ('（' + (A2(
+	var caughtLine = 'この1年の捕獲：' + ($elm$core$String$fromInt(r.ba) + ('匹' + (($elm$core$List$isEmpty(r.cy) ? '' : ('（' + (A2(
 		$elm$core$String$join,
 		'・',
 		A2(
@@ -14130,8 +14146,8 @@ var $author$project$Main$yearTable = function (r) {
 				var n = _v0.b;
 				return name + (' ' + $elm$core$String$fromInt(n));
 			},
-			r.cw)) + '）'))) + function () {
-		var _v1 = r.bU;
+			r.cy)) + '）'))) + function () {
+		var _v1 = r.bV;
 		if (!_v1.$) {
 			var last = _v1.a;
 			return '　前の年 ' + ($elm$core$String$fromInt(last) + '匹');
@@ -14190,42 +14206,42 @@ var $author$project$Main$yearTable = function (r) {
 								'成体',
 								'匹',
 								function ($) {
-									return $.ct;
+									return $.cv;
 								}),
 								A3(
 								row,
 								'稚ザリ',
 								'匹',
 								function ($) {
-									return $.aS;
+									return $.aT;
 								}),
 								A3(
 								row,
 								'水草',
 								'%',
 								function ($) {
-									return $.ca;
+									return $.cb;
 								}),
 								A3(
 								row,
 								'透明度',
 								'cm',
 								function ($) {
-									return $.c$;
+									return $.c1;
 								}),
 								A3(
 								row,
 								'協力者',
 								'人',
 								function ($) {
-									return $.bv;
+									return $.bw;
 								}),
 								A3(
 								row,
 								'罠',
 								'個',
 								function ($) {
-									return $.bO;
+									return $.bP;
 								})
 							]))
 					])),
@@ -14249,7 +14265,7 @@ var $author$project$Main$dialogView = function (model) {
 			switch (story.$) {
 				case 23:
 					var r = story.a;
-					return r.cs === 5;
+					return r.cu === 5;
 				case 21:
 					return true;
 				case 22:
@@ -14279,7 +14295,7 @@ var $author$project$Main$dialogView = function (model) {
 		var _final = function () {
 			if (story.$ === 23) {
 				var r = story.a;
-				return (r.cs === 5) ? _List_fromArray(
+				return (r.cu === 5) ? _List_fromArray(
 					[
 						$author$project$Main$finalEvaluation(model.a)
 					]) : _List_Nil;
@@ -14410,7 +14426,7 @@ var $author$project$Main$goalsPanel = function (w) {
 							_Utils_Tuple2('goal', true),
 							_Utils_Tuple2(
 							'met',
-							_Utils_cmp(g.bd, g.bu) > -1)
+							_Utils_cmp(g.be, g.bv) > -1)
 						]))
 				]),
 			_List_fromArray(
@@ -14430,8 +14446,8 @@ var $author$project$Main$goalsPanel = function (w) {
 								[
 									$elm$html$Html$text(
 									_Utils_ap(
-										(_Utils_cmp(g.bd, g.bu) > -1) ? '✅ ' : '⬜ ',
-										g.bC))
+										(_Utils_cmp(g.be, g.bv) > -1) ? '✅ ' : '⬜ ',
+										g.bD))
 								])),
 							A2(
 							$elm$html$Html$span,
@@ -14442,7 +14458,7 @@ var $author$project$Main$goalsPanel = function (w) {
 							_List_fromArray(
 								[
 									$elm$html$Html$text(
-									$author$project$Main$int(g.bd) + (' / ' + ($author$project$Main$int(g.bu) + g.bP)))
+									$author$project$Main$int(g.be) + (' / ' + ($author$project$Main$int(g.bv) + g.bQ)))
 								]))
 						])),
 					A2(
@@ -14461,7 +14477,7 @@ var $author$project$Main$goalsPanel = function (w) {
 									A2(
 									$elm$html$Html$Attributes$style,
 									'width',
-									$author$project$Main$pct(g.bd / g.bu))
+									$author$project$Main$pct(g.be / g.bv))
 								]),
 							_List_Nil)
 						]))
@@ -14677,7 +14693,7 @@ var $author$project$Main$header = function (model) {
 				_List_fromArray(
 					[
 						$elm$html$Html$text(
-						'💧 ' + $author$project$Domain$Water$label(w.bR))
+						'💧 ' + $author$project$Domain$Water$label(w.bS))
 					])),
 				A2(
 				$elm$html$Html$div,
@@ -14759,7 +14775,7 @@ var $author$project$Main$logEntries = function (entries) {
 									$elm$html$Html$text(e.j)
 								])),
 							$elm$html$Html$text(
-							$author$project$Domain$Story$icon(e.bM) + (' ' + $author$project$Domain$Story$title(e.bM)))
+							$author$project$Domain$Story$icon(e.bN) + (' ' + $author$project$Domain$Story$title(e.bN)))
 						]));
 			},
 			entries));
@@ -14781,7 +14797,7 @@ var $author$project$Main$latestLog = function (model) {
 						$elm$html$Html$text('📜 さいきんのできごと')
 					])),
 				$author$project$Main$logEntries(
-				A2($elm$core$List$take, 3, model.az))
+				A2($elm$core$List$take, 3, model.aA))
 			]));
 };
 var $author$project$Main$Issue = function (a) {
@@ -14916,7 +14932,7 @@ var $author$project$Domain$Management$handIcon = function (hand) {
 		$author$project$Domain$Management$handTool(hand));
 };
 var $author$project$Main$levelUpView = function (model) {
-	var _v0 = _Utils_Tuple2(model.a.aB, model.w);
+	var _v0 = _Utils_Tuple2(model.a.aC, model.w);
 	if ((!_v0.a.$) && (!_v0.b.b)) {
 		var cards = _v0.a.a;
 		var w = model.a;
@@ -14953,7 +14969,7 @@ var $author$project$Main$levelUpView = function (model) {
 		var describe = function (boon) {
 			if ((boon.$ === 1) && (!boon.a.$)) {
 				var _v13 = boon.a;
-				return (!(w.k.D + w.k.aQ)) ? $author$project$Domain$Management$methodDescription(
+				return (!(w.k.D + w.k.aR)) ? $author$project$Domain$Management$methodDescription(
 					$author$project$Domain$Management$SetTrap(0)) : $author$project$Domain$Management$boonDescription(boon);
 			} else {
 				return $author$project$Domain$Management$boonDescription(boon);
@@ -14962,7 +14978,7 @@ var $author$project$Main$levelUpView = function (model) {
 		var cardName = function (boon) {
 			if ((!boon.$) && (boon.a.$ === 1)) {
 				var _v11 = boon.a;
-				return $author$project$Domain$Management$handLabel(w.x.b0) + 'のレベルアップ';
+				return $author$project$Domain$Management$handLabel(w.x.b1) + 'のレベルアップ';
 			} else {
 				return $author$project$Domain$Management$boonLabel(boon);
 			}
@@ -14970,13 +14986,13 @@ var $author$project$Main$levelUpView = function (model) {
 		var cardIcon = function (boon) {
 			if ((!boon.$) && (boon.a.$ === 1)) {
 				var _v9 = boon.a;
-				return $author$project$Domain$Management$handIcon(w.x.b0);
+				return $author$project$Domain$Management$handIcon(w.x.b1);
 			} else {
 				return $author$project$Domain$Management$boonIcon(boon);
 			}
 		};
 		var badge = function (boon) {
-			var traps = w.k.D + w.k.aQ;
+			var traps = w.k.D + w.k.aR;
 			var note = function (t) {
 				return A2(
 					$elm$html$Html$span,
@@ -15006,12 +15022,12 @@ var $author$project$Main$levelUpView = function (model) {
 							return isNew;
 						case 1:
 							var _v2 = boon.a;
-							return A2(levelBadge, w.x.bD, $author$project$Domain$Management$toolMaxLevel);
+							return A2(levelBadge, w.x.bE, $author$project$Domain$Management$toolMaxLevel);
 						default:
 							var _v3 = boon.a;
 							return A2(
 								levelBadge,
-								A2($elm$core$Maybe$withDefault, 1, w.x.bK),
+								A2($elm$core$Maybe$withDefault, 1, w.x.bL),
 								$author$project$Domain$Management$toolMaxLevel);
 					}
 				case 1:
@@ -15022,7 +15038,7 @@ var $author$project$Main$levelUpView = function (model) {
 								'持っている ' + ($elm$core$String$fromInt(traps) + '個'));
 						case 1:
 							var _v5 = boon.a;
-							return (!w.k.aQ) ? isNew : $elm$html$Html$text('');
+							return (!w.k.aR) ? isNew : $elm$html$Html$text('');
 						default:
 							var u = boon.a.a;
 							return A2(
@@ -15032,7 +15048,7 @@ var $author$project$Main$levelUpView = function (model) {
 					}
 				case 2:
 					return note(
-						$elm$core$String$fromInt(w.m.bv) + ('人 → ' + ($elm$core$String$fromInt(w.m.bv + 1) + '人')));
+						$elm$core$String$fromInt(w.m.bw) + ('人 → ' + ($elm$core$String$fromInt(w.m.bw + 1) + '人')));
 				case 3:
 					if (!boon.a) {
 						var _v6 = boon.a;
@@ -15040,7 +15056,7 @@ var $author$project$Main$levelUpView = function (model) {
 					} else {
 						var _v7 = boon.a;
 						return note(
-							'池のコイ ' + ($elm$core$String$fromInt(w.by) + '匹'));
+							'池のコイ ' + ($elm$core$String$fromInt(w.bz) + '匹'));
 					}
 				default:
 					return $elm$html$Html$text('');
@@ -15139,7 +15155,7 @@ var $author$project$Main$levelUpView = function (model) {
 							_List_fromArray(
 								[
 									$elm$html$Html$text(
-									'⭐ レベル ' + ($elm$core$String$fromInt(w.aP + 1) + '！'))
+									'⭐ レベル ' + ($elm$core$String$fromInt(w.aQ + 1) + '！'))
 								])),
 							A2(
 							$elm$html$Html$p,
@@ -15180,14 +15196,14 @@ var $author$project$Main$logView = function (model) {
 					[
 						$elm$html$Html$text('📜 できごと（すべて）')
 					])),
-				$author$project$Main$logEntries(model.az)
+				$author$project$Main$logEntries(model.aA)
 			]));
 };
 var $author$project$Domain$Management$DecideKaibori = function (a) {
 	return {$: 8, a: a};
 };
 var $author$project$Main$planView = function (model) {
-	var _v0 = _Utils_Tuple3(model.a.an, model.a.aB, model.w);
+	var _v0 = _Utils_Tuple3(model.a.an, model.a.aC, model.w);
 	if (((!_v0.a.$) && (_v0.b.$ === 1)) && (!_v0.c.b)) {
 		var _v1 = _v0.a.a;
 		var _v2 = _v0.b;
@@ -15408,7 +15424,7 @@ var $author$project$Main$levelView = function (w) {
 	var lv = $author$project$Domain$World$level(w);
 	var to = $author$project$Domain$Management$levelAt(lv + 1);
 	var from = $author$project$Domain$Management$levelAt(lv);
-	var caught = w.a4;
+	var caught = w.a5;
 	var ratio = (caught - from) / (to - from);
 	return A2(
 		$elm$html$Html$div,
@@ -15542,7 +15558,7 @@ var $author$project$Main$toolbar = function (model) {
 			var _v1 = $author$project$Domain$Management$usage(method);
 			if (_v1.$ === 1) {
 				var charged = _v1.a;
-				var maxStock = $author$project$Domain$Management$chargeSpec(charged).aA;
+				var maxStock = $author$project$Domain$Management$chargeSpec(charged).aB;
 				var c = A2($author$project$Domain$Management$chargeOf, charged, crew);
 				return A2(
 					$elm$html$Html$span,
@@ -15581,7 +15597,7 @@ var $author$project$Main$toolbar = function (model) {
 											A2(
 											$elm$html$Html$Attributes$style,
 											'width',
-											$author$project$Main$pct(c.aC))
+											$author$project$Main$pct(c.aD))
 										]),
 									_List_Nil)
 								])) : $elm$html$Html$text('')
@@ -15644,13 +15660,13 @@ var $author$project$Main$toolbar = function (model) {
 		});
 	var handChip = A4(
 		chip,
-		$author$project$Domain$Management$handIcon(g.b0),
-		$author$project$Domain$Management$handLabel(g.b0) + (' Lv.' + $elm$core$String$fromInt(g.bD)),
+		$author$project$Domain$Management$handIcon(g.b1),
+		$author$project$Domain$Management$handLabel(g.b1) + (' Lv.' + $elm$core$String$fromInt(g.bE)),
 		$author$project$Domain$Management$Catch(
-			$author$project$Domain$Management$handTool(g.b0)),
+			$author$project$Domain$Management$handTool(g.b1)),
 		'クリックで探る');
 	var spadeChip = function () {
-		var _v0 = g.bK;
+		var _v0 = g.bL;
 		if (!_v0.$) {
 			var lv = _v0.a;
 			return A4(
@@ -15665,8 +15681,8 @@ var $author$project$Main$toolbar = function (model) {
 	}();
 	var trapChip = function () {
 		var spare = $author$project$Domain$World$spareTraps(w);
-		var placed = $author$project$Domain$WaterDict$size(w.bO);
-		var owned = w.k.D + w.k.aQ;
+		var placed = $author$project$Domain$WaterDict$size(w.bP);
+		var owned = w.k.D + w.k.aR;
 		return (!owned) ? $elm$html$Html$text('') : ((spare > 0) ? A2(
 			$elm$html$Html$button,
 			_List_fromArray(
@@ -15714,7 +15730,7 @@ var $author$project$Main$toolbar = function (model) {
 			'🪤',
 			'罠 ' + ($elm$core$String$fromInt(placed) + '個'),
 			$author$project$Domain$Management$SetTrap(0),
-			(w.k.aQ > 0) ? ('うち連続 ' + $elm$core$String$fromInt(w.k.aQ)) : 'ドラッグで動かす'));
+			(w.k.aR > 0) ? ('うち連続 ' + $elm$core$String$fromInt(w.k.aR)) : 'ドラッグで動かす'));
 	}();
 	var caught = $author$project$Domain$World$totalCaught(w);
 	return A2(
@@ -15743,7 +15759,7 @@ var $author$project$Main$toolbar = function (model) {
 						_List_fromArray(
 							[
 								$elm$html$Html$text(
-								'👥 協力者 ' + ($elm$core$String$fromInt(crew.bv) + '人'))
+								'👥 協力者 ' + ($elm$core$String$fromInt(crew.bw) + '人'))
 							])),
 						$author$project$Main$roundsView(w)
 					])),
@@ -15759,10 +15775,10 @@ var $author$project$Main$toolbar = function (model) {
 };
 var $author$project$Domain$Pond$allTiles = $elm$core$Array$toList($author$project$Domain$Pond$tiles);
 var $author$project$View$PondView$cellX = function (t) {
-	return t.aJ * $author$project$View$PondView$cellSize;
+	return t.aK * $author$project$View$PondView$cellSize;
 };
 var $author$project$View$PondView$cellY = function (t) {
-	return t.aK * $author$project$View$PondView$cellSize;
+	return t.aL * $author$project$View$PondView$cellSize;
 };
 var $author$project$View$PondView$hash = function (n) {
 	var x = $elm$core$Basics$sin((n * 12.9898) + 78.233) * 43758.5453;
@@ -15784,7 +15800,7 @@ var $author$project$View$PondView$patchOf = F2(
 			function (c) {
 				return A2($author$project$Domain$World$patchAt, c, world);
 			},
-			t.bR);
+			t.bS);
 	});
 var $author$project$View$PondView$burrows = F3(
 	function (world, unit, t) {
@@ -15793,7 +15809,7 @@ var $author$project$View$PondView$burrows = F3(
 			var p = _v0.a;
 			var n = A3(
 				$author$project$View$PondView$dotCount,
-				t.ck * 7,
+				t.cl * 7,
 				$author$project$Domain$Crayfish$burrowed(p.b) + $author$project$Domain$Crayfish$brooding(p.b),
 				unit);
 			return A2(
@@ -15805,10 +15821,10 @@ var $author$project$View$PondView$burrows = F3(
 							[
 								$elm$svg$Svg$Attributes$cx(
 								$author$project$View$PondView$f(
-									($author$project$View$PondView$cellX(t) + 4) + (22 * $author$project$View$PondView$hash((t.ck * 3) + (k * 19))))),
+									($author$project$View$PondView$cellX(t) + 4) + (22 * $author$project$View$PondView$hash((t.cl * 3) + (k * 19))))),
 								$elm$svg$Svg$Attributes$cy(
 								$author$project$View$PondView$f(
-									($author$project$View$PondView$cellY(t) + 4) + (22 * $author$project$View$PondView$hash((t.ck * 5) + (k * 23))))),
+									($author$project$View$PondView$cellY(t) + 4) + (22 * $author$project$View$PondView$hash((t.cl * 5) + (k * 23))))),
 								$elm$svg$Svg$Attributes$r('2.4'),
 								$elm$svg$Svg$Attributes$fill('#2e1f12'),
 								$elm$svg$Svg$Attributes$stroke('#b33'),
@@ -15833,12 +15849,12 @@ var $author$project$View$PondView$crayfishDots = F6(
 			var c = p.b;
 			var juveniles = A3(
 				$author$project$View$PondView$dotCount,
-				(t.ck * 211) + day,
+				(t.cl * 211) + day,
 				$author$project$Domain$Crayfish$juveniles(c),
 				juvenileUnit);
 			var adults = A3(
 				$author$project$View$PondView$dotCount,
-				(t.ck * 101) + day,
+				(t.cl * 101) + day,
 				$author$project$Domain$Crayfish$active(c),
 				adultUnit);
 			var act = $author$project$Domain$Crayfish$activity(
@@ -15847,11 +15863,11 @@ var $author$project$View$PondView$crayfishDots = F6(
 			var place = F2(
 				function (salt, k) {
 					return _Utils_Tuple2(
-						($author$project$View$PondView$cellX(t) + 3) + (24 * $author$project$View$PondView$hash((((t.ck * 997) + (k * 13)) + (jitterDay * 7)) + salt)),
-						($author$project$View$PondView$cellY(t) + 3) + (24 * $author$project$View$PondView$hash((((t.ck * 991) + (k * 17)) + (jitterDay * 5)) + salt)));
+						($author$project$View$PondView$cellX(t) + 3) + (24 * $author$project$View$PondView$hash((((t.cl * 997) + (k * 13)) + (jitterDay * 7)) + salt)),
+						($author$project$View$PondView$cellY(t) + 3) + (24 * $author$project$View$PondView$hash((((t.cl * 991) + (k * 17)) + (jitterDay * 5)) + salt)));
 				});
 			var adultDot = function (k) {
-				var angle = 360 * $author$project$View$PondView$hash((t.ck + (k * 3)) + jitterDay);
+				var angle = 360 * $author$project$View$PondView$hash((t.cl + (k * 3)) + jitterDay);
 				var _v2 = A2(place, 0, k);
 				var x = _v2.a;
 				var y = _v2.b;
@@ -16104,16 +16120,16 @@ var $author$project$View$PondView$crewRounds = F2(
 var $elm$svg$Svg$rect = $elm$svg$Svg$trustedNode('rect');
 var $author$project$View$PondView$decoration = F2(
 	function (season, t) {
-		var _v0 = t.bN;
+		var _v0 = t.bO;
 		switch (_v0) {
 			case 0:
-				if ((_Utils_cmp(t.aK, $author$project$Domain$Pond$rows - 2) < 0) && ($author$project$View$PondView$hash(t.ck * 3) < 0.5)) {
-					var cy = ($author$project$View$PondView$cellY(t) + 6) + (18 * $author$project$View$PondView$hash(t.ck * 11));
-					var cx = ($author$project$View$PondView$cellX(t) + 6) + (18 * $author$project$View$PondView$hash(t.ck * 7));
+				if ((_Utils_cmp(t.aL, $author$project$Domain$Pond$rows - 2) < 0) && ($author$project$View$PondView$hash(t.cl * 3) < 0.5)) {
+					var cy = ($author$project$View$PondView$cellY(t) + 6) + (18 * $author$project$View$PondView$hash(t.cl * 11));
+					var cx = ($author$project$View$PondView$cellX(t) + 6) + (18 * $author$project$View$PondView$hash(t.cl * 7));
 					var color = function () {
 						switch (season) {
 							case 2:
-								return ($author$project$View$PondView$hash(t.ck) < 0.5) ? '#d9822b' : '#c9a227';
+								return ($author$project$View$PondView$hash(t.cl) < 0.5) ? '#d9822b' : '#c9a227';
 							case 3:
 								return '#6d7f5e';
 							default:
@@ -16132,7 +16148,7 @@ var $author$project$View$PondView$decoration = F2(
 									$author$project$View$PondView$f(cy)),
 									$elm$svg$Svg$Attributes$r(
 									$author$project$View$PondView$f(
-										7 + (5 * $author$project$View$PondView$hash(t.ck)))),
+										7 + (5 * $author$project$View$PondView$hash(t.cl)))),
 									$elm$svg$Svg$Attributes$fill(color),
 									$elm$svg$Svg$Attributes$opacity('0.9')
 								]),
@@ -16166,7 +16182,7 @@ var $author$project$View$PondView$decoration = F2(
 								]),
 							_List_Nil)
 						]),
-					(t.aJ === 12) ? _List_fromArray(
+					(t.aK === 12) ? _List_fromArray(
 						[
 							A2(
 							$elm$svg$Svg$rect,
@@ -16484,7 +16500,7 @@ var $author$project$View$PondView$dragGhost = F3(
 				var ok = function () {
 					if (!target.$) {
 						var wc = target.a;
-						return (!A2($author$project$Domain$WaterDict$member, wc, world.bO)) && (!_Utils_eq(
+						return (!A2($author$project$Domain$WaterDict$member, wc, world.bP)) && (!_Utils_eq(
 							A2(
 								$author$project$Domain$Pond$footing,
 								dd,
@@ -16497,7 +16513,7 @@ var $author$project$View$PondView$dragGhost = F3(
 				var ghost = function () {
 					var _v1 = _Utils_Tuple2(
 						target,
-						A2($author$project$Domain$WaterDict$get, from, world.bO));
+						A2($author$project$Domain$WaterDict$get, from, world.bP));
 					if ((!_v1.a.$) && (!_v1.b.$)) {
 						var wc = _v1.a.a;
 						var tr = _v1.b.a;
@@ -16506,7 +16522,7 @@ var $author$project$View$PondView$dragGhost = F3(
 								A3(
 								$author$project$View$PondView$trap,
 								0.6,
-								A3($author$project$View$PondView$uncollected, config.cy, world, wc),
+								A3($author$project$View$PondView$uncollected, config.cA, world, wc),
 								_Utils_Tuple2(wc, tr))
 							]) : _List_Nil;
 					} else {
@@ -16543,10 +16559,10 @@ var $author$project$View$PondView$dragGhost = F3(
 var $author$project$View$PondView$groundTile = F2(
 	function (season, t) {
 		var fill = function () {
-			var _v0 = t.bN;
+			var _v0 = t.bO;
 			switch (_v0) {
 				case 0:
-					if (_Utils_eq(t.aK, $author$project$Domain$Pond$rows - 1)) {
+					if (_Utils_eq(t.aL, $author$project$Domain$Pond$rows - 1)) {
 						return '#b9a98a';
 					} else {
 						switch (season) {
@@ -16584,7 +16600,7 @@ var $author$project$View$PondView$groundTile = F2(
 	});
 var $author$project$View$PondView$height = $author$project$Domain$Pond$rows * $author$project$View$PondView$cellSize;
 var $author$project$Domain$Pond$isWater = function (t) {
-	return t.bN === 2;
+	return t.bO === 2;
 };
 var $elm$svg$Svg$Events$onClick = function (msg) {
 	return A2(
@@ -16624,10 +16640,10 @@ var $elm$svg$Svg$Events$preventDefaultOn = $elm$html$Html$Events$preventDefaultO
 var $author$project$View$PondView$hitArea = F3(
 	function (config, world, t) {
 		var hasTrap = function () {
-			var _v0 = t.bR;
+			var _v0 = t.bS;
 			if (!_v0.$) {
 				var wc = _v0.a;
-				return A2($author$project$Domain$WaterDict$member, wc, world.bO);
+				return A2($author$project$Domain$WaterDict$member, wc, world.bP);
 			} else {
 				return false;
 			}
@@ -16651,18 +16667,18 @@ var $author$project$View$PondView$hitArea = F3(
 						$elm$svg$Svg$Attributes$class(
 						hasTrap ? 'hit has-trap' : ($author$project$Domain$Pond$isWater(t) ? 'hit' : '')),
 						$elm$svg$Svg$Events$onClick(
-						config.cM(t.bV)),
+						config.cO(t.bW)),
 						$elm$svg$Svg$Events$onMouseDown(
-						config.cO(t.bV)),
+						config.cQ(t.bW)),
 						$elm$svg$Svg$Events$onMouseUp(
-						config.cP(t.bV))
+						config.cR(t.bW))
 					]),
 				_Utils_ap(
 					(!_Utils_eq(config.h, $elm$core$Maybe$Nothing)) ? _List_fromArray(
 						[
 							$elm$svg$Svg$Events$onMouseOver(
-							config.cN(
-								$elm$core$Maybe$Just(t.bV)))
+							config.cP(
+								$elm$core$Maybe$Just(t.bW)))
 						]) : _List_Nil,
 					hasTrap ? _List_fromArray(
 						[
@@ -16671,7 +16687,7 @@ var $author$project$View$PondView$hitArea = F3(
 							'touchstart',
 							$elm$json$Json$Decode$succeed(
 								_Utils_Tuple2(
-									config.cT(t.bV),
+									config.cV(t.bW),
 									true)))
 						]) : _List_Nil)),
 			_List_Nil);
@@ -17028,7 +17044,7 @@ var $author$project$View$PondView$natives = F3(
 					$elm$core$Basics$min,
 					maxIcons,
 					$elm$core$Basics$ceiling(
-						A2($author$project$Domain$Natives$get, species, world.cL) / unit));
+						A2($author$project$Domain$Natives$get, species, world.cN) / unit));
 				return (!n) ? _List_Nil : A2(
 					$elm$core$List$filterMap,
 					function (k) {
@@ -17124,7 +17140,7 @@ var $author$project$View$PondView$natives = F3(
 							$author$project$View$PondView$hash((9000 + (k * 41)) + day) * A2($elm$core$Basics$max, 1, n)),
 						wet));
 			},
-			A2($elm$core$List$range, 1, world.by));
+			A2($elm$core$List$range, 1, world.bz));
 		return $elm$core$List$concat(
 			_List_fromArray(
 				[
@@ -17177,11 +17193,11 @@ var $author$project$View$PondView$plants = F2(
 		var _v0 = A2($author$project$View$PondView$patchOf, world, t);
 		if (!_v0.$) {
 			var p = _v0.a;
-			var n = $elm$core$Basics$round(p.bG * 6);
+			var n = $elm$core$Basics$round(p.bH * 6);
 			return A2(
 				$elm$core$List$map,
 				function (k) {
-					var seed = (t.ck * 31) + (k * 7);
+					var seed = (t.cl * 31) + (k * 7);
 					return A2(
 						$elm$svg$Svg$ellipse,
 						_List_fromArray(
@@ -17210,7 +17226,7 @@ var $author$project$View$PondView$plants = F2(
 		}
 	});
 var $author$project$View$PondView$popup = function (p) {
-	var t = $author$project$Domain$Pond$tileAt(p.bV);
+	var t = $author$project$Domain$Pond$tileAt(p.bW);
 	return A2(
 		$elm$svg$Svg$text_,
 		_List_fromArray(
@@ -17292,15 +17308,15 @@ var $author$project$View$PondView$touchDragEvents = function (config) {
 				A2(
 				$elm$svg$Svg$Events$preventDefaultOn,
 				'touchmove',
-				point(config.cS)),
+				point(config.cU)),
 				A2(
 				$elm$svg$Svg$Events$preventDefaultOn,
 				'touchend',
-				point(config.cR)),
+				point(config.cT)),
 				A2(
 				$elm$svg$Svg$Events$on,
 				'touchcancel',
-				$elm$json$Json$Decode$succeed(config.cQ))
+				$elm$json$Json$Decode$succeed(config.cS))
 			]);
 	} else {
 		return _List_Nil;
@@ -17326,7 +17342,7 @@ var $author$project$View$PondView$volunteers = function (world) {
 							30 + (k * A2(
 								$elm$core$Basics$min,
 								42,
-								660 / A2($elm$core$Basics$max, 1, world.m.bv - 1))))),
+								660 / A2($elm$core$Basics$max, 1, world.m.bw - 1))))),
 						$elm$svg$Svg$Attributes$y(
 						$author$project$View$PondView$f($author$project$View$PondView$height - 6)),
 						$elm$svg$Svg$Attributes$fontSize('18'),
@@ -17337,7 +17353,7 @@ var $author$project$View$PondView$volunteers = function (world) {
 						$elm$svg$Svg$text('🧑\u200D🌾')
 					]));
 		},
-		A2($elm$core$List$range, 0, world.m.bv - 1));
+		A2($elm$core$List$range, 0, world.m.bw - 1));
 };
 var $author$project$View$PondView$wariness = F2(
 	function (world, t) {
@@ -17349,7 +17365,7 @@ var $author$project$View$PondView$wariness = F2(
 				function (c) {
 					return A2($author$project$Domain$World$wariness, c, world);
 				},
-				t.bR));
+				t.bS));
 		return (w < 0.95) ? $elm$core$Maybe$Just(
 			A2(
 				$elm$svg$Svg$rect,
@@ -17378,7 +17394,7 @@ var $author$project$View$PondView$waterTile = F2(
 			var fill = function () {
 				var _v0 = A2($author$project$Domain$Pond$footing, dd, t);
 				if (_v0.$ === 1) {
-					return (_Utils_cmp(t.aN - dd, -0.3) > 0) ? '#6e5233' : '#8f7250';
+					return (_Utils_cmp(t.aO - dd, -0.3) > 0) ? '#6e5233' : '#8f7250';
 				} else {
 					var d = _v0.a;
 					return $author$project$View$PondView$depthColor(d);
@@ -17410,7 +17426,7 @@ var $author$project$View$PondView$view = F2(
 		var totals = $author$project$Domain$World$crayfishTotals(world);
 		var tilesList = $author$project$Domain$Pond$allTiles;
 		var season = $author$project$Domain$Calendar$season(world.j);
-		var juvenileUnit = A2($author$project$View$PondView$unitFor, 500, totals.aS);
+		var juvenileUnit = A2($author$project$View$PondView$unitFor, 500, totals.aT);
 		var dd = $author$project$Domain$World$drawdownNow(world);
 		var day = $author$project$Domain$Calendar$daysElapsed(world.j);
 		var burrowUnit = A2($author$project$View$PondView$unitFor, 250, totals.C);
@@ -17530,10 +17546,10 @@ var $author$project$View$PondView$view = F2(
 										config.h,
 										$elm$core$Maybe$Just(
 											$author$project$Domain$Pond$cellOf(c)))),
-								A3($author$project$View$PondView$uncollected, config.cy, world, c),
+								A3($author$project$View$PondView$uncollected, config.cA, world, c),
 								_Utils_Tuple2(c, tr));
 						},
-						$author$project$Domain$WaterDict$toList(world.bO))),
+						$author$project$Domain$WaterDict$toList(world.bP))),
 					A2(
 					$elm$svg$Svg$g,
 					_List_Nil,
@@ -17545,7 +17561,7 @@ var $author$project$View$PondView$view = F2(
 					A2(
 					$elm$svg$Svg$g,
 					_List_Nil,
-					A2($author$project$View$PondView$crewRounds, config.cy, world)),
+					A2($author$project$View$PondView$crewRounds, config.cA, world)),
 					A2(
 					$elm$svg$Svg$g,
 					_List_Nil,
@@ -17569,7 +17585,7 @@ var $author$project$View$PondView$view = F2(
 				]));
 	});
 var $author$project$Main$view = function (model) {
-	var _v0 = model.aD;
+	var _v0 = model.aE;
 	if (!_v0) {
 		return $author$project$Main$titleScreen;
 	} else {
@@ -17617,17 +17633,17 @@ var $author$project$Main$view = function (model) {
 													A2(
 													$author$project$View$PondView$view,
 													{
-														cy: model.A,
+														cA: model.A,
 														h: A2($elm$core$Maybe$map, $author$project$Domain$Pond$cellOf, model.h),
 														_: model._,
-														cM: $author$project$Main$ClickCell,
-														cN: $author$project$Main$HoverCell,
-														cO: $author$project$Main$PressCell,
-														cP: $author$project$Main$DropOnCell,
-														cQ: $author$project$Main$CancelDrag,
-														cR: $author$project$Main$TouchEndAt,
-														cS: $author$project$Main$TouchMoveTo,
-														cT: $author$project$Main$TouchStartCell,
+														cO: $author$project$Main$ClickCell,
+														cP: $author$project$Main$HoverCell,
+														cQ: $author$project$Main$PressCell,
+														cR: $author$project$Main$DropOnCell,
+														cS: $author$project$Main$CancelDrag,
+														cT: $author$project$Main$TouchEndAt,
+														cU: $author$project$Main$TouchMoveTo,
+														cV: $author$project$Main$TouchStartCell,
 														J: model.J
 													},
 													model.a),
@@ -17679,5 +17695,5 @@ var $author$project$Main$view = function (model) {
 	}
 };
 var $author$project$Main$main = $elm$browser$Browser$element(
-	{cF: $author$project$Main$init, cY: $author$project$Main$subscriptions, c1: $author$project$Main$update, c2: $author$project$Main$view});
+	{cH: $author$project$Main$init, c_: $author$project$Main$subscriptions, c3: $author$project$Main$update, c4: $author$project$Main$view});
 _Platform_export({'Main':{'init':$author$project$Main$main($elm$json$Json$Decode$int)(0)}});}(this));

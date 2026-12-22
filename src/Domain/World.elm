@@ -143,6 +143,8 @@ type alias World =
     , xp : Float -- 経験値（捕った数 × そのときの倍率）
     , plan : Maybe Plan -- 季節の節目で決めること（決めるまで時間は止まる）
     , kaiboriAsked : List Int -- 池干しをするか聞いた年（1シーズンに1回だけ聞く）
+    , stranded : Float -- 池干しで干上がって死んだザリガニの累計（捕獲には数えないが、経験値にはなる）
+    , kaiboriStranded : Float -- 今回の池干しで干上がって死んだ数
     }
 
 
@@ -213,7 +215,12 @@ xpRate w =
 -}
 gainXp : World -> World -> World
 gainXp before after =
-    { after | xp = after.xp + max 0 (totalCaught after - totalCaught before) * xpRate before }
+    { after
+        | xp =
+            after.xp
+                + (max 0 (totalCaught after - totalCaught before) + max 0 (after.stranded - before.stranded))
+                * xpRate before
+    }
 
 
 {-| 池に置いている罠の数（種類ごと）
@@ -283,6 +290,8 @@ init seedValue =
             , xp = 0
             , plan = Nothing
             , kaiboriAsked = []
+            , stranded = 0
+            , kaiboriStranded = 0
             }
 
         spunUp =
@@ -509,22 +518,36 @@ stepEcology world =
                         h =
                             habitatOf t p
 
+                        survived =
+                            Crayfish.demography h p.crayfish
+
                         ( crayfish, released ) =
-                            Crayfish.brood h { mated = mated, gathering = gathering } (Crayfish.demography h p.crayfish)
+                            Crayfish.brood h { mated = mated, gathering = gathering } survived
+
+                        -- 池干しで干上がったマスで死んだ数（取り残されて死んだ個体）
+                        stranded =
+                            if draining && h.footing == Exposed then
+                                max 0 (Crayfish.total p.crayfish - Crayfish.total survived)
+
+                            else
+                                0
                     in
                     ( { plant = growPlant temperature act (toFloat afterEvent.carp) world.clarity t h.footing p
                       , crayfish = crayfish
                       }
-                    , released
+                    , ( released, stranded )
                     )
                 )
                 afterEvent.patches
+
+        strandedToday =
+            WaterMap.sum (Tuple.second >> Tuple.second) grownAndReleased
 
         -- 5b. 稚ザリの誕生：子を放った母親の数からくじでひと腹ずつ決め、巣穴のまわりに加える
         ( ( spawned, broods ), spawnSeed ) =
             Random.step
                 (releaseBroods dd
-                    (WaterMap.map Tuple.second grownAndReleased)
+                    (WaterMap.map (Tuple.second >> Tuple.first) grownAndReleased)
                     (WaterMap.map Tuple.first grownAndReleased)
                 )
                 afterEvent.seed
@@ -537,7 +560,14 @@ stepEcology world =
                 []
 
         w3 =
-            murkiness act { afterEvent | patches = spawned, seed = spawnSeed, matedShare = mated }
+            murkiness act
+                { afterEvent
+                    | patches = spawned
+                    , seed = spawnSeed
+                    , matedShare = mated
+                    , stranded = afterEvent.stranded + strandedToday
+                    , kaiboriStranded = afterEvent.kaiboriStranded + strandedToday
+                }
 
         -- 6. 在来種
         ( natives, arrived, seed ) =
@@ -742,7 +772,7 @@ kaiboriHarvest w =
             (crayfishTotals w_).total
     in
     ( w_
-    , [ KaiboriHarvest { caught = round harvested, hidden = round hidden, carp = w.carp, traps = WaterDict.size w.traps, trapCatch = round trapHaul }
+    , [ KaiboriHarvest { caught = round harvested, stranded = round w.kaiboriStranded, hidden = round hidden, carp = w.carp, traps = WaterDict.size w.traps, trapCatch = round trapHaul }
       , VolunteersJoined 2 "かいぼりは地域のお祭りのような一大イベントになりました。"
       ]
     )
@@ -1827,7 +1857,7 @@ startKaibori w =
             )
         |> Result.map
             (\_ ->
-                ( { w | water = Draining 0, kaiboriYears = Calendar.gameYear w.date :: w.kaiboriYears }
+                ( { w | water = Draining 0, kaiboriYears = Calendar.gameYear w.date :: w.kaiboriYears, kaiboriStranded = 0 }
                 , [ KaiboriStarted ]
                 )
             )

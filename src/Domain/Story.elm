@@ -53,7 +53,7 @@ type Story
     | Compensation
     | LowDensityReached
     | KaiboriStarted
-    | KaiboriHarvest { caught : Int, hidden : Int, carp : Int, traps : Int, trapCatch : Int }
+    | KaiboriHarvest { caught : Int, stranded : Int, hidden : Int, carp : Int, traps : Int, trapCatch : Int }
     | SeedBankSprouts
     | CarpReleased
     | CatchRules -- 捕まえたザリガニの扱い（条件付特定外来生物）
@@ -285,6 +285,12 @@ body story =
             "地域のみんなで一斉に捕獲し、ザリガニを"
                 ++ String.fromInt r.caught
                 ++ "匹捕まえました。"
+                ++ (if r.stranded > 0 then
+                        "水を抜く間に、干上がった浅場に取り残されて死んだザリガニ（多くは稚ザリ）も約" ++ String.fromInt r.stranded ++ "匹いました（経験値に入ります）。"
+
+                    else
+                        ""
+                   )
                 ++ (if r.carp > 0 then
                         "コイ" ++ String.fromInt r.carp ++ "匹も回収しました。"
 
