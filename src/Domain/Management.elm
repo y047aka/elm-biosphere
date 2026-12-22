@@ -28,6 +28,7 @@ module Domain.Management exposing
     , levelOf
     , xpRate
     , toolMaxLevel
+    , netAfterLevel
     , toolPower
     , trapsPerBoon
     , maxTraps
@@ -102,7 +103,7 @@ module Domain.Management exposing
 時間が止まって、ランダムに選ばれた3枚のカード（`Boon`）から1枚を選ぶ。
 新しい道具、道具のレベルアップ、罠、協力者、改良、イベントがカードとして出る。
 
-@docs Boon, ToolBoon, Evolution, Hand, Gatherer, initialGatherer, handTool, handLabel, handIcon, gatherLevel, TrapBoon, Event, boonKind, boonIcon, boonLabel, boonDescription, boonWeight, levelAt, levelOf, toolMaxLevel, toolPower, trapsPerBoon, maxTraps
+@docs Boon, ToolBoon, Evolution, Hand, Gatherer, initialGatherer, handTool, handLabel, handIcon, gatherLevel, TrapBoon, Event, boonKind, boonIcon, boonLabel, boonDescription, boonWeight, levelAt, levelOf, toolMaxLevel, netAfterLevel, toolPower, trapsPerBoon, maxTraps
 
 
 # 道具の性質
@@ -198,7 +199,8 @@ unlockAt method =
             0
 
         Catch DipNet ->
-            40
+            -- 累計数ではなく、手づかみのレベル（`netAfterLevel`）で出る
+            0
 
         Catch Spade ->
             1000
@@ -836,6 +838,15 @@ levelOf caught =
     go 1
 
 
+{-| たも網に持ちかえるカードが出る、手づかみのレベル。
+ヴァンパイアサバイバーの「武器を育てると進化できる」にならう。レベルはたも網に引き継ぐので、
+手づかみのレベルアップはむだにならない
+-}
+netAfterLevel : Int
+netAfterLevel =
+    3
+
+
 toolMaxLevel : Int
 toolMaxLevel =
     5
@@ -976,7 +987,7 @@ boonDescription boon =
             "シャベルを持っていき、池をクリックしたマスに巣穴の個体がいれば、いっしょに掘る（準備ができているときだけ）。" ++ methodDescription (Catch Spade)
 
         ToolCard Sharpen ->
-            "慣れて手際がよくなり、手づかみ・たも網で1回に捕れる数の上限が増える（1レベルごとに5割増し、Lv." ++ String.fromInt toolMaxLevel ++ "で3倍）。"
+            "慣れて手際がよくなり、手づかみ・たも網で1回に捕れる数の上限が増える（1レベルごとに5割増し、Lv." ++ String.fromInt toolMaxLevel ++ "で3倍）。手づかみが Lv." ++ String.fromInt netAfterLevel ++ " になると、たも網に持ちかえるカードが出る（レベルはたも網に引き継ぐ）。"
 
 
         TrapCard MoreTraps ->

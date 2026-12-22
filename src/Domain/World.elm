@@ -1612,7 +1612,7 @@ eligibleBoons w =
 
         toolCards =
             List.concat
-                [ onlyIf (has (Catch DipNet) && g.hand == M.Bare) (M.Evolve M.ToDipNet)
+                [ onlyIf (g.hand == M.Bare && g.level >= M.netAfterLevel) (M.Evolve M.ToDipNet)
                 , onlyIf (has (Catch Spade) && not g.spade) (M.Evolve M.AddSpade)
                 , onlyIf (g.level < M.toolMaxLevel) M.Sharpen
                 ]
@@ -1686,7 +1686,15 @@ grant : M.Boon -> World -> ( World, List Story )
 grant boon w =
     case boon of
         M.ToolCard toolCard ->
-            ( grantTool toolCard w, [] )
+            let
+                w2 =
+                    grantTool toolCard w
+
+                -- 手づかみが育って、たも網に持ちかえられるようになった
+                netReady =
+                    w2.gatherer.hand == M.Bare && w.gatherer.level < M.netAfterLevel && w2.gatherer.level >= M.netAfterLevel
+            in
+            ( w2, when netReady (MethodUnlocked (Catch DipNet)) )
 
         M.TrapCard trapCard ->
             ( grantTrap trapCard w, [] )
