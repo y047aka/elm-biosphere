@@ -29,6 +29,7 @@ module Domain.World exposing
     , Rounds
     , loopDays
     , waterTemperature
+    , eligibleBoons
     )
 
 {-| ため池全体の状態と、1日ごとの更新。

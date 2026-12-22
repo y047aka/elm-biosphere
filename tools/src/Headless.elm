@@ -1,4 +1,4 @@
-port module Headless exposing (main)
+port module Headless exposing (Strategy(..), act, chooseCards, main, preference)
 
 {-| バランス調整用：画面なしで数年分をシミュレーションし、結果を出力する。
 
