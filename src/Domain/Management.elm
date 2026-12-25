@@ -39,11 +39,6 @@ module Domain.Management exposing
     , useCharge
     , recharge
     , rechargeSpeed
-    , roundsPerDay
-    , Owned
-    , noTraps
-    , ownedOf
-    , addOwned
     , Gear(..)
     , Refit(..)
     , refitLabel
@@ -72,7 +67,7 @@ module Domain.Management exposing
 
 これを1つの列挙型にすると「池干しをクリックしたマスで使う」のような
 意味のない組み合わせが型の上で書けてしまう。方法の種類ごとに型を分けることで、
-`CatchAt` には道具しか、`PlaceTrap` には罠しか渡せないようにしている。
+`CatchAt` には道具しか、`SetTrap` には罠しか渡せないようにしている。
 
 ゲーミフィケーション：最初は「手づかみ」だけ。
 ザリガニの累計捕獲数に応じて、より効率のよい方法が順に棚（`Domain.Shop`）に並ぶ（アンロック）。
@@ -95,22 +90,6 @@ module Domain.Management exposing
 方法ごとに、使える回数の決まり方が違う。
 
 @docs Usage, Charged, ChargeSpec, Charge, usage, chargeSpec, Crew, initialCrew, chargeOf, useCharge, recharge, rechargeSpeed
-
-
-# 協力者の巡回
-
-かご罠が使えるようになると、協力者が池のまわりを時計回りに歩き、置いてある罠を
-順番に引き上げる。1日に引き上げられる罠の数は協力者の人数で決まる。
-罠を増やしすぎると1周に時間がかかり、餌が切れたり罠がいっぱいになったりする。
-
-@docs roundsPerDay
-
-
-# 持っている罠
-
-罠は棚（`Domain.Shop`）で買うと増え、持っている数まで池に置ける。
-
-@docs Owned, noTraps, ownedOf, addOwned
 
 
 # 改良と協力者
@@ -248,10 +227,10 @@ methodDescription method =
             "地域の子どもたちとザリガニ釣り。岸辺の大きな個体がよく釣れ、参加者が仲間に加わることも。水温が低い時期は釣れない。"
 
         SetTrap CageTrap ->
-            "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。捕れたザリガニは罠の中にたまるので、罠をクリックして引き上げよう。餌は日がたつと効かなくなり、罠がいっぱいになるとそれ以上入らない。協力者が池のまわりを巡回して、罠を順番に引き上げてくれる。罠が多くて回りきれないときは、自分でも引き上げよう。2〜3日に1回は引き上げるのが目安。"
+            "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。中身の回収と餌の入れ替えは、協力者が毎日すませてくれる。置いたらドラッグで動かせる。現実の罠は、餌が日ごとに効かなくなり、いっぱいになるとそれ以上入らないので、こまめな引き上げが欠かせない。"
 
         SetTrap ContinuousTrap ->
-            "罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、週1回の引き上げで大量に捕れる。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
+            "罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、大量に捕れる。現実には、週1回の引き上げで済むのも長所。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
 
         Kaibori ->
             "秋〜冬の農閑期に池の水を抜いて干す、ため池の管理作業。もともとは底にたまった泥を出して、貯められる水の量を保つために行い、ふだんより多くの人手が要る。浅場のザリガニは干上がり、残った水たまりで一網打尽にできる。ただし巣穴に潜った個体は生き残る。コイも回収される。"
@@ -485,13 +464,6 @@ rechargeSpeed crew =
     0.55 + 0.15 * toFloat crew.volunteers
 
 
-{-| 協力者が1日に引き上げられる罠の数（1人あたり1.2個）
--}
-roundsPerDay : Crew -> Float
-roundsPerDay crew =
-    1.2 * toFloat crew.volunteers
-
-
 {-| チャージ制なら1回分使う。チャージがなければ、次の回復までの日数を添えて断る
 -}
 useCharge : Method -> Crew -> Result Refusal Crew
@@ -554,39 +526,6 @@ recharge crew =
     List.foldl step crew [ DerbyDays, DigDays ]
 
 
-{-| 持っている罠の数（種類ごと）
--}
-type alias Owned =
-    { cage : Int
-    , continuous : Int
-    }
-
-
-noTraps : Owned
-noTraps =
-    { cage = 0, continuous = 0 }
-
-
-ownedOf : TrapKind -> Owned -> Int
-ownedOf kind owned =
-    case kind of
-        CageTrap ->
-            owned.cage
-
-        ContinuousTrap ->
-            owned.continuous
-
-
-addOwned : TrapKind -> Owned -> Owned
-addOwned kind owned =
-    case kind of
-        CageTrap ->
-            { owned | cage = owned.cage + 1 }
-
-        ContinuousTrap ->
-            { owned | continuous = owned.continuous + 1 }
-
-
 -- UPGRADES
 
 
@@ -594,7 +533,7 @@ addOwned kind owned =
 -}
 type Gear
     = PlainGear
-    | StrongBait -- 1段目：よく誘い、長持ちする餌
+    | StrongBait -- 1段目：よく誘う餌
     | StrongBaitFineMesh -- 2段目：さらに細かい網目で、小さな個体も逃がさない
 
 
@@ -636,7 +575,7 @@ refitDescription : Refit -> String
 refitDescription r =
     case r of
         ChangeBait ->
-            "罠の改良の1段目。においの強い魚のあらを使い、傷みにくい容器に入れる。すべての罠の誘う力が1.6倍になり、かご罠の餌も古くなりにくくなる（1日ごとの効きの落ち方 0.7倍 → 0.85倍）。"
+            "罠の改良の1段目。においの強い魚のあらを使う。すべての罠の誘う力が1.6倍になる。"
 
         LineMesh ->
             "罠の改良の2段目。罠の内側に目の細かい網（5mm目）を張る。網目から逃げていた小さな成体（2.5倍）や稚ザリ（1.9倍）が、罠に残るようになる。"
@@ -800,7 +739,6 @@ type Refusal
     | NoCharge Method Float
     | OutOfSeason String
     | WaterBusy
-    | NoSpareTrap TrapKind
     | NotSubmerged
     | OutOfReach
     | NoTrapHere
@@ -845,9 +783,6 @@ refusalText r =
 
         WaterBusy ->
             "池干しの最中（水抜き・干し上げ・注水）はできません。満水に戻ってからにしましょう"
-
-        NoSpareTrap kind ->
-            "持っている" ++ trapLabel kind ++ "はすべて置いています"
 
         NotSubmerged ->
             "水がない場所には罠を置けません"

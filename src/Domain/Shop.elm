@@ -195,7 +195,7 @@ description ware =
                     "池をクリックしたマスに巣穴の個体がいれば、いっしょに掘る（準備ができているときだけ）。" ++ M.methodDescription (Catch Spade)
 
                 MoreTraps ->
-                    "かご罠が" ++ String.fromInt M.trapsPerSet ++ "個増え、協力者が岸辺の空いている所に置く（" ++ String.fromInt M.maxTraps ++ "個まで）。餌で誘って捕り、大きな個体ほどよく入る。中身は罠をクリックするか、協力者の巡回で回収する。罠が多いほど巡回の1周が長くなる。協力者は、釣り大会や池干し、池の回復で増える。"
+                    "かご罠が" ++ String.fromInt M.trapsPerSet ++ "個増え、協力者が岸辺の空いている所に置く（" ++ String.fromInt M.maxTraps ++ "個まで）。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収するので、置いたら待つだけでよい。ドラッグで場所を変えられる。"
 
                 Refit r ->
                     M.refitDescription r

@@ -106,13 +106,6 @@ decidePlan strategy w =
             w
 
 
-{-| 手元に残っている罠を、空いている良い場所に置く（ふだんは買った時点で協力者が置く）
--}
-placeTraps : World -> World
-placeTraps w =
-    List.foldl (\_ acc -> try PlaceSpare acc) w (List.range 1 (World.spareTraps w))
-
-
 {-| 巣穴掘り（シャベルがあるとき）：巣穴の個体（巣穴にこもった成体・抱卵メス）が多い浅場から、チャージがある分だけ掘る
 -}
 dig : World -> World
@@ -130,18 +123,6 @@ shallowSpots : List WaterCell
 shallowSpots =
     Pond.waterCells
         |> List.filter (\c -> (Pond.waterTile c).baseDepth < 0.5)
-
-
-{-| 自分で罠を引き上げる（協力者の巡回の手伝い）：2日以上引き上げていない罠を、
-中身の多い順に1日 `n` 個まで。罠の大半は協力者の巡回が引き上げる
--}
-tend : Int -> World -> World
-tend n w =
-    WaterDict.toList w.traps
-        |> List.filter (\( _, tr ) -> Trap.soakDays tr >= 2)
-        |> List.sortBy (\( _, tr ) -> negate (Trap.count tr))
-        |> List.take n
-        |> List.foldl (\( c, _ ) acc -> try (HaulTrap c) acc) w
 
 
 act : Strategy -> World -> World
@@ -186,17 +167,17 @@ act strategy w =
 
         TrapsOnly ->
             -- 罠が手に入るまでは手で探り、そのあとは罠だけ（網で探らず、巣穴も掘らない）
-            if w.owned.cage + w.owned.continuous == 0 then
+            if WaterDict.size w.traps == 0 then
                 daily useGears
 
             else
-                daily (placeTraps >> tend 2)
+                w
 
         Integrated ->
-            daily (integrated day >> tend 2)
+            daily (integrated day)
 
         IntegratedWeekly ->
-            -- 週1回だけ操作する。罠は協力者の巡回だけが引き上げる
+            -- 週1回だけ操作する。罠は協力者が毎日回収する
             weeklyOnly (integrated day)
 
 
@@ -217,7 +198,6 @@ useGearsAt day w0 =
 integrated : Int -> World -> World
 integrated day w =
     w
-        |> placeTraps
         |> useGearsAt day
         |> dig
 
@@ -272,8 +252,7 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ " 小" ++ r (Crayfish.adultsOf Crayfish.Smaller (World.crayfishCensus w)) ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ gear w.gear ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 応援" ++ r w.support ++ " 囲" ++ String.fromInt (List.length w.fences) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon w.gatherer.hand ++ String.fromInt w.gatherer.level ++ (if w.gatherer.spade then "⛏" else "")
-        ++ " 1周" ++ (World.loopDays w |> Maybe.map (\d -> String.fromFloat (toFloat (round (d * 10)) / 10) ++ "日") |> Maybe.withDefault "-")
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w) ++ ") 改" ++ gear w.gear ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 応援" ++ r w.support ++ " 囲" ++ String.fromInt (List.length w.fences) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon w.gatherer.hand ++ String.fromInt w.gatherer.level ++ (if w.gatherer.spade then "⛏" else "")
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat
 

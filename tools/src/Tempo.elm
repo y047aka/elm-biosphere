@@ -118,18 +118,16 @@ oneDay c g =
     }
 
 
-{-| 浅場をあちこち探り、2日以上たまった罠を2個まで自分で引き上げる
+{-| 浅場をあちこち探る
 -}
 play : Config -> World -> World
 play c w =
     if (World.crayfishTotals w).adults < c.farm * w.initialAdults then
-        -- ザリガニを残して捕獲の応援を続けようとする遊び方：罠も外す
-        WaterDict.toList w.traps |> List.foldl (\( i, _ ) -> try (RemoveTrap i)) w
+        -- ザリガニを残して捕獲の応援を続けようとする遊び方：探るのをやめる
+        w
 
     else
-        List.foldl (\_ -> try PlaceSpare) w (List.range 1 (World.spareTraps w))
-            |> search c.clicks (Calendar.daysElapsed w.date)
-            |> tend
+        search c.clicks (Calendar.daysElapsed w.date) w
 
 
 search : Int -> Int -> World -> World
@@ -144,12 +142,3 @@ search n day w =
                 |> Maybe.withDefault Pond.anyWaterCell
     in
     List.foldl (\k -> try (Gather (spot k))) w (List.range 0 (n - 1))
-
-
-tend : World -> World
-tend w =
-    WaterDict.toList w.traps
-        |> List.filter (\( _, t ) -> Trap.soakDays t >= 2)
-        |> List.sortBy (\( _, t ) -> negate (Trap.count t))
-        |> List.take 2
-        |> List.foldl (\( i, _ ) -> try (HaulTrap i)) w

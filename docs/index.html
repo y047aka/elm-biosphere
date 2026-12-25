@@ -92,10 +92,9 @@
     .pond-svg .plot-open { fill: rgba(190,255,150,.3); stroke: rgba(235,255,215,.85); stroke-width: 1; stroke-linejoin: round; pointer-events: none; }
     .pond-svg.choosing .hit { cursor: pointer; }
     .pond-svg .drop-ok { fill: rgba(129,199,132,.25); stroke: #66bb6a; stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
-    .pond-svg .drop-remove { fill: rgba(229,57,53,.25); stroke: #e53935; stroke-width: 2.5; pointer-events: none; }
-    .pond-svg .drop-remove-label { font-size: calc(13px * var(--label)); font-weight: bold; fill: #fff; stroke: #b71c1c; stroke-width: 3px; paint-order: stroke; pointer-events: none; }
     .pond-svg .drop-ng { fill: rgba(229,57,53,.15); stroke: #e53935; stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
     .pond-svg .popup { font-size: calc(15px * var(--label)); font-weight: bold; fill: #fff; stroke: #5b1a10; stroke-width: 3px; paint-order: stroke; pointer-events: none; }
+    .pond-svg .popup.crew-gain { font-size: calc(11px * var(--label)); stroke-width: 2.4px; }
     /* 立体の池：WebGL の絵に、レンズのぼけと光を重ね、いちばん上の透明な SVG で操作を受ける */
     .pond-3d, .pond-3d .scene { position: absolute; inset: 0; overflow: hidden; }
     .pond-3d .scene { pointer-events: none; }
@@ -114,11 +113,6 @@
     .pond-svg polygon.hit, .pond-svg polygon.land { fill: transparent; }
     .pond-svg polygon.hit:hover { fill: rgba(255,255,255,.2); stroke: rgba(255,255,255,.9); stroke-width: 1.4; stroke-linejoin: round; }
     .pond-svg.dragging polygon.hit, .pond-svg.dragging polygon.land { cursor: grabbing; }
-    .trap-badge { pointer-events: none; }
-    .trap-badge rect { fill: #fffdf5; stroke: #6b4a12; stroke-width: 1.2; }
-    .trap-badge text { font-size: 11px; font-weight: bold; fill: #a3271c; }
-    .trap-badge.full rect { fill: #e53935; stroke: #7d1512; }
-    .trap-badge.full text { fill: #fff; }
     .pond-note { height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; line-height: 1.8; color: var(--muted); }
     .toast { position: absolute; left: 50%; top: 172px; z-index: 1; transform: translateX(-50%); background: rgba(40,34,26,.88); color: #fff;
       padding: 6px 14px; border-radius: 999px; font-size: 13px; pointer-events: none; max-width: 92%; text-align: center; }
@@ -144,7 +138,6 @@
     .ware:not(.blocked):not(.locked) { background: #fff6d8; border-color: #e0b84a; border-left-color: var(--kind, #aaa); }
     .ware:not(.locked):hover, .ware.peeked, .ware:focus-visible { outline: 2px solid var(--kind, #aaa); outline-offset: -2px; }
     .ware.blocked .ware-icon, .ware.blocked .ware-name { opacity: .62; }
-    .ware.spare { --kind: #c48a00; }
     .ware.locked { border-style: dashed; background: transparent; color: var(--muted); }
     .ware.locked .ware-icon { font-size: 15px; }
     .ware.locked .ware-price { color: var(--muted); }
@@ -174,7 +167,6 @@
     .pips { font-size: 10px; color: var(--accent); letter-spacing: .1em; line-height: 1.2; }
     .charge-bar { height: 3px; margin-top: 1px; }
     .crew { display: flex; flex-direction: column; white-space: nowrap; }
-    .rounds.slow { color: #b3261e; font-weight: bold; }
     .units { display: grid; font-size: 10px; line-height: 1.35; color: var(--muted); white-space: nowrap; }
     .unit { display: inline-flex; align-items: center; gap: 4px; }
     .details-button { border: 0; border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: bold; color: var(--accent-ink); background: var(--accent); white-space: nowrap; }

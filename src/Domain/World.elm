@@ -31,9 +31,7 @@ module Domain.World exposing
     , step
     , totalCaught
     , trapsPlaced
-    , spareTraps
-    , Rounds
-    , loopDays
+    , trapsWorking
     , waterTemperature
     )
 
@@ -141,8 +139,7 @@ type alias World =
     , disturbance : Disturbance
     , clarity : Clarity
     , matedShare : Float
-    , owned : M.Owned -- 持っている罠の数
-    , rounds : Rounds -- 協力者の巡回
+    , landed : List ( WaterCell, Float ) -- 最後の1日に、罠ごとに捕れた数（時計回り。画面の表示用）
     , gear : M.Gear -- 道具の改良の段階
     , gatherer : M.Gatherer -- 探る道具（池をクリックすると、これで捕る）
     , support : Float -- 手元の応援（捕獲と池の回復で集まり、棚の品物を買うと減る）
@@ -169,23 +166,6 @@ type alias YearStart =
     , caught : Catches
     , lastYearCaught : Maybe Int
     }
-
-
-{-| 協力者の巡回の状態。
-
-  - `bearing`：最後に引き上げた罠の向き（池の中心から見た角度）。次はこの先の罠から回る
-  - `carry`：使い切れなかった作業量（1日分まで持ち越す）
-  - `hauled`：最後の1日に引き上げた罠と、回収した数（画面の表示用）
-  - `from`：その日の巡回を始めた場所（前の日に最後に引き上げた罠。画面で人影を途切れなく歩かせるため）
-
--}
-type alias Rounds =
-    { bearing : Float
-    , carry : Float
-    , hauled : List ( WaterCell, Float )
-    , from : Maybe WaterCell
-    }
-
 
 
 -- INIT
@@ -221,11 +201,12 @@ trapsPlaced kind w =
         w.traps
 
 
-{-| 手元に残っている（池に置いていない）罠の数
+{-| 罠が沈んでいるか。池干しの間（水抜きから注水が終わるまで）は、協力者が引き上げておき、
+満水に戻ったら元の場所に置き直す
 -}
-spareTraps : World -> Int
-spareTraps w =
-    max 0 (w.owned.cage + w.owned.continuous - WaterDict.size w.traps)
+trapsWorking : World -> Bool
+trapsWorking w =
+    w.water == Full
 
 
 {-| 侵入から何年も経ち、ザリガニが池を支配している状態から始める。
@@ -262,8 +243,7 @@ init seedValue =
             , disturbance = Disturbance.none
             , clarity = Water.initialClarity
             , matedShare = Crayfish.matedShare 1000
-            , owned = M.noTraps
-            , rounds = { bearing = 0, carry = 0, hauled = [], from = Nothing }
+            , landed = []
             , gear = M.PlainGear
             , gatherer = M.initialGatherer
             , support = 0
@@ -377,7 +357,7 @@ step world =
             observe world
 
         ( w1, ecoStories ) =
-            stepEcology world |> Tuple.mapFirst crewRounds
+            stepEcology world
 
         w2 =
             weekly { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance }
@@ -430,21 +410,38 @@ stepEcology world =
         fenced =
             List.concat world.fences
 
+        -- 池干しの間は、罠を引き上げておく
+        sunk =
+            if water == Full then
+                world.traps
+
+            else
+                WaterDict.empty
+
         -- 1. 巣穴への出入り
         burrowed =
             mapWater (\t p -> { p | crayfish = Crayfish.burrow (habitatOf t p) p.crayfish }) world.patches
 
         -- 2. 移動（好みの場所・罠の餌に引き寄せられる）
         moved =
-            move act dd fenced world.traps burrowed
+            move act dd fenced sunk burrowed
 
         -- 3. 罠
-        ( trapped, traps, trapCatch ) =
-            runTraps act dd world.traps moved
+        ( trapped, landed ) =
+            runTraps act dd sunk moved
+
+        trapCatch =
+            landed |> List.map (\( _, _, n ) -> n) |> List.sum
 
         -- 4. 池干しの一斉捕獲など
         w0 =
-            { world | date = date, water = water, patches = trapped, traps = traps }
+            { world
+                | date = date
+                , water = water
+                , patches = trapped
+                , caught = List.foldl (\( _, kind, n ) -> tally (SetTrap kind) n) world.caught landed
+                , landed = landed |> List.map (\( c, _, n ) -> ( c, n )) |> List.sortBy (Tuple.first >> Pond.bearing)
+            }
 
         ( afterEvent, eventStories ) =
             case waterEvent of
@@ -586,7 +583,7 @@ stepEcology world =
         , patches = patches
         , trapWeek =
             { catch = w3.trapWeek.catch + trapCatch
-            , trapDays = w3.trapWeek.trapDays + toFloat (activeTrapCount dd world.traps)
+            , trapDays = w3.trapWeek.trapDays + toFloat (WaterDict.size sunk)
             }
       }
     , eventStories ++ broodStories ++ List.map NativeReturned arrived
@@ -758,27 +755,19 @@ kaiboriHarvest w =
                 w.natives
                 Natives.all
 
-        -- 池を干したので、置いてあった罠はすべて引き上げて撤去する
-        withTrapsCleared =
-            WaterDict.foldl haulAt w w.traps
-
-        trapHaul =
-            totalCaught withTrapsCleared - totalCaught w
-
         w_ =
-            { withTrapsCleared
+            { w
                 | patches = patches
                 , natives = natives
                 , carp = 0
-                , traps = WaterDict.empty
-                , caught = tally Kaibori harvested withTrapsCleared.caught
+                , caught = tally Kaibori harvested w.caught
             }
 
         hidden =
             (crayfishTotals w_).total
     in
     ( w_
-    , [ KaiboriHarvest { caught = round harvested, stranded = round w.kaiboriStranded, hidden = round hidden, carp = w.carp, traps = WaterDict.size w.traps, trapCatch = round trapHaul }
+    , [ KaiboriHarvest { caught = round harvested, stranded = round w.kaiboriStranded, hidden = round hidden, carp = w.carp, traps = WaterDict.size w.traps }
       , VolunteersJoined 2 "かいぼりは地域のお祭りのような一大イベントになりました。"
       ]
     )
@@ -1063,192 +1052,48 @@ move act dd fenced traps patches =
 -- TRAPS
 
 
-activeTrapCount : Float -> WaterDict Trap -> Int
-activeTrapCount dd traps =
-    WaterDict.foldl
-        (\c _ n ->
-            if Pond.footing dd (Pond.waterTile c) /= Exposed then
-                n + 1
-
-            else
-                n
-        )
-        0
-        traps
-
-
-{-| 1日分の罠。水につかっている罠には周りのザリガニが入り、罠の中にたまる。
-どの罠も餌が1日古くなる。戻り値の数は、この日に罠に入った数（CPUE の集計用）
+{-| 1日分の罠。沈んでいる罠に周りのザリガニが入り、協力者がその日のうちに回収する。
+戻り値は、残ったザリガニと、罠ごとに捕れた数
 -}
-runTraps : Float -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, WaterDict Trap, Float )
+runTraps : Float -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, List ( WaterCell, TrapKind, Float ) )
 runTraps act dd traps patches =
     WaterDict.foldl
-        (\wc trap ( ps, ts, total ) ->
-            let
-                t =
-                    Pond.waterTile wc
-            in
-            if Pond.footing dd t == Exposed then
-                ( ps, WaterDict.insert wc (Trap.soak trap) ts, total )
+        (\wc trap ( ps, landed ) ->
+            case Pond.footing dd (Pond.waterTile wc) of
+                Exposed ->
+                    ( ps, landed )
 
-            else
-                let
-                    depth =
-                        case Pond.footing dd t of
-                            Submerged d ->
-                                d
+                Submerged depth ->
+                    let
+                        place =
+                            { shore = (Pond.waterTile wc).shore, depth = depth }
 
-                            Exposed ->
-                                0
-
-                    place =
-                        { shore = t.shore, depth = depth }
-
-                    -- 呼び込む範囲の水のあるマスから、置いたマスに近い順に捕る
-                    fishAt cell ( ps1, trap1, got ) =
-                        if Pond.footing dd (Pond.waterTile cell) == Exposed then
-                            ( ps1, trap1, got )
-
-                        else
-                            let
-                                p =
-                                    WaterMap.get cell ps1
-
-                                c =
-                                    p.crayfish
-
-                                ( entered, trap2 ) =
-                                    Trap.fish act place c trap1
-                            in
-                            ( WaterMap.set cell { p | crayfish = Crayfish.sub c entered } ps1
-                            , trap2
-                            , got + Crayfish.total entered
-                            )
-
-                    ( ps_, trap_, gotHere ) =
-                        Trap.catchment (Trap.kind trap)
-                            |> List.filterMap (\d -> Pond.offset d (Pond.cellOf wc) |> Maybe.andThen Pond.water)
-                            |> List.foldl fishAt ( ps, trap, 0 )
-                in
-                ( ps_
-                , WaterDict.insert wc (Trap.soak trap_) ts
-                , total + gotHere
-                )
-        )
-        ( patches, traps, 0 )
-        traps
-
-
-{-| 罠を引き上げて、中身を捕獲数に加える
--}
-haulAt : WaterCell -> Trap -> World -> World
-haulAt wc trap w =
-    let
-        ( got, fresh ) =
-            Trap.haul trap
-    in
-    { w
-        | traps = WaterDict.insert wc fresh w.traps
-        , caught = tally (SetTrap (Trap.kind trap)) (Crayfish.total got) w.caught
-    }
-
-
-
--- CREW ROUNDS
-
-
-{-| 協力者の巡回：前回の続きから時計回りに、作業量がなくなるまで罠を引き上げる。
-1日に同じ罠を2回は引き上げない。使い切れなかった作業量は1日分まで持ち越す
--}
-crewRounds : World -> World
-crewRounds w =
-    let
-        daily =
-            M.roundsPerDay w.crew
-
-        start =
-            w.rounds.bearing
-
-        ahead b =
-            if b > start then
-                b - start
-
-            else
-                b - start + 2 * pi
-
-        go list ( acc, done, ( budget, last ) ) =
-            case list of
-                ( c, trap ) :: rest ->
-                    if budget >= 1 then
-                        go rest ( haulAt c trap acc, ( c, Trap.count trap ) :: done, ( budget - 1, Pond.bearing c ) )
-
-                    else
-                        ( acc, done, ( budget, last ) )
-
-                [] ->
-                    ( acc, done, ( budget, last ) )
-
-        ( hauledWorld, hauled, ( left, lastBearing ) ) =
-            go
-                (WaterDict.toList w.traps |> List.sortBy (Tuple.first >> Pond.bearing >> ahead))
-                ( w, [], ( min daily (w.rounds.carry + daily), start ) )
-    in
-    { hauledWorld
-        | rounds =
-            { bearing = lastBearing
-            , carry = min daily left
-            , hauled = List.reverse hauled
-            , from =
-                case List.reverse w.rounds.hauled of
-                    ( c, _ ) :: _ ->
-                        Just c
-
-                    [] ->
-                        w.rounds.from
-            }
-    }
-
-
-{-| プレイヤーが自分で罠を引き上げた（撤去した）：巡回の人影がまだ着いていなければ、
-その罠で協力者が回収した分も、プレイヤーが回収したことにする（画面の表示だけの違い。
-捕獲数はすでに入っている）。人影の道すじは変えず、着いても回収した数は出さない
--}
-pickedUp : WaterCell -> World -> World
-pickedUp i w =
-    let
-        r =
-            w.rounds
-    in
-    { w
-        | rounds =
-            { r
-                | hauled =
-                    List.map
-                        (\( c, got ) ->
-                            if c == i then
-                                ( c, 0 )
+                        -- 呼び込む範囲の水のあるマスから、置いたマスに近い順に捕る
+                        fishAt cell ( ps1, inside ) =
+                            if Pond.footing dd (Pond.waterTile cell) == Exposed then
+                                ( ps1, inside )
 
                             else
-                                ( c, got )
-                        )
-                        r.hauled
-            }
-    }
+                                let
+                                    p =
+                                        WaterMap.get cell ps1
 
+                                    entered =
+                                        Trap.fish act place { inside = inside, here = p.crayfish } trap
+                                in
+                                ( WaterMap.set cell { p | crayfish = Crayfish.sub p.crayfish entered } ps1
+                                , Crayfish.add inside entered
+                                )
 
-{-| 協力者が罠を1周するのにかかる日数（罠がなければ Nothing）
--}
-loopDays : World -> Maybe Float
-loopDays w =
-    let
-        n =
-            WaterDict.size w.traps
-    in
-    if n == 0 then
-        Nothing
-
-    else
-        Just (toFloat n / M.roundsPerDay w.crew)
+                        ( ps_, got ) =
+                            Trap.catchment (Trap.kind trap)
+                                |> List.filterMap (\d -> Pond.offset d (Pond.cellOf wc) |> Maybe.andThen Pond.water)
+                                |> List.foldl fishAt ( ps, Crayfish.empty )
+                    in
+                    ( ps_, ( wc, Trap.kind trap, Crayfish.total got ) :: landed )
+        )
+        ( patches, [] )
+        traps
 
 
 
@@ -1473,7 +1318,6 @@ yearReview w =
             , byMethod =
                 [ ( "手づかみ", diff .hands ), ( "たも網", diff .net ), ( "釣り大会", diff .fishing ), ( "罠", diff .traps ), ( "巣穴掘り", diff .dig ), ( "池干し", diff .kaibori ) ]
                     |> List.filter (\( _, n ) -> n > 0)
-            , loopDays = loopDays w
             }
         ]
 
@@ -1596,7 +1440,7 @@ shelf w =
             M.unlocked (totalCaught w) method
 
         traps =
-            w.owned.cage + w.owned.continuous
+            WaterDict.size w.traps
 
         phase =
             currentPhase w
@@ -1658,7 +1502,7 @@ nextRefit w =
 
         M.StrongBaitFineMesh ->
             if
-                (w.owned.continuous == 0)
+                (trapsPlaced ContinuousTrap w == 0)
                     && M.unlocked (totalCaught w) (SetTrap ContinuousTrap)
                     && List.member (currentPhase w) [ HighDensity, Declining ]
                     && not (List.isEmpty (conversionTargets w))
@@ -1680,6 +1524,9 @@ obstacle ware w =
                     derbyReady w |> Result.map (\_ -> ())
 
                 Goods Carp ->
+                    requireWaterFull w
+
+                Goods MoreTraps ->
                     requireWaterFull w
 
                 Fence ->
@@ -1741,13 +1588,9 @@ deliver goods w =
             plain { w | gatherer = { g | spade = True } }
 
         MoreTraps ->
-            let
-                owned =
-                    w.owned
-            in
-            { w | owned = { owned | cage = owned.cage + M.trapsPerSet } }
-                |> placeSpares
-                |> plain
+            requireWaterFull w
+                |> Result.andThen (\_ -> placeCages M.trapsPerSet w)
+                |> Result.andThen plain
 
         Refit M.ChangeBait ->
             plain (regear M.StrongBait w)
@@ -1756,17 +1599,10 @@ deliver goods w =
             plain (regear M.StrongBaitFineMesh w)
 
         Refit M.ConvertCages ->
-            let
-                owned =
-                    w.owned
-
-                targets =
-                    conversionTargets w
-            in
             plain
                 { w
-                    | traps = List.foldl (\( i, trap ) -> WaterDict.insert i (Trap.upgrade trap)) w.traps targets
-                    , owned = { owned | cage = owned.cage - List.length targets, continuous = owned.continuous + List.length targets }
+                    | traps =
+                        List.foldl (\( i, trap ) -> WaterDict.insert i (Trap.upgrade trap)) w.traps (conversionTargets w)
                 }
 
         FishingDerby ->
@@ -1867,11 +1703,11 @@ conversionTargets w =
         |> List.take M.conversionSet
 
 
-{-| 手元の罠を置く場所：水があって罠のない岸辺のマスのうち、置いてある罠からいちばん離れた所。
+{-| 買った罠を置く場所：水があって罠のない岸辺のマスのうち、置いてある罠からいちばん離れた所。
 岸辺が埋まっていれば沖の浅場も使う
 -}
-spareSpot : World -> Maybe WaterCell
-spareSpot w =
+openSpot : World -> Maybe WaterCell
+openSpot w =
     let
         dd =
             drawdownNow w
@@ -1908,30 +1744,20 @@ spareSpot w =
         |> Maybe.map Tuple.second
 
 
-{-| 手元の罠を、置ける限りすべて置く（協力者が置いてくれる）。池干しで水位が下がっている間は置かない
+{-| 買ったかご罠を、協力者が1個ずつ良い場所に置く
 -}
-placeSpares : World -> World
-placeSpares w =
-    case placeSpare w of
-        Ok w_ ->
-            placeSpares w_
+placeCages : Int -> World -> Result Refusal World
+placeCages n w =
+    if n <= 0 then
+        Ok w
 
-        Err _ ->
-            w
+    else
+        case openSpot w of
+            Just c ->
+                placeCages (n - 1) { w | traps = WaterDict.insert c (Trap.set w.gear CageTrap) w.traps }
 
-
-placeSpare : World -> Result Refusal World
-placeSpare w =
-    case ( w.water, spareSpot w ) of
-        ( Full, Just c ) ->
-            applyCommand (PlaceTrap c) w |> Result.map Tuple.first
-
-        ( Full, Nothing ) ->
-            Err NoRoom
-
-        _ ->
-            -- 水位が下がっている間に置くと、満水に戻ったとき沖の深い所に残ってしまう
-            Err WaterBusy
+            Nothing ->
+                Err NoRoom
 
 
 {-| 池干しを始められるか（始められるなら、水を抜き始めた状態を返す）
@@ -2024,42 +1850,6 @@ applyCommand cmd w =
                     else
                         Err r
 
-        PlaceSpare ->
-            requireUnlocked (SetTrap CageTrap) w
-                |> Result.andThen (\_ -> placeSpare w)
-                |> Result.map (\w_ -> ( w_, [] ))
-
-        PlaceTrap i ->
-            requireUnlocked (SetTrap CageTrap) w
-                |> Result.andThen
-                    (\_ ->
-                        let
-                            spare kind =
-                                trapsPlaced kind w < M.ownedOf kind w.owned
-
-                            place kind =
-                                Ok ( { w | traps = WaterDict.insert i (Trap.set w.gear kind) w.traps }, [] )
-                        in
-                        if Pond.footing (drawdownNow w) (Pond.waterTile i) == Exposed then
-                            Err NotSubmerged
-
-                        else if WaterDict.member i w.traps then
-                            Err TrapAlreadyThere
-
-                        else if fenceAt i w /= Nothing then
-                            Err InsideFence
-
-                        else if spare ContinuousTrap then
-                            -- 改造した罠が手元にあれば、そちらを先に置く
-                            place ContinuousTrap
-
-                        else if spare CageTrap then
-                            place CageTrap
-
-                        else
-                            Err (NoSpareTrap CageTrap)
-                    )
-
         Buy goods ->
             pay (Goods goods) w |> Result.andThen (deliver goods)
 
@@ -2090,21 +1880,16 @@ applyCommand cmd w =
                         )
                     )
 
-        HaulTrap i ->
-            case WaterDict.get i w.traps of
-                Just trap ->
-                    Ok ( haulAt i trap (pickedUp i w), [] )
-
-                Nothing ->
-                    Err NoTrapHere
-
         MoveTrap from to ->
             case WaterDict.get from w.traps of
                 Nothing ->
                     Err NoTrapHere
 
                 Just trap ->
-                    if from == to then
+                    if not (trapsWorking w) then
+                        Err WaterBusy
+
+                    else if from == to then
                         Ok ( w, [] )
 
                     else if WaterDict.member to w.traps then
@@ -2118,14 +1903,6 @@ applyCommand cmd w =
 
                     else
                         Ok ( { w | traps = w.traps |> WaterDict.remove from |> WaterDict.insert to trap }, [] )
-
-        RemoveTrap i ->
-            case WaterDict.get i w.traps of
-                Just trap ->
-                    Ok ( haulAt i trap (pickedUp i w) |> (\w_ -> { w_ | traps = WaterDict.remove i w_.traps }), [] )
-
-                Nothing ->
-                    Err NoTrapHere
 
         DecideKaibori yes ->
             case w.plan of

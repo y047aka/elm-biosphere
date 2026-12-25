@@ -1,4 +1,4 @@
-module View.PondScene exposing (Carrying(..), Config, Popup, Stage, cellAtPoint, legend, stage, uncollected, view)
+module View.PondScene exposing (Carrying(..), Config, Popup, Stage, cellAtPoint, legend, stage, view)
 
 {-| ため池の立体図。
 
@@ -83,7 +83,7 @@ type alias Config msg =
     , onTouchCancel : msg
     , hover : Maybe Cell -- 動かしている間、移動先の候補になっているマス
     , popups : List Popup
-    , dayProgress : Float -- 1日のうちどこまで進んだか（0〜1）。協力者の巡回の動きに使う
+    , dayProgress : Float -- 1日のうちどこまで進んだか（0〜1）。捕れた数の表示に使う
     }
 
 
@@ -344,11 +344,16 @@ view scene config world =
                 [ backdrop
                     :: Scene3d.mesh (Material.texturedMatte look.ground) Ground.terrain
                     :: List.map (\m -> place frame m { x = 0, y = 0, z = 0, heading = 0, size = 1 }) (seasonal frame.season)
-                , List.map (trap frame config) (WaterDict.toList world.traps)
+                , if World.trapsWorking world then
+                    List.map (trap frame config) (WaterDict.toList world.traps)
+
+                  else
+                    -- 池干しの間は、協力者が引き上げている
+                    []
                 , fences frame config world
                 , tubs frame world
                 , volunteers frame world
-                , walker frame config.dayProgress world
+                , walker frame world
                 ]
 
         creatures =
@@ -856,48 +861,6 @@ natives frame world =
 -- TRAPS AND PEOPLE
 
 
-{-| 巡回の人影がまだ着いていない罠の中身。引き上げは1日の終わりに済んでいるが、
-人影が着くまでは、引き上げた数を罠の中身として見せる
--}
-uncollected : Float -> World -> WaterCell -> Float
-uncollected progress world c =
-    let
-        legs =
-            toFloat (List.length world.rounds.hauled)
-    in
-    world.rounds.hauled
-        |> List.indexedMap Tuple.pair
-        |> List.filter (\( i, ( hc, _ ) ) -> hc == c && progress * legs < toFloat (i + 1))
-        |> List.map (\( _, ( _, got ) ) -> got)
-        |> List.sum
-
-
-{-| その日の巡回の道順（先頭が出発点）と、罠ごとに回収した数。まだ巡回していなければ空
--}
-crewRoute : World -> List ( WaterCell, Float )
-crewRoute world =
-    case ( world.rounds.from, world.rounds.hauled ) of
-        ( from, [] ) ->
-            -- その日は何も引き上げていない：最後に引き上げた罠のそばで待つ
-            from |> Maybe.map (\c -> [ ( c, 0 ) ]) |> Maybe.withDefault []
-
-        ( Just c, hauled ) ->
-            ( c, 0 ) :: hauled
-
-        ( Nothing, (( first, _ ) :: _) as hauled ) ->
-            ( first, 0 ) :: hauled
-
-
-cages : { fresh : Model, stale : Model }
-cages =
-    { fresh = Models.cage True, stale = Models.cage False }
-
-
-continuousTraps : { fresh : Model, stale : Model }
-continuousTraps =
-    { fresh = Models.continuous True, stale = Models.continuous False }
-
-
 {-| 罠。ドラッグ中は、水から持ち上げて指の下のマスに見せる
 -}
 trap : Frame -> Config msg -> ( WaterCell, Trap ) -> Entity Space
@@ -916,21 +879,16 @@ trap frame config ( c, tr ) =
         ( x, y ) =
             Ground.centerOf t
 
-        models =
+        model =
             case Trap.kind tr of
                 CageTrap ->
-                    cages
+                    Models.cage
 
                 ContinuousTrap ->
-                    continuousTraps
+                    Models.continuous
     in
     place frame
-        (if Trap.bait tr > 0.5 then
-            models.fresh
-
-         else
-            models.stale
-        )
+        model
         { x = x
         , y = y
 
@@ -1058,60 +1016,108 @@ volunteers frame world =
             )
 
 
-{-| 巡回している協力者のいる所。罠のとなりを、胴長で水に入って歩く
+{-| 罠を見て回る協力者の通り道：池の中心から見た向き（48方向）ごとの、岸際までの距離。
+でこぼこをならして、なめらかな一周にする
 -}
-walkerAt : Float -> World -> Maybe { x : Float, y : Float, heading : Float, legs : Float }
-walkerAt progress world =
+loop : Array Float
+loop =
     let
-        route =
-            crewRoute world |> List.map (Tuple.first >> Pond.waterTile >> Ground.centerOf)
+        rim k =
+            let
+                a =
+                    2 * pi * toFloat k / toFloat loopSteps
 
-        legs =
-            toFloat (List.length route - 1)
+                far r =
+                    if r > 14 || Ground.height (heart.x + r * cos a) (heart.y + r * sin a) > -0.1 then
+                        r
 
+                    else
+                        far (r + 0.25)
+            in
+            far 1
+
+        rims =
+            Array.initialize loopSteps rim
+
+        smooth k =
+            List.range -2 2
+                |> List.map (\d -> Array.get (modBy loopSteps (k + d)) rims |> Maybe.withDefault 1)
+                |> List.sum
+                |> (\total -> total / 5 - 0.5)
+    in
+    Array.initialize loopSteps smooth
+
+
+loopSteps : Int
+loopSteps =
+    48
+
+
+{-| 池の中心
+-}
+heart : { x : Float, y : Float }
+heart =
+    let
+        centers =
+            List.map (Pond.waterTile >> Ground.centerOf) Pond.waterCells
+
+        n =
+            toFloat (List.length centers)
+    in
+    { x = List.sum (List.map Tuple.first centers) / n, y = List.sum (List.map Tuple.second centers) / n }
+
+
+{-| 通り道の上の1点（`turn` は周回数。時計回り）
+-}
+onLoop : Float -> ( Float, Float )
+onLoop turn =
+    let
         t =
-            clamp 0 (max 0 legs) (progress * legs)
+            -turn * toFloat loopSteps
 
         i =
-            min (floor t) (max 0 (List.length route - 2))
+            floor t
 
-        k =
-            t - toFloat i
+        radius k =
+            Array.get (modBy loopSteps k) loop |> Maybe.withDefault 1
+
+        r =
+            radius i + (radius (i + 1) - radius i) * (t - toFloat i)
+
+        a =
+            -2 * pi * turn
     in
-    case List.drop i route of
-        ( x0, y0 ) :: ( x1, y1 ) :: _ ->
-            Just { x = x0 + (x1 - x0) * k + 0.62, y = y0 + (y1 - y0) * k + 0.1, heading = atan2 (y1 - y0) (x1 - x0), legs = legs }
-
-        [ ( x, y ) ] ->
-            Just { x = x + 0.62, y = y + 0.1, heading = -(pi / 2), legs = 0 }
-
-        [] ->
-            Nothing
+    ( heart.x + r * cos a, heart.y + r * sin a )
 
 
-walker : Frame -> Float -> World -> List (Entity Space)
-walker frame progress world =
-    case walkerAt progress world of
-        Just p ->
-            [ place frame
-                (someone 1)
-                { x = p.x
-                , y = p.y
-                , z =
-                    swimZ frame 0.36 p.x p.y
-                        + (if p.legs > 0 then
-                            0.05 * abs (sin (frame.time * 9))
+{-| 罠を見て回る協力者。胴長で岸際の水に入り、眺めの時計で池を1周し続ける
+（回収は毎日まとめて済んでいて、この動きは数に影響しない）
+-}
+walker : Frame -> World -> List (Entity Space)
+walker frame world =
+    if WaterDict.size world.traps > 0 && World.trapsWorking world then
+        let
+            turn =
+                frame.time / 45
 
-                           else
-                            0
-                          )
-                , heading = p.heading
-                , size = 1.1
-                }
-            ]
+            ( x, y ) =
+                onLoop turn
 
-        Nothing ->
-            []
+            ( nextX, nextY ) =
+                onLoop (turn + 0.004)
+        in
+        [ place frame
+            (someone 1)
+            { x = x
+            , y = y
+            , z = swimZ frame 0.36 x y + 0.04 * abs (sin (frame.time * 5))
+            , heading = atan2 (nextY - y) (nextX - x)
+            , size = 1.1
+            }
+        ]
+
+    else
+        []
 
 
 
@@ -1167,10 +1173,9 @@ overlay frame config world =
             ]
         , Svg.g [] (List.filterMap (stirred above world) Pond.waterCells)
         , Svg.g [] (List.concatMap (ripple above) config.popups)
-        , Svg.g [] (List.filterMap (badge frame.stage.label above config world) (WaterDict.toList world.traps))
         , Svg.g [] (openPlots corners config world)
         , Svg.g [] (List.map (hitArea corners config world) Pond.allTiles)
-        , Svg.g [] (dropMark corners above config world)
+        , Svg.g [] (dropMark corners config world)
         , Svg.g [] (gains above config.dayProgress world)
         , Svg.g [] (List.map (popup above) config.popups)
         ]
@@ -1237,45 +1242,6 @@ ripple above p =
     List.concatMap ring [ 0, 220, 440 ]
 
 
-badge : Float -> Above -> Config msg -> World -> ( WaterCell, Trap ) -> Maybe (Svg msg)
-badge scale above config world ( c, tr ) =
-    let
-        n =
-            round (Trap.count tr + uncollected config.dayProgress world c)
-
-        label =
-            String.fromInt n
-
-        w =
-            11 + 6.5 * toFloat (String.length label)
-
-        ( x, y ) =
-            above (Pond.waterTile c) 1.0
-
-        full =
-            Trap.isFull tr
-    in
-    if n < 1 then
-        Nothing
-
-    else
-        Just
-            (Svg.g
-                [ A.transform ("translate(" ++ f x ++ "," ++ f y ++ ") scale(" ++ f scale ++ ")")
-                , A.class
-                    (if full then
-                        "trap-badge full"
-
-                     else
-                        "trap-badge"
-                    )
-                ]
-                [ Svg.rect [ A.x (f (-w / 2)), A.y "-8", A.width (f w), A.height "15", A.rx "7.5" ] []
-                , Svg.text_ [ A.y "3.5", A.textAnchor "middle" ] [ Svg.text label ]
-                ]
-            )
-
-
 hitArea : (Tile -> String) -> Config msg -> World -> Tile -> Svg msg
 hitArea corners config world t =
     let
@@ -1286,7 +1252,7 @@ hitArea corners config world t =
                     False
 
                 ( _, Just wc ) ->
-                    WaterDict.member wc world.traps || World.fenceAt wc world /= Nothing
+                    (WaterDict.member wc world.traps && World.trapsWorking world) || World.fenceAt wc world /= Nothing
 
                 ( _, Nothing ) ->
                     False
@@ -1353,10 +1319,10 @@ openPlots corners config world =
             []
 
 
-{-| 動かしている間：指の下のマスに、置けるか・撤去になるかを示す
+{-| 動かしている間：指の下のマスに、置けるかを示す
 -}
-dropMark : (Tile -> String) -> Above -> Config msg -> World -> List (Svg msg)
-dropMark corners above config world =
+dropMark : (Tile -> String) -> Config msg -> World -> List (Svg msg)
+dropMark corners config world =
     let
         mark name t =
             Svg.polygon [ A.points (corners t), A.class name ] []
@@ -1374,9 +1340,6 @@ dropMark corners above config world =
             let
                 t =
                     Pond.tileAt over
-
-                ( x, y ) =
-                    above t 0
 
                 ok wc =
                     not (WaterDict.member wc world.traps)
@@ -1397,9 +1360,7 @@ dropMark corners above config world =
                             [ mark "drop-ng" t ]
 
                     Nothing ->
-                        [ mark "drop-remove" t
-                        , Svg.text_ [ A.x (f x), A.y (f (y + 4)), A.textAnchor "middle", A.class "drop-remove-label" ] [ Svg.text "撤去" ]
-                        ]
+                        [ mark "drop-ng" t ]
 
         ( Just (CarryFence from), Just over ) ->
             case Pond.water over of
@@ -1421,31 +1382,31 @@ dropMark corners above config world =
             []
 
 
-{-| 巡回の人影が罠に着いたところで、回収した数を浮かべる
+{-| 罠で捕れた数を、その罠の上に浮かべる。1日のうちに時計回りに順に出す
 -}
 gains : Above -> Float -> World -> List (Svg msg)
 gains above progress world =
     let
-        route =
-            crewRoute world
+        shown =
+            List.filter (\( _, got ) -> got >= 0.5) world.landed
 
-        legs =
-            toFloat (List.length route - 1)
+        n =
+            toFloat (List.length shown)
     in
-    route
+    shown
         |> List.indexedMap
             (\i ( c, got ) ->
                 let
                     since =
-                        progress * legs - toFloat i
+                        (progress - 0.4 * toFloat i / n) / 0.6
 
                     ( x, y ) =
-                        above (Pond.waterTile c) 1.3
+                        above (Pond.waterTile c) 1.0
                 in
-                if i > 0 && got >= 0.5 && since >= 0 && since < 1.5 then
+                if since >= 0 && since < 1 then
                     Just
                         (Svg.text_
-                            [ A.x (f x), A.y (f (y - since * 8)), A.textAnchor "middle", A.class "popup crew-gain", A.opacity (f (clamp 0 1 (1.5 - since))) ]
+                            [ A.x (f x), A.y (f (y - since * 12)), A.textAnchor "middle", A.class "popup crew-gain", A.opacity (f (min 1 (2 * (1 - since)))) ]
                             [ Svg.text ("+" ++ String.fromInt (round got)) ]
                         )
 

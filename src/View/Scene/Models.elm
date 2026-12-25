@@ -281,10 +281,10 @@ buoy paint =
         ]
 
 
-{-| かご罠。引数は餌がまだ効いているか（浮きの色）
+{-| かご罠
 -}
-cage : Bool -> Model
-cage fresh =
+cage : Model
+cage =
     let
         ring x =
             lathe 10 WoodDark [ ( 0.24, -0.018, 0.2 ), ( 0.265, 0, 0.9 ), ( 0.24, 0.018, 0.6 ) ] |> tilt (pi / 2) |> move x 0 0.24
@@ -296,21 +296,21 @@ cage fresh =
         , ring 0.29
         , disc 8 Black 0 |> grow 0.08 |> tilt (pi / 2) |> move 0.37 0 0.24
         , disc 8 Black 0 |> grow 0.08 |> tilt (-pi / 2) |> move -0.37 0 0.24
-        , buoy (buoyPaint fresh)
+        , buoy Buoy
         ]
         [ box Cage ( 0.7, 0.44, 0.44 ) ]
 
 
 {-| 連続捕獲装置：明るい部屋（餌）と暗い部屋
 -}
-continuous : Bool -> Model
-continuous fresh =
+continuous : Model
+continuous =
     shaded
         [ box Metal ( 0.42, 0.46, 0.42 ) |> move -0.22 0 0
         , box MetalDark ( 0.42, 0.5, 0.46 ) |> move 0.22 0 0
         , box MetalDark ( 0.3, 0.34, 0.03 ) |> move -0.22 0 0.42
         , box Metal ( 0.3, 0.05, 0.05 ) |> move 0.22 0 0.46
-        , buoy (buoyPaint fresh) |> move -0.22 0 0
+        , buoy Buoy |> move -0.22 0 0
         ]
         [ box Metal ( 0.86, 0.48, 0.44 ) ]
 
@@ -377,16 +377,6 @@ tub =
 tubSpots : List ( Float, Float )
 tubSpots =
     [ ( 4.3, -6.95 ), ( 5.5, -7.05 ), ( 8.7, -6.95 ), ( 11.6, -7.0 ), ( 7.1, -7.05 ) ]
-
-
-buoyPaint : Bool -> Paint
-buoyPaint fresh =
-    if fresh then
-        Buoy
-
-    else
-        BuoyFaded
-
 
 
 -- PEOPLE

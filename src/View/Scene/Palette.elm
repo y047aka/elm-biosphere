@@ -54,7 +54,6 @@ type Paint
     | Metal
     | MetalDark
     | Buoy
-    | BuoyFaded
     | Weed
     | Pad
     | PadFlower
@@ -64,7 +63,7 @@ type Paint
 
 paints : List Paint
 paints =
-    [ Leaf, LeafWarm, Pine, Blossom, Bark, Blade, Reed, ReedHead, Stone, Wood, WoodDark, Thatch, Wall, Skin, Straw, ShirtBlue, ShirtYellow, ShirtGreen, ShirtPink, Wader, Black, White, Red, RedDark, RedPale, Funa, Medaka, Carp, Loach, Dragonfly, Beetle, Shell, Cage, Metal, MetalDark, Buoy, BuoyFaded, Weed, Pad, PadFlower, RoadsideFlower, Mud ]
+    [ Leaf, LeafWarm, Pine, Blossom, Bark, Blade, Reed, ReedHead, Stone, Wood, WoodDark, Thatch, Wall, Skin, Straw, ShirtBlue, ShirtYellow, ShirtGreen, ShirtPink, Wader, Black, White, Red, RedDark, RedPale, Funa, Medaka, Carp, Loach, Dragonfly, Beetle, Shell, Cage, Metal, MetalDark, Buoy, Weed, Pad, PadFlower, RoadsideFlower, Mud ]
 
 
 columns : Int
@@ -219,9 +218,6 @@ shades season paint =
 
         Buoy ->
             ( "#d9451f", "#ff8d5c" )
-
-        BuoyFaded ->
-            ( "#b9aaa0", "#f1e8e0" )
 
         Weed ->
             ( "#1f5f35", "#77c255" )

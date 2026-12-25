@@ -38,7 +38,6 @@ type alias YearReview =
     , caught : Int
     , caughtLastYear : Maybe Int
     , byMethod : List ( String, Int )
-    , loopDays : Maybe Float -- 協力者の巡回が罠を1周する日数
     }
 
 
@@ -53,7 +52,7 @@ type Story
     | Compensation
     | LowDensityReached
     | KaiboriStarted
-    | KaiboriHarvest { caught : Int, stranded : Int, hidden : Int, carp : Int, traps : Int, trapCatch : Int }
+    | KaiboriHarvest { caught : Int, stranded : Int, hidden : Int, carp : Int, traps : Int }
     | SeedBankSprouts
     | CarpReleased
     | CatchRules -- 捕まえたザリガニの扱い（条件付特定外来生物）
@@ -298,7 +297,7 @@ body story =
                         ""
                    )
                 ++ (if r.traps > 0 then
-                        "\n\n池を干したので、置いてあった罠" ++ String.fromInt r.traps ++ "個はすべて引き上げて撤去し、中のザリガニ" ++ String.fromInt r.trapCatch ++ "匹を回収しました。水を入れ直したら、罠を置き直しましょう。"
+                        "\n\n置いてあった罠" ++ String.fromInt r.traps ++ "個は、協力者が引き上げています。池が満水に戻ったら、元の場所に置き直します。"
 
                     else
                         ""
@@ -340,7 +339,7 @@ body story =
                     Natives.label n ++ "がこの池から姿を消しました。環境が良くなれば、周辺から戻ってくるかもしれません。"
 
         VolunteersJoined n why ->
-            why ++ " 協力者が" ++ String.fromInt n ++ "人増え、罠の巡回の人手が増えました。"
+            why ++ " 協力者が" ++ String.fromInt n ++ "人増え、釣り大会や巣穴掘りの準備が速くなりました。"
 
         EradicationAchieved ->
             "池の中のアメリカザリガニがいなくなりました！\n\n実際の駆除では、捕獲がゼロの状態が何年も続くことを確認して初めて「根絶」と判断します。また、近くの水路や池からの再侵入を防ぐことも大切です。"
@@ -431,18 +430,6 @@ yearInsights r =
                 Nothing ->
                     Nothing
 
-        rounds =
-            case r.loopDays of
-                Just days ->
-                    if days > 3 then
-                        Just ("協力者の巡回が罠を1周するのに約" ++ String.fromFloat (toFloat (round (days * 10)) / 10) ++ "日かかっています。協力者は釣り大会・池干し・池の回復で増えます。自分でも罠をクリックして引き上げましょう。")
-
-                    else
-                        Nothing
-
-                Nothing ->
-                    Nothing
-
         plants =
             if r.end.plantCover >= r.start.plantCover + 10 then
                 Just "水草が戻り始めています。水草はトンボのヤゴやメダカのすみかになります。"
@@ -450,5 +437,5 @@ yearInsights r =
             else
                 Nothing
     in
-    List.filterMap identity [ adults, compensation, catchTrend, rounds, plants ]
+    List.filterMap identity [ adults, compensation, catchTrend, plants ]
 

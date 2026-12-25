@@ -291,9 +291,8 @@ update msg model =
                     else
                         ( command (MoveTrap from to) Nothing released, Cmd.none )
 
-                ( Just (CarryTrap from), Nothing ) ->
-                    -- 陸に出した：撤去
-                    ( command (RemoveTrap from) Nothing released, Cmd.none )
+                ( Just (CarryTrap _), Nothing ) ->
+                    ( { released | toast = Just { text = M.refusalText M.NotSubmerged, age = 0 } }, Cmd.none )
 
                 ( Just (CarryFence from), Just to ) ->
                     if from == to then
@@ -309,16 +308,13 @@ update msg model =
                     ( model, Cmd.none )
 
         DropOutside ->
-            -- 池の絵の外で離した：罠は撤去、囲いは元の場所のまま
+            -- 池の絵の外で離した：罠も囲いも元の場所のまま
             case model.carrying of
-                Just (CarryTrap from) ->
-                    ( command (RemoveTrap from) Nothing { model | carrying = Nothing }, Cmd.none )
-
-                Just (CarryFence _) ->
-                    ( { model | carrying = Nothing }, Cmd.none )
+                Just CarryNew ->
+                    ( model, Cmd.none )
 
                 _ ->
-                    ( model, Cmd.none )
+                    ( { model | carrying = Nothing }, Cmd.none )
 
         CancelDrag ->
             ( { model | carrying = Nothing }, Cmd.none )
@@ -377,17 +373,7 @@ update msg model =
                     ( { model | carrying = Nothing }, Cmd.none )
 
         Issue cmd ->
-            let
-                done =
-                    command cmd Nothing model
-            in
-            ( if cmd == PlaceSpare && World.spareTraps done.world == 0 then
-                { done | shelfRest = shelfPause }
-
-              else
-                done
-            , Cmd.none
-            )
+            ( command cmd Nothing model, Cmd.none )
 
         PeekWare ware ->
             ( { model | peek = ware }, Cmd.none )
@@ -455,7 +441,7 @@ shelfPause =
     700
 
 
-{-| 池を押したとき。場所を選んでいる品物があれば、そこに使う。なければ「探る」。罠のあるマスなら引き上げる
+{-| 池を押したとき。場所を選んでいる品物があれば、そこに使う。なければ「探る」
 -}
 click : Cell -> Model -> ( Model, Cmd Msg )
 click cell model =
@@ -479,10 +465,7 @@ click cell model =
             ( { model | toast = Just { text = "池の中を選んでください", age = 0 } }, Cmd.none )
 
         ( _, Just c ) ->
-            if WaterDict.member c model.world.traps then
-                ( command (HaulTrap c) (Just c) model, Cmd.none )
-
-            else if World.fenceAt c model.world /= Nothing then
+            if World.fenceAt c model.world /= Nothing then
                 ( { model | toast = Just { text = "水草の囲いです。ドラッグで動かせます", age = 0 } }, Cmd.none )
 
             else
@@ -494,32 +477,15 @@ command cmd popupCell model =
     case World.apply cmd model.world of
         Ok ( world, stories ) ->
             let
-                -- 巡回の人影がまだ着いていない罠を自分で引き上げたら、協力者が回収した分も自分の回収として見せる
-                early =
-                    case cmd of
-                        HaulTrap c ->
-                            PondScene.uncollected model.accumulator model.world c
-
-                        RemoveTrap c ->
-                            PondScene.uncollected model.accumulator model.world c
-
-                        _ ->
-                            0
-
                 gained =
-                    World.totalCaught world - World.totalCaught model.world + early
+                    World.totalCaught world - World.totalCaught model.world
 
                 missText cell =
-                    case cmd of
-                        HaulTrap _ ->
-                            "空っぽ…"
+                    if World.wariness cell model.world < 0.6 then
+                        "警戒して隠れた…"
 
-                        _ ->
-                            if World.wariness cell model.world < 0.6 then
-                                "警戒して隠れた…"
-
-                            else
-                                "逃げられた…"
+                    else
+                        "逃げられた…"
 
                 popups =
                     case ( cmd, popupCell ) of
@@ -552,31 +518,8 @@ command cmd popupCell model =
                         MoveFence _ _ ->
                             Just { text = "囲いを動かしました", age = 0 }
 
-                        PlaceSpare ->
-                            Just { text = "手元の罠を置きました（" ++ String.fromInt (World.spareTraps world) ++ "個残り）", age = 0 }
-
-                        PlaceTrap c ->
-                            Just
-                                { text =
-                                    (WaterDict.get c world.traps |> Maybe.map (Trap.kind >> M.trapLabel) |> Maybe.withDefault "罠")
-                                        ++ "を置きました："
-                                        ++ sitingAt c model.world
-                                , age = 0
-                                }
-
                         MoveTrap _ c ->
                             Just { text = "罠を動かしました：" ++ sitingAt c model.world, age = 0 }
-
-                        RemoveTrap _ ->
-                            Just
-                                { text =
-                                    if gained >= 0.5 then
-                                        "罠を撤去し、中の " ++ String.fromInt (round gained) ++ " 匹を回収しました"
-
-                                    else
-                                        "罠を撤去しました"
-                                , age = 0
-                                }
 
                         _ ->
                             model.toast
@@ -614,14 +557,7 @@ purchaseToast ware gained world =
                         MoreTraps ->
                             "かご罠が増えました（置いた罠 "
                                 ++ String.fromInt (WaterDict.size world.traps)
-                                ++ "個"
-                                ++ (if World.spareTraps world > 0 then
-                                        "・手元 " ++ String.fromInt (World.spareTraps world) ++ "個"
-
-                                    else
-                                        ""
-                                   )
-                                ++ "）"
+                                ++ "個）"
 
                         Refit M.ChangeBait ->
                             "すべての罠の餌を、においの強いものに替えました"
@@ -630,7 +566,7 @@ purchaseToast ware gained world =
                             "すべての罠に、目の細かい網を張りました"
 
                         Refit M.ConvertCages ->
-                            "まわりにザリガニの多いかご罠を、連続捕獲装置に改造しました（" ++ String.fromInt world.owned.continuous ++ "個）"
+                            "まわりにザリガニの多いかご罠を、連続捕獲装置に改造しました（" ++ String.fromInt (World.trapsPlaced M.ContinuousTrap world) ++ "個）"
 
                         FishingDerby ->
                             "釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました"
@@ -1046,15 +982,15 @@ toolbar model =
                 text ""
 
         trapChip =
-            if w.owned.cage + w.owned.continuous == 0 then
+            if WaterDict.size w.traps == 0 then
                 text ""
 
             else
                 chip "🪤"
                     ("罠 " ++ String.fromInt (WaterDict.size w.traps) ++ "個")
                     (SetTrap CageTrap)
-                    (if w.owned.continuous > 0 then
-                        "うち連続 " ++ String.fromInt w.owned.continuous
+                    (if World.trapsPlaced M.ContinuousTrap w > 0 then
+                        "うち連続 " ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w)
 
                      else
                         "ドラッグで動かす"
@@ -1068,9 +1004,8 @@ toolbar model =
             , trapChip
             ]
         , div [ class "crew" ]
-            [ span [ title "協力者が多いほど、罠の巡回で1日に引き上げられる罠が増え、釣り大会や巣穴掘りの準備も速くなります" ]
+            [ span [ title "協力者が多いほど、釣り大会や巣穴掘りの準備が速くなります。罠の中身は、協力者が毎日回収します" ]
                 [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人") ]
-            , roundsView w
             ]
         , PondScene.legend w
         , button [ class "details-button", onClick (ShowDetails True) ] [ text "📊 くわしい情報" ]
@@ -1106,21 +1041,6 @@ shelfView model =
     let
         w =
             model.world
-
-        spare =
-            World.spareTraps w
-
-        -- 手元に置ききれない罠があれば、押すと空いている良い場所に置く
-        spareItem =
-            if spare > 0 then
-                button [ class "ware spare", onClick (Issue PlaceSpare), title "手元に残っている罠を、空いている良い場所に1個置きます。置いた罠はドラッグで動かせます" ]
-                    [ span [ class "ware-icon" ] [ text "🪤" ]
-                    , span [ class "ware-name" ] [ text ("手元の罠 " ++ String.fromInt spare ++ "個") ]
-                    , span [ class "ware-price" ] [ text "押して置く" ]
-                    ]
-
-            else
-                text ""
 
         item ware =
             let
@@ -1167,7 +1087,7 @@ shelfView model =
                 Nothing ->
                     text ""
     in
-    div [ class "shelf" ] (spareItem :: List.map item (World.shelf w) ++ [ teaser ])
+    div [ class "shelf" ] (List.map item (World.shelf w) ++ [ teaser ])
 
 
 {-| マウスのときだけ受け取る（指で触れたときは、押したときの処理だけにする）
@@ -1225,7 +1145,7 @@ wareCard model =
                             "いま " ++ M.handLabel w.gatherer.hand ++ " Lv." ++ String.fromInt w.gatherer.level
 
                         ( Goods MoreTraps, _ ) ->
-                            "いま " ++ String.fromInt (w.owned.cage + w.owned.continuous) ++ "個"
+                            "いま " ++ String.fromInt (WaterDict.size w.traps) ++ "個"
 
                         ( Goods Carp, _ ) ->
                             "いま " ++ String.fromInt w.carp ++ "匹"
@@ -1290,55 +1210,6 @@ placingView model =
             [ text (Shop.icon Fence ++ " 囲う所を選んでください（明るい浅場）")
             , button [ onClick CancelPlacing ] [ text "やめる" ]
             ]
-
-    else
-        text ""
-
-
-{-| 協力者の巡回：1日に引き上げられる罠の数と、1周にかかる日数。
-1周が3日を超えると、餌が切れたり罠がいっぱいになったりして効きが落ちる
--}
-roundsView : World -> Html Msg
-roundsView w =
-    if M.unlocked (World.totalCaught w) (SetTrap CageTrap) then
-        let
-            perDay =
-                String.fromFloat (toFloat (round (M.roundsPerDay w.crew * 10)) / 10)
-        in
-        case World.loopDays w of
-            Just days ->
-                let
-                    slow =
-                        days > 3
-                in
-                span
-                    [ classList [ ( "rounds", True ), ( "slow", slow ) ]
-                    , title
-                        ("協力者が池のまわりを時計回りに巡回し、1日に" ++ perDay ++ "個の罠を引き上げます。"
-                            ++ (if slow then
-                                    "罠が多くて回りきれません。1周が3日を超えると、餌が切れたり罠がいっぱいになったりします。協力者は釣り大会・池干し・池の回復で増えます。罠をクリックして自分でも引き上げましょう"
-
-                                else
-                                    "1周が3日以内なら、罠はよく働きます"
-                               )
-                        )
-                    ]
-                    [ text
-                        ("🚶 巡回 1周"
-                            ++ String.fromFloat (toFloat (round (days * 10)) / 10)
-                            ++ "日"
-                            ++ (if slow then
-                                    " ⚠"
-
-                                else
-                                    ""
-                               )
-                        )
-                    ]
-
-            Nothing ->
-                span [ class "rounds", title "協力者が池のまわりを巡回して、置いた罠を順番に引き上げます" ]
-                    [ text ("🚶 巡回 1日" ++ perDay ++ "個") ]
 
     else
         text ""
@@ -1710,7 +1581,7 @@ planView model =
                     , p []
                         [ text ("10月中旬になり、田んぼに水を使わない時期が来ました。" ++ "池干し（かいぼり）は、もともとはため池の底にたまった泥を出して、貯められる水の量を保つための管理作業です。ふだんより多くの人手が要ります。" ++ "池の水を抜いて干すと、浅場のザリガニは干上がり、残った水たまりでまとめて捕れます。コイも回収されます。") ]
                     , p []
-                        [ text "ただし巣穴に潜った個体は残ります。干し上がった日に、置いてある罠はすべて引き上げられます。池干しは1シーズンに1回だけで、見送ると次の秋まで待つことになります。" ]
+                        [ text "ただし巣穴に潜った個体は残ります。その間、罠は協力者が引き上げておき、満水に戻ったら元の場所に置き直します。池干しは1シーズンに1回だけで、見送ると次の秋まで待つことになります。" ]
                     , div [ class "dialog-buttons" ]
                         [ button [ class "start", onClick (Issue (DecideKaibori True)) ] [ text "池干しをする（すぐ水を抜き始める）" ]
                         , button [ onClick (Issue (DecideKaibori False)) ] [ text "今年は見送る" ]

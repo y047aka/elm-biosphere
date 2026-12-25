@@ -13,10 +13,6 @@ type Command
     | Buy Goods -- 応援で品物を買う
     | LayFence WaterCell -- 応援で囲いを買い、そのマスを含む浅場の2×2マスを囲って苗を植える
     | MoveFence WaterCell WaterCell -- 囲い（の中のマス）を、別のマスを含む2×2マスへ動かす
-    | PlaceTrap WaterCell -- 手元の罠を置く（連続捕獲装置があればそちらを先に）
-    | PlaceSpare -- 手元の罠を、岸辺の空いている所に置く
-    | HaulTrap WaterCell -- 引き上げて中身を回収し、餌を入れ替える
-    | RemoveTrap WaterCell -- 中身を回収して撤去する
-    | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす（中身と餌はそのまま）
+    | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす
     | ReleaseCarp -- コイを3匹放す（画面からは棚の品物で）
     | DecideKaibori Bool -- 10月の節目で、この冬に池干しをするか決める
