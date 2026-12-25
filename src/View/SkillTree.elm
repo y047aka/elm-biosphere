@@ -95,14 +95,24 @@ view config w =
             World.pointsLeft w
 
         next =
-            Skill.caughtFor (World.pointsEarned w + 1)
+            Skill.experienceFor (World.pointsEarned w + 1)
+
+        weight =
+            World.experiencePerCatch w
+
+        weightNote =
+            if weight > 1 then
+                "（数が減り、1匹で" ++ String.fromFloat weight ++ "匹ぶん学べる）"
+
+            else
+                ""
     in
     div [ class "overlay" ]
         [ div [ class "dialog tree" ]
             [ div [ class "details-head" ]
                 [ h2 [] [ text "🌳 スキル" ]
                 , span [ class "tree-points" ] [ text "のこり ", span [ class "num" ] [ text (String.fromInt left) ], text " ポイント" ]
-                , span [ class "hint" ] [ text ("次の1ポイントまで、あと" ++ String.fromInt (max 1 (ceiling (toFloat next - World.totalCaught w))) ++ "匹") ]
+                , span [ class "hint" ] [ text ("次の1ポイントまで、あと" ++ String.fromInt (max 1 (ceiling ((toFloat next - w.experience) / weight))) ++ "匹" ++ weightNote) ]
                 , button [ class "start", onClick config.onClose ] [ text "池にもどる" ]
                 ]
             , div [ class "tree-map" ]

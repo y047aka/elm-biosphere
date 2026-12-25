@@ -792,10 +792,10 @@ treeButton w =
             List.any (\s -> World.learnable s w == Ok ()) Skill.all
 
         from =
-            toFloat (Skill.caughtFor (World.pointsEarned w))
+            toFloat (Skill.experienceFor (World.pointsEarned w))
 
         to =
-            toFloat (Skill.caughtFor (World.pointsEarned w + 1))
+            toFloat (Skill.experienceFor (World.pointsEarned w + 1))
     in
     button
         [ classList [ ( "tree-button", True ), ( "ready", ready ) ]
@@ -808,7 +808,7 @@ treeButton w =
 
           else
             text ""
-        , div [ class "ware-progress", style "width" (pct ((World.totalCaught w - from) / (to - from))) ] []
+        , div [ class "ware-progress", style "width" (pct ((w.experience - from) / (to - from))) ] []
         ]
 
 

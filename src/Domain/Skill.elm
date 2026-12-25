@@ -2,7 +2,7 @@ module Domain.Skill exposing
     ( Skill(..), Branch(..)
     , all, branch, parent, cost, tier
     , label, icon, description
-    , pointsFrom, caughtFor
+    , experiencePerCatch, pointsFrom, experienceFor
     )
 
 {-| スキルツリー。捕まえた数がスキルポイントになり、できること（技能・道具・罠の改良・活動）を選んで増やす。
@@ -15,9 +15,11 @@ module Domain.Skill exposing
 
 # ポイントの入り方
 
-@docs pointsFrom, caughtFor
+@docs experiencePerCatch, pointsFrom, experienceFor
 
 -}
+
+import Domain.Progress exposing (Phase(..))
 
 
 type Skill
@@ -90,7 +92,7 @@ node skill =
             Node Tools (Just DipNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。"
 
         BurrowDigging ->
-            Node Tools (Just ReadingCover) 2 "⛏️" "巣穴掘り" "シャベルで巣穴を掘る。冬ごもりの個体や、巣穴で卵や子を抱えたメスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
+            Node Tools (Just ReadingCover) 5 "⛏️" "巣穴掘り" "シャベルで巣穴を掘る。冬ごもりの個体や、巣穴で卵や子を抱えたメスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
 
         CageTrapping ->
             Node Trapping Nothing 2 "🪤" "かご罠" "棚に「かご罠」が並び、応援で数を増やせる。餌で誘って捕り、協力者が毎日回収する。大きな個体ほどよく入る。"
@@ -99,7 +101,7 @@ node skill =
             Node Trapping (Just CageTrapping) 2 "🕸️" "餌と網目の改良" "すべての罠に効く。においの強い魚のあらで、誘う力が1.6倍になる。さらに罠の内側に目の細かい網（5mm目）を張る。逃げていた小さな成体（2.5倍）や稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
 
         TwinTrap ->
-            Node Trapping (Just BetterCages) 3 "⚙️" "連続捕獲装置" "かご罠のうち、まわりにザリガニが多い3個を改造する。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れないので、入口の部屋がいつも空いている。モデル：NPO法人シナイモツゴ郷の会の連続捕獲装置（実物の使用には都道府県の特別採捕許可が必要）。"
+            Node Trapping (Just BetterCages) 5 "⚙️" "連続捕獲装置" "かご罠のうち、まわりにザリガニが多い3個を改造する。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れないので、入口の部屋がいつも空いている。モデル：NPO法人シナイモツゴ郷の会の連続捕獲装置（実物の使用には都道府県の特別採捕許可が必要）。"
 
         FishingDay ->
             Node Community Nothing 1 "🎣" "釣り大会" "棚に「釣り大会」が並ぶ。岸辺の大きな個体がまとめて釣れ、年に1度、参加者が1人協力者に加わる。"
@@ -108,7 +110,7 @@ node skill =
             Node Community (Just FishingDay) 2 "👥" "駆除の会" "協力者が3人増え、毎日、2人に1回ぶん浅場を手づかみで探ってくれる。協力者は、池が良くなるほど増える。"
 
         DrainingTogether ->
-            Node Community (Just RemovalClub) 3 "🚰" "池干しと駆除" "ため池を管理する人たちと話し合い、池干し（底の泥を出して水をためる量を保つための作業）に合わせて駆除できるようにする。10月中旬に、この冬に行うかを聞かれる。"
+            Node Community (Just RemovalClub) 5 "🚰" "池干しと駆除" "ため池を管理する人たちと話し合い、池干し（底の泥を出して水をためる量を保つための作業）に合わせて駆除できるようにする。10月中旬に、この冬に行うかを聞かれる。"
 
         WeedFence ->
             Node Restoring Nothing 1 "🥬" "水草の囲い" "棚に「水草の囲い」が並ぶ。浅場をネットで囲ってザリガニを入れず、中に水草の苗を植える。"
@@ -166,14 +168,32 @@ description =
 -- POINTS
 
 
-{-| 累計 `caught` 匹で得たスキルポイントの合計。
-1つ得るごとに、次に必要な数が増える。捕る力が伸びても、ポイントが同じ勢いで増えないようにするため
+{-| 1匹捕まえたときの経験。数が減るほど残りは見つけにくく、1匹から多くを学ぶ（ゲームとしての仮定）。
+捕る力が伸びた中盤にポイントが一気に貯まるのを防ぎ、数の少ない後半にも貯まるようにするため
+-}
+experiencePerCatch : Phase -> Float
+experiencePerCatch phase =
+    case phase of
+        HighDensity ->
+            1
+
+        Declining ->
+            2
+
+        LowDensity ->
+            4
+
+        Eradicated ->
+            4
+
+
+{-| 経験の累計で得たスキルポイントの合計
 -}
 pointsFrom : Float -> Int
-pointsFrom caught =
+pointsFrom experience =
     let
         count n =
-            if caught >= toFloat (caughtFor (n + 1)) then
+            if experience >= toFloat (experienceFor (n + 1)) then
                 count (n + 1)
 
             else
@@ -182,8 +202,8 @@ pointsFrom caught =
     count 0
 
 
-{-| `n` ポイント目を得るのに必要な累計捕獲数（15・40・75・120…。間隔は10ずつ広がる）
+{-| `n` ポイント目を得るのに必要な経験の累計（20・55・105・170…。間隔は15ずつ広がる）
 -}
-caughtFor : Int -> Int
-caughtFor n =
-    15 * n + 5 * n * (n - 1)
+experienceFor : Int -> Int
+experienceFor n =
+    20 * n + 15 * (n * (n - 1) // 2)

@@ -11,7 +11,7 @@ module Domain.World exposing
     , recovery
     , knows
     , learnable
-    , pointsEarned
+    , experiencePerCatch, pointsEarned
     , pointsLeft
     , hand
     , gear
@@ -146,6 +146,7 @@ type alias World =
     , clarity : Clarity
     , matedShare : Float
     , landed : List ( WaterCell, Float ) -- 最後の1日に、罠ごとに捕れた数（時計回り。画面の表示用）
+    , experience : Float -- 捕まえて積んだ経験（スキルポイントのもと。数が減るほど1匹の重みが増す）
     , learned : List Skill -- 習得したスキル（新しい順）
     , support : Float -- 手元の応援（捕獲で集まり、棚の品物を買うと減る）
     , bought : List Ware -- 買った品物（新しい順）
@@ -249,6 +250,7 @@ init seedValue =
             , clarity = Water.initialClarity
             , matedShare = Crayfish.matedShare 1000
             , landed = []
+            , experience = 0
             , learned = []
             , support = 0
             , bought = []
@@ -1352,11 +1354,14 @@ narrateCommand before w stories =
 -- SUPPORT
 
 
-{-| 操作や1日の経過で新しく捕れた（干上がって死んだ）数だけ、応援が集まる
+{-| 操作や1日の経過で新しく捕れた（干上がって死んだ）数だけ、応援が集まる。捕まえた数は経験にもなる
 -}
 earn : World -> World -> World
 earn before w =
-    { w | support = w.support + Shop.perCatch * max 0 (removed w - removed before) }
+    { w
+        | support = w.support + Shop.perCatch * max 0 (removed w - removed before)
+        , experience = w.experience + experiencePerCatch before * max 0 (totalCaught w - totalCaught before)
+    }
 
 
 removed : World -> Float
@@ -1372,9 +1377,16 @@ knows s w =
     List.member s w.learned
 
 
+{-| いま1匹捕まえると、何匹ぶんの経験になるか
+-}
+experiencePerCatch : World -> Float
+experiencePerCatch w =
+    Skill.experiencePerCatch (currentPhase w)
+
+
 pointsEarned : World -> Int
 pointsEarned w =
-    Skill.pointsFrom (totalCaught w)
+    Skill.pointsFrom w.experience
 
 
 {-| まだ使っていないスキルポイント
