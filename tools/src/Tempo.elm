@@ -13,6 +13,7 @@ import Domain.Pond as Pond
 import Domain.Shop as Shop exposing (Goods(..), Ware(..))
 import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
+import Domain.Trouble as Trouble
 import Domain.World as World exposing (World)
 import Domain.Skill as Skill
 import Learner
@@ -38,6 +39,8 @@ type alias Day =
     , income : Float -- この日に集まった応援
     , points : Int -- 得たスキルポイントの合計
     , learned : List String
+    , noticed : List String -- この日に知らせた困りごと
+    , troubles : Int -- 起きている困りごとの数
     , support : Float
     , adults : Float
     , total : Float
@@ -82,9 +85,17 @@ oneDay c g =
         wants ware =
             ware /= Goods Carp && (c.aids || Shop.kind ware /= Shop.Recovery)
 
+        -- 名前の終わりの `+follow` は、池の困りごとの知らせに従う遊び方
+        skills =
+            if String.endsWith "+follow" c.order then
+                Learner.follow (Learner.order (String.dropRight 7 c.order)) g.world
+
+            else
+                Learner.order c.order
+
         shopped =
             g.world
-                |> Learner.learn (Learner.order c.order |> List.filter (\s -> Skill.label s /= c.skip))
+                |> Learner.learn (skills |> List.filter (\s -> Skill.label s /= c.skip))
                 |> Shopper.shop wants
 
         fresh =
@@ -115,6 +126,8 @@ oneDay c g =
         , income = after.support - shopped.support
         , points = World.pointsEarned after
         , learned = List.map Skill.label after.learned
+        , noticed = List.filter (\( _, day ) -> day == Calendar.daysElapsed after.date) after.noticed |> List.map (Tuple.first >> Trouble.headline)
+        , troubles = List.length after.troubles
         , support = after.support
         , adults = totals.adults
         , total = totals.total

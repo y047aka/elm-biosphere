@@ -16,6 +16,7 @@ module Domain.Story exposing
 -}
 
 import Domain.Natives as Natives exposing (Native)
+import Domain.Trouble as Trouble exposing (Trouble)
 
 
 {-| 年のはじめ・終わりの池の様子
@@ -45,6 +46,7 @@ type alias YearReview =
 type Story
     = Welcome
     | FirstPoint -- 始めてのスキルポイント
+    | Noticed Trouble -- 池の困りごとに気づいた
     | WinterDormancy
     | SpringAwakening
     | BroodingInBurrows
@@ -148,6 +150,9 @@ icon story =
         FirstPoint ->
             "🌳"
 
+        Noticed trouble ->
+            Trouble.icon trouble
+
         WinterDormancy ->
             "❄️"
 
@@ -224,6 +229,9 @@ title story =
         FirstPoint ->
             "スキルポイントが貯まった"
 
+        Noticed trouble ->
+            Trouble.headline trouble
+
         WinterDormancy ->
             "冬が来た：ザリガニは巣穴へ"
 
@@ -299,6 +307,9 @@ body story =
 
         FirstPoint ->
             "ザリガニを捕まえた数が、スキルポイントになりました。「スキル」のツリーを開き、技・罠・仲間・水辺の回復のうち、どこから伸ばすかを選びましょう。\n\nポイントは、1つ得るたびに次までの数が増えます。すべてを習得するのは大変なので、いま池に要るものから選びましょう。"
+
+        Noticed trouble ->
+            Trouble.explanation trouble
 
         WinterDormancy ->
             "水温が10℃を下回ると、アメリカザリガニは活動が鈍り、岸の巣穴や泥の中でじっと冬を越します。この季節は罠にも入らず、釣りでも釣れません。\n\n逆に言えば、ザリガニが動かない冬は池干し（かいぼり）のチャンス。ただし巣穴に潜った個体は残ってしまいます。"
@@ -414,6 +425,9 @@ recurrence : Story -> Recurrence
 recurrence story =
     case story of
         NativeLost _ ->
+            EveryTime
+
+        Noticed _ ->
             EveryTime
 
         NativeReturned _ ->

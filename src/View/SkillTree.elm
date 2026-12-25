@@ -6,6 +6,7 @@ module View.SkillTree exposing (Config, view)
 
 import Domain.Management as M
 import Domain.Skill as Skill exposing (Branch(..), Skill)
+import Domain.Trouble as Trouble exposing (Trouble)
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, h2, p, span, text)
 import Html.Attributes exposing (attribute, class, classList, disabled, style)
@@ -135,6 +136,10 @@ nodeView config w skill =
     let
         state =
             stateOf w skill
+
+        -- いま起きている困りごとの手だて
+        isSuggested =
+            List.any (\t -> List.member skill (World.remediesLeft t w)) w.troubles
     in
     button
         [ classList
@@ -145,10 +150,19 @@ nodeView config w skill =
             , ( "closed", state == Closed )
             , ( branchClass (Skill.branch skill), True )
             , ( "selected", config.selected == Just skill )
+            , ( "suggested", isSuggested )
             ]
         , across (Skill.column skill)
         , style "grid-row" (String.fromInt (Skill.tier skill + 2))
-        , attribute "aria-label" (Skill.label skill)
+        , attribute "aria-label"
+            (Skill.label skill
+                ++ (if isSuggested then
+                        "（いまの困りごとの手だて）"
+
+                    else
+                        ""
+                   )
+            )
         , onClick (config.onSelect skill)
         ]
         [ span [ class "node-icon" ] [ text (Skill.icon skill) ]
@@ -162,6 +176,11 @@ nodeView config w skill =
                         String.fromInt (Skill.cost skill)
                 )
             ]
+        , if isSuggested then
+            span [ class "node-mark" ] [ text "!" ]
+
+          else
+            text ""
         , span [ class "node-name" ] [ text (Skill.label skill) ]
         ]
 
@@ -214,12 +233,22 @@ detail config w =
     case config.selected of
         Nothing ->
             div [ class "tree-detail" ]
-                [ p [] [ text "気になるスキルを押すと、説明が出ます。どの枝から伸ばしてもかまいません。" ] ]
+                [ case List.filterMap (troubleButton config w) w.troubles of
+                    [] ->
+                        p [] [ text "気になるスキルを押すと、説明が出ます。どの枝から伸ばしてもかまいません。" ]
+
+                    buttons ->
+                        div [ class "tree-detail-text" ]
+                            [ p [] [ text "いま池で起きていること（押すと手だてを示します。どの枝から伸ばしてもかまいません）" ]
+                            , div [ class "troubles" ] buttons
+                            ]
+                ]
 
         Just skill ->
             div [ class ("tree-detail " ++ branchClass (Skill.branch skill)) ]
                 [ div [ class "tree-detail-text" ]
                     [ div [ class "tree-detail-name" ] [ text (Skill.icon skill ++ " " ++ Skill.label skill) ]
+                    , troubleNote skill w
                     , p [] [ text (Skill.description skill) ]
                     ]
                 , case World.learnable skill w of
@@ -239,3 +268,42 @@ detail config w =
                                 )
                             ]
                 ]
+
+
+{-| いま起きている困りごと。押すと、いちばんに挙げた手だてを選ぶ
+-}
+troubleButton : Config msg -> World -> Trouble -> Maybe (Html msg)
+troubleButton config w trouble =
+    World.remediesLeft trouble w
+        |> List.head
+        |> Maybe.map
+            (\skill ->
+                button [ class "trouble", onClick (config.onSelect skill) ]
+                    [ text (Trouble.icon trouble ++ " " ++ Trouble.headline trouble) ]
+            )
+
+
+{-| このスキルが効く困りごと。起きている間と、前に知らせたものを示す
+-}
+troubleNote : Skill -> World -> Html msg
+troubleNote skill w =
+    let
+        helps t =
+            List.member skill (Trouble.remedies t)
+
+        note t words =
+            p [ class "trouble-note" ] [ text (Trouble.icon t ++ " " ++ words) ]
+    in
+    if World.knows skill w then
+        text ""
+
+    else
+        case ( List.filter helps w.troubles, List.filter helps (List.map Tuple.first w.noticed) ) of
+            ( now :: _, _ ) ->
+                note now ("いま：" ++ Trouble.explanation now)
+
+            ( [], before :: _ ) ->
+                note before ("前に：" ++ Trouble.headline before)
+
+            _ ->
+                text ""

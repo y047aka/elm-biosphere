@@ -41,6 +41,7 @@ function report(seed, { runs, buys }) {
   const learned = [];
   runs.forEach((d) => { for (; seen < d.learned.length; seen++) learned.push(d.day + "日:" + d.learned[d.learned.length - 1 - seen]); });
   console.log("    習得 " + learned.join(" "));
+  console.log("    困りごと " + runs.flatMap((d) => d.noticed.map((t) => d.day + "日:" + t)).join(" "));
   console.log(`    低密度${day((d) => d.adults < start * 0.1)}日 根絶${day((d) => d.total <= 0)}日 目標の達成${day((d) => d.goals.every((g) => g >= 1))}日 最後の買物${buys.length ? buys[buys.length - 1].day : "-"}日 180日〜の品${new Set(late.map((b) => b.item)).size}種類 残りの応援${Math.round(last.support)}`);
   console.log(`    回復 120日${pct(120)}% 180日${pct(180)}% 365日${pct(365)}% 450日${pct(450)}% 最後${pct(9999)}% | 虫(ゲンゴ ミズカ ヤゴ)${last.insects.map((x) => x.toFixed(0)).join("/")}`);
   if (process.env.LIST) console.log(buys.map((b) => `${b.day}:${b.item}(${Math.round(b.cost)})`).join(" "));

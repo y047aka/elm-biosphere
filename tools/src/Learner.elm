@@ -1,4 +1,4 @@
-module Learner exposing (learn, order)
+module Learner exposing (follow, learn, order)
 
 {-| 自動プレイヤーの習得：決めた順番で、ポイントが足りるたびに次のスキルを習得する（足りなければ貯めて待つ）
 -}
@@ -31,6 +31,29 @@ learn wanted w =
 
         [] ->
             w
+
+
+{-| 知らせに従う：起きている困りごとの手だて（と、先に要るスキル）を先に習得し、なければ決めた順に進む
+-}
+follow : List Skill -> World -> List Skill
+follow usual w =
+    let
+        withParents s =
+            case Skill.parent s of
+                Just p ->
+                    withParents p ++ [ s ]
+
+                Nothing ->
+                    [ s ]
+
+        -- 知らせの候補が2つあれば、少ないポイントで届くほうを選ぶ
+        effort s =
+            withParents s |> List.filter (\p -> not (World.knows p w)) |> List.map Skill.cost |> List.sum
+
+        urgent =
+            List.concatMap (\t -> World.remediesLeft t w |> List.sortBy effort |> List.take 1) w.troubles |> List.concatMap withParents
+    in
+    urgent ++ List.filter (\s -> not (List.member s urgent)) usual
 
 
 {-| 伸ばし方。名前の枝を先に進め、残りはどれも同じ順番で習得する。
