@@ -173,7 +173,12 @@
     .units { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11px; color: var(--muted); }
     .unit { display: inline-flex; align-items: center; gap: 4px; }
     .details-button { border: 0; border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: bold; color: var(--accent-ink); background: var(--accent); white-space: nowrap; }
-    .details-button:hover { filter: brightness(1.1); }
+    .details-button:hover, .tree-button:hover { filter: brightness(1.1); }
+    .panel-buttons { display: flex; gap: 6px; }
+    .tree-button { position: relative; overflow: hidden; display: flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: bold; color: #fff; background: #8a6a3f; white-space: nowrap; }
+    .tree-button.ready { background: #c4671a; box-shadow: 0 0 0 3px rgba(255,196,84,.75); }
+    .tree-badge { min-width: 18px; padding: 0 5px; border-radius: 999px; background: #fff; color: #a5500b; font-variant-numeric: tabular-nums; }
+    .shelf-note { align-self: center; padding: 4px 8px; color: var(--muted); }
     .low > .toolbar { flex-wrap: nowrap; gap: 8px; padding: 3px 8px; }
     .low .support { flex: none; flex-direction: column; gap: 0; }
     .low .support-total { font-size: 11px; }
@@ -183,7 +188,9 @@
     .low .shelf { flex: 1 1 0; }
     .low .ware { padding: 1px 8px 3px 5px; }
     .low .ware-icon { font-size: 16px; }
-    .low .details-button { order: 1; padding: 7px 12px; }
+    .low .panel-buttons { order: 1; flex: none; }
+    .low .details-button, .low .tree-button { padding: 7px 11px; }
+    .low .details-word, .tall .details-word { display: none; }
     .low .ware-card { max-height: calc(100vh - 110px); overflow-y: auto; }
     .tall .toolbar { position: relative; }
     .tall .support { flex-direction: column; align-items: stretch; gap: 0; }
@@ -245,6 +252,60 @@
     .details-head .hint { flex: 1; margin: 0; }
     .details-head .start { padding: 8px 20px; font-size: 13px; }
     .more { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; gap: 10px; }
+    /* スキルツリー：5本の枝を上から下へ。段の高さは --step で揃え、線は後ろの SVG に描く */
+    .dialog.tree { --step: 96px; max-width: 720px; background: var(--bg); padding: 14px 16px; }
+    .tree-points { font-weight: bold; }
+    .tree-points .num { font-size: 20px; color: #a5500b; }
+    .tree-map { position: relative; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); height: calc(4 * var(--step)); }
+    .tree-edges { position: absolute; inset: 0; width: 100%; height: 100%; }
+    .edge { stroke: #cfc6b2; stroke-width: 3px; stroke-dasharray: 3 6; vector-effect: non-scaling-stroke; }
+    .edge.open { stroke: #a89c83; stroke-dasharray: none; }
+    .edge.learned { stroke: var(--branch); stroke-width: 6px; stroke-dasharray: none; }
+    .tree-root { position: absolute; left: 50%; top: calc(.2 * var(--step)); transform: translate(-50%, -50%); font-size: 28px; }
+    .branch-search { --branch: #b5852a; } .branch-tools { --branch: #4a8fc4; } .branch-traps { --branch: #a8622d; } .branch-people { --branch: #d0643a; } .branch-restore { --branch: #3f8f3a; }
+    .tree-branch { position: relative; padding-top: var(--step); display: flex; flex-direction: column; align-items: center; }
+    .branch-name { position: absolute; top: calc(.62 * var(--step)); padding: 0 8px; border-radius: 999px; background: var(--bg); color: var(--branch); font-size: 12px; font-weight: bold; }
+    .node { position: relative; width: 100%; height: var(--step); padding: calc(.4 * var(--step) - 24px) 0 0; border: 0; background: none; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .node .node-icon { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #cfc6b2; background: #fff; font-size: 23px; }
+    .node .node-name { max-width: 100%; font-size: 11px; font-weight: bold; line-height: 1.2; text-align: center; background: var(--bg); border-radius: 4px; padding: 0 2px; }
+    .node .node-cost { position: absolute; left: calc(50% + 12px); top: calc(.4 * var(--step) - 28px); min-width: 19px; padding: 0 5px; border-radius: 999px; background: #8f8571; color: #fff; font-size: 12px; font-weight: bold; line-height: 19px; }
+    .node.closed .node-icon { background: #ece6d6; filter: grayscale(1); opacity: .6; }
+    .node.closed .node-name { color: var(--muted); }
+    .node.saving .node-icon { border-color: #a89c83; }
+    .node.ready .node-icon { border-color: #e0a100; background: #fff6d8; box-shadow: 0 0 0 4px rgba(255,196,84,.55); }
+    .node.ready .node-cost { background: #c4671a; }
+    .node.learned .node-icon { border-color: var(--branch); }
+    .node.learned .node-cost { padding: 0; background: var(--branch); }
+    .node.selected .node-icon, .node:focus-visible .node-icon { outline: 3px solid var(--ink); outline-offset: 2px; }
+    .node:focus-visible { outline: none; }
+    .tree-detail { display: flex; align-items: center; gap: 14px; min-height: 92px; margin-top: 8px; padding: 8px 14px; border-radius: 10px; border-left: 5px solid var(--branch, #cfc6b2); background: var(--panel); }
+    .tree-detail-text { flex: 1; min-width: 0; }
+    .tree-detail-name { font-weight: bold; font-size: 15px; }
+    .tree-detail p { margin: 2px 0 0; font-size: 13px; line-height: 1.6; }
+    .tree-detail .start { flex: none; padding: 10px 18px; font-size: 13px; }
+    .tree-detail .start:disabled { background: #b9b09c; filter: none; }
+    @media (max-width: 560px) {
+      .dialog.tree { padding: 12px 8px; --step: 92px; }
+      .dialog.tree .details-head { margin: -12px -8px 4px; padding: 10px 10px 6px; }
+      .dialog.tree .details-head .hint { order: 1; flex: 1 1 100%; }
+      .dialog.tree .details-head .start { margin-left: auto; }
+      .node .node-name { font-size: 10.5px; }
+      .tree-detail { flex-direction: column; align-items: stretch; gap: 8px; min-height: 176px; justify-content: space-between; }
+    }
+    @media (max-width: 560px) and (max-height: 760px) {
+      .dialog.tree { --step: 80px; max-height: 96vh; }
+      .tree-detail { min-height: 150px; padding: 6px 12px; }
+      .tree-detail p { font-size: 12px; line-height: 1.5; }
+    }
+    @media (max-height: 600px) {
+      .dialog.tree { --step: 68px; max-height: 96vh; padding: 8px 14px; max-width: 800px; }
+      .dialog.tree .details-head { top: -8px; margin: -8px -14px 0; padding: 6px 14px; }
+      .node { padding-top: 2px; gap: 0; }
+      .node .node-icon { width: 38px; height: 38px; font-size: 18px; }
+      .node .node-cost { top: 0; }
+      .tree-detail { position: sticky; bottom: -8px; min-height: 60px; margin-top: 4px; padding: 5px 12px; }
+      .tree-detail p { font-size: 12px; line-height: 1.45; }
+    }
     .dialog-icon { font-size: 40px; text-align: center; }
     .dialog-buttons { display: flex; gap: 10px; justify-content: center; margin-top: 16px; }
     .dialog.plan { max-width: 560px; }

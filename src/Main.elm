@@ -18,6 +18,7 @@ import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
 import Domain.Shop as Shop exposing (Goods(..), Ware(..))
+import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Story(..))
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
@@ -30,6 +31,7 @@ import View.Charts as Charts
 import View.PondScene as PondScene exposing (Carrying(..))
 import View.Scene.Ground as Ground
 import View.Scene.Palette as Palette
+import View.SkillTree as SkillTree
 import WebGL.Texture
 
 
@@ -62,6 +64,14 @@ main =
 type Screen
     = TitleScreen
     | Playing
+
+
+{-| 池の上に開く画面
+-}
+type Panel
+    = NoPanel
+    | Details -- くわしい情報
+    | Tree (Maybe Skill) -- スキルツリーと、説明を見ているスキル
 
 
 {-| 池の見た目の準備。色と地面の画像を季節ごとに作る
@@ -104,7 +114,7 @@ type alias Model =
     , looks : Looks
     , layout : Layout
     , stage : PondScene.Stage
-    , details : Bool -- 「くわしい情報」を開いているか（開いている間は時間が止まる）
+    , panel : Panel -- 開いている画面（開いている間は時間が止まる）
     , scenery : Float -- 眺めの時計（秒）。水面の揺れなどに使う
     }
 
@@ -136,7 +146,7 @@ init flags =
                 Unavailable
       , layout = layout
       , stage = stage
-      , details = False
+      , panel = NoPanel
       , scenery = 0
       }
     , if flags.webgl then
@@ -185,7 +195,7 @@ tallPondHeight screen =
 -}
 tallToolbar : Float
 tallToolbar =
-    246
+    204
 
 
 loadLooks : Cmd Msg
@@ -221,7 +231,8 @@ type Msg
     | CancelPlacing
     | CloseDialog
     | ReadStory Story -- 知らせや履歴を押して、解説を開く
-    | ShowDetails Bool
+    | Open Panel
+    | LearnSkill Skill
     | Resized Int Int
     | Restart
 
@@ -245,8 +256,11 @@ update msg model =
             in
             ( { model | flags = resized, layout = layout, stage = stage, carrying = Nothing }, Cmd.none )
 
-        ShowDetails open ->
-            ( { model | details = open, carrying = Nothing }, Cmd.none )
+        Open panel ->
+            ( { model | panel = panel, carrying = Nothing, peek = Nothing }, Cmd.none )
+
+        LearnSkill skill ->
+            ( command (Learn skill) Nothing model, Cmd.none )
 
         Frame dt ->
             ( { model | scenery = model.scenery + min 100 dt / 1000 } |> age dt |> advance dt, Cmd.none )
@@ -407,9 +421,9 @@ update msg model =
                                 command (Buy goods) Nothing { model | carrying = Nothing }
 
                             next =
-                                World.shelf bought.world |> List.filter (Shop.sameLine ware) |> List.head
+                                World.shelf bought.world |> List.filter ((==) ware) |> List.head
                         in
-                        -- 段で進む品は、同じ枠に次の段が並ぶので、続けてその説明を見せる
+                        -- 続けて買える品なら、説明を出したままにする
                         ( { bought
                             | peek = next
                             , shelfRest =
@@ -521,6 +535,9 @@ command cmd popupCell model =
                         DecideKaibori False ->
                             Just { text = "🚰 今年の池干しは見送りました", age = 0 }
 
+                        Learn skill ->
+                            Just { text = Skill.icon skill ++ " 「" ++ Skill.label skill ++ "」を習得しました", age = 0 }
+
                         Buy goods ->
                             Just { text = purchaseToast (Goods goods) gained world, age = 0 }
 
@@ -557,25 +574,10 @@ purchaseToast ware gained world =
 
                 Goods goods ->
                     case goods of
-                        Tool M.TakeNet ->
-                            "たも網に持ちかえました。池をクリックすると、たも網ですくいます"
-
-                        Tool M.TakeSpade ->
-                            "シャベルを手に入れました。巣穴のあるマスをクリックすると、先に掘ります"
-
                         MoreTraps ->
                             "かご罠が増えました（置いた罠 "
                                 ++ String.fromInt (WaterDict.size world.traps)
                                 ++ "個）"
-
-                        Refit M.ChangeBait ->
-                            "すべての罠の餌を、においの強いものに替えました"
-
-                        Refit M.LineMesh ->
-                            "すべての罠に、目の細かい網を張りました"
-
-                        Refit M.ConvertCages ->
-                            "まわりにザリガニの多いかご罠を、連続捕獲装置に改造しました（" ++ String.fromInt (World.trapsPlaced M.ContinuousTrap world) ++ "個）"
 
                         FishingDerby ->
                             "釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました"
@@ -628,7 +630,7 @@ age dt model =
 -}
 running : Model -> Bool
 running model =
-    model.screen == Playing && currentLook model /= Nothing && not model.details && model.carrying == Nothing && List.isEmpty model.dialog && model.world.plan == Nothing
+    model.screen == Playing && currentLook model /= Nothing && model.panel == NoPanel && model.carrying == Nothing && List.isEmpty model.dialog && model.world.plan == Nothing
 
 
 advance : Float -> Model -> Model
@@ -716,6 +718,7 @@ view model =
                     ]
                 , toolbar model
                 , detailsView model
+                , treeView model
                 , planView model
                 , dialogView model
                 ]
@@ -738,13 +741,13 @@ layoutClass layout =
 -}
 detailsView : Model -> Html Msg
 detailsView model =
-    if model.details then
+    if model.panel == Details then
         div [ class "overlay" ]
             [ div [ class "dialog details" ]
                 [ div [ class "details-head" ]
                     [ h2 [] [ text "📊 くわしい情報" ]
                     , span [ class "hint" ] [ text "開いている間は時間が止まります" ]
-                    , button [ class "start", onClick (ShowDetails False) ] [ text "池にもどる" ]
+                    , button [ class "start", onClick (Open NoPanel) ] [ text "池にもどる" ]
                     ]
                 , div [ class "more" ]
                     [ goalsPanel model.world
@@ -759,6 +762,54 @@ detailsView model =
 
     else
         text ""
+
+
+treeView : Model -> Html Msg
+treeView model =
+    case model.panel of
+        Tree selected ->
+            SkillTree.view
+                { onSelect = Just >> Tree >> Open
+                , onLearn = LearnSkill
+                , onClose = Open NoPanel
+                , selected = selected
+                }
+                model.world
+
+        _ ->
+            text ""
+
+
+{-| スキルツリーを開くボタン。使えるポイントの数を添え、習得できるものがあれば目立たせる
+-}
+treeButton : World -> Html Msg
+treeButton w =
+    let
+        left =
+            World.pointsLeft w
+
+        ready =
+            List.any (\s -> World.learnable s w == Ok ()) Skill.all
+
+        from =
+            toFloat (Skill.caughtFor (World.pointsEarned w))
+
+        to =
+            toFloat (Skill.caughtFor (World.pointsEarned w + 1))
+    in
+    button
+        [ classList [ ( "tree-button", True ), ( "ready", ready ) ]
+        , title "スキルツリーを開く。ザリガニを捕まえるとポイントが貯まります"
+        , onClick (Open (Tree Nothing))
+        ]
+        [ text "🌳 スキル"
+        , if left > 0 then
+            span [ class "tree-badge" ] [ text (String.fromInt left) ]
+
+          else
+            text ""
+        , div [ class "ware-progress", style "width" (pct ((World.totalCaught w - from) / (to - from))) ] []
+        ]
 
 
 pond : Model -> Html Msg
@@ -825,11 +876,11 @@ titleScreen =
             , p []
                 [ text "里山のため池で、特定外来生物アメリカザリガニが大繁殖しています。水草は食べ尽くされ、メダカやゲンゴロウ、トンボのヤゴが姿を消しつつあります。" ]
             , p []
-                [ text "地域の仲間と力を合わせてザリガニを減らし、ため池の生きものを取り戻しましょう。はじめは手づかみだけ。捕まえるほど地域の「応援」が集まり、網や罠、水草を守る囲いなどをそろえられます。池が回復するほど、毎日の応援も増えていきます。" ]
+                [ text "地域の仲間と力を合わせてザリガニを減らし、ため池の生きものを取り戻しましょう。はじめは手づかみだけ。捕まえるほど「スキルポイント」と地域の「応援」が集まります。どんな力を伸ばすかは、あなた次第です。" ]
             , div [ class "howto" ]
                 [ div [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
-                , div [] [ text "💛 集まった「応援」で、画面の下の棚から品物を選ぶ" ]
-                , div [] [ text "🌿 池が回復するほど、毎日集まる応援が増える" ]
+                , div [] [ text "🌳 スキルツリーで、道具・罠・仲間・水辺の技を習得する" ]
+                , div [] [ text "💛 「応援」で、罠や水草の囲いなどの数をそろえる" ]
                 , div [] [ text "📈 くわしい数字やグラフは「くわしい情報」で確認" ]
                 , div [] [ text "🏁 生態系の回復、または根絶でクリア" ]
                 ]
@@ -1009,7 +1060,11 @@ toolbar : Model -> Html Msg
 toolbar model =
     div [ class "toolbar" ]
         [ supportView model.world
-        , button [ class "details-button", onClick (ShowDetails True) ] [ text "📊 くわしい情報" ]
+        , div [ class "panel-buttons" ]
+            [ treeButton model.world
+            , button [ class "details-button", attribute "aria-label" "くわしい情報", onClick (Open Details) ]
+                [ text "📊", span [ class "details-word" ] [ text " くわしい情報" ] ]
+            ]
         , shelfView model
         , wareCard model
         ]
@@ -1054,18 +1109,8 @@ belongingsPanel w =
                 _ ->
                     False
 
-        g =
-            w.gatherer
-
-        skill =
-            World.skill w
-
-        nextSkill =
-            if skill < M.maxSkill then
-                "あと" ++ String.fromInt (ceiling (toFloat (M.experienceFor (skill + 1)) - World.experience w)) ++ "匹捕ると Lv." ++ String.fromInt (skill + 1)
-
-            else
-                "腕前は最高"
+        hand =
+            World.hand w
 
         -- 状態を示すチップ（押すものではない）。チャージ制のものは ●●○ を添える
         chip icon name method extra =
@@ -1080,10 +1125,10 @@ belongingsPanel w =
 
         -- 探る道具：手に持っているもの（素手 → たも網）
         handChip =
-            chip (M.handIcon g.hand) (M.handLabel g.hand ++ " Lv." ++ String.fromInt skill) (Catch (M.handTool g.hand)) nextSkill
+            chip (M.handIcon hand) (M.handLabel hand) (Catch (M.handTool hand)) "クリックで探る"
 
         spadeChip =
-            if g.spade then
+            if World.knows BurrowDigging w then
                 chip "⛏️" "シャベル" (Catch Spade) ""
 
             else
@@ -1130,7 +1175,7 @@ supportView w =
         ]
 
 
-{-| 棚：いま買える品物。時間は止まらない。まだ使えない次の方法も、いちばん右に予告する
+{-| 棚：いま買える品物。時間は止まらない
 -}
 shelfView : Model -> Html Msg
 shelfView model =
@@ -1162,28 +1207,16 @@ shelfView model =
                 , span [ class "ware-price" ] [ text ("💛 " ++ int price) ]
                 , div [ class "ware-progress", style "width" (pct (w.support / price)) ] []
                 ]
-
-        teaser =
-            case M.nextLocked (World.totalCaught w) of
-                Just method ->
-                    div [ class "ware locked" ]
-                        [ span [ class "ware-icon" ] [ text "🔒" ]
-                        , span [ class "ware-name" ] [ text
-                                (case method of
-                                    Catch Spade ->
-                                        "シャベル"
-
-                                    _ ->
-                                        M.methodLabel method
-                                )
-                            ]
-                        , span [ class "ware-price" ] [ text ("あと" ++ String.fromInt (ceiling (toFloat (M.unlockAt method) - World.totalCaught w)) ++ "匹") ]
-                        ]
-
-                Nothing ->
-                    text ""
     in
-    div [ class "shelf" ] (List.map item (World.shelf w) ++ [ teaser ])
+    div [ class "shelf" ]
+        (List.map item (World.shelf w)
+            ++ (if List.isEmpty w.learned then
+                    [ div [ class "shelf-note" ] [ text "🌳 スキルを習得すると、ここに並ぶ品が増えます" ] ]
+
+                else
+                    []
+               )
+        )
 
 
 {-| マウスのときだけ受け取る（指で触れたときは、押したときの処理だけにする）
@@ -1206,9 +1239,6 @@ onMouse event msg =
 kindClass : Ware -> String
 kindClass ware =
     case Shop.kind ware of
-        Shop.Hunting ->
-            "kind-tool"
-
         Shop.Trapping ->
             "kind-trap"
 
@@ -1236,9 +1266,6 @@ wareCard model =
                     case ( ware, Shop.limit ware ) of
                         ( _, Just most ) ->
                             String.fromInt count ++ " / " ++ String.fromInt most
-
-                        ( Goods (Tool _), _ ) ->
-                            "いま " ++ M.handLabel w.gatherer.hand ++ " Lv." ++ String.fromInt (World.skill w)
 
                         ( Goods MoreTraps, _ ) ->
                             "いま " ++ String.fromInt (WaterDict.size w.traps) ++ "個"

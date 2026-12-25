@@ -9,8 +9,12 @@ module Domain.World exposing
     , obstacle
     , boughtCount
     , recovery
-    , experience
-    , skill
+    , knows
+    , learnable
+    , pointsEarned
+    , pointsLeft
+    , hand
+    , gear
     , plotAt
     , movedFence
     , fenceAt
@@ -57,6 +61,7 @@ import Domain.Natives as Natives exposing (Native(..), Natives)
 import Domain.Pond as Pond exposing (Footing(..), Shore(..), Tile, WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
 import Domain.Shop as Shop exposing (Goods(..), Ware(..))
+import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Recurrence(..), Story(..))
 import Domain.Trap as Trap exposing (Trap)
 import Domain.Water as Water exposing (Clarity, Regime(..))
@@ -141,8 +146,7 @@ type alias World =
     , clarity : Clarity
     , matedShare : Float
     , landed : List ( WaterCell, Float ) -- 最後の1日に、罠ごとに捕れた数（時計回り。画面の表示用）
-    , gear : M.Gear -- 道具の改良の段階
-    , gatherer : M.Gatherer -- 探る道具（池をクリックすると、これで捕る）
+    , learned : List Skill -- 習得したスキル（新しい順）
     , support : Float -- 手元の応援（捕獲で集まり、棚の品物を買うと減る）
     , bought : List Ware -- 買った品物（新しい順）
     , fences : List (List WaterCell) -- 水草の囲い（1つが浅場の2×2マス）
@@ -245,8 +249,7 @@ init seedValue =
             , clarity = Water.initialClarity
             , matedShare = Crayfish.matedShare 1000
             , landed = []
-            , gear = M.PlainGear
-            , gatherer = M.initialGatherer
+            , learned = []
             , support = 0
             , bought = []
             , fences = []
@@ -361,7 +364,7 @@ step world =
             stepEcology world
 
         w2 =
-            weekly { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance }
+            weekly (clubSearch { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
     in
     narrate before w2 ecoStories
         |> Tuple.mapFirst (earn world >> refreshPlan)
@@ -1149,7 +1152,6 @@ recordSnapshot w =
 type alias Observation =
     { phase : Phase
     , caught : Float
-    , skill : Int
     , natives : Natives
     , recovered : Bool
     , plantCover : Float
@@ -1160,7 +1162,6 @@ observe : World -> Observation
 observe w =
     { phase = currentPhase w
     , caught = totalCaught w
-    , skill = skill w
     , natives = w.natives
     , recovered = Progress.recovered (goals w)
     , plantCover = plantCover w
@@ -1186,7 +1187,7 @@ narrate before w extra =
 
         candidates =
             List.concat
-                [ unlockStories before.caught after.caught
+                [ when (pointsEarned w > 0) FirstPoint
                 , when (temperature < 10 && doy > 300) WinterDormancy
                 , when (temperature > 15 && doy > 60 && doy < 180) SpringAwakening
                 , when (doy == 245) BroodingInBurrows
@@ -1235,13 +1236,6 @@ when cond s =
 
     else
         []
-
-
-unlockStories : Float -> Float -> List Story
-unlockStories before after =
-    M.allMethods
-        |> List.filter (\m -> not (M.unlocked before m) && M.unlocked after m)
-        |> List.map MethodUnlocked
 
 
 volunteerBonus : Story -> List Story
@@ -1347,16 +1341,10 @@ apply cmd w =
 narrateCommand : Observation -> World -> List Story -> ( World, List Story )
 narrateCommand before w stories =
     let
-        unlocks =
-            (unlockStories before.caught (totalCaught w)
-                ++ List.map SkillUp (List.range (before.skill + 1) (skill w))
-            )
-                |> List.filter (\s -> not (List.member s w.told))
-
         all =
-            stories ++ unlocks
+            stories
     in
-    ( List.foldl applyStory { w | told = w.told ++ unlocks ++ List.filter (\s -> s == CarpReleased || s == CatchRules) stories } all
+    ( List.foldl applyStory { w | told = w.told ++ List.filter (\s -> s == CarpReleased || s == CatchRules) stories } all
     , all
     )
 
@@ -1376,18 +1364,149 @@ removed w =
     totalCaught w + w.stranded
 
 
-{-| 探る経験：自分で探って（手づかみ・たも網・巣穴掘り）捕った累計数。罠・釣り大会・池干しの分は入らない
--}
-experience : World -> Float
-experience w =
-    w.caught.hands + w.caught.net + w.caught.dig
+-- SKILLS
 
 
-{-| 探る腕前。経験から決まるので、別に持たない
+knows : Skill -> World -> Bool
+knows s w =
+    List.member s w.learned
+
+
+pointsEarned : World -> Int
+pointsEarned w =
+    Skill.pointsFrom (totalCaught w)
+
+
+{-| まだ使っていないスキルポイント
 -}
-skill : World -> Int
-skill w =
-    M.skillFrom (experience w)
+pointsLeft : World -> Int
+pointsLeft w =
+    pointsEarned w - List.sum (List.map Skill.cost w.learned)
+
+
+{-| 今すぐ習得できるか（できなければ理由）
+-}
+learnable : Skill -> World -> Result Refusal ()
+learnable s w =
+    let
+        missing =
+            Skill.cost s - pointsLeft w
+
+        waiting =
+            Skill.parent s |> Maybe.andThen (\p -> if knows p w then Nothing else Just p)
+    in
+    if knows s w then
+        Err AlreadyLearned
+
+    else
+        case waiting of
+            Just p ->
+                Err (NeedsSkill (Skill.label p))
+
+            Nothing ->
+                if missing > 0 then
+                    Err (NotEnoughPoints missing)
+
+                else
+                    Ok ()
+
+
+{-| 習得する。多くのスキルは「習得しているか」が計算に効くだけで、ここでは罠と協力者だけがその場で変わる
+-}
+learn : Skill -> World -> World
+learn s w =
+    let
+        known =
+            { w | learned = s :: w.learned }
+
+        crew =
+            w.crew
+    in
+    case s of
+        BetterCages ->
+            refitTraps known
+
+        TwinTrap ->
+            refitTraps known
+
+        RemovalClub ->
+            { known | crew = { crew | volunteers = min M.maxVolunteers (crew.volunteers + 3) } }
+
+        _ ->
+            known
+
+
+{-| 手に持って探る道具
+-}
+hand : World -> M.Hand
+hand w =
+    if knows DipNetting w then
+        M.Net
+
+    else
+        M.Bare
+
+
+{-| 罠の改良の段階
+-}
+gear : World -> M.Gear
+gear w =
+    if knows BetterCages w then
+        M.StrongBaitFineMesh
+
+    else
+        M.PlainGear
+
+
+{-| 置いてある罠に改良を反映する。連続捕獲装置を習得していれば、`M.conversionSet` 個まで改造する
+-}
+refitTraps : World -> World
+refitTraps w =
+    let
+        better =
+            { w | traps = WaterDict.map (Trap.regear (gear w)) w.traps }
+    in
+    { better | traps = List.foldl (\( c, trap ) -> WaterDict.insert c (Trap.upgrade trap)) better.traps (conversionTargets better) }
+
+
+{-| 1回に捕れる数の上限の倍率。巣穴掘りには効かない
+-}
+handiness : Tool -> World -> Float
+handiness tool w =
+    if tool == Spade then
+        1
+
+    else if knows SureHands w then
+        3
+
+    else if knows QuickHands w then
+        1.5
+
+    else
+        1
+
+
+{-| 駆除の会：協力者が毎日、2人に1回ぶん、浅場を順に手づかみで探る
+-}
+clubSearch : World -> World
+clubSearch w =
+    if knows RemovalClub w && w.water == Full then
+        let
+            spots =
+                Pond.waterCells |> List.filter (\c -> (Pond.waterTile c).baseDepth < 0.4)
+
+            size =
+                max 1 (List.length spots)
+
+            at k =
+                List.drop (modBy size (Calendar.daysElapsed w.date * 11 + k * 17)) spots |> List.head
+        in
+        List.range 1 (w.crew.volunteers // 2)
+            |> List.filterMap at
+            |> List.foldl (\c acc -> catchAround Hands c acc |> Result.withDefault acc) w
+
+    else
+        w
 
 
 {-| 池の回復の度合い（始めの状態で0、すっかり回復して1）。
@@ -1431,7 +1550,7 @@ refreshPlan w =
     in
     if
         w.plan == Nothing
-            && M.unlocked (totalCaught w) Kaibori
+            && knows DrainingTogether w
             && not (List.member year w.kaiboriAsked)
             && Result.toMaybe (startKaibori w) /= Nothing
     then
@@ -1441,44 +1560,16 @@ refreshPlan w =
         w
 
 
-{-| いま棚に並ぶ品物（その時点で意味のあるものだけ）。
-ザリガニが多いうちは駆除の道具と水草の囲いだけ、減り始めたら回復を手伝う品も並ぶ
+{-| いま棚に並ぶ品物。コイのほかは、スキルを習得すると並ぶ
 -}
 shelf : World -> List Ware
 shelf w =
     let
-        has method =
-            M.unlocked (totalCaught w) method
-
         traps =
             WaterDict.size w.traps
 
-        phase =
-            currentPhase w
-
-        crowded =
-            phase == HighDensity || phase == Declining
-
         inStock ware =
             Shop.limit ware |> Maybe.map (\most -> boughtCount ware w < most) |> Maybe.withDefault True
-
-        tool =
-            M.nextToolStep (skill w) w.gatherer
-                |> Maybe.andThen
-                    (\s ->
-                        if s /= M.TakeSpade || has (Catch Spade) then
-                            Just (Goods (Tool s))
-
-                        else
-                            Nothing
-                    )
-
-        refit =
-            if traps == 0 then
-                Nothing
-
-            else
-                nextRefit w |> Maybe.map (Refit >> Goods)
 
         offer cond ware =
             if cond && inStock ware then
@@ -1488,40 +1579,12 @@ shelf w =
                 Nothing
     in
     List.filterMap identity
-        [ tool
-        , offer (has (SetTrap CageTrap) && traps < M.maxTraps) (Goods MoreTraps)
-        , refit
-
-        -- 釣り大会が効くのはザリガニが多いうちだけ
-        , offer crowded (Goods FishingDerby)
+        [ offer (knows CageTrapping w && traps < M.maxTraps) (Goods MoreTraps)
+        , offer (knows FishingDay w) (Goods FishingDerby)
+        , offer (knows WeedFence w) Fence
+        , offer (knows RefugeTub w) (Goods Tub)
         , offer True (Goods Carp)
-        , offer True Fence
-        , offer True (Goods Tub)
         ]
-
-
-{-| 罠の改良の、次の段。連続捕獲装置への改造は、捕る相手がほとんどいない低密度では並べない
--}
-nextRefit : World -> Maybe M.Refit
-nextRefit w =
-    case w.gear of
-        M.PlainGear ->
-            Just M.ChangeBait
-
-        M.StrongBait ->
-            Just M.LineMesh
-
-        M.StrongBaitFineMesh ->
-            if
-                (trapsPlaced ContinuousTrap w == 0)
-                    && M.unlocked (totalCaught w) (SetTrap ContinuousTrap)
-                    && List.member (currentPhase w) [ HighDensity, Declining ]
-                    && not (List.isEmpty (conversionTargets w))
-            then
-                Just M.ConvertCages
-
-            else
-                Nothing
 
 
 {-| 棚の品物が今すぐは買えない理由（季節・準備・応援不足）
@@ -1577,36 +1640,14 @@ pay ware w =
 deliver : Goods -> World -> Result Refusal ( World, List Story )
 deliver goods w =
     let
-        g =
-            w.gatherer
-
         plain w_ =
             Ok ( w_, [] )
     in
     case goods of
-        Tool M.TakeNet ->
-            plain { w | gatherer = { g | hand = M.Net } }
-
-        Tool M.TakeSpade ->
-            plain { w | gatherer = { g | spade = True } }
-
         MoreTraps ->
             requireWaterFull w
                 |> Result.andThen (\_ -> placeCages M.trapsPerSet w)
-                |> Result.andThen plain
-
-        Refit M.ChangeBait ->
-            plain (regear M.StrongBait w)
-
-        Refit M.LineMesh ->
-            plain (regear M.StrongBaitFineMesh w)
-
-        Refit M.ConvertCages ->
-            plain
-                { w
-                    | traps =
-                        List.foldl (\( i, trap ) -> WaterDict.insert i (Trap.upgrade trap)) w.traps (conversionTargets w)
-                }
+                |> Result.andThen (refitTraps >> plain)
 
         FishingDerby ->
             derbyReady w |> Result.map fishingDerby
@@ -1616,14 +1657,6 @@ deliver goods w =
 
         Tub ->
             plain w
-
-
-{-| すべての罠を改良する
--}
-regear : M.Gear -> World -> World
-regear gear w =
-    { w | gear = gear, traps = WaterDict.map (Trap.regear gear) w.traps }
-
 
 
 -- FENCES
@@ -1696,14 +1729,14 @@ burrowedAt i w =
     Crayfish.burrowed c + Crayfish.brooding c
 
 
-{-| 改造するかご罠：置いてあるかご罠のうち、そのマスの成体が多い順に `conversionSet` 個
+{-| 改造するかご罠：置いてあるかご罠のうち、そのマスの成体が多い順に、連続捕獲装置が `conversionSet` 個になるまで
 -}
 conversionTargets : World -> List ( WaterCell, Trap )
 conversionTargets w =
     WaterDict.toList w.traps
         |> List.filter (\( _, t ) -> Trap.kind t == CageTrap)
         |> List.sortBy (\( c, _ ) -> negate (Crayfish.adultsTotal (patchAt c w).crayfish))
-        |> List.take M.conversionSet
+        |> List.take (M.conversionSet * (if knows TwinTrap w then 1 else 0) - trapsPlaced ContinuousTrap w)
 
 
 {-| 買った罠を置く場所：水があって罠のない岸辺のマスのうち、置いてある罠からいちばん離れた所。
@@ -1757,7 +1790,7 @@ placeCages n w =
     else
         case openSpot w of
             Just c ->
-                placeCages (n - 1) { w | traps = WaterDict.insert c (Trap.set w.gear CageTrap) w.traps }
+                placeCages (n - 1) { w | traps = WaterDict.insert c (Trap.set (gear w) CageTrap) w.traps }
 
             Nothing ->
                 Err NoRoom
@@ -1796,8 +1829,7 @@ startKaibori w =
 -}
 derbyReady : World -> Result Refusal World
 derbyReady w =
-    requireUnlocked Derby w
-        |> Result.andThen (\_ -> requireWaterFull w)
+    requireWaterFull w
         |> Result.andThen
             (\_ ->
                 if Crayfish.activity (waterTemperature w) < 0.3 then
@@ -1807,15 +1839,6 @@ derbyReady w =
                     Ok ()
             )
         |> Result.andThen (\_ -> withCharge Derby w)
-
-
-requireUnlocked : Method -> World -> Result Refusal ()
-requireUnlocked method w =
-    if M.unlocked (totalCaught w) method then
-        Ok ()
-
-    else
-        Err (Locked method)
 
 
 {-| チャージ制の方法なら1回分使う（それ以外はそのまま）
@@ -1833,7 +1856,7 @@ applyCommand cmd w =
             let
                 -- シャベルがあり、巣穴の個体がいて、準備ができていれば先に掘る
                 ( dug, didDig ) =
-                    if w.gatherer.spade && burrowedAt i w >= digSign then
+                    if knows BurrowDigging w && burrowedAt i w >= digSign then
                         withCharge (Catch Spade) w
                             |> Result.andThen (catchAround Spade i)
                             |> Result.map (\w_ -> ( w_, True ))
@@ -1842,7 +1865,7 @@ applyCommand cmd w =
                     else
                         ( w, False )
             in
-            case catchAround (M.handTool w.gatherer.hand) i dug of
+            case catchAround (M.handTool (hand w)) i dug of
                 Ok w_ ->
                     Ok ( w_, [] )
 
@@ -1852,6 +1875,9 @@ applyCommand cmd w =
 
                     else
                         Err r
+
+        Learn s ->
+            learnable s w |> Result.map (\_ -> ( learn s w, [] ))
 
         Buy goods ->
             pay (Goods goods) w |> Result.andThen (deliver goods)
@@ -1952,6 +1978,14 @@ catchAround tool center w =
         act =
             Crayfish.activity (waterTemperature w)
 
+        -- 隠れ場所を読めると、見つけやすい
+        insight =
+            if knows ReadingCover w then
+                1.5
+
+            else
+                1
+
         -- 道具が届くマスだけ（届かないマスは `reach` が `Nothing` を返して除かれる）
         reachable =
             footprint tool center
@@ -1967,7 +2001,7 @@ catchAround tool center w =
 
                 -- 水草が茂っていると見つけにくい
                 k =
-                    (1 - 0.5 * p.plant) * (0.5 + 0.5 * act)
+                    (1 - 0.5 * p.plant) * (0.5 + 0.5 * act) * insight
 
                 -- 見つかる数（区分ごと）
                 found =
@@ -1980,7 +2014,7 @@ catchAround tool center w =
                             Crayfish.map (\cl v -> v * Crayfish.catchRate (M.bias tool) eff cl * k) c
 
                 caught =
-                    pick (M.pickCap tool * M.toolPower tool (skill w)) (Disturbance.catchability wc w.disturbance) found
+                    pick (M.pickCap tool * handiness tool w) (Disturbance.catchability wc w.disturbance) found
             in
             ( WaterMap.set wc { p | crayfish = Crayfish.sub c caught } ps
             , total + Crayfish.total caught

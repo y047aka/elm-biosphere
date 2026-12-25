@@ -17,6 +17,8 @@ import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.Story as Story
 import Domain.World as World exposing (World)
+import Domain.Skill as Skill exposing (Skill(..))
+import Learner
 import Shopper exposing (try)
 
 
@@ -61,6 +63,27 @@ main =
         }
 
 
+{-| スキルの伸ばし方
+-}
+skills : Strategy -> List Skill
+skills strategy =
+    case strategy of
+        DoNothing ->
+            []
+
+        CarpOnly ->
+            []
+
+        HandsOnly ->
+            [ DipNetting, QuickHands, SureHands, ReadingCover, BurrowDigging ]
+
+        TrapsOnly ->
+            [ CageTrapping, BetterCages, TwinTrap ]
+
+        _ ->
+            Learner.order "mixed"
+
+
 {-| 応援の使い道（戦略ごとに買う品物が違う）
 -}
 wants : Strategy -> Ware -> Bool
@@ -73,10 +96,10 @@ wants strategy ware =
             False
 
         HandsOnly ->
-            Shop.kind ware == Hunting
+            False
 
         TrapsOnly ->
-            Shop.kind ware == Trapping || (Shop.kind ware == Hunting && ware /= Goods (Tool M.TakeSpade))
+            Shop.kind ware == Trapping
 
         _ ->
             ware /= Goods Carp
@@ -212,7 +235,7 @@ runStrategy seed ( name, strategy ) =
             else
                 let
                     ( w1, stories ) =
-                        World.step (Shopper.shop (wants strategy) (act strategy w))
+                        World.step (Shopper.shop (wants strategy) (Learner.learn (skills strategy) (act strategy w)))
                             |> Tuple.mapFirst (decidePlan strategy)
 
                     storyLog =
@@ -252,7 +275,7 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ " 小" ++ r (Crayfish.adultsOf Crayfish.Smaller (World.crayfishCensus w)) ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w) ++ ") 改" ++ gear w.gear ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 応援" ++ r w.support ++ " 囲" ++ String.fromInt (List.length w.fences) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon w.gatherer.hand ++ String.fromInt (World.skill w) ++ (if w.gatherer.spade then "⛏" else "")
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w) ++ ") 改" ++ gear (World.gear w) ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 応援" ++ r w.support ++ " 囲" ++ String.fromInt (List.length w.fences) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon (World.hand w) ++ " 習得" ++ String.fromInt (List.length w.learned) ++ "/" ++ String.fromInt (List.length Skill.all)
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat
 

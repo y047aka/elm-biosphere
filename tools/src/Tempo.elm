@@ -14,6 +14,8 @@ import Domain.Shop as Shop exposing (Goods(..), Ware(..))
 import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.World as World exposing (World)
+import Domain.Skill as Skill
+import Learner
 import Shopper exposing (try)
 
 
@@ -25,6 +27,8 @@ type alias Config =
     , days : Int
     , clicks : Int -- 1日に池を探る回数
     , aids : Bool -- 回復を手伝う品を買うか
+    , order : String -- スキルの伸ばし方（Learner.order）
+    , skip : String -- 習得しないスキルの名前（なければ空）
     , farm : Float -- 成体が当初のこの割合を下回ったら捕るのをやめる（0ならやめない）
     }
 
@@ -32,7 +36,8 @@ type alias Config =
 type alias Day =
     { day : Int
     , income : Float -- この日に集まった応援
-    , skill : Int -- 探る腕前
+    , points : Int -- 得たスキルポイントの合計
+    , learned : List String
     , support : Float
     , adults : Float
     , total : Float
@@ -78,7 +83,9 @@ oneDay c g =
             ware /= Goods Carp && (c.aids || Shop.kind ware /= Shop.Recovery)
 
         shopped =
-            Shopper.shop wants g.world
+            g.world
+                |> Learner.learn (Learner.order c.order |> List.filter (\s -> Skill.label s /= c.skip))
+                |> Shopper.shop wants
 
         fresh =
             shopped.bought
@@ -106,7 +113,8 @@ oneDay c g =
     , days =
         { day = Calendar.daysElapsed after.date
         , income = after.support - shopped.support
-        , skill = World.skill after
+        , points = World.pointsEarned after
+        , learned = List.map Skill.label after.learned
         , support = after.support
         , adults = totals.adults
         , total = totals.total

@@ -6,10 +6,12 @@ module Domain.Command exposing (Command(..))
 
 import Domain.Pond exposing (WaterCell)
 import Domain.Shop exposing (Goods)
+import Domain.Skill exposing (Skill)
 
 
 type Command
     = Gather WaterCell -- 探る道具で捕る（シャベルがあれば巣穴も掘る）
+    | Learn Skill -- スキルポイントで習得する
     | Buy Goods -- 応援で品物を買う
     | LayFence WaterCell -- 応援で囲いを買い、そのマスを含む浅場の2×2マスを囲って苗を植える
     | MoveFence WaterCell WaterCell -- 囲い（の中のマス）を、別のマスを含む2×2マスへ動かす

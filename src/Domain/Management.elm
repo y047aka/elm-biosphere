@@ -2,22 +2,11 @@ module Domain.Management exposing
     ( Method(..)
     , Tool(..)
     , TrapKind(..)
-    , allMethods
-    , unlockAt
-    , unlocked
-    , nextLocked
     , Hand(..)
-    , Gatherer
-    , initialGatherer
     , handTool
     , handLabel
     , handIcon
     , toolIcon
-    , maxSkill
-    , netAfterSkill
-    , skillFrom
-    , experienceFor
-    , toolPower
     , trapsPerSet
     , maxTraps
     , methodLabel
@@ -41,13 +30,7 @@ module Domain.Management exposing
     , recharge
     , rechargeSpeed
     , Gear(..)
-    , Refit(..)
-    , refitLabel
-    , refitIcon
-    , refitDescription
     , conversionSet
-    , ToolStep(..)
-    , nextToolStep
     , maxVolunteers
     , Refusal(..)
     , refusalText
@@ -70,15 +53,14 @@ module Domain.Management exposing
 意味のない組み合わせが型の上で書けてしまう。方法の種類ごとに型を分けることで、
 `CatchAt` には道具しか、`SetTrap` には罠しか渡せないようにしている。
 
-ゲーミフィケーション：最初は「手づかみ」だけ。
-ザリガニの累計捕獲数に応じて、より効率のよい方法が順に棚（`Domain.Shop`）に並ぶ（アンロック）。
+最初は「手づかみ」だけ。ほかの方法は、スキルツリー（`Domain.Skill`）で習得すると使えるようになる。
 
-@docs Method, Tool, TrapKind, allMethods, unlockAt, unlocked, nextLocked, methodLabel, methodDescription, trapLabel
+@docs Method, Tool, TrapKind, methodLabel, methodDescription, trapLabel
 
 
 # 探る道具と罠の数
 
-@docs Hand, Gatherer, initialGatherer, handTool, handLabel, handIcon, toolIcon, maxSkill, netAfterSkill, skillFrom, experienceFor, toolPower, trapsPerSet, maxTraps
+@docs Hand, handTool, handLabel, handIcon, toolIcon, trapsPerSet, maxTraps
 
 
 # 道具の性質
@@ -96,9 +78,9 @@ module Domain.Management exposing
 # 改良と協力者
 
 罠の改良（餌・網目・連続捕獲装置）は1段ずつ進む。協力者は、池が良くなると増える。
-連続捕獲装置は、買ったその場で、置いてあるかご罠のうちいちばん捕れている1個を改造して作る。
+連続捕獲装置は、置いてあるかご罠を改造して作る。
 
-@docs Gear, Refit, refitLabel, refitIcon, refitDescription, conversionSet, maxVolunteers, ToolStep, nextToolStep
+@docs Gear, conversionSet, maxVolunteers
 
 
 # 操作を断る理由
@@ -133,58 +115,6 @@ type Method
     | SetTrap TrapKind
     | Derby
     | Kaibori
-
-
-{-| アンロック順
--}
-allMethods : List Method
-allMethods =
-    [ Catch Hands
-    , Catch DipNet
-    , Derby
-    , SetTrap CageTrap
-    , Catch Spade
-    , Kaibori
-    , SetTrap ContinuousTrap
-    ]
-
-
-{-| アンロックに必要な累計捕獲数
--}
-unlockAt : Method -> Int
-unlockAt method =
-    case method of
-        Catch Hands ->
-            0
-
-        Catch DipNet ->
-            -- 累計数ではなく、探る腕前（`netAfterSkill`）で出る
-            0
-
-        Catch Spade ->
-            1000
-
-        Derby ->
-            0
-
-        SetTrap CageTrap ->
-            500
-
-        Kaibori ->
-            1500
-
-        SetTrap ContinuousTrap ->
-            2000
-
-
-unlocked : Float -> Method -> Bool
-unlocked caught method =
-    caught >= toFloat (unlockAt method)
-
-
-nextLocked : Float -> Maybe Method
-nextLocked caught =
-    allMethods |> List.filter (not << unlocked caught) |> List.head
 
 
 methodLabel : Method -> String
@@ -538,53 +468,6 @@ type Gear
     | StrongBaitFineMesh -- 2段目：さらに細かい網目で、小さな個体も逃がさない
 
 
-{-| 罠の改良の、次の段。3段目は、置いてあるかご罠を連続捕獲装置に改造する
--}
-type Refit
-    = ChangeBait
-    | LineMesh
-    | ConvertCages
-
-
-refitLabel : Refit -> String
-refitLabel r =
-    case r of
-        ChangeBait ->
-            "においの強い餌"
-
-        LineMesh ->
-            "細かい網目"
-
-        ConvertCages ->
-            "連続捕獲装置"
-
-
-refitIcon : Refit -> String
-refitIcon r =
-    case r of
-        ChangeBait ->
-            "🐟"
-
-        LineMesh ->
-            "🕸️"
-
-        ConvertCages ->
-            "⚙️"
-
-
-refitDescription : Refit -> String
-refitDescription r =
-    case r of
-        ChangeBait ->
-            "罠の改良の1段目。においの強い魚のあらを使う。すべての罠の誘う力が1.6倍になる。"
-
-        LineMesh ->
-            "罠の改良の2段目。罠の内側に目の細かい網（5mm目）を張る。網目から逃げていた小さな成体（2.5倍）や稚ザリ（1.9倍）が、罠に残るようになる。"
-
-        ConvertCages ->
-            "罠の改良の3段目。置いてあるかご罠のうち、まわりにザリガニが多い" ++ String.fromInt conversionSet ++ "個を改造する。" ++ methodDescription (SetTrap ContinuousTrap)
-
-
 {-| 3段目で連続捕獲装置に改造するかご罠の数
 -}
 conversionSet : Int
@@ -609,49 +492,6 @@ type Hand
     | Net -- たも網
 
 
-{-| 探る道具。池をクリックすると、これで捕る。
-手の道具（手づかみ・たも網のどちらか一方）と、シャベルを持っているかどうか。
-「手づかみとたも網を両方持っている」状態は書けない。
-腕前は持ち物ではなく、捕った経験から決まる（`skillFrom`）
--}
-type alias Gatherer =
-    { hand : Hand
-    , spade : Bool
-    }
-
-
-initialGatherer : Gatherer
-initialGatherer =
-    { hand = Bare, spade = False }
-
-
-{-| 探る道具の、次に手に入る物
--}
-type ToolStep
-    = TakeNet
-    | TakeSpade
-
-
-{-| 次に棚に並ぶ道具。たも網は、手づかみに慣れて（`netAfterSkill`）から
--}
-nextToolStep : Int -> Gatherer -> Maybe ToolStep
-nextToolStep skill g =
-    case g.hand of
-        Bare ->
-            if skill >= netAfterSkill then
-                Just TakeNet
-
-            else
-                Nothing
-
-        Net ->
-            if g.spade then
-                Nothing
-
-            else
-                Just TakeSpade
-
-
 {-| 手の道具の、捕り方の性質（届く深さ・捕れやすさなど）を決める `Tool`
 -}
 handTool : Hand -> Tool
@@ -672,62 +512,6 @@ handLabel hand =
 handIcon : Hand -> String
 handIcon hand =
     toolIcon (handTool hand)
-
-
-{-| たも網が棚に並ぶ腕前。腕前はたも網に引き継ぐ
--}
-netAfterSkill : Int
-netAfterSkill =
-    3
-
-
-maxSkill : Int
-maxSkill =
-    5
-
-
-{-| その腕前になるのに必要な経験（自分で探って捕った累計数）。買うのではなく、捕るほど自然に上がる
--}
-experienceFor : Int -> Int
-experienceFor skill =
-    case skill of
-        1 ->
-            0
-
-        2 ->
-            15
-
-        3 ->
-            40
-
-        4 ->
-            150
-
-        _ ->
-            400
-
-
-{-| 経験から決まる腕前（1〜`maxSkill`）
--}
-skillFrom : Float -> Int
-skillFrom experience =
-    List.range 2 maxSkill
-        |> List.filter (\skill -> experience >= toFloat (experienceFor skill))
-        |> List.length
-        |> (+) 1
-
-
-{-| 腕前による、1回に捕れる数の上限の倍率（Lv.1で1倍、1レベルごとに＋0.5倍、Lv.5で3倍）。
-巣穴掘りには効かない
--}
-toolPower : Tool -> Int -> Float
-toolPower tool skill =
-    case tool of
-        Spade ->
-            1
-
-        _ ->
-            1 + 0.5 * toFloat (skill - 1)
 
 
 {-| 1回の買い物で増えるかご罠の数（`maxTraps` を割り切れる数にする）
@@ -764,7 +548,9 @@ toolIcon tool =
 {-| 操作が実行できない理由
 -}
 type Refusal
-    = Locked Method
+    = AlreadyLearned
+    | NeedsSkill String -- 先に習得するスキルの名前
+    | NotEnoughPoints Int -- 足りないスキルポイント
     | NoCharge Method Float
     | OutOfSeason String
     | WaterBusy
@@ -783,8 +569,14 @@ type Refusal
 refusalText : Refusal -> String
 refusalText r =
     case r of
-        Locked method ->
-            methodLabel method ++ "はまだ使えません（累計" ++ String.fromInt (unlockAt method) ++ "匹から）"
+        AlreadyLearned ->
+            "もう習得しています"
+
+        NeedsSkill name ->
+            "先に「" ++ name ++ "」を習得しましょう"
+
+        NotEnoughPoints missing ->
+            "スキルポイントがあと" ++ String.fromInt missing ++ "足りません"
 
         NotOnShelf ->
             "いまは棚に並んでいません"
