@@ -17,9 +17,11 @@ import Domain.WaterDict as WaterDict
 import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
+import Domain.Report as Report exposing (Report)
 import Domain.Shop as Shop exposing (Goods(..), Ware(..))
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Story(..))
+import Domain.Trouble as Trouble
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
 import Html.Attributes exposing (attribute, class, classList, style, title)
@@ -1678,10 +1680,10 @@ planView model =
             text ""
 
 
-{-| 1年のふりかえりの表：年のはじめと終わりを並べる
+{-| 季節のレポートの表：季節のはじめと終わりを並べる
 -}
-yearTable : Story.YearReview -> Html Msg
-yearTable r =
+reportTable : Report -> Html Msg
+reportTable r =
     let
         row label unit f =
             Html.tr []
@@ -1692,7 +1694,9 @@ yearTable r =
                 ]
 
         caughtLine =
-            "この1年の捕獲："
+            "この"
+                ++ Calendar.seasonLabel r.season
+                ++ "の捕獲："
                 ++ String.fromInt r.caught
                 ++ "匹"
                 ++ (if List.isEmpty r.byMethod then
@@ -1701,19 +1705,13 @@ yearTable r =
                     else
                         "（" ++ String.join "・" (List.map (\( name, n ) -> name ++ " " ++ String.fromInt n) r.byMethod) ++ "）"
                    )
-                ++ (case r.caughtLastYear of
-                        Just last ->
-                            "　前の年 " ++ String.fromInt last ++ "匹"
-
-                        Nothing ->
-                            ""
-                   )
     in
-    div [ class "year-review" ]
+    div [ class "season-report" ]
         [ Html.table []
-            [ Html.thead [] [ Html.tr [] [ Html.th [] [], Html.th [] [ text "年のはじめ" ], Html.th [] [], Html.th [] [ text "年の終わり" ] ] ]
+            [ Html.thead [] [ Html.tr [] [ Html.th [] [], Html.th [] [ text r.start.date ], Html.th [] [], Html.th [] [ text r.end.date ] ] ]
             , Html.tbody []
-                [ row "成体" "匹" .adults
+                [ row "池の回復" "%" .recovery
+                , row "成体" "匹" .adults
                 , row "稚ザリ" "匹" .juveniles
                 , row "水草" "%" .plantCover
                 , row "透明度" "cm" .transparency
@@ -1721,7 +1719,30 @@ yearTable r =
                 , row "罠" "個" .traps
                 ]
             ]
-        , p [ class "year-caught" ] [ text caughtLine ]
+        , p [ class "report-caught" ] [ text caughtLine ]
+        ]
+
+
+{-| 季節のレポートの、池の困りごと。起きた事実だけを書き、手だてには触れない
+-}
+reportTroubles : Report -> List (Html Msg)
+reportTroubles r =
+    if List.isEmpty r.troubles then
+        []
+
+    else
+        [ div [ class "report-troubles" ]
+            (h3 [] [ text "池の困りごと" ]
+                :: List.map
+                    (\t ->
+                        p []
+                            [ Html.strong [] [ text (Trouble.icon t ++ " " ++ Trouble.headline t) ]
+                            , Html.br [] []
+                            , text (Trouble.explanation t)
+                            ]
+                    )
+                    r.troubles
+            )
         ]
 
 
@@ -1732,12 +1753,13 @@ dialogView model =
             let
                 paragraphs =
                     String.split "\n\n" (Story.body story)
+                        |> List.filter ((/=) "")
                         |> List.map (\para -> p [] (List.intersperse (Html.br [] []) (List.map text (String.split "\n" para))))
 
                 final =
                     case story of
-                        YearEnded r ->
-                            if r.year == 5 then
+                        SeasonEnded r ->
+                            if Report.isFinal r then
                                 [ finalEvaluation model.world ]
 
                             else
@@ -1746,10 +1768,18 @@ dialogView model =
                         _ ->
                             []
 
+                isReport =
+                    case story of
+                        SeasonEnded _ ->
+                            True
+
+                        _ ->
+                            False
+
                 restart =
                     case story of
-                        YearEnded r ->
-                            r.year == 5
+                        SeasonEnded r ->
+                            Report.isFinal r
 
                         EradicationAchieved ->
                             True
@@ -1761,18 +1791,25 @@ dialogView model =
                             False
             in
             div [ class "overlay" ]
-                [ div [ class "dialog" ]
+                [ div [ class "dialog", classList [ ( "report", isReport ) ] ]
                     ([ div [ class "dialog-icon" ] [ text (Story.icon story) ]
                      , h2 [] [ text (Story.title story) ]
                      ]
                         ++ (case story of
-                                YearEnded r ->
-                                    [ yearTable r ]
+                                SeasonEnded r ->
+                                    [ reportTable r ]
 
                                 _ ->
                                     []
                            )
                         ++ paragraphs
+                        ++ (case story of
+                                SeasonEnded r ->
+                                    reportTroubles r
+
+                                _ ->
+                                    []
+                           )
                         ++ final
                         ++ [ div [ class "dialog-buttons" ]
                                 ([ button [ class "start", onClick CloseDialog ] [ text "続ける" ] ]

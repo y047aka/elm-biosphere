@@ -13,6 +13,8 @@ import Domain.Pond as Pond
 import Domain.Shop as Shop exposing (Goods(..), Ware(..))
 import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
+import Domain.Report as Report
+import Domain.Trouble as Trouble
 import Domain.World as World exposing (World)
 import Domain.Skill as Skill
 import Learner
@@ -38,6 +40,7 @@ type alias Day =
     , income : Float -- この日に集まった応援
     , points : Int -- 得たスキルポイントの合計
     , learned : List String
+    , report : List String -- この日に出た季節のレポートの、題と困りごと
     , support : Float
     , adults : Float
     , total : Float
@@ -115,6 +118,14 @@ oneDay c g =
         , income = after.support - shopped.support
         , points = World.pointsEarned after
         , learned = List.map Skill.label after.learned
+        , report =
+            if Calendar.isSeasonStart after.date then
+                List.head after.reports
+                    |> Maybe.map (\r -> Report.title r :: List.map Trouble.headline r.troubles)
+                    |> Maybe.withDefault []
+
+            else
+                []
         , support = after.support
         , adults = totals.adults
         , total = totals.total

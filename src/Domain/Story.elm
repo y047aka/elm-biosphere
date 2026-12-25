@@ -2,8 +2,6 @@ module Domain.Story exposing
     ( Story(..)
     , Recurrence(..)
     , recurrence
-    , YearReview
-    , YearMark
     , body
     , icon
     , stopsTime
@@ -16,30 +14,7 @@ module Domain.Story exposing
 -}
 
 import Domain.Natives as Natives exposing (Native)
-
-
-{-| 年のはじめ・終わりの池の様子
--}
-type alias YearMark =
-    { adults : Int
-    , juveniles : Int
-    , plantCover : Int -- 水草の被度（%）
-    , transparency : Int -- 透明度（cm）
-    , volunteers : Int
-    , traps : Int
-    }
-
-
-{-| 1年のふりかえり：年のはじめと終わりを比べ、捕獲の内訳と前の年の捕獲数を添える
--}
-type alias YearReview =
-    { year : Int
-    , start : YearMark
-    , end : YearMark
-    , caught : Int
-    , caughtLastYear : Maybe Int
-    , byMethod : List ( String, Int )
-    }
+import Domain.Report as Report exposing (Report)
 
 
 type Story
@@ -66,10 +41,10 @@ type Story
     | VolunteersJoined Int String
     | EradicationAchieved
     | EcosystemRecovered
-    | YearEnded YearReview
+    | SeasonEnded Report -- 季節のレポート（年に4回）
 
 
-{-| 時間を止めて解説を見せるか。止めるのは、始まり・1年のふりかえり・目標の達成だけ
+{-| 時間を止めて解説を見せるか。止めるのは、始まり・季節のレポート・目標の達成だけ
 （池干しの選択は `World.Plan` が止める）。ほかは画面の端に1行で知らせ、読みたい人が開く
 -}
 stopsTime : Story -> Bool
@@ -78,7 +53,7 @@ stopsTime story =
         Welcome ->
             True
 
-        YearEnded _ ->
+        SeasonEnded _ ->
             True
 
         EradicationAchieved ->
@@ -211,8 +186,8 @@ icon story =
         EcosystemRecovered ->
             "🎉"
 
-        YearEnded _ ->
-            "📅"
+        SeasonEnded r ->
+            Report.icon r
 
 
 title : Story -> String
@@ -287,8 +262,8 @@ title story =
         EcosystemRecovered ->
             "この池はよみがえりました！"
 
-        YearEnded r ->
-            String.fromInt r.year ++ "年目のふりかえり"
+        SeasonEnded r ->
+            Report.title r
 
 
 body : Story -> String
@@ -399,8 +374,8 @@ body story =
         EcosystemRecovered ->
             "回復の目標をすべて達成しました。水草が茂り、メダカやヤゴ、水生昆虫が戻ってきました。ザリガニを完全にゼロにできなくても、低密度に抑え続けることで生態系は回復できるのです。\n\nこのまま遊び続けて、根絶を目指すこともできます。"
 
-        YearEnded r ->
-            yearInsights r |> String.join "\n\n"
+        SeasonEnded r ->
+            Report.changes r |> String.join "\n\n"
 
 
 {-| 同じ出来事が何度も起こりうるか。`Once` の出来事は一度伝えたら繰り返さない
@@ -431,63 +406,8 @@ recurrence story =
         SeedBankSprouts ->
             EveryTime
 
-        YearEnded _ ->
+        SeasonEnded _ ->
             EveryTime
 
         _ ->
             Once
-
-
-{-| 1年のふりかえりの気づき：数字の変化から、次の年に向けたヒントを選ぶ
--}
-yearInsights : YearReview -> List String
-yearInsights r =
-    let
-        pct a b =
-            if b <= 0 then
-                0
-
-            else
-                round (100 * toFloat a / toFloat b)
-
-        adults =
-            if r.end.adults > r.start.adults then
-                Just ("成体は1年で約" ++ String.fromInt r.start.adults ++ "匹から約" ++ String.fromInt r.end.adults ++ "匹に増えました。繁殖に駆除が追いついていません。メスが卵を産む夏の終わりまでに、成体を減らしておきましょう。")
-
-            else if r.end.adults * 2 <= r.start.adults then
-                Just ("成体は1年で約" ++ String.fromInt r.start.adults ++ "匹から約" ++ String.fromInt r.end.adults ++ "匹へ、半分以下に減りました（年のはじめの" ++ String.fromInt (pct r.end.adults r.start.adults) ++ "%）。")
-
-            else
-                Just ("成体は1年で約" ++ String.fromInt r.start.adults ++ "匹から約" ++ String.fromInt r.end.adults ++ "匹になりました（年のはじめの" ++ String.fromInt (pct r.end.adults r.start.adults) ++ "%）。")
-
-        compensation =
-            if r.end.adults < r.start.adults && r.end.juveniles > r.start.juveniles * 3 // 2 && r.end.juveniles > 200 then
-                Just "成体は減りましたが、稚ザリは増えています。大きな個体が減ると、共食いや餌の取り合いが減って、稚ザリが生き残りやすくなるためです。たも網で稚ザリも捕りましょう。"
-
-            else
-                Nothing
-
-        catchTrend =
-            case r.caughtLastYear of
-                Just last ->
-                    if r.caught < last && r.end.adults < r.start.adults then
-                        Just ("捕獲数は前の年（" ++ String.fromInt last ++ "匹）より少なくなりました。池のザリガニが減ってきた証拠です。")
-
-                    else if r.caught > last then
-                        Just ("捕獲数は前の年（" ++ String.fromInt last ++ "匹）より増えました。")
-
-                    else
-                        Nothing
-
-                Nothing ->
-                    Nothing
-
-        plants =
-            if r.end.plantCover >= r.start.plantCover + 10 then
-                Just "水草が戻り始めています。水草はトンボのヤゴやメダカのすみかになります。"
-
-            else
-                Nothing
-    in
-    List.filterMap identity [ adults, compensation, catchTrend, plants ]
-

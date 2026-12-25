@@ -4,6 +4,9 @@ module Domain.Calendar exposing
     , dayOfYear
     , daysElapsed
     , format
+    , formatDay
+    , yesterday
+    , isSeasonStart
     , gameYear
     , isWeekStart
     , month
@@ -52,6 +55,13 @@ start =
 next : Date -> Date
 next (Date d) =
     Date (d + 1)
+
+
+{-| 前の日（始まりの日より前にはならない）
+-}
+yesterday : Date -> Date
+yesterday (Date d) =
+    Date (max 0 (d - 1))
 
 
 daysElapsed : Date -> Int
@@ -143,6 +153,13 @@ season date =
             Winter
 
 
+{-| 季節が変わった日か（3・6・9・12月の1日）
+-}
+isSeasonStart : Date -> Bool
+isSeasonStart date =
+    season date /= season (yesterday date)
+
+
 seasonLabel : Season -> String
 seasonLabel s =
     case s of
@@ -187,9 +204,12 @@ waterTemperature date =
 
 format : Date -> String
 format date =
-    String.fromInt (gameYear date)
-        ++ "年目 "
-        ++ String.fromInt (month date)
+    String.fromInt (gameYear date) ++ "年目 " ++ formatDay date
+
+
+formatDay : Date -> String
+formatDay date =
+    String.fromInt (month date)
         ++ "月"
         ++ String.fromInt (dayOfMonth date)
         ++ "日"

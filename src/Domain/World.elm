@@ -60,10 +60,12 @@ import Domain.Management as M exposing (Crew, Method(..), Refusal(..), Tool(..),
 import Domain.Natives as Natives exposing (Native(..), Natives)
 import Domain.Pond as Pond exposing (Footing(..), Shore(..), Tile, WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
+import Domain.Report as Report exposing (Report)
 import Domain.Shop as Shop exposing (Goods(..), Ware(..))
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Recurrence(..), Story(..))
 import Domain.Trap as Trap exposing (Trap)
+import Domain.Trouble as Trouble exposing (Trouble)
 import Domain.Water as Water exposing (Clarity, Regime(..))
 import Domain.WaterDict as WaterDict exposing (WaterDict)
 import Domain.WaterMap as WaterMap exposing (WaterMap)
@@ -139,7 +141,8 @@ type alias World =
     , told : List Story
     , seed : Random.Seed
     , initialAdults : Float
-    , yearStart : YearStart
+    , seasonStart : SeasonStart
+    , reports : List Report -- これまでの季節のレポート（新しい順）
     , kaiboriYears : List Int
     , derbyYears : List Int
     , disturbance : Disturbance
@@ -164,12 +167,14 @@ type Plan
     = KaiboriPlan -- 10月中旬：この冬に池干しをするか
 
 
-{-| 年のはじめの様子（1年のふりかえりで比べるため）
+{-| 季節のはじめの様子（季節のレポートで比べるため）
 -}
-type alias YearStart =
-    { mark : Story.YearMark
+type alias SeasonStart =
+    { day : Int
+    , mark : Report.Mark
     , caught : Catches
-    , lastYearCaught : Maybe Int
+    , natives : Natives
+    , plantCover : Float
     }
 
 
@@ -242,7 +247,8 @@ init seedValue =
             , told = []
             , seed = Random.initialSeed seedValue
             , initialAdults = 1
-            , yearStart = { mark = { adults = 0, juveniles = 0, plantCover = 0, transparency = 0, volunteers = 0, traps = 0 }, caught = noCatch, lastYearCaught = Nothing }
+            , seasonStart = { day = 0, mark = emptyMark, caught = noCatch, natives = Natives.initial, plantCover = 0 }
+            , reports = []
             , kaiboriYears = []
             , derbyYears = []
             , disturbance = Disturbance.none
@@ -272,9 +278,9 @@ init seedValue =
         , carp = 0
         , initialAdults = adults
         , startCover = plantCover spunUp
-        , yearStart = { mark = yearMark spunUp, caught = noCatch, lastYearCaught = Nothing }
         , told = [ Welcome ]
     }
+        |> (\w -> { w | seasonStart = seasonStartOf w })
         |> recordSnapshot
 
 
@@ -1208,7 +1214,7 @@ narrate before w extra =
                 , Natives.all
                     |> List.filter (\n -> Natives.get n before.natives > 0 && Natives.get n after.natives <= 0)
                     |> List.map NativeLost
-                , yearReview w
+                , seasonReport w
                 ]
 
         repeatable s =
@@ -1267,59 +1273,136 @@ applyStory s w =
             in
             { w | crew = { crew | volunteers = min M.maxVolunteers (crew.volunteers + n) } }
 
-        YearEnded r ->
-            { w | yearStart = { mark = r.end, caught = w.caught, lastYearCaught = Just r.caught } }
+        SeasonEnded r ->
+            { w | seasonStart = seasonStartOf w, reports = r :: w.reports }
 
         _ ->
             w
 
 
-yearMark : World -> Story.YearMark
-yearMark w =
+emptyMark : Report.Mark
+emptyMark =
+    { date = "", adults = 0, juveniles = 0, plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0 }
+
+
+markNow : World -> Report.Mark
+markNow w =
     let
         t =
             crayfishTotals w
     in
-    { adults = round t.adults
+    { date = Calendar.formatDay w.date
+    , adults = round t.adults
     , juveniles = round t.juveniles
     , plantCover = round (plantCover w * 100)
     , transparency = round (transparency w)
+    , recovery = round (recovery w * 100)
     , volunteers = w.crew.volunteers
     , traps = WaterDict.size w.traps
     }
 
 
-yearReview : World -> List Story
-yearReview w =
-    let
-        d =
-            Calendar.daysElapsed w.date
-    in
-    if d > 0 && modBy 365 d == 0 then
-        let
-            c0 =
-                w.yearStart.caught
+seasonStartOf : World -> SeasonStart
+seasonStartOf w =
+    { day = Calendar.daysElapsed w.date, mark = markNow w, caught = w.caught, natives = w.natives, plantCover = plantCover w }
 
-            c1 =
-                w.caught
+
+{-| 季節が変わった日に、終わった季節のレポートを出す
+-}
+seasonReport : World -> List Story
+seasonReport w =
+    if Calendar.isSeasonStart w.date then
+        let
+            ended =
+                Calendar.yesterday w.date
 
             diff f =
-                round (f c1 - f c0)
+                round (f w.caught - f w.seasonStart.caught)
+
+            days =
+                Calendar.daysElapsed w.date - w.seasonStart.day
+
+            caught =
+                totalCaught w - totalCaught { w | caught = w.seasonStart.caught }
         in
-        [ YearEnded
-            { year = d // 365
-            , start = w.yearStart.mark
-            , end = yearMark w
-            , caught = round (totalCaught w - (c0.hands + c0.net + c0.fishing + c0.traps + c0.kaibori + c0.dig))
-            , caughtLastYear = w.yearStart.lastYearCaught
+        [ SeasonEnded
+            { year = Calendar.gameYear ended
+            , season = Calendar.season ended
+            , days = days
+            , start = w.seasonStart.mark
+            , end = markNow w
+            , caught = round caught
             , byMethod =
                 [ ( "手づかみ", diff .hands ), ( "たも網", diff .net ), ( "釣り大会", diff .fishing ), ( "罠", diff .traps ), ( "巣穴掘り", diff .dig ), ( "池干し", diff .kaibori ) ]
                     |> List.filter (\( _, n ) -> n > 0)
+            , yearAgo =
+                w.reports
+                    |> List.drop 3
+                    |> List.head
+                    |> Maybe.map
+                        (\r ->
+                            { adults = r.end.adults
+                            , juveniles = r.end.juveniles
+                            , caught =
+                                if r.days == days then
+                                    Just r.caught
+
+                                else
+                                    Nothing
+                            }
+                        )
+            , troubles =
+                Trouble.choose (List.take 3 w.reports |> List.concatMap .troubles)
+                    (signs (Calendar.season ended) days caught w)
             }
         ]
 
     else
         []
+
+
+signs : Calendar.Season -> Int -> Float -> World -> Trouble.Signs
+signs season days caught w =
+    let
+        census =
+            crayfishCensus w
+
+        adults =
+            Crayfish.adultsTotal census
+
+        ratio a b =
+            a / max 1 b
+
+        -- 活動中の成体と、小さいので割り引いた稚ザリの、1マスあたりの数
+        crowd from to =
+            let
+                cells =
+                    List.filter (\c -> (Pond.waterTile c).baseDepth >= from && (Pond.waterTile c).baseDepth < to) Pond.waterCells
+
+                count c =
+                    Crayfish.active (patchAt c w).crayfish + 0.3 * Crayfish.juveniles (patchAt c w).crayfish
+            in
+            ratio (List.sum (List.map count cells)) (toFloat (List.length cells))
+    in
+    { season = season
+    , days = days
+    , caught = caught
+    , adultsShare = ratio adults w.initialAdults
+    , adultsTrend = ratio adults (toFloat w.seasonStart.mark.adults)
+    , shallows = crowd 0 0.4
+    , deeper = crowd 0.4 1
+    , largeShare = ratio (Crayfish.adultsOf Crayfish.Larger census) adults
+    , broodingPeak =
+        w.history
+            |> List.filter (\h -> h.day >= w.seasonStart.day)
+            |> List.map (.crayfish >> Crayfish.brooding)
+            |> List.maximum
+            |> Maybe.withDefault 0
+    , plantCover = plantCover w
+    , plantGrowth = plantCover w - w.seasonStart.plantCover
+    , waterScorpions = Natives.get WaterScorpion w.natives
+    , waterScorpionsLost = Natives.get WaterScorpion w.seasonStart.natives - Natives.get WaterScorpion w.natives
+    }
 
 
 

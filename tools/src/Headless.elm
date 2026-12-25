@@ -241,7 +241,7 @@ runStrategy seed ( name, strategy ) =
                     storyLog =
                         stories
                             |> List.filter (\s -> case s of
-                                    Story.YearEnded _ -> False
+                                    Story.SeasonEnded _ -> False
                                     _ -> True)
                             |> List.map (\s -> "    " ++ Calendar.format w1.date ++ " " ++ Story.title s)
 
