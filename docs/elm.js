@@ -14882,7 +14882,7 @@ var $author$project$Domain$Shop$price = F2(
 							return 120;
 					}
 				case 1:
-					return A2(from, 30, 1.11);
+					return A2(from, 60, 1.24);
 				case 2:
 					switch (goods.a) {
 						case 0:
@@ -14913,7 +14913,7 @@ var $author$project$Domain$World$priceOf = F2(
 	});
 var $author$project$Domain$Shop$Carp = {$: 4};
 var $author$project$Domain$Shop$FishingDerby = {$: 3};
-var $author$project$Domain$Shop$OneTrap = {$: 1};
+var $author$project$Domain$Shop$MoreTraps = {$: 1};
 var $author$project$Domain$Shop$Refit = function (a) {
 	return {$: 2, a: a};
 };
@@ -15015,7 +15015,7 @@ var $author$project$Domain$World$shelf = function (w) {
 				offer,
 				has(
 					$author$project$Domain$Management$SetTrap(0)) && (_Utils_cmp(traps, $author$project$Domain$Management$maxTraps) < 0),
-				$author$project$Domain$Shop$Goods($author$project$Domain$Shop$OneTrap)),
+				$author$project$Domain$Shop$Goods($author$project$Domain$Shop$MoreTraps)),
 				refit,
 				A2(
 				offer,
@@ -15173,6 +15173,7 @@ var $author$project$Domain$World$spareSpot = function (w) {
 					},
 					A2($elm$core$List$filter, free, $author$project$Domain$Pond$waterCells)))));
 };
+var $author$project$Domain$Management$trapsPerSet = 2;
 var $author$project$Domain$World$trapsPlaced = F2(
 	function (kind, w) {
 		return A3(
@@ -15504,7 +15505,7 @@ var $author$project$Domain$World$deliver = F2(
 							{
 								ak: _Utils_update(
 									owned,
-									{cB: owned.cB + 1})
+									{cB: owned.cB + $author$project$Domain$Management$trapsPerSet})
 							})));
 			case 2:
 				switch (goods.a) {
@@ -27538,7 +27539,7 @@ var $author$project$Domain$Shop$label = function (ware) {
 						return 'シャベル';
 				}
 			case 1:
-				return 'かご罠';
+				return 'かご罠 ＋' + ($elm$core$String$fromInt($author$project$Domain$Management$trapsPerSet) + '個');
 			case 2:
 				var r = goods.a;
 				return $author$project$Domain$Management$refitLabel(r);
@@ -27920,7 +27921,7 @@ var $author$project$Domain$Shop$description = function (ware) {
 							$author$project$Domain$Management$Catch(2));
 				}
 			case 1:
-				return 'かご罠が1個増え、協力者が岸辺の空いている所に置く（' + ($elm$core$String$fromInt($author$project$Domain$Management$maxTraps) + '個まで）。餌で誘って捕り、大きな個体ほどよく入る。中身は罠をクリックするか、協力者の巡回で回収する。罠が多いほど巡回の1周が長くなる。協力者は、釣り大会や池干し、池の回復で増える。');
+				return 'かご罠が' + ($elm$core$String$fromInt($author$project$Domain$Management$trapsPerSet) + ('個増え、協力者が岸辺の空いている所に置く（' + ($elm$core$String$fromInt($author$project$Domain$Management$maxTraps) + '個まで）。餌で誘って捕り、大きな個体ほどよく入る。中身は罠をクリックするか、協力者の巡回で回収する。罠が多いほど巡回の1周が長くなる。協力者は、釣り大会や池干し、池の回復で増える。')));
 			case 2:
 				var r = goods.a;
 				return $author$project$Domain$Management$refitDescription(r);

@@ -1634,7 +1634,7 @@ shelf w =
     in
     List.filterMap identity
         [ tool
-        , offer (has (SetTrap CageTrap) && traps < M.maxTraps) (Goods OneTrap)
+        , offer (has (SetTrap CageTrap) && traps < M.maxTraps) (Goods MoreTraps)
         , refit
 
         -- 釣り大会が効くのはザリガニが多いうちだけ
@@ -1740,12 +1740,12 @@ deliver goods w =
         Tool M.TakeSpade ->
             plain { w | gatherer = { g | spade = True } }
 
-        OneTrap ->
+        MoreTraps ->
             let
                 owned =
                     w.owned
             in
-            { w | owned = { owned | cage = owned.cage + 1 } }
+            { w | owned = { owned | cage = owned.cage + M.trapsPerSet } }
                 |> placeSpares
                 |> plain
 

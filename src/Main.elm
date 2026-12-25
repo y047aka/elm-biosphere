@@ -611,7 +611,7 @@ purchaseToast ware gained world =
                         Tool M.TakeSpade ->
                             "シャベルを手に入れました。巣穴のあるマスをクリックすると、先に掘ります"
 
-                        OneTrap ->
+                        MoreTraps ->
                             "かご罠が増えました（置いた罠 "
                                 ++ String.fromInt (WaterDict.size world.traps)
                                 ++ "個"
@@ -1224,7 +1224,7 @@ wareCard model =
                         ( Goods (Tool _), _ ) ->
                             "いま " ++ M.handLabel w.gatherer.hand ++ " Lv." ++ String.fromInt w.gatherer.level
 
-                        ( Goods OneTrap, _ ) ->
+                        ( Goods MoreTraps, _ ) ->
                             "いま " ++ String.fromInt (w.owned.cage + w.owned.continuous) ++ "個"
 
                         ( Goods Carp, _ ) ->
