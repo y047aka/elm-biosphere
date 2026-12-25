@@ -6,9 +6,6 @@ module Domain.Management exposing
     , unlockAt
     , unlocked
     , nextLocked
-    , Boon(..)
-    , ToolBoon(..)
-    , Evolution(..)
     , Hand(..)
     , Gatherer
     , initialGatherer
@@ -16,21 +13,11 @@ module Domain.Management exposing
     , handLabel
     , handIcon
     , gatherLevel
-    , TrapBoon(..)
-    , Event(..)
-    , boonKind
-    , boonIcon
-    , boonLabel
-    , boonDescription
-    , boonWeight
     , toolIcon
-    , levelAt
-    , levelOf
-    , xpRate
     , toolMaxLevel
     , netAfterLevel
     , toolPower
-    , trapsPerBoon
+    , trapsPerSet
     , maxTraps
     , methodLabel
     , methodDescription
@@ -68,8 +55,7 @@ module Domain.Management exposing
     , upgradeMax
     , raise
     , maxVolunteers
-    , crewPerCard
-    , Command(..)
+    , crewPerMeeting
     , Refusal(..)
     , refusalText
     )
@@ -92,18 +78,14 @@ module Domain.Management exposing
 `CatchAt` には道具しか、`PlaceTrap` には罠しか渡せないようにしている。
 
 ゲーミフィケーション：最初は「手づかみ」だけ。
-ザリガニの累計捕獲数に応じて、より効率のよい方法が順にレベルアップのカードに加わる（アンロック）。
+ザリガニの累計捕獲数に応じて、より効率のよい方法が順に棚（`Domain.Shop`）に並ぶ（アンロック）。
 
 @docs Method, Tool, TrapKind, allMethods, unlockAt, unlocked, nextLocked, methodLabel, methodDescription, trapLabel
 
 
-# レベルアップ（ヴァンパイアサバイバー風）
+# 探る道具と罠の数
 
-捕まえたザリガニの数が経験値になる。累計捕獲数が `levelAt` に達するたびにレベルが上がり、
-時間が止まって、ランダムに選ばれた3枚のカード（`Boon`）から1枚を選ぶ。
-新しい道具、道具のレベルアップ、罠、協力者、改良、イベントがカードとして出る。
-
-@docs Boon, ToolBoon, Evolution, Hand, Gatherer, initialGatherer, handTool, handLabel, handIcon, gatherLevel, TrapBoon, Event, boonKind, boonIcon, boonLabel, boonDescription, boonWeight, levelAt, levelOf, toolMaxLevel, netAfterLevel, toolPower, trapsPerBoon, maxTraps
+@docs Hand, Gatherer, initialGatherer, handTool, handLabel, handIcon, toolIcon, gatherLevel, toolMaxLevel, netAfterLevel, toolPower, trapsPerSet, maxTraps
 
 
 # 道具の性質
@@ -129,22 +111,22 @@ module Domain.Management exposing
 
 # 持っている罠
 
-罠はレベルアップのカードで増え、持っている数まで池に置ける。
+罠は棚（`Domain.Shop`）で買うと増え、持っている数まで池に置ける。
 
 @docs Owned, noTraps, ownedOf, addOwned
 
 
 # 改良と協力者
 
-道具の改良（餌・網目）と協力者も、レベルアップのカードで増える。
-連続捕獲装置は、カードを選んだその場で、置いてあるかご罠のうちいちばん捕れている1個を改造して作る。
+道具の改良（餌・網目）と協力者も、棚の品物で増える。
+連続捕獲装置は、買ったその場で、置いてあるかご罠のうちいちばん捕れている1個を改造して作る。
 
-@docs Gear, noGear, Upgrade, allUpgrades, upgradeLabel, upgradeIcon, upgradeDescription, upgradeLevel, upgradeMax, raise, maxVolunteers, crewPerCard
+@docs Gear, noGear, Upgrade, allUpgrades, upgradeLabel, upgradeIcon, upgradeDescription, upgradeLevel, upgradeMax, raise, maxVolunteers, crewPerMeeting
 
 
-# 操作
+# 操作を断る理由
 
-@docs Command, Refusal, refusalText
+@docs Refusal, refusalText
 
 -}
 
@@ -272,7 +254,7 @@ methodDescription method =
             "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。捕れたザリガニは罠の中にたまるので、罠をクリックして引き上げよう。餌は日がたつと効かなくなり、罠がいっぱいになるとそれ以上入らない。協力者が池のまわりを巡回して、罠を順番に引き上げてくれる。罠が多くて回りきれないときは、自分でも引き上げよう。2〜3日に1回は引き上げるのが目安。"
 
         SetTrap ContinuousTrap ->
-            "置いてあるかご罠を改造して作る（レベルアップのカードで、その場で改造する）。罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、週1回の引き上げで大量に捕れる。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
+            "罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、週1回の引き上げで大量に捕れる。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
 
         Kaibori ->
             "秋〜冬の農閑期に池の水を抜いて干す、ため池の管理作業。もともとは底にたまった泥を出して、貯められる水の量を保つために行い、ふだんより多くの人手が要る。浅場のザリガニは干上がり、残った水たまりで一網打尽にできる。ただし巣穴に潜った個体は生き残る。コイも回収される。"
@@ -687,10 +669,10 @@ raise u gear =
             { gear | mesh = gear.mesh + 1 }
 
 
-{-| 観察会のカード1枚で増える協力者の人数
+{-| 観察会1回で増える協力者の人数
 -}
-crewPerCard : Int
-crewPerCard =
+crewPerMeeting : Int
+crewPerMeeting =
     2
 
 
@@ -701,43 +683,7 @@ maxVolunteers =
     24
 
 
--- LEVEL UP
-
-
-{-| レベルアップで選ぶカード。何に効くかで5つに分ける。
-
-    type Boon
-        = ToolCard ToolBoon -- 道具：探る道具を進化させる・みがく
-        | TrapCard TrapBoon -- 罠：かご罠を増やす、改造、改良
-        | CrewCard -- 仲間：観察会を開いて協力者を招く（`crewPerCard` 人）
-        | EventCard Event -- 出来事：釣り大会、池干し、コイの放流
-        | Rest -- ほかに出せるカードがないとき
-
-種類ごとに型を分けることで、意味のないカードは書けない。
-探る道具は1つだけで（`Gatherer`）、カードで進化する（手づかみ → たも網、シャベルを足す）。
-罠の改良は `Upgrade`（餌・網目）、出来事は `Event` の中からしか選べない。
-
--}
-type Boon
-    = ToolCard ToolBoon
-    | TrapCard TrapBoon
-    | CrewCard
-    | EventCard Event
-    | Rest
-
-
-{-| 道具のカード：探る道具は1つで、進化させるか、みがく
--}
-type ToolBoon
-    = Evolve Evolution -- 道具を進化させる
-    | Sharpen -- 探る道具のレベルアップ：1回に捕れる数の上限が増える
-
-
-{-| 探る道具の進化（ヴァンパイアサバイバーの武器の進化のように、同じ道具が育つ）
--}
-type Evolution
-    = ToDipNet -- 手づかみを、たも網に持ちかえる
-    | AddSpade -- シャベルを足し、探るときに巣穴も掘る
+-- GATHERER
 
 
 {-| 手に持って探る道具
@@ -797,49 +743,7 @@ gatherLevel tool g =
             g.level
 
 
-{-| 罠のカード
--}
-type TrapBoon
-    = MoreTraps -- かご罠が増える（協力者が置く）
-    | Conversion -- かご罠1個を連続捕獲装置に改造する
-    | GearUp Upgrade -- 罠の改良（餌・網目）
-
-
-{-| 出来事のカード
--}
-type Event
-    = DerbyNow -- その場で釣り大会を開く
-    | CarpStocking -- コイを放流する（稚ザリを食べるが、国内外来種）
-
-
-{-| レベル `level` になるのに必要な経験値。
-レベル1は0。次のレベルまでに要る経験値は10から始まり、1レベルごとに15ずつ増える
-（倍々で増やすと、捕れる数が減る終盤にレベルがほとんど上がらなくなるため）
--}
-levelAt : Int -> Int
-levelAt level =
-    List.range 1 (level - 1)
-        |> List.map (\k -> 10 + 15 * (k - 1))
-        |> List.sum
-
-
-{-| 経験値から決まるレベル
--}
-levelOf : Float -> Int
-levelOf caught =
-    let
-        go level =
-            if toFloat (levelAt (level + 1)) <= caught then
-                go (level + 1)
-
-            else
-                level
-    in
-    go 1
-
-
-{-| たも網に持ちかえるカードが出る、手づかみのレベル。
-ヴァンパイアサバイバーの「武器を育てると進化できる」にならう。レベルはたも網に引き継ぐので、
+{-| 棚にたも網が並ぶ、手づかみのレベル。レベルはたも網に引き継ぐので、
 手づかみのレベルアップはむだにならない
 -}
 netAfterLevel : Int
@@ -859,10 +763,10 @@ toolPower level =
     1 + 0.5 * toFloat (level - 1)
 
 
-{-| カード1枚で増えるかご罠の数
+{-| 1回の買い物で増えるかご罠の数
 -}
-trapsPerBoon : Int
-trapsPerBoon =
+trapsPerSet : Int
+trapsPerSet =
     3
 
 
@@ -886,191 +790,7 @@ toolIcon tool =
             "⛏️"
 
 
-{-| カードの種類の名前（カードの上に小さく出す）
--}
-boonKind : Boon -> String
-boonKind boon =
-    case boon of
-        ToolCard _ ->
-            "道具"
-
-        TrapCard _ ->
-            "罠"
-
-        CrewCard ->
-            "仲間"
-
-        EventCard _ ->
-            "出来事"
-
-        Rest ->
-            "休み"
-
-
-boonIcon : Boon -> String
-boonIcon boon =
-    case boon of
-        ToolCard (Evolve ToDipNet) ->
-            "🥅"
-
-        ToolCard (Evolve AddSpade) ->
-            "⛏️"
-
-        ToolCard Sharpen ->
-            "✋"
-
-
-        TrapCard MoreTraps ->
-            "🪤"
-
-        TrapCard Conversion ->
-            "⚙️"
-
-        TrapCard (GearUp u) ->
-            upgradeIcon u
-
-        CrewCard ->
-            "👥"
-
-        EventCard DerbyNow ->
-            "🎣"
-
-        EventCard CarpStocking ->
-            "🐟"
-
-        Rest ->
-            "🍙"
-
-
-boonLabel : Boon -> String
-boonLabel boon =
-    case boon of
-        ToolCard (Evolve ToDipNet) ->
-            "たも網に持ちかえる"
-
-        ToolCard (Evolve AddSpade) ->
-            "シャベル（巣穴も掘る）"
-
-        ToolCard Sharpen ->
-            "探る道具のレベルアップ"
-
-
-        TrapCard MoreTraps ->
-            "かご罠 ＋" ++ String.fromInt trapsPerBoon ++ "個"
-
-        TrapCard Conversion ->
-            "かご罠を連続捕獲装置に改造"
-
-        TrapCard (GearUp u) ->
-            upgradeLabel u
-
-        CrewCard ->
-            "観察会（協力者 ＋" ++ String.fromInt crewPerCard ++ "人）"
-
-        EventCard DerbyNow ->
-            "ザリガニ釣り大会を開く"
-
-        EventCard CarpStocking ->
-            "コイを放流（3匹）"
-
-        Rest ->
-            "ひと休み"
-
-
-boonDescription : Boon -> String
-boonDescription boon =
-    case boon of
-        ToolCard (Evolve ToDipNet) ->
-            "手づかみの代わりに、たも網で探るようになる（レベルはそのまま）。" ++ methodDescription (Catch DipNet) ++ "手づかみより届く深さ・捕れやすさ・1回に捕れる数がすべて上回る（手づかみは大きい個体ほどつかみやすいが、たも網は大きさによらない）。"
-
-        ToolCard (Evolve AddSpade) ->
-            "シャベルを持っていき、池をクリックしたマスに巣穴の個体がいれば、いっしょに掘る（準備ができているときだけ）。" ++ methodDescription (Catch Spade)
-
-        ToolCard Sharpen ->
-            "慣れて手際がよくなり、手づかみ・たも網で1回に捕れる数の上限が増える（1レベルごとに5割増し、Lv." ++ String.fromInt toolMaxLevel ++ "で3倍）。手づかみが Lv." ++ String.fromInt netAfterLevel ++ " になると、たも網に持ちかえるカードが出る（レベルはたも網に引き継ぐ）。"
-
-
-        TrapCard MoreTraps ->
-            "かご罠が" ++ String.fromInt trapsPerBoon ++ "個増え、協力者が岸辺の空いている所に置いてくれる（" ++ String.fromInt maxTraps ++ "個まで）。罠はドラッグで好きな所へ動かせる。罠が多すぎて巡回が1周3日を超えると、餌が切れたり罠がいっぱいになったりするので、協力者も増やそう。"
-
-        TrapCard Conversion ->
-            "置いてあるかご罠のうち、まわりにザリガニがいちばん多い1個を、その場で連続捕獲装置に改造する（あとからドラッグで動かせる）。" ++ methodDescription (SetTrap ContinuousTrap)
-
-        TrapCard (GearUp u) ->
-            upgradeDescription u
-
-        CrewCard ->
-            "池の生きもの観察会を開いて、協力者を" ++ String.fromInt crewPerCard ++ "人招く。協力者が1人増えるごとに、巡回で1日に引き上げられる罠が1.2個増え、釣り大会や巣穴掘りの準備も速くなる。"
-
-        EventCard DerbyNow ->
-            "今すぐ開く。ザリガニが多いうちだけ出る（低密度になると出ない）。" ++ methodDescription Derby
-
-        EventCard CarpStocking ->
-            "コイを3匹放す。コイは稚ザリを食べるのでザリガニは減るが、コイ自身も国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。手軽だが、在来生物の回復にはかえって遠回りになる。"
-
-        Rest ->
-            "差し入れのおにぎりで一服。何も変わらない。"
-
-
-{-| カードの出やすさ（重み）
--}
-boonWeight : Boon -> Float
-boonWeight boon =
-    case boon of
-        ToolCard (Evolve _) ->
-            4
-
-        ToolCard Sharpen ->
-            2
-
-
-        TrapCard MoreTraps ->
-            4
-
-        TrapCard Conversion ->
-            3
-
-        TrapCard (GearUp _) ->
-            2
-
-        CrewCard ->
-            2.5
-
-        EventCard DerbyNow ->
-            3
-
-        EventCard CarpStocking ->
-            1.5
-
-        Rest ->
-            1
-
-
-
--- COMMANDS
-
-
-{-| プレイヤーの操作。マスを指す操作は池の中のマス（`WaterCell`）しか受け取らない。
-陸をクリックしたときの扱いは画面の側で決める
--}
-type Command
-    = Gather WaterCell -- 探る道具で捕る（シャベルがあれば巣穴も掘る）
-    | PlaceTrap WaterCell -- 手元の罠を置く（連続捕獲装置があればそちらを先に）
-    | PlaceSpare -- 手元の罠を、岸辺の空いている所に置く
-    | ChooseBoon Int -- レベルアップのカードを選ぶ（何枚目か）
-    | HaulTrap WaterCell -- 引き上げて中身を回収し、餌を入れ替える
-    | RemoveTrap WaterCell -- 中身を回収して撤去する
-    | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす（中身と餌はそのまま）
-    | ReleaseCarp -- コイを3匹放す（画面からはレベルアップのカードで）
-    | DecideKaibori Bool -- 10月の節目で、この冬に池干しをするか決める
-
-
-{-| 1匹あたりの経験値の倍率。残りの成体が少ないほど1匹の価値が上がる：
-成体の当初比 r のとき 1 ÷ √r（1倍〜10倍）。当初比100%で1倍、25%で2倍、4%で5倍、1%以下で10倍
--}
-xpRate : Float -> Float
-xpRate adultRatio =
-    clamp 1 10 (1 / sqrt (max 0.0001 adultRatio))
+-- REFUSALS
 
 
 {-| 操作が実行できない理由
@@ -1085,18 +805,38 @@ type Refusal
     | OutOfReach
     | NoTrapHere
     | TrapAlreadyThere
-    | NoOffer
     | NoRoom
+    | NotOnShelf -- 棚に並んでいない
+    | TooExpensive Float -- 足りない応援の数
+    | NotShallow -- 囲い・植え付けができる浅場ではない
+    | PlotTaken -- 罠やほかの囲いと重なる
+    | AlreadyGreen -- もう水草が茂っている
+    | InsideFence -- 囲いの中
 
 
 refusalText : Refusal -> String
 refusalText r =
     case r of
         Locked method ->
-            methodLabel method ++ "はまだ使えません（累計" ++ String.fromInt (unlockAt method) ++ "匹からレベルアップのカードに出ます）"
+            methodLabel method ++ "はまだ使えません（累計" ++ String.fromInt (unlockAt method) ++ "匹から）"
 
-        NoOffer ->
-            "選べるカードがありません"
+        NotOnShelf ->
+            "いまは棚に並んでいません"
+
+        TooExpensive missing ->
+            "応援があと" ++ String.fromInt (ceiling missing) ++ "足りません"
+
+        NotShallow ->
+            "水深60cm未満の浅場が2×2マス続く所を選びましょう"
+
+        PlotTaken ->
+            "罠やほかの囲いと重なっています"
+
+        AlreadyGreen ->
+            "そこにはもう水草が茂っています"
+
+        InsideFence ->
+            "囲いの中には罠を置けません"
 
         NoRoom ->
             "罠を置ける空いた場所がありません"
@@ -1111,7 +851,7 @@ refusalText r =
             "池干しの最中（水抜き・干し上げ・注水）はできません。満水に戻ってからにしましょう"
 
         NoSpareTrap kind ->
-            "持っている" ++ trapLabel kind ++ "はすべて置いています（レベルアップのカードで増やせます）"
+            "持っている" ++ trapLabel kind ++ "はすべて置いています"
 
         NotSubmerged ->
             "水がない場所には罠を置けません"

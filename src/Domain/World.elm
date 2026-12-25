@@ -4,9 +4,15 @@ module Domain.World exposing
     , Snapshot
     , World
     , apply
-    , refusal
-    , level
-    , xpRate
+    , shelf
+    , priceOf
+    , obstacle
+    , boughtCount
+    , recovery
+    , dailySupport
+    , plotAt
+    , movedFence
+    , fenceAt
     , Plan(..)
     , crayfishTotals
     , crayfishCensus
@@ -29,7 +35,6 @@ module Domain.World exposing
     , Rounds
     , loopDays
     , waterTemperature
-    , eligibleBoons
     )
 
 {-| ため池全体の状態と、1日ごとの更新。
@@ -45,12 +50,14 @@ module Domain.World exposing
 
 import Dict exposing (Dict)
 import Domain.Calendar as Calendar exposing (Date)
+import Domain.Command exposing (Command(..))
 import Domain.Crayfish as Crayfish exposing (Class(..), Crayfish, Place(..))
 import Domain.Disturbance as Disturbance exposing (Disturbance)
-import Domain.Management as M exposing (Command(..), Crew, Method(..), Refusal(..), Tool(..), TrapKind(..))
+import Domain.Management as M exposing (Crew, Method(..), Refusal(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..), Natives)
 import Domain.Pond as Pond exposing (Footing(..), Shore(..), Tile, WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
+import Domain.Shop as Shop exposing (Goods(..), Plot(..), Ware(..))
 import Domain.Story as Story exposing (Recurrence(..), Story(..))
 import Domain.Trap as Trap exposing (Trap)
 import Domain.Water as Water exposing (Clarity, Regime(..))
@@ -138,13 +145,13 @@ type alias World =
     , rounds : Rounds -- 協力者の巡回
     , gear : M.Gear -- 道具の改良の段階
     , gatherer : M.Gatherer -- 探る道具（池をクリックすると、これで捕る）
-    , claimed : Int -- 受け取ったレベル（カードを選び終えたレベル）
-    , offer : Maybe (List M.Boon) -- レベルアップで選べるカード（選ぶまで時間は止まる）
-    , seen : List M.Boon -- これまでに出たカード（新しく加わったカードを、最初の1回は必ず出すため）
-    , xp : Float -- 経験値（捕った数 × そのときの倍率）
+    , support : Float -- 手元の応援（捕獲と池の回復で集まり、棚の品物を買うと減る）
+    , bought : List Ware -- 買った品物（新しい順）
+    , fences : List (List WaterCell) -- 水草の囲い（1つが浅場の2×2マス）
+    , startCover : Float -- 始めの水草の被度（回復の度合いを測る基準）
     , plan : Maybe Plan -- 季節の節目で決めること（決めるまで時間は止まる）
     , kaiboriAsked : List Int -- 池干しをするか聞いた年（1シーズンに1回だけ聞く）
-    , stranded : Float -- 池干しで干上がって死んだザリガニの累計（捕獲には数えないが、経験値にはなる）
+    , stranded : Float -- 池干しで干上がって死んだザリガニの累計（捕獲には数えないが、応援にはなる）
     , kaiboriStranded : Float -- 今回の池干しで干上がって死んだ数
     }
 
@@ -196,32 +203,6 @@ totalCaught w =
             w.caught
     in
     c.hands + c.net + c.fishing + c.traps + c.kaibori + c.dig
-
-
-{-| 今のレベル（累計捕獲数で決まる）
--}
-level : World -> Int
-level w =
-    M.levelOf w.xp
-
-
-{-| いま1匹捕ったときの経験値の倍率（残りの成体が少ないほど大きい）
--}
-xpRate : World -> Float
-xpRate w =
-    M.xpRate ((crayfishTotals w).adults / max 1 w.initialAdults)
-
-
-{-| 捕った分だけ経験値を足す。倍率は捕る前の池の様子で決める
--}
-gainXp : World -> World -> World
-gainXp before after =
-    { after
-        | xp =
-            after.xp
-                + (max 0 (totalCaught after - totalCaught before) + max 0 (after.stranded - before.stranded))
-                * xpRate before
-    }
 
 
 {-| 池に置いている罠の数（種類ごと）
@@ -285,10 +266,10 @@ init seedValue =
             , rounds = { bearing = 0, carry = 0, hauled = [], from = Nothing }
             , gear = M.noGear
             , gatherer = M.initialGatherer
-            , claimed = 1
-            , offer = Nothing
-            , seen = []
-            , xp = 0
+            , support = 0
+            , bought = []
+            , fences = []
+            , startCover = 0
             , plan = Nothing
             , kaiboriAsked = []
             , stranded = 0
@@ -306,6 +287,7 @@ init seedValue =
         , natives = Natives.initial
         , carp = 0
         , initialAdults = adults
+        , startCover = plantCover spunUp
         , yearStart = { mark = yearMark spunUp, caught = noCatch, lastYearCaught = Nothing }
         , told = [ Welcome ]
     }
@@ -401,7 +383,7 @@ step world =
             weekly { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance }
     in
     narrate before w2 ecoStories
-        |> Tuple.mapFirst (gainXp world >> refreshOffer >> refreshPlan)
+        |> Tuple.mapFirst (earn world >> (\w -> { w | support = w.support + dailySupport w }) >> refreshPlan)
 
 
 {-| 生態系と水管理を1日分進める（物語の判定は含まない）
@@ -445,13 +427,16 @@ stepEcology world =
             , draining = draining
             }
 
+        fenced =
+            List.concat world.fences
+
         -- 1. 巣穴への出入り
         burrowed =
             mapWater (\t p -> { p | crayfish = Crayfish.burrow (habitatOf t p) p.crayfish }) world.patches
 
         -- 2. 移動（好みの場所・罠の餌に引き寄せられる）
         moved =
-            move act dd world.traps burrowed
+            move act dd fenced world.traps burrowed
 
         -- 3. 罠
         ( trapped, traps, trapCatch ) =
@@ -533,7 +518,7 @@ stepEcology world =
                             else
                                 0
                     in
-                    ( { plant = growPlant temperature act (toFloat afterEvent.carp) world.clarity t h.footing p
+                    ( { plant = growPlant temperature act (List.member c fenced) (toFloat afterEvent.carp) world.clarity t h.footing p
                       , crayfish = crayfish
                       }
                     , ( released, stranded )
@@ -571,7 +556,7 @@ stepEcology world =
                 }
 
         -- 6. 在来種
-        ( natives, arrived, seed ) =
+        ( grown, arrived, seed ) =
             Natives.step
                 { dayOfYear = doy
                 , activity = act
@@ -582,6 +567,9 @@ stepEcology world =
                 }
                 w3.natives
                 w3.seed
+
+        ( natives, sheltered ) =
+            shelter doy { w3 | natives = grown, seed = seed }
 
         -- 7. ごく少数になったら0とみなす
         totals =
@@ -597,7 +585,7 @@ stepEcology world =
     in
     ( { w3
         | natives = natives
-        , seed = seed
+        , seed = sheltered
         , patches = patches
         , trapWeek =
             { catch = w3.trapWeek.catch + trapCatch
@@ -606,6 +594,43 @@ stepEcology world =
       }
     , eventStories ++ broodStories ++ List.map NativeReturned arrived
     )
+
+
+{-| 避難ビオトープと土の岸：繁殖期の在来種への効き目
+-}
+shelter : Int -> World -> ( Natives, Random.Seed )
+shelter doy w =
+    let
+        count goods =
+            toFloat (boughtCount (Goods goods) w)
+
+        bump native more natives =
+            Natives.set native (Natives.get native natives + more) natives
+
+        beetles =
+            Natives.get DivingBeetle w.natives
+
+        ( roll, seed ) =
+            Random.step (Random.float 0 1) w.seed
+
+        -- 水草が戻り、ザリガニが少ない池に来たゲンゴロウが居つく（目安の数になるまで）
+        settlers =
+            if beetles < Natives.target DivingBeetle && plantCover w > 0.2 && crayfishDensity w < 1.5 && roll < Shop.bankArrival * count Bank then
+                2
+
+            else
+                0
+    in
+    if doy < 130 || doy > 230 then
+        ( w.natives, w.seed )
+
+    else
+        ( w.natives
+            |> bump Dragonfly (Shop.tubDragonfly * count Tub)
+            |> bump WaterScorpion (Shop.tubScorpion * count Tub)
+            |> bump DivingBeetle (Shop.bankGrowth * count Bank * beetles * max 0 (1 - beetles / 60) + settlers)
+        , seed
+        )
 
 
 {-| その日に子を放った母親の数（マスごとの期待値）から、ひと腹ずつの数をくじで決め、
@@ -747,8 +772,16 @@ kaiboriHarvest w =
 
                                 _ ->
                                     0.92
+
+                        -- 浅場の堤の中には水が残り、底にすむ虫と貝の減り方が半分になる（仮定）
+                        spared =
+                            if boughtCount (Goods Levee) w > 0 && survival < 0.9 then
+                                (1 + survival) / 2
+
+                            else
+                                survival
                     in
-                    Natives.set n (Natives.get n ns * survival) ns
+                    Natives.set n (Natives.get n ns * spared) ns
                 )
                 w.natives
                 Natives.all
@@ -811,8 +844,10 @@ sprout t p =
 -- PLANTS
 
 
-growPlant : Float -> Float -> Float -> Clarity -> Tile -> Footing -> Patch -> Float
-growPlant temperature act carp clarity t foot p =
+{-| 水草の1日の増減。囲いの中（`fenced`）はザリガニに食べられない
+-}
+growPlant : Float -> Float -> Bool -> Float -> Clarity -> Tile -> Footing -> Patch -> Float
+growPlant temperature act fenced carp clarity t foot p =
     let
         v =
             p.plant
@@ -827,7 +862,11 @@ growPlant temperature act carp clarity t foot p =
             p.crayfish
 
         grazing =
-            0.006 * act * (Crayfish.active c + 0.25 * Crayfish.juveniles c) * v / (v + 0.05)
+            if fenced then
+                0
+
+            else
+                0.006 * act * (Crayfish.active c + 0.25 * Crayfish.juveniles c) * v / (v + 0.05)
 
         carpDamage =
             0.0012 * carp * act * v
@@ -911,8 +950,10 @@ shoreBonus s =
             1
 
 
-move : Float -> Float -> WaterDict Trap -> WaterMap Patch -> WaterMap Patch
-move act dd traps patches =
+{-| 囲いの中（`fenced`）へは入れず、中にいたものは外へ出ていく
+-}
+move : Float -> Float -> List WaterCell -> WaterDict Trap -> WaterMap Patch -> WaterMap Patch
+move act dd fenced traps patches =
     let
         -- 行きたさの重み。`lured` なら罠の餌にも引き寄せられる
         weightsFor lured =
@@ -922,11 +963,14 @@ move act dd traps patches =
                         t =
                             Pond.waterTile c
                     in
-                    case Pond.footing dd t of
-                        Exposed ->
+                    case ( List.member c fenced, Pond.footing dd t ) of
+                        ( True, _ ) ->
                             0
 
-                        Submerged depth ->
+                        ( False, Exposed ) ->
+                            0
+
+                        ( False, Submerged depth ) ->
                             zonePreference depth
                                 * (1 + 1.5 * p.plant)
                                 * shoreBonus t.shore
@@ -1340,6 +1384,7 @@ narrate before w extra =
                         && not (Crayfish.isBreedingRelease doy)
                     )
                     Compensation
+                , when (after.phase /= HighDensity) AidsOffered
                 , when (after.phase == LowDensity || after.phase == Progress.Eradicated) LowDensityReached
                 , when (after.plantCover >= 0.15) PlantsReturning
                 , when (Calendar.daysElapsed w.date >= 20 && transparency w < 40) MurkyWater
@@ -1485,7 +1530,7 @@ apply cmd w =
             observe w
     in
     applyCommand cmd w
-        |> Result.map (\( w_, stories ) -> narrateCommand before w_ stories |> Tuple.mapFirst (gainXp w >> refreshOffer))
+        |> Result.map (\( w_, stories ) -> narrateCommand before w_ stories |> Tuple.mapFirst (earn w))
 
 
 narrateCommand : Observation -> World -> List Story -> ( World, List Story )
@@ -1503,48 +1548,58 @@ narrateCommand before w stories =
     )
 
 
--- LEVEL UP
+-- SUPPORT
 
 
-{-| レベルが上がっていて、まだカードを出していなければ、ランダムに3枚出す
+{-| 操作や1日の経過で新しく捕れた（干上がって死んだ）数だけ、応援が集まる
 -}
-refreshOffer : World -> World
-refreshOffer w =
-    if w.offer == Nothing && level w > w.claimed then
-        let
-            eligible =
-                eligibleBoons w
+earn : World -> World -> World
+earn before w =
+    { w | support = w.support + Shop.perCatch * max 0 (removed w - removed before) }
 
-            -- 新しく加わった方法のカードは、まだ一度も出ていなければ必ず入れる
-            debuts =
-                eligible
-                    |> List.filter (\b -> isDebut b w && not (List.member b w.seen))
-                    |> List.take 3
 
-            ( drawn, seed ) =
-                Random.step
-                    (drawBoons (3 - List.length debuts) (List.filter (\b -> not (List.member b debuts)) eligible))
-                    w.seed
+removed : World -> Float
+removed w =
+    totalCaught w + w.stranded
 
-            cards =
-                debuts ++ drawn
-        in
-        { w
-            | offer =
-                Just
-                    (-- 選べるカードが1枚しかないときは「ひと休み」も並べて、望まないカード（コイの放流など）を強いない
-                     if List.length cards < 2 then
-                        cards ++ [ M.Rest ]
 
-                     else
-                        cards
-                    )
-            , seed = seed
-            , seen = w.seen ++ List.filter (\b -> not (List.member b w.seen)) cards
-        }
+{-| 池の回復の度合い（始めの状態で0、すっかり回復して1）。
+水草の被度・在来種7種・水の澄み具合の平均で、澄み具合は2つ分に数える
+-}
+recovery : World -> Float
+recovery w =
+    let
+        part from to now =
+            clamp 0 1 ((now - from) / max 0.0001 (to - from))
 
-    else
-        w
+        natives =
+            Natives.all
+                |> List.map (\n -> part (Natives.get n Natives.initial) (Natives.target n) (Natives.get n w.natives))
+                |> List.sum
+    in
+    (part w.startCover 0.35 (plantCover w) + natives + 2 * part 60 120 (transparency w))
+        / toFloat (3 + List.length Natives.all)
+
+
+{-| 池の回復から1日に集まる応援。看板があるほど多い
+-}
+dailySupport : World -> Float
+dailySupport w =
+    (1 + Shop.signBonus * toFloat (boughtCount (Goods Sign) w)) * Shop.perDay * recovery w
+
+
+
+-- SHOP
+
+
+boughtCount : Ware -> World -> Int
+boughtCount ware w =
+    List.length (List.filter ((==) ware) w.bought)
+
+
+priceOf : Ware -> World -> Float
+priceOf ware w =
+    Shop.price ware (boughtCount ware w)
 
 
 {-| 10月中旬（池干しができる季節）になったら、この冬に池干しをするか聞く（1シーズンに1回）
@@ -1567,176 +1622,167 @@ refreshPlan w =
         w
 
 
-{-| 新しい方法を初めて使えるようにするカード
+{-| いま棚に並ぶ品物（その時点で意味のあるものだけ）。
+ザリガニが多いうちは駆除の道具と水草の囲いだけ、減り始めたら回復を手伝う品も並ぶ
 -}
-isDebut : M.Boon -> World -> Bool
-isDebut boon w =
-    case boon of
-        M.ToolCard (M.Evolve _) ->
-            True
-
-        M.TrapCard M.MoreTraps ->
-            w.owned.cage + w.owned.continuous == 0
-
-        M.TrapCard M.Conversion ->
-            w.owned.continuous == 0
-
-        M.EventCard M.DerbyNow ->
-            True
-
-        _ ->
-            False
-
-
-{-| 今出せるカード（その時点で意味のあるものだけ）
--}
-eligibleBoons : World -> List M.Boon
-eligibleBoons w =
+shelf : World -> List Ware
+shelf w =
     let
         has method =
             M.unlocked (totalCaught w) method
 
-        -- 罠を持っていないうちは、罠の改良や改造は意味がない
-        hasTraps =
-            w.owned.cage + w.owned.continuous > 0
-
-        onlyIf cond boon =
-            if cond then
-                [ boon ]
-
-            else
-                []
+        traps =
+            w.owned.cage + w.owned.continuous
 
         g =
             w.gatherer
 
-        toolCards =
-            List.concat
-                [ onlyIf (g.hand == M.Bare && g.level >= M.netAfterLevel) (M.Evolve M.ToDipNet)
-                , onlyIf (has (Catch Spade) && not g.spade) (M.Evolve M.AddSpade)
-                , onlyIf (g.level < M.toolMaxLevel) M.Sharpen
-                ]
-
-        trapCards =
-            List.concat
-                [ onlyIf (has (SetTrap CageTrap) && w.owned.cage + w.owned.continuous < M.maxTraps) M.MoreTraps
-                , onlyIf (has (SetTrap ContinuousTrap) && conversionTarget w /= Nothing) M.Conversion
-                , if hasTraps then
-                    M.allUpgrades
-                        |> List.filter (\u -> M.upgradeLevel u w.gear < M.upgradeMax)
-                        |> List.map M.GearUp
-
-                  else
-                    []
-                ]
+        phase =
+            currentPhase w
 
         crowded =
-            case currentPhase w of
-                HighDensity ->
-                    True
+            phase == HighDensity || phase == Declining
 
-                Declining ->
-                    True
+        aidsOpen =
+            List.member AidsOffered w.told
 
-                _ ->
-                    False
-
-        -- 観察会は、巡回が回りきれない（1周に `patrolShort` 日より長くかかる）ときだけ出る。
-        -- 協力者は釣り大会やよい知らせでも増えるので、回りきれているときに増やしても池は変わらない
+        -- 巡回が回りきれない（1周に `patrolLimit` 日より長くかかる）
         patrolShort =
             loopDays w |> Maybe.map (\d -> d > patrolLimit) |> Maybe.withDefault False
 
-        crewCards =
-            onlyIf (w.crew.volunteers < M.maxVolunteers && patrolShort) M.CrewCard
+        inStock ware =
+            Shop.limit ware |> Maybe.map (\most -> boughtCount ware w < most) |> Maybe.withDefault True
 
-        eventCards =
-            List.concat
-                [ -- 釣り大会が効くのはザリガニが多いうちだけ。低密度になると出ない
-                  onlyIf (has Derby && Result.toMaybe (derbyReady w) /= Nothing && crowded) M.DerbyNow
-                , onlyIf (w.water == Full) M.CarpStocking
-                ]
+        useful ware =
+            case ware of
+                Plot Fence ->
+                    True
+
+                Plot Planting ->
+                    aidsOpen
+
+                Goods goods ->
+                    case goods of
+                        Sharpen ->
+                            g.level < M.toolMaxLevel
+
+                        Net ->
+                            g.hand == M.Bare && g.level >= M.netAfterLevel
+
+                        Shovel ->
+                            has (Catch Spade) && not g.spade
+
+                        MoreTraps ->
+                            has (SetTrap CageTrap) && traps < M.maxTraps
+
+                        -- 捕る相手がほとんどいない低密度では並べない
+                        Conversion ->
+                            has (SetTrap ContinuousTrap) && crowded && conversionTarget w /= Nothing
+
+                        GearUp u ->
+                            traps > 0 && M.upgradeLevel u w.gear < M.upgradeMax
+
+                        -- 協力者はほかのことでも増えるので、巡回が回りきれているときに増やしても池は変わらない
+                        Meeting ->
+                            w.crew.volunteers < M.maxVolunteers && patrolShort
+
+                        -- 釣り大会が効くのはザリガニが多いうちだけ
+                        FishingDerby ->
+                            crowded
+
+                        Carp ->
+                            True
+
+                        Sign ->
+                            aidsOpen
+
+                        Tub ->
+                            aidsOpen
+
+                        Bank ->
+                            aidsOpen
+
+                        Levee ->
+                            aidsOpen
     in
-    List.map M.ToolCard toolCards
-        ++ List.map M.TrapCard trapCards
-        ++ crewCards
-        ++ List.map M.EventCard eventCards
+    List.filter (\ware -> inStock ware && useful ware) Shop.all
 
 
-{-| 重みに従って、重ならないように `n` 枚引く
+{-| 棚の品物が今すぐは買えない理由（季節・準備・応援不足）
 -}
-drawBoons : Int -> List M.Boon -> Random.Generator (List M.Boon)
-drawBoons n pool =
-    case pool of
-        first :: rest ->
-            if n <= 0 then
-                Random.constant []
+obstacle : Ware -> World -> Maybe Refusal
+obstacle ware w =
+    let
+        ready =
+            case ware of
+                Goods FishingDerby ->
+                    derbyReady w |> Result.map (\_ -> ())
 
-            else
-                Random.weighted ( M.boonWeight first, first ) (List.map (\b -> ( M.boonWeight b, b )) rest)
-                    |> Random.andThen
-                        (\b -> drawBoons (n - 1) (List.filter ((/=) b) pool) |> Random.map ((::) b))
+                Goods Carp ->
+                    requireWaterFull w
 
-        [] ->
-            Random.constant []
+                Plot _ ->
+                    requireWaterFull w
+
+                _ ->
+                    Ok ()
+    in
+    case ready |> Result.andThen (\_ -> pay ware w) of
+        Ok _ ->
+            Nothing
+
+        Err r ->
+            Just r
 
 
-{-| 選んだカードの効果
+{-| 応援を払う（棚に並んでいて、応援が足りるときだけ）
 -}
-grant : M.Boon -> World -> ( World, List Story )
-grant boon w =
-    case boon of
-        M.ToolCard toolCard ->
-            let
-                w2 =
-                    grantTool toolCard w
+pay : Ware -> World -> Result Refusal World
+pay ware w =
+    let
+        cost =
+            priceOf ware w
+    in
+    if not (List.member ware (shelf w)) then
+        Err NotOnShelf
 
-                -- 手づかみが育って、たも網に持ちかえられるようになった
-                netReady =
-                    w2.gatherer.hand == M.Bare && w.gatherer.level < M.netAfterLevel && w2.gatherer.level >= M.netAfterLevel
-            in
-            ( w2, when netReady (MethodUnlocked (Catch DipNet)) )
+    else if w.support < cost then
+        Err (TooExpensive (cost - w.support))
 
-        M.TrapCard trapCard ->
-            ( grantTrap trapCard w, [] )
-
-        M.CrewCard ->
-            let
-                crew =
-                    w.crew
-            in
-            ( { w | crew = { crew | volunteers = min M.maxVolunteers (crew.volunteers + M.crewPerCard) } }, [] )
-
-        M.EventCard event ->
-            grantEvent event w
-
-        M.Rest ->
-            ( w, [] )
+    else
+        Ok { w | support = w.support - cost, bought = ware :: w.bought }
 
 
-grantTool : M.ToolBoon -> World -> World
-grantTool card w =
+{-| 買った品物の効果。看板・容器・岸・堤は、買った数（`boughtCount`）が毎日の計算に効く
+-}
+deliver : Goods -> World -> Result Refusal ( World, List Story )
+deliver goods w =
     let
         g =
             w.gatherer
 
-        up lv =
-            min M.toolMaxLevel (lv + 1)
+        plain w_ =
+            Ok ( w_, [] )
     in
-    case card of
-        M.Evolve M.ToDipNet ->
-            { w | gatherer = { g | hand = M.Net } }
+    case goods of
+        Sharpen ->
+            let
+                raised =
+                    min M.toolMaxLevel (g.level + 1)
 
-        M.Evolve M.AddSpade ->
-            { w | gatherer = { g | spade = True } }
+                -- 手づかみが育って、棚にたも網が並ぶようになった
+                netReady =
+                    g.hand == M.Bare && g.level < M.netAfterLevel && raised >= M.netAfterLevel
+            in
+            Ok ( { w | gatherer = { g | level = raised } }, when netReady (MethodUnlocked (Catch M.DipNet)) )
 
-        M.Sharpen ->
-            { w | gatherer = { g | level = up g.level } }
+        Net ->
+            plain { w | gatherer = { g | hand = M.Net } }
 
+        Shovel ->
+            plain { w | gatherer = { g | spade = True } }
 
-grantTrap : M.TrapBoon -> World -> World
-grantTrap card w =
-    case card of
-        M.MoreTraps ->
+        MoreTraps ->
             let
                 owned =
                     w.owned
@@ -1744,42 +1790,131 @@ grantTrap card w =
                 room =
                     M.maxTraps - owned.cage - owned.continuous
             in
-            { w | owned = { owned | cage = owned.cage + clamp 0 M.trapsPerBoon room } }
+            { w | owned = { owned | cage = owned.cage + clamp 0 M.trapsPerSet room } }
                 |> placeSpares
+                |> plain
 
-        M.Conversion ->
+        Conversion ->
             case conversionTarget w of
                 Just ( i, trap ) ->
                     let
                         owned =
                             w.owned
                     in
-                    { w
-                        | traps = WaterDict.insert i (Trap.upgrade trap) w.traps
-                        , owned = { owned | cage = owned.cage - 1, continuous = owned.continuous + 1 }
-                    }
+                    plain
+                        { w
+                            | traps = WaterDict.insert i (Trap.upgrade trap) w.traps
+                            , owned = { owned | cage = owned.cage - 1, continuous = owned.continuous + 1 }
+                        }
 
                 Nothing ->
-                    w
+                    Err NoTrapHere
 
-        M.GearUp u ->
+        GearUp u ->
             let
                 gear =
                     M.raise u w.gear
             in
-            { w | gear = gear, traps = WaterDict.map (Trap.regear gear) w.traps }
+            plain { w | gear = gear, traps = WaterDict.map (Trap.regear gear) w.traps }
+
+        Meeting ->
+            let
+                crew =
+                    w.crew
+            in
+            plain { w | crew = { crew | volunteers = min M.maxVolunteers (crew.volunteers + M.crewPerMeeting) } }
+
+        FishingDerby ->
+            derbyReady w |> Result.map fishingDerby
+
+        Carp ->
+            applyCommand ReleaseCarp w
+
+        Sign ->
+            plain w
+
+        Tub ->
+            plain w
+
+        Bank ->
+            plain w
+
+        Levee ->
+            plain w
 
 
-grantEvent : M.Event -> World -> ( World, List Story )
-grantEvent event w =
-    case event of
-        M.DerbyNow ->
-            derbyReady w
-                |> Result.map fishingDerby
-                |> Result.withDefault ( w, [] )
 
-        M.CarpStocking ->
-            ( { w | carp = w.carp + 3 }, [ CarpReleased ] )
+-- PLOTS
+
+
+{-| そのマスを含む囲い
+-}
+fenceAt : WaterCell -> World -> Maybe (List WaterCell)
+fenceAt c w =
+    w.fences |> List.filter (List.member c) |> List.head
+
+
+{-| 選んだマスを含む浅場の2×2マスのうち、囲い・植え付けができる所。
+植え付けは、囲いの中のマスをなるべく多く含む所を選ぶ
+-}
+plotAt : Plot -> WaterCell -> World -> Result Refusal (List WaterCell)
+plotAt plot c w =
+    let
+        block ( dx, dy ) =
+            [ ( 0, 0 ), ( 1, 0 ), ( 0, 1 ), ( 1, 1 ) ]
+                |> List.filterMap (\( x, y ) -> Pond.offset ( x - dx, y - dy ) (Pond.cellOf c) |> Maybe.andThen Pond.water)
+
+        shallow =
+            [ ( 0, 0 ), ( 1, 0 ), ( 0, 1 ), ( 1, 1 ) ]
+                |> List.map block
+                |> List.filter (\cells -> List.length cells == 4 && List.all (\i -> (Pond.waterTile i).baseDepth < Shop.plotDepth) cells)
+
+        fenced i =
+            fenceAt i w /= Nothing
+
+        free i =
+            not (fenced i) && not (WaterDict.member i w.traps)
+
+        bare i =
+            (patchAt i w).plant < 0.5
+
+        choose refusal_ cells =
+            List.head cells |> Result.fromMaybe refusal_
+    in
+    if List.isEmpty shallow then
+        Err NotShallow
+
+    else
+        case plot of
+            Fence ->
+                shallow |> List.filter (List.all free) |> choose PlotTaken
+
+            Planting ->
+                shallow
+                    |> List.filter (List.any bare)
+                    |> List.sortBy (\cells -> negate (List.length (List.filter fenced cells)))
+                    |> choose AlreadyGreen
+
+
+{-| `from` を含む囲いを、`to` を含む所へ動かしたときのマス
+-}
+movedFence : WaterCell -> WaterCell -> World -> Result Refusal (List WaterCell)
+movedFence from to w =
+    plotAt Fence to { w | fences = List.filter (not << List.member from) w.fences }
+
+
+lay : Plot -> List WaterCell -> World -> World
+lay plot cells w =
+    case plot of
+        Fence ->
+            { w | fences = cells :: w.fences }
+
+        Planting ->
+            let
+                plant i =
+                    WaterMap.update i (\p -> { p | plant = max p.plant (min (Pond.plantCeiling (Pond.waterTile i)) (p.plant + Shop.plantingAmount)) })
+            in
+            { w | patches = List.foldl plant w.patches cells }
 
 
 {-| 巣穴掘りをする目安：そのマスの巣穴にこれだけいれば、巣穴の穴や掘った跡が見つかる（仮定）
@@ -1822,7 +1957,7 @@ spareSpot w =
             drawdownNow w
 
         free c =
-            not (WaterDict.member c w.traps) && Pond.footing dd (Pond.waterTile c) /= Exposed
+            not (WaterDict.member c w.traps) && fenceAt c w == Nothing && Pond.footing dd (Pond.waterTile c) /= Exposed
 
         placed =
             WaterDict.toList w.traps |> List.map (Tuple.first >> Pond.waterTile)
@@ -1925,18 +2060,6 @@ derbyReady w =
         |> Result.andThen (\_ -> withCharge Derby w)
 
 
-{-| 操作が今できないなら、その理由（押せないボタンに理由を出すのに使う）
--}
-refusal : Command -> World -> Maybe Refusal
-refusal cmd w =
-    case apply cmd w of
-        Ok _ ->
-            Nothing
-
-        Err r ->
-            Just r
-
-
 requireUnlocked : Method -> World -> Result Refusal ()
 requireUnlocked method w =
     if M.unlocked (totalCaught w) method then
@@ -2003,6 +2126,9 @@ applyCommand cmd w =
                         else if WaterDict.member i w.traps then
                             Err TrapAlreadyThere
 
+                        else if fenceAt i w /= Nothing then
+                            Err InsideFence
+
                         else if spare ContinuousTrap then
                             -- 改造した罠が手元にあれば、そちらを先に置く
                             place ContinuousTrap
@@ -2014,13 +2140,35 @@ applyCommand cmd w =
                             Err (NoSpareTrap CageTrap)
                     )
 
-        ChooseBoon index ->
-            case w.offer |> Maybe.andThen (List.drop index >> List.head) of
-                Just boon ->
-                    Ok (grant boon { w | offer = Nothing, claimed = w.claimed + 1 })
+        Buy goods ->
+            pay (Goods goods) w |> Result.andThen (deliver goods)
 
-                Nothing ->
-                    Err NoOffer
+        Lay plot c ->
+            requireWaterFull w
+                |> Result.andThen (\_ -> plotAt plot c w)
+                |> Result.andThen (\cells -> pay (Plot plot) w |> Result.map (lay plot cells))
+                |> Result.map (\w_ -> ( w_, [] ))
+
+        MoveFence from to ->
+            requireWaterFull w
+                |> Result.andThen (\_ -> movedFence from to w)
+                |> Result.map
+                    (\cells ->
+                        ( { w
+                            | fences =
+                                List.map
+                                    (\old ->
+                                        if List.member from old then
+                                            cells
+
+                                        else
+                                            old
+                                    )
+                                    w.fences
+                          }
+                        , []
+                        )
+                    )
 
         HaulTrap i ->
             case WaterDict.get i w.traps of
@@ -2044,6 +2192,9 @@ applyCommand cmd w =
 
                     else if Pond.footing (drawdownNow w) (Pond.waterTile to) == Exposed then
                         Err NotSubmerged
+
+                    else if fenceAt to w /= Nothing then
+                        Err InsideFence
 
                     else
                         Ok ( { w | traps = w.traps |> WaterDict.remove from |> WaterDict.insert to trap }, [] )
