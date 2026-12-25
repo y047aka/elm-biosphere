@@ -1394,28 +1394,16 @@ learnable s w =
 
         waiting =
             Skill.parent s |> Maybe.andThen (\p -> if knows p w then Nothing else Just p)
-
-        -- 自分か、先に習得するスキルのどれかが、選ばなかった道にある
-        otherWay skill =
-            case Skill.rival skill |> Maybe.andThen (\r -> if knows r w then Just r else Nothing) of
-                Just taken ->
-                    Just taken
-
-                Nothing ->
-                    Skill.parent skill |> Maybe.andThen otherWay
     in
     if knows s w then
         Err AlreadyLearned
 
     else
-        case ( otherWay s, waiting ) of
-            ( Just taken, _ ) ->
-                Err (OtherWayTaken (Skill.label taken))
-
-            ( Nothing, Just p ) ->
+        case waiting of
+            Just p ->
                 Err (NeedsSkill (Skill.label p))
 
-            ( Nothing, Nothing ) ->
+            Nothing ->
                 if missing > 0 then
                     Err (NotEnoughPoints missing)
 
@@ -1439,6 +1427,9 @@ learn s w =
             readyTraps known
 
         MoreCages ->
+            readyTraps known
+
+        ManyCages ->
             readyTraps known
 
         CageNetwork ->

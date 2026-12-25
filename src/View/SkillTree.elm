@@ -27,7 +27,6 @@ type State
     | Ready -- 今すぐ習得できる
     | Saving -- 順番は来ているが、ポイントが足りない
     | Closed -- 先に習得するものがある
-    | GivenUp -- 分かれ道で、もう一方を選んだ
 
 
 stateOf : World -> Skill -> State
@@ -41,9 +40,6 @@ stateOf w skill =
 
         Err (M.NotEnoughPoints _) ->
             Saving
-
-        Err (M.OtherWayTaken _) ->
-            GivenUp
 
         Err _ ->
             Closed
@@ -106,7 +102,6 @@ view config w =
             , div [ class "tree-map" ]
                 (edges w
                     :: div [ class "tree-root" ] [ span [ class "node-icon" ] [ text "🏞️" ] ]
-                    :: fork
                     :: List.map branchName branches
                     ++ List.map (nodeView config w) Skill.all
                 )
@@ -135,18 +130,6 @@ across x =
     style "grid-column" (String.fromInt (round (2 * x) + 1) ++ " / span 2")
 
 
-{-| 分かれ道の2つの間に置く印
--}
-fork : Html msg
-fork =
-    case List.filter (\s -> Skill.rival s /= Nothing) Skill.all of
-        a :: b :: _ ->
-            div [ class "tree-fork", across ((Skill.column a + Skill.column b) / 2) ] [ span [] [ text "どちらか" ] ]
-
-        _ ->
-            text ""
-
-
 nodeView : Config msg -> World -> Skill -> Html msg
 nodeView config w skill =
     let
@@ -159,8 +142,7 @@ nodeView config w skill =
             , ( "learned", state == Learned )
             , ( "ready", state == Ready )
             , ( "saving", state == Saving )
-            , ( "closed", state == Closed || state == GivenUp )
-            , ( "given-up", state == GivenUp )
+            , ( "closed", state == Closed )
             , ( branchClass (Skill.branch skill), True )
             , ( "selected", config.selected == Just skill )
             ]
@@ -175,9 +157,6 @@ nodeView config w skill =
                 (case state of
                     Learned ->
                         "✓"
-
-                    GivenUp ->
-                        "✕"
 
                     _ ->
                         String.fromInt (Skill.cost skill)
@@ -215,9 +194,6 @@ edges w =
                                 Closed ->
                                     " edge"
 
-                                GivenUp ->
-                                    " edge"
-
                                 _ ->
                                     " edge open"
                            )
@@ -229,7 +205,7 @@ edges w =
                 Just p ->
                     line ( Skill.column p + 0.5, t + 0.4 ) ( x, t + 1.4 ) cls
     in
-    Svg.svg [ A.class "tree-edges", A.viewBox ("0 0 " ++ String.fromInt Skill.columns ++ " 4"), A.preserveAspectRatio "none" ]
+    Svg.svg [ A.class "tree-edges", A.viewBox ("0 0 " ++ String.fromInt Skill.columns ++ " " ++ String.fromInt (Skill.rows + 1)), A.preserveAspectRatio "none" ]
         (List.map edge Skill.all)
 
 
@@ -245,12 +221,6 @@ detail config w =
                 [ div [ class "tree-detail-text" ]
                     [ div [ class "tree-detail-name" ] [ text (Skill.icon skill ++ " " ++ Skill.label skill) ]
                     , p [] [ text (Skill.description skill) ]
-                    , case ( Skill.rival skill, World.knows skill w ) of
-                        ( Just other, False ) ->
-                            p [ class "tree-warning" ] [ text ("「" ++ Skill.label other ++ "」とは、どちらか一方しか選べません。") ]
-
-                        _ ->
-                            text ""
                     ]
                 , case World.learnable skill w of
                     Ok () ->

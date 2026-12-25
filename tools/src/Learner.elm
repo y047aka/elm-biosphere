@@ -13,9 +13,6 @@ learn wanted w =
     let
         -- 先に要るスキルを習得しない方針なら、その先は飛ばす
         reachable s =
-            (Skill.rival s |> Maybe.map (\r -> not (World.knows r w)) |> Maybe.withDefault True) && parentWanted s
-
-        parentWanted s =
             case Skill.parent s of
                 Just p ->
                     List.member p wanted && reachable p
@@ -37,20 +34,22 @@ learn wanted w =
 
 
 {-| 伸ばし方。名前の枝を先に進め、残りはどれも同じ順番で習得する。
-罠の分かれ道は数の道を選ぶ。名前の後ろに `+gear` をつけると質の道になる
+罠は数を先に増やす。名前の後ろに `+gear` をつけると、改良と連続捕獲装置を先にする
 -}
 order : String -> List Skill
 order name =
     let
-        ( near, far ) =
+        traps =
             if String.endsWith "+gear" name then
-                ( BetterCages, TwinTrap )
+                [ BetterCages, TwinTrap, MoreCages, ManyCages, CageNetwork ]
 
             else
-                ( MoreCages, CageNetwork )
+                [ MoreCages, ManyCages, CageNetwork, BetterCages, TwinTrap ]
 
+        -- 罠の1つ目・2つ目…の間に、ほかの枝を1つずつはさむ
         mixed =
-            [ QuickHands, WeedFence, DipNetting, FishingDay, CageTrapping, RefugeTub, near, SureHands, RemovalClub, far, ReadingCover, DrainingTogether, BurrowDigging ]
+            [ QuickHands, WeedFence, DipNetting, FishingDay, CageTrapping, RefugeTub ]
+                ++ interleave traps [ SureHands, RemovalClub, ReadingCover, DrainingTogether, BurrowDigging ]
 
         first some =
             some ++ List.filter (\s -> not (List.member s some)) mixed
@@ -63,7 +62,7 @@ order name =
             first [ QuickHands, DipNetting, BurrowDigging ]
 
         "traps" ->
-            first [ CageTrapping, near, far ]
+            first (CageTrapping :: traps)
 
         "people" ->
             first [ FishingDay, RemovalClub, DrainingTogether ]
@@ -76,3 +75,13 @@ order name =
 
         _ ->
             mixed
+
+
+interleave : List a -> List a -> List a
+interleave xs ys =
+    case xs of
+        x :: rest ->
+            x :: interleave ys rest
+
+        [] ->
+            ys

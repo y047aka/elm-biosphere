@@ -78,7 +78,7 @@ skills strategy =
             [ QuickHands, DipNetting, SureHands, ReadingCover, BurrowDigging ]
 
         TrapsOnly ->
-            [ CageTrapping, MoreCages, CageNetwork ]
+            [ CageTrapping, MoreCages, BetterCages, ManyCages, CageNetwork, TwinTrap ]
 
         _ ->
             Learner.order "mixed"

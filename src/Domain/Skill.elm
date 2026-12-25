@@ -1,6 +1,6 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
-    , all, branch, parent, rival, cost, tier, column, columns
+    , all, branch, parent, cost, tier, column, columns, rows
     , label, icon, description, cages
     , pointsFrom, caughtFor
     )
@@ -8,9 +8,8 @@ module Domain.Skill exposing
 {-| スキルツリー。捕まえた数がスキルポイントになり、できること（技能・道具・罠の改良・活動）を選んで増やす。
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
-罠の枝には、どちらか一方しか選べない分かれ道（`rival`）がある。
 
-@docs Skill, Branch, all, branch, parent, rival, cost, tier, column, columns, label, icon, description, cages
+@docs Skill, Branch, all, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages
 
 
 # ポイントの入り方
@@ -29,10 +28,11 @@ type Skill
     | ReadingCover -- 隠れ場所を読む
     | BurrowDigging -- シャベル
     | CageTrapping -- 最初のかご罠
-    | MoreCages -- 数の道：かご罠を増やす
-    | CageNetwork -- 数の道：岸をかご罠で囲む
-    | BetterCages -- 質の道：においの強い餌と細かい網目
-    | TwinTrap -- 質の道：連続捕獲装置
+    | MoreCages -- かご罠を増やす（2段目）
+    | ManyCages -- 3段目
+    | CageNetwork -- 4段目：岸をかご罠で囲む
+    | BetterCages -- においの強い餌と細かい網目
+    | TwinTrap -- 連続捕獲装置
     | FishingDay -- 釣り大会を開ける
     | RemovalClub -- 協力者も毎日探る
     | DrainingTogether -- 池干しに合わせて駆除する
@@ -59,8 +59,9 @@ all =
     , CageTrapping
     , MoreCages
     , BetterCages
-    , CageNetwork
+    , ManyCages
     , TwinTrap
+    , CageNetwork
     , FishingDay
     , RemovalClub
     , DrainingTogether
@@ -98,19 +99,22 @@ node skill =
             Node Searching (Just DipNetting) 5 "⛏️" "巣穴掘り" "シャベルで巣穴を掘る。冬ごもりの個体や、巣穴で卵や子を抱えたメスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
 
         CageTrapping ->
-            Node Trapping Nothing 4 "🪤" "かご罠" ("かご罠" ++ String.fromInt M.firstCages ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
+            Node Trapping Nothing 4 "🪤" "かご罠" ("かご罠" ++ String.fromInt M.cagesPerStep ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
 
         MoreCages ->
-            Node Trapping (Just CageTrapping) 3 "➕" "罠を増やす" ("かご罠を" ++ String.fromInt (M.moreCages - M.firstCages) ++ "個増やし、合わせて" ++ String.fromInt M.moreCages ++ "個にする。罠の性能は変わらないが、池の広い範囲で捕れる。")
+            Node Trapping (Just CageTrapping) 2 "➕" "罠を増やす" (moreCages 2 ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
+
+        ManyCages ->
+            Node Trapping (Just MoreCages) 3 "➕" "罠を増やす II" (moreCages 3 ++ "岸のすき間が、さらに埋まる。")
 
         CageNetwork ->
-            Node Trapping (Just MoreCages) 5 "🕸️" "岸を囲む罠" ("かご罠を" ++ String.fromInt (M.maxTraps - M.moreCages) ++ "個増やし、合わせて" ++ String.fromInt M.maxTraps ++ "個にする。約9mおきに並び、岸のどこにいても近くに罠がある。")
+            Node Trapping (Just ManyCages) 4 "🕸️" "罠を増やす III" (moreCages 4 ++ "約9mおきに並び、岸のどこにいても近くに罠がある。")
 
         BetterCages ->
             Node Trapping (Just CageTrapping) 3 "🐟" "餌と網目の改良" "すべての罠に効く。においの強い魚のあらで、誘う力が1.6倍になる。さらに罠の内側に目の細かい網（5mm目）を張る。逃げていた小さな成体（2.5倍）や稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
 
         TwinTrap ->
-            Node Trapping (Just BetterCages) 5 "⚙️" "連続捕獲装置" ("かご罠" ++ String.fromInt M.firstCages ++ "個を改造し、さらに" ++ String.fromInt (M.conversionSet - M.firstCages) ++ "個置く。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れないので、入口の部屋がいつも空いている。モデル：NPO法人シナイモツゴ郷の会の連続捕獲装置（実物の使用には都道府県の特別採捕許可が必要）。")
+            Node Trapping (Just BetterCages) 5 "⚙️" "連続捕獲装置" ("かご罠のうち、まわりにザリガニが多い" ++ String.fromInt M.conversionSet ++ "個を改造する。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れないので、入口の部屋がいつも空いている。モデル：NPO法人シナイモツゴ郷の会の連続捕獲装置（実物の使用には都道府県の特別採捕許可が必要）。")
 
         FishingDay ->
             Node Community Nothing 1 "🎣" "釣り大会" "棚に「釣り大会」が並ぶ。岸辺の大きな個体がまとめて釣れ、年に1度、参加者が1人協力者に加わる。"
@@ -129,22 +133,29 @@ node skill =
 
 
 
-{-| そのスキルまで習得したときの、罠の合計
+{-| 罠を増やすスキルの説明の始まり：`step` 段目で合わせて何個になるか
+-}
+moreCages : Int -> String
+moreCages step =
+    "かご罠を" ++ String.fromInt M.cagesPerStep ++ "個増やし、合わせて" ++ String.fromInt (step * M.cagesPerStep) ++ "個にする。"
+
+
+{-| そのスキルまで習得したときの、罠の合計（1段ごとに `M.cagesPerStep` 個ずつ、`M.maxTraps` 個まで）
 -}
 cages : Skill -> Int
 cages skill =
     case skill of
         CageTrapping ->
-            M.firstCages
+            M.cagesPerStep
 
         MoreCages ->
-            M.moreCages
+            2 * M.cagesPerStep
+
+        ManyCages ->
+            3 * M.cagesPerStep
 
         CageNetwork ->
             M.maxTraps
-
-        TwinTrap ->
-            M.conversionSet
 
         _ ->
             0
@@ -160,21 +171,6 @@ branch =
 parent : Skill -> Maybe Skill
 parent =
     node >> .parent
-
-
-{-| どちらか一方しか選べない相手。罠は、数を増やす道と、1個ずつの質を上げる道に分かれる
--}
-rival : Skill -> Maybe Skill
-rival skill =
-    case skill of
-        MoreCages ->
-            Just BetterCages
-
-        BetterCages ->
-            Just MoreCages
-
-        _ ->
-            Nothing
 
 
 {-| ツリーの絵での横の位置（枝分かれの上の段は、下の2つの真ん中）
@@ -201,6 +197,9 @@ column skill =
             2.5
 
         MoreCages ->
+            2
+
+        ManyCages ->
             2
 
         CageNetwork ->
@@ -231,6 +230,13 @@ column skill =
 columns : Int
 columns =
     6
+
+
+{-| 段の数
+-}
+rows : Int
+rows =
+    1 + (List.map tier all |> List.maximum |> Maybe.withDefault 0)
 
 
 cost : Skill -> Int
