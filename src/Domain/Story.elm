@@ -38,7 +38,7 @@ type Story
     | DragonflyBoom
     | NativeReturned Native
     | NativeLost Native
-    | VolunteersJoined Int String
+    | FishingDayHeld { caught : Int, joined : Int } -- 釣り大会（1度だけ）
     | EradicationAchieved
     | EcosystemRecovered
     | SeasonEnded Report -- 季節のレポート（年に4回）
@@ -71,7 +71,7 @@ stopsTime story =
 isMinor : Story -> Bool
 isMinor story =
     case story of
-        VolunteersJoined _ _ ->
+        FishingDayHeld _ ->
             True
 
         KaiboriStarted ->
@@ -177,8 +177,8 @@ icon story =
         NativeLost _ ->
             "🥀"
 
-        VolunteersJoined _ _ ->
-            "🙋"
+        FishingDayHeld _ ->
+            "🎣"
 
         EradicationAchieved ->
             "🏆"
@@ -253,8 +253,8 @@ title story =
         NativeLost n ->
             Natives.label n ++ "が池からいなくなった"
 
-        VolunteersJoined n _ ->
-            "協力者が" ++ String.fromInt n ++ "人増えました"
+        FishingDayHeld r ->
+            "釣り大会を開きました（" ++ String.fromInt r.caught ++ "匹）"
 
         EradicationAchieved ->
             "根絶達成！"
@@ -270,7 +270,7 @@ body : Story -> String
 body story =
     case story of
         Welcome ->
-            "このため池では、特定外来生物アメリカザリガニが増えすぎて、水草が食べ尽くされ、メダカやゲンゴロウなどの在来の生きものが姿を消しつつあります。\n\n最初は「手づかみ」しかできません。浅瀬をクリックしてザリガニを捕まえましょう。1匹捕まえるごとに、地域から「応援」が1つ集まります。\n\n捕まえた数は「スキルポイント」にもなります。スキルのツリーで、技・罠・仲間・水辺の回復のうち、できることを選んで増やしましょう。\n\n応援は、画面の下の棚で、水草の囲いを作ったり、水生昆虫の避難先を置いたりするのに使います。棚に並ぶ品は、習得したスキルで変わります。応援もポイントも、集まるのはザリガニを捕ったときだけです。\n\n目標は、ザリガニを根絶するか、低密度に抑えて水草と在来生物を回復させることです。"
+            "このため池では、特定外来生物アメリカザリガニが増えすぎて、水草が食べ尽くされ、メダカやゲンゴロウなどの在来の生きものが姿を消しつつあります。\n\n最初は「手づかみ」しかできません。浅瀬をクリックしてザリガニを捕まえましょう。捕まえた数が「スキルポイント」になります。スキルのツリーで、技・罠・仲間・水辺の回復のうち、できることを選んで増やしましょう。\n\nポイントが集まるのは、ザリガニを捕ったときだけです。\n\n目標は、ザリガニを根絶するか、低密度に抑えて水草と在来生物を回復させることです。"
 
         FirstPoint ->
             "ザリガニを捕まえた数が、スキルポイントになりました。「スキル」のツリーを開き、技・罠・仲間・水辺の回復のうち、どこから伸ばすかを選びましょう。\n\nポイントは、1つ得るたびに次までの数が増えます。すべてを習得するのは大変なので、いま池に要るものから選びましょう。"
@@ -312,7 +312,7 @@ body story =
                 ++ String.fromInt r.caught
                 ++ "匹捕まえました。"
                 ++ (if r.stranded > 0 then
-                        "水を抜く間に、干上がった浅場に取り残されて死んだザリガニ（多くは稚ザリ）も約" ++ String.fromInt r.stranded ++ "匹いました（応援に数えます）。"
+                        "水を抜く間に、干上がった浅場に取り残されて死んだザリガニ（多くは稚ザリ）も約" ++ String.fromInt r.stranded ++ "匹いました（捕獲には数えません）。"
 
                     else
                         ""
@@ -365,8 +365,8 @@ body story =
                 _ ->
                     Natives.label n ++ "がこの池から姿を消しました。環境が良くなれば、周辺から戻ってくるかもしれません。"
 
-        VolunteersJoined n why ->
-            why ++ " 協力者が" ++ String.fromInt n ++ "人増えました。協力者が多いほど、巣穴掘りの準備が速くなり、駆除の会が探る回数も増えます。"
+        FishingDayHeld r ->
+            "釣り大会で" ++ String.fromInt r.caught ++ "匹釣れました。楽しかった参加者が仲間になり、協力者が" ++ String.fromInt r.joined ++ "人増えました。"
 
         EradicationAchieved ->
             "池の中のアメリカザリガニがいなくなりました！\n\n実際の駆除では、捕獲がゼロの状態が何年も続くことを確認して初めて「根絶」と判断します。また、近くの水路や池からの再侵入を防ぐことも大切です。"
@@ -394,7 +394,7 @@ recurrence story =
         NativeReturned _ ->
             EveryTime
 
-        VolunteersJoined _ _ ->
+        FishingDayHeld _ ->
             EveryTime
 
         KaiboriHarvest _ ->

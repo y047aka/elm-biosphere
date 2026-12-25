@@ -12,14 +12,12 @@ import Domain.Crayfish as Crayfish
 import Domain.Management as M
 import Domain.Natives as Natives
 import Domain.Pond as Pond exposing (WaterCell)
-import Domain.Shop as Shop exposing (Goods(..), Kind(..), Ware(..))
 import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.Story as Story
 import Domain.World as World exposing (World)
 import Domain.Skill as Skill exposing (Skill(..))
-import Learner
-import Shopper exposing (try)
+import Learner exposing (try)
 
 
 port output : String -> Cmd msg
@@ -72,7 +70,7 @@ skills strategy =
             []
 
         CarpOnly ->
-            []
+            [ CarpRelease ]
 
         HandsOnly ->
             [ QuickHands, DipNetting, SureHands, ReadingCover, BurrowDigging ]
@@ -82,27 +80,6 @@ skills strategy =
 
         _ ->
             Learner.order "mixed"
-
-
-{-| 応援の使い道（戦略ごとに買う品物が違う）
--}
-wants : Strategy -> Ware -> Bool
-wants strategy ware =
-    case strategy of
-        DoNothing ->
-            False
-
-        CarpOnly ->
-            False
-
-        HandsOnly ->
-            False
-
-        TrapsOnly ->
-            False
-
-        _ ->
-            ware /= Goods Carp
 
 
 {-| 季節の節目：総合の戦略（毎日・週1回）は池干しをする。ほかの戦略はしない
@@ -133,7 +110,7 @@ decidePlan strategy w =
 -}
 dig : World -> World
 dig w =
-    shallowSpots
+    shallowSpots w
         |> List.map (\c -> ( c, (World.patchAt c w).crayfish ))
         |> List.map (\( c, cf ) -> ( c, Crayfish.burrowed cf + Crayfish.brooding cf ))
         |> List.filter (\( _, n ) -> n >= 0.05)
@@ -142,10 +119,10 @@ dig w =
         |> List.foldl (\( c, _ ) acc -> try (Gather c) acc) w
 
 
-shallowSpots : List WaterCell
-shallowSpots =
+shallowSpots : World -> List WaterCell
+shallowSpots w =
     Pond.waterCells
-        |> List.filter (\c -> (Pond.waterTile c).baseDepth < 0.5)
+        |> List.filter (\c -> (Pond.waterTile c).baseDepth < 0.5 && not (World.insideFence c w))
 
 
 act : Strategy -> World -> World
@@ -155,7 +132,7 @@ act strategy w =
             Calendar.daysElapsed w.date
 
         spots =
-            shallowSpots
+            shallowSpots w
 
         spotFor k =
             List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault Pond.anyWaterCell
@@ -179,8 +156,9 @@ act strategy w =
             w
 
         CarpOnly ->
-            if day == 1 then
-                try ReleaseCarp (try ReleaseCarp w)
+            -- 放すのに要る1ポイント分だけ、手で探る
+            if World.pointsEarned w == 0 then
+                useGears w
 
             else
                 w
@@ -210,7 +188,7 @@ useGearsAt : Int -> World -> World
 useGearsAt day w0 =
     let
         spots =
-            shallowSpots
+            shallowSpots w0
 
         spotFor k =
             List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault Pond.anyWaterCell
@@ -235,7 +213,7 @@ runStrategy seed ( name, strategy ) =
             else
                 let
                     ( w1, stories ) =
-                        World.step (Shopper.shop (wants strategy) (Learner.learn (skills strategy) (act strategy w)))
+                        World.step (Learner.learn (skills strategy) (act strategy w))
                             |> Tuple.mapFirst (decidePlan strategy)
 
                     storyLog =
@@ -275,7 +253,7 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ " 小" ++ r (Crayfish.adultsOf Crayfish.Smaller (World.crayfishCensus w)) ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w) ++ ") 改" ++ gear (World.gear w) ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 応援" ++ r w.support ++ " 囲" ++ String.fromInt (List.length w.fences) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon (World.hand w) ++ " 習得" ++ String.fromInt (List.length w.learned) ++ "/" ++ String.fromInt (List.length Skill.all)
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w) ++ ") 改" ++ gear (World.gear w) ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 囲" ++ String.fromInt (List.length w.fence) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon (World.hand w) ++ " 習得" ++ String.fromInt (List.length w.learned) ++ "/" ++ String.fromInt (List.length Skill.all)
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat
 

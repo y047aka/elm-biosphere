@@ -1,7 +1,8 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
     , all, branch, parent, cost, tier, column, columns, rows
-    , label, icon, description, cages, isEvent
+    , label, icon, description, cages, people
+    , Deed(..), deed, evidence
     , pointsFrom, caughtFor
     )
 
@@ -9,7 +10,12 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, all, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, isEvent
+@docs Skill, Branch, all, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people
+
+
+# 1度だけのこと
+
+@docs Deed, deed, evidence
 
 
 # ポイントの入り方
@@ -19,6 +25,7 @@ module Domain.Skill exposing
 -}
 
 import Domain.Management as M
+import Domain.Restoring as Restoring
 
 
 type Skill
@@ -36,8 +43,9 @@ type Skill
     | FishingDay -- 釣り大会（習得したその場で1度だけ開く）
     | RemovalClub -- 協力者も毎日探る
     | DrainingTogether -- 池干しに合わせて駆除する
-    | WeedFence -- 水草の囲いを作れる
-    | RefugeTub -- 避難ビオトープを置ける
+    | WeedFence -- 水草の囲いを1か所に作る
+    | RefugeTub -- 避難ビオトープの容器を置く
+    | CarpRelease -- コイを放す（取り消せない）
 
 
 type Branch
@@ -67,6 +75,7 @@ all =
     , DrainingTogether
     , WeedFence
     , RefugeTub
+    , CarpRelease
     ]
 
 
@@ -117,20 +126,34 @@ node skill =
             Node Trapping (Just BetterCages) 5 "⚙️" "連続捕獲装置" ("かご罠のうち、まわりにザリガニが多い" ++ String.fromInt M.conversionSet ++ "個を改造する。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れないので、入口の部屋がいつも空いている。モデル：NPO法人シナイモツゴ郷の会の連続捕獲装置（実物の使用には都道府県の特別採捕許可が必要）。")
 
         FishingDay ->
-            Node Community Nothing 1 "🎣" "釣り大会" "1度だけの催し。習得したその場で開き、岸辺の大きな個体をまとめて釣る。参加者が1人、協力者に加わる。水温が低い11月下旬〜3月は開けない。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。"
+            Node Community Nothing 1 "🎣" "釣り大会" ("1度だけの催し。習得したその場で開き、岸辺の大きな個体をまとめて釣る。" ++ joining FishingDay ++ "水温が低い11月下旬〜3月は開けない。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
 
         RemovalClub ->
-            Node Community (Just FishingDay) 2 "👥" "駆除の会" "協力者が3人増え、毎日、2人に1回ぶん浅場を手づかみで探ってくれる。協力者は、池が良くなるほど増える。"
+            Node Community (Just FishingDay) 2 "👥" "駆除の会" (joining RemovalClub ++ "毎日、協力者2人に1回ぶん、浅場を手づかみで探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。")
 
         DrainingTogether ->
-            Node Community (Just RemovalClub) 5 "🚰" "池干しと駆除" "ため池を管理する人たちと話し合い、池干し（底の泥を出して水をためる量を保つための作業）に合わせて駆除できるようにする。10月中旬に、この冬に行うかを聞かれる。"
+            Node Community (Just RemovalClub) 5 "🚰" "池干しと駆除" ("ため池を管理する人たちと話し合い、池干し（底の泥を出して水をためる量を保つための作業）に合わせて駆除できるようにする。10月中旬に、この冬に行うかを聞かれる。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
 
         WeedFence ->
-            Node Restoring Nothing 1 "🥬" "水草の囲い" "棚に「水草の囲い」が並ぶ。浅場をネットで囲ってザリガニを入れず、中に水草の苗を植える。"
+            Node Restoring Nothing 3 "🥬" "水草の囲い" ("協力者が、浅場の1か所（約" ++ metres Restoring.plotWidth ++ "×" ++ metres Restoring.plotHeight ++ "m）を細かい網で囲い、水草の苗を植える。食べられずに育ち、池じゅうへ広がるもとになる。ドラッグで苗ごと動かせる。")
 
         RefugeTub ->
-            Node Restoring (Just WeedFence) 2 "🪣" "避難ビオトープ" "棚に「避難ビオトープ」が並ぶ。池のそばに水草を植えた容器を置き、ヤゴとミズカマキリの避難先にする。"
+            Node Restoring (Just WeedFence) 2 "🪣" "避難ビオトープ" ("池のそばに、水草を植えた容器を" ++ String.fromInt Restoring.tubs ++ "つ置き、ザリガニを抑えきれない間の避難先にする。春〜夏に、ヤゴとミズカマキリが少しずつ増える。")
 
+        CarpRelease ->
+            Node Restoring Nothing 1 "🐟" "コイの放流" ("コイを" ++ String.fromInt Restoring.carpReleased ++ "匹放す。稚ザリを食べるのでザリガニは減るが、コイも国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
+
+
+metres : Int -> String
+metres squares =
+    String.fromInt (round (2.5 * toFloat squares))
+
+
+{-| 協力者の増え方の説明
+-}
+joining : Skill -> String
+joining skill =
+    "協力者が" ++ String.fromInt (people skill) ++ "人増える。"
 
 
 {-| 罠を増やすスキルの説明の始まり：`step` 段目で合わせて何個になるか
@@ -161,11 +184,64 @@ cages skill =
             0
 
 
-{-| 力が続くのではなく、習得したその場で1度だけ起きる催しか
+{-| 習得すると増える協力者の数
 -}
-isEvent : Skill -> Bool
-isEvent skill =
-    skill == FishingDay
+people : Skill -> Int
+people skill =
+    case skill of
+        FishingDay ->
+            2
+
+        RemovalClub ->
+            4
+
+        DrainingTogether ->
+            5
+
+        _ ->
+            0
+
+
+{-| 力が続くのではなく、習得したその場で1度だけ行うこと
+-}
+type Deed
+    = Hold -- 開く
+    | Build -- 作る
+    | Release -- 放す
+
+
+deed : Skill -> Maybe Deed
+deed skill =
+    case skill of
+        FishingDay ->
+            Just Hold
+
+        WeedFence ->
+            Just Build
+
+        RefugeTub ->
+            Just Build
+
+        CarpRelease ->
+            Just Release
+
+        _ ->
+            Nothing
+
+
+{-| 実際の保全での根拠。どこまで確かめられているかを正しく伝える
+-}
+evidence : Skill -> Maybe String
+evidence skill =
+    case skill of
+        WeedFence ->
+            Just "オランダの湖の実験では、囲って植えた水草は育ち、囲っただけの所は6週間たっても芽生えませんでした。"
+
+        RefugeTub ->
+            Just "環境省の手引きに、池の隣の容器をトンボ類が使った例があります。どれだけ増えるかは分かっていません。"
+
+        _ ->
+            Nothing
 
 
 branch : Skill -> Branch
@@ -233,10 +309,13 @@ column skill =
         RefugeTub ->
             5
 
+        CarpRelease ->
+            6
+
 
 columns : Int
 columns =
-    6
+    7
 
 
 {-| 段の数

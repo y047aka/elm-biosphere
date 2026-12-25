@@ -31,7 +31,7 @@ module Domain.Management exposing
     , rechargeSpeed
     , Gear(..)
     , conversionSet
-    , maxVolunteers
+    , initialVolunteers
     , Refusal(..)
     , refusalText
     )
@@ -77,10 +77,10 @@ module Domain.Management exposing
 
 # 改良と協力者
 
-罠の改良（餌・網目・連続捕獲装置）は1段ずつ進む。協力者は、池が良くなると増える。
+罠の改良（餌・網目・連続捕獲装置）は1段ずつ進む。協力者は、仲間の枝のスキルで増える。
 連続捕獲装置は、置いてあるかご罠を改造して作る。
 
-@docs Gear, conversionSet, maxVolunteers
+@docs Gear, conversionSet, initialVolunteers
 
 
 # 操作を断る理由
@@ -361,7 +361,7 @@ full charged =
 
 initialCrew : Crew
 initialCrew =
-    { volunteers = 3, digDays = full DigDays }
+    { volunteers = initialVolunteers, digDays = full DigDays }
 
 
 chargeOf : Charged -> Crew -> Charge
@@ -465,11 +465,11 @@ conversionSet =
     5
 
 
-{-| 協力者の上限
+{-| 始めの協力者の数。このあとは仲間の枝のスキルで増える
 -}
-maxVolunteers : Int
-maxVolunteers =
-    24
+initialVolunteers : Int
+initialVolunteers =
+    3
 
 
 -- GATHERER
@@ -548,10 +548,7 @@ type Refusal
     | OutOfReach
     | NoTrapHere
     | TrapAlreadyThere
-    | NotOnShelf -- 棚に並んでいない
-    | TooExpensive Float -- 足りない応援の数
-    | NotShallow -- 囲い・植え付けができる浅場ではない
-    | PlotTaken -- 罠やほかの囲いと重なる
+    | NotShallow -- 囲いができる広い浅場ではない
     | InsideFence -- 囲いの中
 
 
@@ -567,17 +564,8 @@ refusalText r =
         NotEnoughPoints missing ->
             "スキルポイントがあと" ++ String.fromInt missing ++ "足りません"
 
-        NotOnShelf ->
-            "いまは棚に並んでいません"
-
-        TooExpensive missing ->
-            "応援があと" ++ String.fromInt (ceiling missing) ++ "足りません"
-
         NotShallow ->
-            "水深60cm未満の浅場が2×2マス続く所を選びましょう"
-
-        PlotTaken ->
-            "罠やほかの囲いと重なっています"
+            "囲いは、水深60cm未満の広い浅場にだけ置けます"
 
         InsideFence ->
             "囲いの中には罠を置けません"

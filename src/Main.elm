@@ -18,7 +18,7 @@ import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
 import Domain.Report as Report exposing (Report)
-import Domain.Shop as Shop exposing (Goods(..), Ware(..))
+import Domain.Restoring as Restoring
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Story(..))
 import Domain.Trouble as Trouble
@@ -115,10 +115,8 @@ type alias Model =
     , dialog : List Story
     , log : List LogEntry
     , toast : Maybe { text : String, age : Float }
-    , hover : Maybe Cell -- 動かしている・置こうとしているものの行き先
-    , carrying : Maybe Carrying -- ドラッグで動かしている罠・囲いか、これから場所を選ぶ品物
-    , peek : Maybe Ware -- 説明を見ている棚の品物
-    , shelfRest : Float -- 棚の品が消えて並びがずれたあと、押しても買わない残り時間（ミリ秒）
+    , hover : Maybe Cell -- 動かしているものの行き先
+    , carrying : Maybe Carrying -- ドラッグで動かしている罠・囲い
     , pondRect : Maybe { x : Float, y : Float, width : Float } -- タッチの座標からマスを求めるための池の位置
     , popups : List PondScene.Popup
     , looks : Looks
@@ -144,8 +142,6 @@ init flags =
       , toast = Nothing
       , hover = Nothing
       , carrying = Nothing
-      , peek = Nothing
-      , shelfRest = 0
       , pondRect = Nothing
       , popups = []
       , looks =
@@ -167,12 +163,12 @@ init flags =
     )
 
 
-{-| 画面の形に合わせたパネルの置き方
+{-| 画面の形に合わせたパネルの置き方。どの形でも、池を画面いっぱいに描き、上端にだけ表示を重ねる
 -}
 type Layout
-    = Wide -- 池を画面いっぱいに描き、上端と下端に帯を重ねる
-    | Low -- 高さの足りない横長（横向きのスマホなど）。下端を1行に絞る
-    | Tall -- 縦長（スマホなど）。上に池、下に応援と棚
+    = Wide -- 上端に1行
+    | Low -- 高さの足りない横長（横向きのスマホなど）。上端に細い1行
+    | Tall -- 縦長（スマホなど）。上端に2行
 
 
 {-| 画面の大きさから、パネルの置き方と池の写し方を決める。
@@ -181,31 +177,19 @@ type Layout
 arrange : Flags -> ( Layout, PondScene.Stage )
 arrange screen =
     let
-        on layout height top bottom =
+        on layout top bottom =
             ( layout
-            , PondScene.stage { width = screen.width, height = height, top = top, bottom = bottom, pixelRatio = screen.pixelRatio }
+            , PondScene.stage { width = screen.width, height = screen.height, top = top, bottom = bottom, pixelRatio = screen.pixelRatio }
             )
     in
     if screen.width < 0.95 * screen.height || screen.width < 700 then
-        on Tall (tallPondHeight screen) 44 8
+        on Tall 90 14
 
     else if screen.height < 600 then
-        on Low screen.height 44 52
+        on Low 44 6
 
     else
-        on Wide screen.height 50 112
-
-
-tallPondHeight : Flags -> Float
-tallPondHeight screen =
-    max (0.5 * screen.height) (screen.height - tallToolbar)
-
-
-{-| 縦長の画面で、池の下に置く応援と棚の高さ。CSS の .tall と揃えること
--}
-tallToolbar : Float
-tallToolbar =
-    204
+        on Wide 50 14
 
 
 loadLooks : Cmd Msg
@@ -236,9 +220,6 @@ type Msg
     | TouchMoveTo Float Float
     | TouchEndAt Float Float
     | Issue Command
-    | PeekWare (Maybe Ware)
-    | PressWare Ware
-    | CancelPlacing
     | CloseDialog
     | ReadStory Story -- 知らせや履歴を押して、解説を開く
     | Open Panel
@@ -278,10 +259,10 @@ update msg model =
                 ( { model | carrying = Nothing }, Cmd.none )
 
             else
-                ( { model | panel = Menu (ReportTab 0), peek = Nothing }, Cmd.none )
+                ( { model | panel = Menu (ReportTab 0) }, Cmd.none )
 
         Open panel ->
-            ( { model | panel = panel, carrying = Nothing, peek = Nothing }, Cmd.none )
+            ( { model | panel = panel, carrying = Nothing }, Cmd.none )
 
         LearnSkill skill ->
             ( command (Learn skill) Nothing model, Cmd.none )
@@ -306,7 +287,7 @@ update msg model =
             ( { model | hover = cell }, Cmd.none )
 
         ClickCell cell ->
-            click cell { model | peek = Nothing }
+            click cell model
 
         PressCell cell ->
             -- 罠や囲いのあるマスで押したら、ドラッグを始める（そのまま離せば普通のクリック）
@@ -315,7 +296,7 @@ update msg model =
                     if WaterDict.member c model.world.traps then
                         ( { model | carrying = Just (CarryTrap c), hover = Just cell }, Cmd.none )
 
-                    else if World.fenceAt c model.world /= Nothing then
+                    else if World.insideFence c model.world then
                         ( { model | carrying = Just (CarryFence c), hover = Just cell }, Cmd.none )
 
                     else
@@ -356,12 +337,7 @@ update msg model =
 
         DropOutside ->
             -- 池の絵の外で離した：罠も囲いも元の場所のまま
-            case model.carrying of
-                Just CarryNew ->
-                    ( model, Cmd.none )
-
-                _ ->
-                    ( { model | carrying = Nothing }, Cmd.none )
+            ( { model | carrying = Nothing }, Cmd.none )
 
         CancelDrag ->
             ( { model | carrying = Nothing }, Cmd.none )
@@ -422,50 +398,6 @@ update msg model =
         Issue cmd ->
             ( command cmd Nothing model, Cmd.none )
 
-        PeekWare ware ->
-            ( { model | peek = ware }, Cmd.none )
-
-        PressWare ware ->
-            -- 説明を見てから、もう一度押すと買う（マウスでは、重ねただけで説明が出る）
-            if model.shelfRest > 0 then
-                -- 続けて押していた品が消え、隣の品が指の下にずれてきた。手が止まるまで買わない
-                ( { model | shelfRest = shelfPause }, Cmd.none )
-
-            else if model.peek /= Just ware then
-                ( { model | peek = Just ware, carrying = Nothing }, Cmd.none )
-
-            else
-                case ( ware, World.obstacle ware model.world ) of
-                    ( _, Just refusal ) ->
-                        ( { model | toast = Just { text = M.refusalText refusal, age = 0 } }, Cmd.none )
-
-                    ( Goods goods, Nothing ) ->
-                        let
-                            bought =
-                                command (Buy goods) Nothing { model | carrying = Nothing }
-
-                            next =
-                                World.shelf bought.world |> List.filter ((==) ware) |> List.head
-                        in
-                        -- 続けて買える品なら、説明を出したままにする
-                        ( { bought
-                            | peek = next
-                            , shelfRest =
-                                if next == Nothing then
-                                    shelfPause
-
-                                else
-                                    0
-                          }
-                        , Cmd.none
-                        )
-
-                    ( Fence, Nothing ) ->
-                        ( { model | carrying = Just CarryNew, hover = Nothing, peek = Nothing, toast = Nothing }, Cmd.none )
-
-        CancelPlacing ->
-            ( { model | carrying = Nothing }, Cmd.none )
-
         ReadStory story ->
             ( { model | dialog = model.dialog ++ [ story ] }, Cmd.none )
 
@@ -484,38 +416,16 @@ update msg model =
             ( receive [ Welcome ] { fresh | screen = Playing, looks = model.looks }, Cmd.none )
 
 
-{-| 棚の並びがずれてから、続けて押しても買わない時間（ミリ秒）
--}
-shelfPause : Float
-shelfPause =
-    700
-
-
-{-| 池を押したとき。場所を選んでいる品物があれば、そこに使う。なければ「探る」
+{-| 池を押したとき：そこを探る
 -}
 click : Cell -> Model -> ( Model, Cmd Msg )
 click cell model =
-    case ( model.carrying, Pond.water cell ) of
-        ( Just CarryNew, Just c ) ->
-            let
-                laid =
-                    command (LayFence c) Nothing model
-            in
-            -- 使えない場所なら、そのまま選び直せる
-            if List.length laid.world.bought > List.length model.world.bought then
-                ( { laid | carrying = Nothing }, Cmd.none )
-
-            else
-                ( laid, Cmd.none )
-
-        ( Just CarryNew, Nothing ) ->
-            ( { model | toast = Just { text = M.refusalText M.NotShallow, age = 0 } }, Cmd.none )
-
-        ( _, Nothing ) ->
+    case Pond.water cell of
+        Nothing ->
             ( { model | toast = Just { text = "池の中を選んでください", age = 0 } }, Cmd.none )
 
-        ( _, Just c ) ->
-            if World.fenceAt c model.world /= Nothing then
+        Just c ->
+            if World.insideFence c model.world then
                 ( { model | toast = Just { text = "水草の囲いです。ドラッグで動かせます", age = 0 } }, Cmd.none )
 
             else
@@ -561,20 +471,9 @@ command cmd popupCell model =
 
                         Learn skill ->
                             Just
-                                { text =
-                                    if Skill.isEvent skill then
-                                        Skill.icon skill ++ " " ++ Skill.label skill ++ "で " ++ String.fromInt (round gained) ++ " 匹釣れました"
-
-                                    else
-                                        Skill.icon skill ++ " 「" ++ Skill.label skill ++ "」を習得しました"
+                                { text = Skill.icon skill ++ " " ++ learnedToast (round gained) skill
                                 , age = 0
                                 }
-
-                        Buy goods ->
-                            Just { text = purchaseToast (Goods goods) world, age = 0 }
-
-                        LayFence _ ->
-                            Just { text = purchaseToast Fence world, age = 0 }
 
                         MoveFence _ _ ->
                             Just { text = "囲いを動かしました", age = 0 }
@@ -591,28 +490,25 @@ command cmd popupCell model =
             { model | toast = Just { text = M.refusalText refusal, age = 0 } }
 
 
-{-| 品物を買ったときの知らせ
+{-| 習得したときの知らせ
 -}
-purchaseToast : Ware -> World -> String
-purchaseToast ware world =
-    let
-        count =
-            World.boughtCount ware world
+learnedToast : Int -> Skill -> String
+learnedToast gained skill =
+    case skill of
+        FishingDay ->
+            "釣り大会で " ++ String.fromInt gained ++ " 匹釣れました"
 
-        news =
-            case ware of
-                Fence ->
-                    "ネットで囲い、中に水草の苗を植えました"
+        WeedFence ->
+            "浅場を囲い、中に水草の苗を植えました"
 
-                Goods goods ->
-                    case goods of
-                        Carp ->
-                            "コイを3匹放流しました（池のコイ " ++ String.fromInt world.carp ++ "匹）"
+        RefugeTub ->
+            "池のそばに、水草を植えた容器を置きました"
 
-                        Tub ->
-                            "池のそばに容器を置きました（" ++ String.fromInt count ++ "つ）"
-    in
-    Shop.icon ware ++ " " ++ news
+        CarpRelease ->
+            "コイを" ++ String.fromInt Restoring.carpReleased ++ "匹放しました"
+
+        _ ->
+            "「" ++ Skill.label skill ++ "」を習得しました"
 
 
 receive : List Story -> Model -> Model
@@ -630,8 +526,7 @@ receive stories model =
 age : Float -> Model -> Model
 age dt model =
     { model
-        | shelfRest = max 0 (model.shelfRest - dt)
-        , popups =
+        | popups =
             model.popups
                 |> List.map (\p -> { p | age = p.age + dt })
                 |> List.filter (\p -> p.age < 1500)
@@ -649,7 +544,7 @@ age dt model =
     }
 
 
-{-| 時間が流れているか。罠や囲いを持ち上げている間・場所を選んでいる間も止める。ドラッグ中に解説が割り込むと、
+{-| 時間が流れているか。罠や囲いを持ち上げている間も止める。ドラッグ中に解説が割り込むと、
 手を離したときに罠を池の外へ出した（撤去した）ことになってしまうため
 -}
 running : Model -> Bool
@@ -701,9 +596,6 @@ subscriptions model =
             Nothing ->
                 Sub.none
 
-            Just CarryNew ->
-                Sub.none
-
             Just _ ->
                 -- 池の外で離したらドラッグをやめる
                 Browser.Events.onMouseUp (Json.Decode.succeed DropOutside)
@@ -747,22 +639,12 @@ view model =
 
         Playing ->
             div [ class ("game " ++ layoutClass model.layout) ]
-                [ div
-                    [ class "stage"
-                    , style "height"
-                        (if model.layout == Tall then
-                            String.fromFloat (tallPondHeight model.flags) ++ "px"
-
-                         else
-                            "100%"
-                        )
-                    ]
-                    [ pond model, placingView model, toastView model ]
+                [ div [ class "stage" ] [ pond model, toastView model ]
                 , div [ class "top" ]
-                    [ div [ class "top-left" ] [ dateView model.world, newsView model ]
-                    , crayfishCount model.world
+                    [ div [ class "top-bar" ]
+                        [ dateView model.world, recoveryView model.world, crayfishCount model.world, menuButtons model.world ]
+                    , newsView model
                     ]
-                , toolbar model
                 , menuView model
                 , planView model
                 , dialogView model
@@ -996,11 +878,10 @@ titleScreen =
             , p []
                 [ text "里山のため池で、特定外来生物アメリカザリガニが大繁殖しています。水草は食べ尽くされ、メダカやゲンゴロウ、トンボのヤゴが姿を消しつつあります。" ]
             , p []
-                [ text "地域の仲間と力を合わせてザリガニを減らし、ため池の生きものを取り戻しましょう。はじめは手づかみだけ。捕まえるほど「スキルポイント」と地域の「応援」が集まります。どんな力を伸ばすかは、あなた次第です。" ]
+                [ text "地域の仲間と力を合わせてザリガニを減らし、ため池の生きものを取り戻しましょう。はじめは手づかみだけ。捕まえるほど「スキルポイント」がたまります。どんな力を伸ばすかは、あなた次第です。" ]
             , div [ class "howto" ]
                 [ div [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
                 , div [] [ text "🌳 スキルツリーで、技・罠・仲間・水辺の力を伸ばす" ]
-                , div [] [ text "💛 「応援」で、水草の囲いや、水生昆虫の避難先を作る" ]
                 , div [] [ text "⏸ 季節のレポートやグラフは「メニュー」で確認（時間が止まります）" ]
                 , div [] [ text "🏁 生態系の回復、または根絶でクリア" ]
                 ]
@@ -1206,22 +1087,14 @@ toastView model =
 
 
 
--- TOOLBAR
-
-
-{-| 画面の下：応援と池の回復、品物の棚
+{-| 時間を止めて開く画面への入口
 -}
-toolbar : Model -> Html Msg
-toolbar model =
-    div [ class "toolbar" ]
-        [ supportView model.world
-        , div [ class "panel-buttons" ]
-            [ treeButton model.world
-            , button [ class "details-button", attribute "aria-label" "メニュー", title "時間を止めて、レポート・スキル・グラフ・できごとを見る（Esc）", onClick (Open (Menu (ReportTab 0))) ]
-                [ span [ class "pause-mark" ] [], span [ class "details-word" ] [ text "メニュー" ] ]
-            ]
-        , shelfView model
-        , wareCard model
+menuButtons : World -> Html Msg
+menuButtons w =
+    div [ class "panel-buttons" ]
+        [ treeButton w
+        , button [ class "details-button", attribute "aria-label" "メニュー", title "時間を止めて、レポート・スキル・グラフ・できごとを見る（Esc）", onClick (Open (Menu (ReportTab 0))) ]
+            [ span [ class "pause-mark" ] [], span [ class "details-word" ] [ text "メニュー" ] ]
         ]
 
 
@@ -1308,180 +1181,20 @@ belongingsPanel w =
         [ h3 [] [ text "🎒 持ち物と協力者" ]
         , div [ class "tools" ] [ handChip, spadeChip, trapChip ]
         , div [ class "crew" ]
-            [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（多いほど、巣穴掘りの準備が速くなる）") ]
+            [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（「仲間」の枝のスキルで増える）") ]
         , PondScene.legend w
         ]
 
 
-{-| 手元の応援と、池の回復の度合い
+{-| 池の回復の度合い
 -}
-supportView : World -> Html Msg
-supportView w =
-    div [ class "support", title "ザリガニを1匹捕まえると、応援が1つ集まります。池の回復は、水草・在来の生きもの・水の澄み具合が戻った度合いです" ]
-        [ div [ class "support-total" ]
-            [ text "💛 応援 "
-            , span [ class "num" ] [ text (String.fromInt (floor w.support)) ]
-            ]
-        , div [ class "support-recovery" ]
-            [ text "🌿 池の回復 "
-            , div [ class "bar" ] [ div [ class "fill", style "width" (pct (World.recovery w)) ] [] ]
-            , span [ class "num" ] [ text (int (100 * World.recovery w) ++ "%") ]
-            ]
+recoveryView : World -> Html Msg
+recoveryView w =
+    div [ class "pill pond-recovery", title "水草・在来の生きもの・水の澄み具合が戻った度合いです" ]
+        [ span [] [ text "🌿 ", span [ class "recovery-word" ] [ text "池の回復" ] ]
+        , div [ class "bar" ] [ div [ class "fill", style "width" (pct (World.recovery w)) ] [] ]
+        , span [ class "num" ] [ text (int (100 * World.recovery w) ++ "%") ]
         ]
-
-
-{-| 棚：いま買える品物。時間は止まらない
--}
-shelfView : Model -> Html Msg
-shelfView model =
-    let
-        w =
-            model.world
-
-        item ware =
-            let
-                price =
-                    World.priceOf ware w
-
-                blocked =
-                    World.obstacle ware w /= Nothing
-            in
-            button
-                [ classList
-                    [ ( "ware", True )
-                    , ( kindClass ware, True )
-                    , ( "blocked", blocked )
-                    , ( "peeked", model.peek == Just ware )
-                    ]
-                , onClick (PressWare ware)
-                , onMouse "pointerenter" (PeekWare (Just ware))
-                , onMouse "pointerleave" (PeekWare Nothing)
-                ]
-                [ span [ class "ware-icon" ] [ text (Shop.icon ware) ]
-                , span [ class "ware-name" ] [ text (Shop.label ware) ]
-                , span [ class "ware-price" ] [ text ("💛 " ++ int price) ]
-                , div [ class "ware-progress", style "width" (pct (w.support / price)) ] []
-                ]
-    in
-    div [ class "shelf" ]
-        (List.map item (World.shelf w)
-            ++ (if List.isEmpty w.learned then
-                    [ div [ class "shelf-note" ] [ text "🌳 スキルを習得すると、ここに並ぶ品が増えます" ] ]
-
-                else
-                    []
-               )
-        )
-
-
-{-| マウスのときだけ受け取る（指で触れたときは、押したときの処理だけにする）
--}
-onMouse : String -> Msg -> Html.Attribute Msg
-onMouse event msg =
-    on event
-        (Json.Decode.field "pointerType" Json.Decode.string
-            |> Json.Decode.andThen
-                (\kind ->
-                    if kind == "mouse" then
-                        Json.Decode.succeed msg
-
-                    else
-                        Json.Decode.fail "マウスではない"
-                )
-        )
-
-
-kindClass : Ware -> String
-kindClass ware =
-    case Shop.kind ware of
-        Shop.People ->
-            "kind-crew"
-
-        Shop.Recovery ->
-            "kind-recovery"
-
-
-{-| 説明を見ている品物：効き目と、実際の保全での根拠
--}
-wareCard : Model -> Html Msg
-wareCard model =
-    case model.peek of
-        Just ware ->
-            let
-                w =
-                    model.world
-
-                count =
-                    World.boughtCount ware w
-
-                owned =
-                    case ( ware, Shop.limit ware ) of
-                        ( _, Just most ) ->
-                            String.fromInt count ++ " / " ++ String.fromInt most
-
-                        ( Goods Carp, _ ) ->
-                            "いま " ++ String.fromInt w.carp ++ "匹"
-
-                        _ ->
-                            ""
-            in
-            if List.member ware (World.shelf w) then
-                div [ class "ware-card", class (kindClass ware) ]
-                    [ div [ class "ware-card-head" ]
-                        [ span [ class "ware-card-name" ] [ text (Shop.icon ware ++ " " ++ Shop.label ware) ]
-                        , span [ class "ware-card-owned" ] [ text owned ]
-                        ]
-                    , p [] [ text (Shop.description ware) ]
-                    , case Shop.evidence ware of
-                        Just why ->
-                            p [ class "ware-evidence" ] [ text ("📖 " ++ why) ]
-
-                        Nothing ->
-                            text ""
-                    , p [ class "ware-action" ]
-                        [ text
-                            (case World.obstacle ware w of
-                                Just refusal ->
-                                    M.refusalText refusal
-
-                                Nothing ->
-                                    "押すと、応援 " ++ int (World.priceOf ware w) ++ " で" ++ buyVerb ware
-                            )
-                        ]
-                    ]
-
-            else
-                text ""
-
-        Nothing ->
-            text ""
-
-
-buyVerb : Ware -> String
-buyVerb ware =
-    case ware of
-        Fence ->
-            "場所を選びます"
-
-        Goods Carp ->
-            "放流します"
-
-        _ ->
-            "そろえます"
-
-
-{-| 囲いの場所を選んでいる間の案内。時間は止まっている
--}
-placingView : Model -> Html Msg
-placingView model =
-    if model.carrying == Just CarryNew then
-        div [ class "placing" ]
-            [ text (Shop.icon Fence ++ " 囲う所を選んでください（明るい浅場）")
-            , button [ onClick CancelPlacing ] [ text "やめる" ]
-            ]
-
-    else
-        text ""
 
 
 pct : Float -> String

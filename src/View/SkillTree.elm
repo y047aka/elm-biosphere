@@ -1,11 +1,11 @@
 module View.SkillTree exposing (Config, view)
 
-{-| スキルツリーの絵（ポーズメニューのタブの中身）：上の根から4本の枝が下へ伸び、技と罠の枝は途中で2つに分かれる。押すと下に説明が出て、そこで習得する
+{-| スキルツリーの絵（ポーズメニューのタブの中身）：上の根から4本の枝（技・罠・仲間・水辺）が下へ伸びる。押すと下に説明が出て、そこで習得する
 （押しただけでは習得しないので、指で押しまちがえてもポイントは減らない）
 -}
 
 import Domain.Management as M
-import Domain.Skill as Skill exposing (Branch(..), Skill)
+import Domain.Skill as Skill exposing (Branch(..), Deed(..), Skill)
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, p, span, text)
 import Html.Attributes exposing (attribute, class, classList, disabled, style)
@@ -44,7 +44,7 @@ stateOf w skill =
             Closed
 
         Err _ ->
-            -- 季節や池干しのために、いまは開けない催し
+            -- 季節や池干しのために、いまはできない
             Saving
 
 
@@ -109,16 +109,20 @@ view config w =
         ]
 
 
-{-| 枝の1段目のスキル
+{-| 枝の名前の位置：1段目のスキルのまんなか
 -}
-top : Branch -> Maybe Skill
-top b =
-    List.filter (\s -> Skill.branch s == b && Skill.parent s == Nothing) Skill.all |> List.head
+middle : Branch -> Float
+middle b =
+    let
+        tops =
+            List.filter (\s -> Skill.branch s == b && Skill.parent s == Nothing) Skill.all |> List.map Skill.column
+    in
+    List.sum tops / toFloat (max 1 (List.length tops))
 
 
 branchName : Branch -> Html msg
 branchName b =
-    div [ class ("branch-name " ++ branchClass b), across (top b |> Maybe.map Skill.column |> Maybe.withDefault 0) ]
+    div [ class ("branch-name " ++ branchClass b), across (middle b) ]
         [ span [] [ text (branchLabel b) ] ]
 
 
@@ -220,17 +224,31 @@ detail config w =
                 [ div [ class "tree-detail-text" ]
                     [ div [ class "tree-detail-name" ] [ text (Skill.icon skill ++ " " ++ Skill.label skill) ]
                     , p [] [ text (Skill.description skill) ]
+                    , case Skill.evidence skill of
+                        Just why ->
+                            p [ class "tree-evidence" ] [ text ("📖 " ++ why) ]
+
+                        Nothing ->
+                            text ""
                     ]
                 , case World.learnable skill w of
                     Ok () ->
                         button [ class "start", onClick (config.onLearn skill) ]
                             [ text
                                 (String.fromInt (Skill.cost skill)
-                                    ++ (if Skill.isEvent skill then
-                                            "ポイントで開く"
+                                    ++ "ポイントで"
+                                    ++ (case Skill.deed skill of
+                                            Just Hold ->
+                                                "開く"
 
-                                        else
-                                            "ポイントで習得"
+                                            Just Build ->
+                                                "作る"
+
+                                            Just Release ->
+                                                "放す"
+
+                                            Nothing ->
+                                                "習得"
                                        )
                                 )
                             ]
@@ -240,11 +258,18 @@ detail config w =
                             [ text
                                 (case reason of
                                     M.AlreadyLearned ->
-                                        if Skill.isEvent skill then
-                                            "開催ずみ・" ++ String.fromInt (round w.caught.fishing) ++ "匹"
+                                        case Skill.deed skill of
+                                            Just Hold ->
+                                                "開催ずみ・" ++ String.fromInt (round w.caught.fishing) ++ "匹"
 
-                                        else
-                                            "習得ずみ"
+                                            Just Build ->
+                                                "作りました"
+
+                                            Just Release ->
+                                                "池のコイ " ++ String.fromInt w.carp ++ "匹"
+
+                                            Nothing ->
+                                                "習得ずみ"
 
                                     _ ->
                                         M.refusalText reason

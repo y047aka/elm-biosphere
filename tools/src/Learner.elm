@@ -1,4 +1,4 @@
-module Learner exposing (learn, order)
+module Learner exposing (learn, order, try)
 
 {-| 自動プレイヤーの習得：決めた順番で、ポイントが足りるたびに次のスキルを習得する（足りなければ貯めて待つ）
 -}
@@ -31,14 +31,14 @@ learn wanted w =
                     w
 
                 Err _ ->
-                    -- 釣り大会を開けない季節：それだけ後に回す
+                    -- 釣り大会を開けない季節や、池干しの間：それだけ後に回す
                     learn (List.filter ((/=) next) wanted) w
 
         [] ->
             w
 
 
-{-| 伸ばし方。名前の枝を先に進め、残りはどれも同じ順番で習得する。
+{-| 伸ばし方。名前の枝を先に進め、残りはどれも同じ順番で習得する（コイの放流は、`+carp` をつけたときだけ、最初に習得する）。
 罠は数を先に増やす。名前の後ろに `+gear` をつけると、改良と連続捕獲装置を先にする
 -}
 order : String -> List Skill
@@ -58,8 +58,15 @@ order name =
 
         first some =
             some ++ List.filter (\s -> not (List.member s some)) mixed
+
+        release =
+            if String.contains "+carp" name then
+                [ CarpRelease ]
+
+            else
+                []
     in
-    case String.replace "+gear" "" name of
+    release ++ (case name |> String.replace "+gear" "" |> String.replace "+carp" "" of
         "search" ->
             first [ QuickHands, SureHands, ReadingCover ]
 
@@ -79,7 +86,14 @@ order name =
             []
 
         _ ->
-            mixed
+            mixed)
+
+
+{-| できない操作は、何もしなかったことにする
+-}
+try : Command -> World -> World
+try cmd w =
+    World.apply cmd w |> Result.map Tuple.first |> Result.withDefault w
 
 
 interleave : List a -> List a -> List a

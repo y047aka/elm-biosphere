@@ -1,6 +1,6 @@
 port module Tempo exposing (main)
 
-{-| 応援の収入と買い物のテンポを測る。ゲーム本体の応援・棚・値段をそのまま使い、自動プレイヤーに遊ばせる。
+{-| 習得のテンポと池の戻り方を測る。ゲーム本体をそのまま使い、自動プレイヤーに遊ばせる。
 
     tools/build-tempo.sh && node tools/run-tempo.js
 
@@ -10,25 +10,23 @@ import Domain.Calendar as Calendar
 import Domain.Command exposing (Command(..))
 import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond
-import Domain.Shop as Shop exposing (Goods(..), Ware(..))
 import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.Report as Report
 import Domain.Trouble as Trouble
 import Domain.World as World exposing (World)
 import Domain.Skill as Skill
-import Learner
-import Shopper exposing (try)
+import Learner exposing (try)
 
 
-port tempoOut : { runs : List Day, buys : List Purchase } -> Cmd msg
+port tempoOut : { runs : List Day } -> Cmd msg
 
 
 type alias Config =
     { seed : Int
     , days : Int
     , clicks : Int -- 1日に池を探る回数
-    , aids : Bool -- 回復を手伝う品を買うか
+    , aids : Bool -- 水辺の枝（囲い・容器）を習得するか
     , order : String -- スキルの伸ばし方（Learner.order）
     , skip : String -- 習得しないスキルの名前（なければ空）
     , farm : Float -- 成体が当初のこの割合を下回ったら捕るのをやめる（0ならやめない）
@@ -37,11 +35,13 @@ type alias Config =
 
 type alias Day =
     { day : Int
-    , income : Float -- この日に集まった応援
     , points : Int -- 得たスキルポイントの合計
     , learned : List String
     , report : List String -- この日に出た季節のレポートの、題と困りごと
-    , support : Float
+    , volunteers : Int
+    , plants : Float
+    , clear : Float -- 透明度（cm）
+    , carp : Int
     , adults : Float
     , total : Float
     , recovery : Float
@@ -50,12 +50,8 @@ type alias Day =
     }
 
 
-type alias Purchase =
-    { day : Int, item : String, cost : Float }
-
-
 type alias Game =
-    { world : World, days : List Day, buys : List Purchase }
+    { world : World, days : List Day }
 
 
 main : Program Config () ()
@@ -67,55 +63,30 @@ main =
         }
 
 
-run : Config -> { runs : List Day, buys : List Purchase }
+run : Config -> { runs : List Day }
 run c =
     let
         end =
-            List.foldl (\_ -> oneDay c) { world = World.init c.seed, days = [], buys = [] } (List.range 1 c.days)
+            List.foldl (\_ -> oneDay c) { world = World.init c.seed, days = [] } (List.range 1 c.days)
     in
-    { runs = List.reverse end.days, buys = List.reverse end.buys }
+    { runs = List.reverse end.days }
 
 
 oneDay : Config -> Game -> Game
 oneDay c g =
     let
-        today =
-            Calendar.daysElapsed g.world.date
-
-        wants ware =
-            ware /= Goods Carp && (c.aids || Shop.kind ware /= Shop.Recovery)
-
-        shopped =
-            g.world
-                |> Learner.learn (Learner.order c.order |> List.filter (\s -> Skill.label s /= c.skip))
-                |> Shopper.shop wants
-
-        fresh =
-            shopped.bought
-                |> List.take (List.length shopped.bought - List.length g.world.bought)
-                |> List.reverse
-
-        ( _, purchases ) =
-            List.foldl
-                (\ware ( owned, acc ) ->
-                    ( ware :: owned
-                    , { day = today, item = Shop.label ware, cost = Shop.price ware (List.length (List.filter ((==) ware) owned)) } :: acc
-                    )
-                )
-                ( g.world.bought, [] )
-                fresh
+        wanted s =
+            Skill.label s /= c.skip && (c.aids || Skill.branch s /= Skill.Restoring)
 
         after =
-            shopped |> play c |> World.step |> Tuple.first |> try (DecideKaibori True)
+            g.world |> Learner.learn (List.filter wanted (Learner.order c.order)) |> play c |> World.step |> Tuple.first |> try (DecideKaibori True)
 
         totals =
             World.crayfishTotals after
     in
     { world = after
-    , buys = purchases ++ g.buys
     , days =
         { day = Calendar.daysElapsed after.date
-        , income = after.support - shopped.support
         , points = World.pointsEarned after
         , learned = List.map Skill.label after.learned
         , report =
@@ -126,7 +97,10 @@ oneDay c g =
 
             else
                 []
-        , support = after.support
+        , volunteers = after.crew.volunteers
+        , plants = World.plantCover after
+        , clear = World.transparency after
+        , carp = after.carp
         , adults = totals.adults
         , total = totals.total
         , recovery = World.recovery after
@@ -142,7 +116,7 @@ oneDay c g =
 play : Config -> World -> World
 play c w =
     if (World.crayfishTotals w).adults < c.farm * w.initialAdults then
-        -- ザリガニを残して捕獲の応援を続けようとする遊び方：探るのをやめる
+        -- ザリガニを残してポイントを集め続けようとする遊び方：探るのをやめる
         w
 
     else
@@ -150,14 +124,14 @@ play c w =
 
 
 search : Int -> Int -> World -> World
-search n day w =
+search n day w0 =
     let
         spots =
-            Pond.waterCells |> List.filter (\i -> (Pond.waterTile i).baseDepth < 0.5)
+            Pond.waterCells |> List.filter (\i -> (Pond.waterTile i).baseDepth < 0.5 && not (World.insideFence i w0))
 
         spot k =
             List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots
                 |> List.head
                 |> Maybe.withDefault Pond.anyWaterCell
     in
-    List.foldl (\k -> try (Gather (spot k))) w (List.range 0 (n - 1))
+    List.foldl (\k -> try (Gather (spot k))) w0 (List.range 0 (n - 1))

@@ -23,7 +23,8 @@ import Domain.Crayfish as Crayfish exposing (Class(..), Place(..), Stature(..))
 import Domain.Management exposing (TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), Tile, WaterCell)
-import Domain.Shop as Shop exposing (Goods(..), Ware(..))
+import Domain.Restoring as Restoring
+import Domain.Skill exposing (Skill(..))
 import Domain.Trap as Trap exposing (Trap)
 import Domain.WaterDict as WaterDict
 import Domain.World as World exposing (World)
@@ -63,12 +64,11 @@ type alias Popup =
     { cell : Cell, text : String, age : Float }
 
 
-{-| 持ち上げて動かしているもの（元のマス）か、これから場所を選ぶ品物。どちらの間も時間は止まる
+{-| 持ち上げて動かしているもの（つかんだマス）。その間は時間が止まる
 -}
 type Carrying
     = CarryTrap WaterCell
     | CarryFence WaterCell
-    | CarryNew -- 棚で押した囲いの、場所を選んでいる
 
 
 type alias Config msg =
@@ -76,7 +76,7 @@ type alias Config msg =
     , onHover : Maybe Cell -> msg
     , onPress : Cell -> msg -- マウスボタンを押した（罠・囲いのドラッグ開始）
     , onRelease : Cell -> msg -- マウスボタンを離した（罠・囲いのドロップ）
-    , carrying : Maybe Carrying -- 動かしている・置こうとしているもの
+    , carrying : Maybe Carrying -- 動かしているもの
     , onTouchStart : Cell -> msg -- 罠・囲いのあるマスに指で触れた
     , onTouchMove : Float -> Float -> msg -- ドラッグ中に指が動いた（ページ上の座標）
     , onTouchEnd : Float -> Float -> msg -- 指を離した（ページ上の座標）
@@ -356,7 +356,7 @@ view scene config world =
                   else
                     -- 池干しの間は、協力者が引き上げている
                     []
-                , fences frame config world
+                , fence frame config world
                 , tubs frame world
                 , volunteers frame world
                 , walker frame world
@@ -916,51 +916,28 @@ trap frame config ( c, tr ) =
 
 {-| 水草の囲い。ドラッグ中は、置ける所まで持ち上げて見せる
 -}
-fences : Frame -> Config msg -> World -> List (Entity Space)
-fences frame config world =
+fence : Frame -> Config msg -> World -> List (Entity Space)
+fence frame config world =
     let
-        at cells =
-            let
-                centers =
-                    List.map (Pond.waterTile >> Ground.centerOf) cells
+        ( cells, z ) =
+            case config.carrying of
+                Just (CarryFence from) ->
+                    ( movedTo config world from |> Maybe.withDefault world.fence, 0.45 )
 
-                n =
-                    toFloat (max 1 (List.length centers))
-            in
-            ( List.sum (List.map Tuple.first centers) / n, List.sum (List.map Tuple.second centers) / n )
+                _ ->
+                    ( world.fence, 0 )
 
-        draw cells =
-            let
-                lifted =
-                    case config.carrying of
-                        Just (CarryFence from) ->
-                            if List.member from cells then
-                                Just from
+        centers =
+            List.map (Pond.waterTile >> Ground.centerOf) cells
 
-                            else
-                                Nothing
-
-                        _ ->
-                            Nothing
-
-                ( x, y ) =
-                    at (lifted |> Maybe.andThen (\from -> movedTo config world from) |> Maybe.withDefault cells)
-            in
-            place frame
-                Models.fence
-                { x = x
-                , y = y
-                , z =
-                    if lifted == Nothing then
-                        0
-
-                    else
-                        0.45
-                , heading = 0
-                , size = 1
-                }
+        middle xs =
+            List.sum xs / toFloat (List.length xs)
     in
-    List.map draw world.fences
+    if List.isEmpty cells then
+        []
+
+    else
+        [ place frame Models.fence { x = middle (List.map Tuple.first centers), y = middle (List.map Tuple.second centers), z = z, heading = 0, size = 1 } ]
 
 
 {-| 囲いを指の下へ動かせるなら、そのマス
@@ -972,12 +949,16 @@ movedTo config world from =
         |> Maybe.andThen (\to -> World.movedFence from to world |> Result.toMaybe)
 
 
-{-| 買った避難ビオトープの容器を、堤の下の道に並べる
+{-| 避難ビオトープの容器を、堤の下の道に並べる
 -}
 tubs : Frame -> World -> List (Entity Space)
 tubs frame world =
-    List.take (World.boughtCount (Goods Tub) world) Models.tubSpots
-        |> List.map (\( x, y ) -> place frame Models.tub { x = x, y = y, z = Ground.height x y, heading = 0, size = 1 })
+    if World.knows RefugeTub world then
+        List.take Restoring.tubs Models.tubSpots
+            |> List.map (\( x, y ) -> place frame Models.tub { x = x, y = y, z = Ground.height x y, heading = 0, size = 1 })
+
+    else
+        []
 
 
 people : Array Model
@@ -1162,9 +1143,6 @@ overlay frame config world =
                 Nothing ->
                     "pond-svg"
 
-                Just CarryNew ->
-                    "pond-svg choosing"
-
                 Just _ ->
                     "pond-svg dragging"
             )
@@ -1179,7 +1157,7 @@ overlay frame config world =
             ]
         , Svg.g [] (List.filterMap (stirred above world) Pond.waterCells)
         , Svg.g [] (List.concatMap (ripple above) config.popups)
-        , Svg.g [] (openPlots corners config world)
+        , Svg.g [] (openPlots corners config)
         , Svg.g [] (List.map (hitArea corners config world) Pond.allTiles)
         , Svg.g [] (dropMark corners config world)
         , Svg.g [] (gains above config.dayProgress world)
@@ -1251,16 +1229,13 @@ ripple above p =
 hitArea : (Tile -> String) -> Config msg -> World -> Tile -> Svg msg
 hitArea corners config world t =
     let
-        -- 押して動かせるもの（罠か囲い）がある。場所を選んでいる間は、押しても持ち上げない
+        -- 押して動かせるもの（罠か囲い）がある
         movable =
-            case ( config.carrying, t.water ) of
-                ( Just CarryNew, _ ) ->
-                    False
+            case t.water of
+                Just wc ->
+                    (WaterDict.member wc world.traps && World.trapsWorking world) || World.insideFence wc world
 
-                ( _, Just wc ) ->
-                    (WaterDict.member wc world.traps && World.trapsWorking world) || World.fenceAt wc world /= Nothing
-
-                ( _, Nothing ) ->
+                Nothing ->
                     False
     in
     Svg.polygon
@@ -1296,30 +1271,13 @@ hitArea corners config world t =
         []
 
 
-{-| 囲いの場所を選んでいる間：使える浅場を明るくする
+{-| 囲いを動かしている間：囲える浅場を明るくする
 -}
-openPlots : (Tile -> String) -> Config msg -> World -> List (Svg msg)
-openPlots corners config world =
-    let
-        usable test =
-            Pond.waterCells
-                |> List.filter
-                    (\c ->
-                        case test c of
-                            Ok _ ->
-                                True
-
-                            Err _ ->
-                                False
-                    )
-                |> List.map (\c -> Svg.polygon [ A.points (corners (Pond.waterTile c)), A.class "plot-open" ] [])
-    in
+openPlots : (Tile -> String) -> Config msg -> List (Svg msg)
+openPlots corners config =
     case config.carrying of
-        Just CarryNew ->
-            usable (\c -> World.plotAt c world)
-
-        Just (CarryFence from) ->
-            usable (\c -> World.movedFence from c world)
+        Just (CarryFence _) ->
+            World.plotCells |> List.map (\c -> Svg.polygon [ A.points (corners (Pond.waterTile c)), A.class "plot-open" ] [])
 
         _ ->
             []
@@ -1349,7 +1307,7 @@ dropMark corners config world =
 
                 ok wc =
                     not (WaterDict.member wc world.traps)
-                        && (World.fenceAt wc world == Nothing)
+                        && not (World.insideFence wc world)
                         && Pond.footing (World.drawdownNow world) t
                         /= Exposed
             in
@@ -1375,14 +1333,6 @@ dropMark corners config world =
 
                 Nothing ->
                     [ mark "drop-ng" (Pond.tileAt over) ]
-
-        ( Just CarryNew, Just over ) ->
-            case Pond.water over of
-                Just c ->
-                    plot (World.plotAt c world) over
-
-                Nothing ->
-                    []
 
         _ ->
             []
@@ -1463,8 +1413,7 @@ touchDragEvents config =
         Just (CarryFence _) ->
             follow
 
-        -- 場所を選んでいる間は、ふつうに押して決める
-        _ ->
+        Nothing ->
             []
 
 

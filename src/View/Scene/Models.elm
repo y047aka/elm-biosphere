@@ -12,6 +12,7 @@ module View.Scene.Models exposing
 
 -}
 
+import Domain.Restoring as Restoring
 import Domain.Pond as Pond exposing (Terrain(..), Tile)
 import Scene3d.Mesh as Mesh
 import View.Scene.Ground as Ground
@@ -318,35 +319,45 @@ continuous =
 -- RECOVERY AIDS
 
 
-{-| 水草の囲い：2×2マスを囲む竹の杭と網。中心が原点、水面が高さ0
+{-| 水草の囲い：浅場の区画を囲む竹の杭と網。中心が原点、水面が高さ0
 -}
 fence : Model
 fence =
     let
-        half =
-            0.94
+        halfWidth =
+            toFloat Restoring.plotWidth / 2 - 0.06
 
-        side a =
+        halfHeight =
+            toFloat Restoring.plotHeight / 2 - 0.06
+
+        -- 手前の1辺：長さの半分 `half`、中心からの距離 `off`。`squares` マスぶん
+        side squares half off =
+            let
+                at k n =
+                    -half + 2 * half * toFloat k / toFloat n
+            in
             List.concat
-                [ [ -1, 0 ] |> List.concatMap (\k -> stick 6 Wood ( 0.045, 0.04 ) ( half * k, -half, -0.75 ) ( half * k, -half, 0.5 ))
-                , [ -0.12, 0.12, 0.38 ] |> List.concatMap (\z -> stick 3 White ( 0.014, 0.014 ) ( -half, -half, z ) ( half, -half, z ))
-                , List.range 0 7
+                [ List.range 0 (squares - 1) |> List.concatMap (\k -> stick 6 Wood ( 0.045, 0.04 ) ( at k squares, -off, -0.75 ) ( at k squares, -off, 0.5 ))
+                , [ -0.12, 0.12, 0.38 ] |> List.concatMap (\z -> stick 3 White ( 0.014, 0.014 ) ( -half, -off, z ) ( half, -off, z ))
+                , List.range 0 (3 * squares - 1)
                     |> List.concatMap
                         (\k ->
                             let
-                                x =
-                                    -half + 2 * half * toFloat k / 8
-
-                                x1 =
-                                    x + 2 * half / 8
+                                ( x, x1 ) =
+                                    ( at k (3 * squares), at (k + 1) (3 * squares) )
                             in
-                            stick 3 White ( 0.009, 0.009 ) ( x, -half, -0.35 ) ( x1, -half, 0.38 )
-                                ++ stick 3 White ( 0.009, 0.009 ) ( x1, -half, -0.35 ) ( x, -half, 0.38 )
+                            stick 3 White ( 0.009, 0.009 ) ( x, -off, -0.35 ) ( x1, -off, 0.38 )
+                                ++ stick 3 White ( 0.009, 0.009 ) ( x1, -off, -0.35 ) ( x, -off, 0.38 )
                         )
                 ]
-                |> turn a
+
+        long =
+            side Restoring.plotWidth halfWidth halfHeight
+
+        short =
+            side Restoring.plotHeight halfHeight halfWidth
     in
-    unshaded (List.map (\k -> side (toFloat k * pi / 2)) [ 0, 1, 2, 3 ])
+    unshaded [ long, turn (pi / 2) short, turn pi long, turn (-pi / 2) short ]
 
 
 {-| 避難ビオトープ：水草を植えた容器
@@ -376,7 +387,7 @@ tub =
 
 tubSpots : List ( Float, Float )
 tubSpots =
-    [ ( 4.3, -6.95 ), ( 5.5, -7.05 ), ( 8.7, -6.95 ), ( 11.6, -7.0 ), ( 7.1, -7.05 ) ]
+    [ ( 4.3, -6.95 ), ( 5.5, -7.05 ), ( 8.7, -6.95 ) ]
 
 
 -- PEOPLE
