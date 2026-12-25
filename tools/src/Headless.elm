@@ -1,4 +1,4 @@
-port module Headless exposing (Strategy(..), act, chooseCards, main, preference)
+port module Headless exposing (main)
 
 {-| バランス調整用：画面なしで数年分をシミュレーションし、結果を出力する。
 
@@ -6,16 +6,18 @@ port module Headless exposing (Strategy(..), act, chooseCards, main, preference)
 
 -}
 
-import Dict
 import Domain.Calendar as Calendar
+import Domain.Command exposing (Command(..))
 import Domain.Crayfish as Crayfish
-import Domain.Management as M exposing (Command(..), Method(..), Tool(..), TrapKind(..))
+import Domain.Management as M
 import Domain.Natives as Natives
 import Domain.Pond as Pond exposing (WaterCell)
+import Domain.Shop as Shop exposing (Goods(..), Kind(..), Ware(..))
 import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.Story as Story
 import Domain.World as World exposing (World)
+import Shopper exposing (try)
 
 
 port output : String -> Cmd msg
@@ -50,38 +52,34 @@ strategies =
     ]
 
 
-main : Program (List Int) () ()
+main : Program { picks : List Int, seed : Int } () ()
 main =
     Platform.worker
-        { init = \picks -> ( (), output (String.join "\n" (List.map runStrategy (pick picks))) )
+        { init = \{ picks, seed } -> ( (), output (String.join "\n" (List.map (runStrategy seed) (pick picks))) )
         , update = \_ m -> ( m, Cmd.none )
         , subscriptions = \_ -> Sub.none
         }
 
 
-{-| レベルアップのカードを、戦略ごとの好みで選ぶ（カードが出ている間くり返す）
+{-| 応援の使い道（戦略ごとに買う品物が違う）
 -}
-chooseCards : Strategy -> World -> World
-chooseCards strategy w =
-    case w.offer of
-        Just cards ->
-            let
-                best =
-                    cards
-                        |> List.indexedMap (\i b -> ( preference strategy w b, i ))
-                        |> List.maximum
-                        |> Maybe.map Tuple.second
-                        |> Maybe.withDefault 0
-            in
-            case World.apply (ChooseBoon best) w of
-                Ok ( w_, _ ) ->
-                    chooseCards strategy w_
+wants : Strategy -> Ware -> Bool
+wants strategy ware =
+    case strategy of
+        DoNothing ->
+            False
 
-                Err _ ->
-                    w
+        CarpOnly ->
+            False
 
-        Nothing ->
-            decidePlan strategy w
+        HandsOnly ->
+            Shop.kind ware == Hunting
+
+        TrapsOnly ->
+            Shop.kind ware == Trapping || List.member ware [ Goods Meeting, Goods Sharpen, Goods Net ]
+
+        _ ->
+            ware /= Goods Carp
 
 
 {-| 季節の節目：総合の戦略（毎日・週1回）は池干しをする。ほかの戦略はしない
@@ -108,79 +106,7 @@ decidePlan strategy w =
             w
 
 
-{-| カードの好み（大きいほど選ぶ）
--}
-preference : Strategy -> World -> M.Boon -> Float
-preference strategy w boon =
-    let
-        -- 罠を増やすと巡回が回りきれなくなりそうなら、先に協力者を増やす
-        slow =
-            Maybe.withDefault 0 (World.loopDays w) > 2.5
-    in
-    case ( strategy, boon ) of
-        ( HandsOnly, M.ToolCard (M.Evolve M.ToDipNet) ) ->
-            10
-
-        ( HandsOnly, M.ToolCard M.Sharpen ) ->
-            8
-
-        -- コイは放さない（罠は置かれても撤去する）。ほかに出せるカードがないときだけ、しかたなく選ぶ
-        ( HandsOnly, M.EventCard M.CarpStocking ) ->
-            -10
-
-        ( HandsOnly, _ ) ->
-            0
-
-        ( TrapsOnly, M.TrapCard M.MoreTraps ) ->
-            if slow then 3 else 10
-
-        ( TrapsOnly, M.CrewCard ) ->
-            if slow then 9 else 4
-
-        ( TrapsOnly, M.TrapCard (M.GearUp _) ) ->
-            6
-
-        ( TrapsOnly, M.ToolCard (M.Evolve M.AddSpade) ) ->
-            7
-
-        ( TrapsOnly, M.ToolCard (M.Evolve M.ToDipNet) ) ->
-            5
-
-        ( TrapsOnly, M.ToolCard M.Sharpen ) ->
-            3
-
-        ( TrapsOnly, _ ) ->
-            0.5
-
-        ( _, M.TrapCard M.MoreTraps ) ->
-            if slow then 3 else 10
-
-        ( _, M.CrewCard ) ->
-            if slow then 9 else 4
-
-        ( _, M.TrapCard M.Conversion ) ->
-            9
-
-        ( _, M.EventCard M.DerbyNow ) ->
-            8
-
-        ( _, M.ToolCard (M.Evolve _) ) ->
-            7
-
-        ( _, M.TrapCard (M.GearUp _) ) ->
-            6
-
-        ( _, M.ToolCard M.Sharpen ) ->
-            4
-
-        ( _, M.EventCard M.CarpStocking ) ->
-            0.2
-
-        ( _, M.Rest ) ->
-            0
-
-
-{-| 手元に残っている罠を、空いている良い場所に置く（ふだんはカードを選んだ時点で協力者が置く）
+{-| 手元に残っている罠を、空いている良い場所に置く（ふだんは買った時点で協力者が置く）
 -}
 placeTraps : World -> World
 placeTraps w =
@@ -206,16 +132,6 @@ shallowSpots =
         |> List.filter (\c -> (Pond.waterTile c).baseDepth < 0.5)
 
 
-try : Command -> World -> World
-try cmd w =
-    case World.apply cmd w of
-        Ok ( w_, _ ) ->
-            w_
-
-        Err _ ->
-            w
-
-
 {-| 自分で罠を引き上げる（協力者の巡回の手伝い）：2日以上引き上げていない罠を、
 中身の多い順に1日 `n` 個まで。罠の大半は協力者の巡回が引き上げる
 -}
@@ -226,14 +142,6 @@ tend n w =
         |> List.sortBy (\( _, tr ) -> negate (Trap.count tr))
         |> List.take n
         |> List.foldl (\( c, _ ) acc -> try (HaulTrap c) acc) w
-
-
-{-| 置いてある罠をすべて撤去する（手づかみ・網のみの戦略で、罠を使わないため）
--}
-removeTraps : World -> World
-removeTraps w =
-    WaterDict.toList w.traps
-        |> List.foldl (\( c, _ ) acc -> try (RemoveTrap c) acc) w
 
 
 act : Strategy -> World -> World
@@ -274,8 +182,7 @@ act strategy w =
                 w
 
         HandsOnly ->
-            -- カードで増えた罠は協力者が置いてしまうので、すぐ撤去する
-            daily (removeTraps >> useGears)
+            daily useGears
 
         TrapsOnly ->
             -- 罠が手に入るまでは手で探り、そのあとは罠だけ（網で探らず、巣穴も掘らない）
@@ -315,8 +222,8 @@ integrated day w =
         |> dig
 
 
-runStrategy : ( String, Strategy ) -> String
-runStrategy ( name, strategy ) =
+runStrategy : Int -> ( String, Strategy ) -> String
+runStrategy seed ( name, strategy ) =
     let
         loop day ( w, log ) =
             if day > 365 * 5 then
@@ -325,8 +232,8 @@ runStrategy ( name, strategy ) =
             else
                 let
                     ( w1, stories ) =
-                        World.step (chooseCards strategy (act strategy w))
-                            |> Tuple.mapFirst (chooseCards strategy)
+                        World.step (Shopper.shop (wants strategy) (act strategy w))
+                            |> Tuple.mapFirst (decidePlan strategy)
 
                     storyLog =
                         stories
@@ -345,7 +252,7 @@ runStrategy ( name, strategy ) =
                 loop (day + 1) ( w1, log ++ line ++ storyLog )
 
         ( _, lines ) =
-            loop 1 ( World.init 1, [] )
+            loop 1 ( World.init seed, [] )
     in
     "=== " ++ name ++ " ===\n" ++ String.join "\n" lines
 
@@ -365,7 +272,7 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ " 小" ++ r (Crayfish.adultsOf Crayfish.Smaller (World.crayfishCensus w)) ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ String.fromInt w.gear.bait ++ "/" ++ String.fromInt w.gear.mesh ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " Lv" ++ String.fromInt (World.level w) ++ " " ++ M.handIcon w.gatherer.hand ++ String.fromInt w.gatherer.level ++ (if w.gatherer.spade then "⛏" else "")
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ String.fromInt w.gear.bait ++ "/" ++ String.fromInt w.gear.mesh ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 応援" ++ r w.support ++ " 囲" ++ String.fromInt (List.length w.fences) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon w.gatherer.hand ++ String.fromInt w.gatherer.level ++ (if w.gatherer.spade then "⛏" else "")
         ++ " 1周" ++ (World.loopDays w |> Maybe.map (\d -> String.fromFloat (toFloat (round (d * 10)) / 10) ++ "日") |> Maybe.withDefault "-")
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat
