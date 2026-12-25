@@ -1,25 +1,25 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
-    , all, branch, parent, cost, tier
-    , label, icon, description
-    , experiencePerCatch, pointsFrom, experienceFor
+    , all, branch, parent, rival, cost, tier, column, columns
+    , label, icon, description, cages
+    , pointsFrom, caughtFor
     )
 
 {-| スキルツリー。捕まえた数がスキルポイントになり、できること（技能・道具・罠の改良・活動）を選んで増やす。
 
-応援（`Domain.Shop`）が「数をそろえる」ための資源なのに対し、スキルポイントは「できるようになる」ための資源。
-どのスキルも1度だけ習得し、枝の下のものから順に習得する。
+どのスキルも1度だけ習得し、枝の上のものから順に習得する。
+罠の枝には、どちらか一方しか選べない分かれ道（`rival`）がある。
 
-@docs Skill, Branch, all, branch, parent, cost, tier, label, icon, description
+@docs Skill, Branch, all, branch, parent, rival, cost, tier, column, columns, label, icon, description, cages
 
 
 # ポイントの入り方
 
-@docs experiencePerCatch, pointsFrom, experienceFor
+@docs pointsFrom, caughtFor
 
 -}
 
-import Domain.Progress exposing (Phase(..))
+import Domain.Management as M
 
 
 type Skill
@@ -28,9 +28,11 @@ type Skill
     | DipNetting -- たも網に持ちかえる
     | ReadingCover -- 隠れ場所を読む
     | BurrowDigging -- シャベル
-    | CageTrapping -- かご罠を買える
-    | BetterCages -- においの強い餌と細かい網目
-    | TwinTrap -- 連続捕獲装置
+    | CageTrapping -- 最初のかご罠
+    | MoreCages -- 数の道：かご罠を増やす
+    | CageNetwork -- 数の道：岸をかご罠で囲む
+    | BetterCages -- 質の道：においの強い餌と細かい網目
+    | TwinTrap -- 質の道：連続捕獲装置
     | FishingDay -- 釣り大会を開ける
     | RemovalClub -- 協力者も毎日探る
     | DrainingTogether -- 池干しに合わせて駆除する
@@ -40,13 +42,12 @@ type Skill
 
 type Branch
     = Searching
-    | Tools
     | Trapping
     | Community
     | Restoring
 
 
-{-| ツリーに並べる順（枝ごとに、下から上へ）
+{-| ツリーに並べる順（枝ごとに、上の段から）
 -}
 all : List Skill
 all =
@@ -56,7 +57,9 @@ all =
     , ReadingCover
     , BurrowDigging
     , CageTrapping
+    , MoreCages
     , BetterCages
+    , CageNetwork
     , TwinTrap
     , FishingDay
     , RemovalClub
@@ -86,22 +89,28 @@ node skill =
             Node Searching (Just QuickHands) 2 "💪" "手際よく II" "1回に捕れる数の上限が、始めの3倍になる。"
 
         DipNetting ->
-            Node Tools Nothing 2 "🥅" "たも網" "手づかみの代わりに、たも網で探る。手の届かない中深の水草ぎわまですくえ、稚ザリもまとめて捕れる。"
+            Node Searching (Just QuickHands) 2 "🥅" "たも網" "手づかみの代わりに、たも網で探る。手の届かない中深の水草ぎわまですくえ、稚ザリもまとめて捕れる。"
 
         ReadingCover ->
-            Node Tools (Just DipNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。"
+            Node Searching (Just SureHands) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。"
 
         BurrowDigging ->
-            Node Tools (Just ReadingCover) 5 "⛏️" "巣穴掘り" "シャベルで巣穴を掘る。冬ごもりの個体や、巣穴で卵や子を抱えたメスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
+            Node Searching (Just DipNetting) 5 "⛏️" "巣穴掘り" "シャベルで巣穴を掘る。冬ごもりの個体や、巣穴で卵や子を抱えたメスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
 
         CageTrapping ->
-            Node Trapping Nothing 2 "🪤" "かご罠" "棚に「かご罠」が並び、応援で数を増やせる。餌で誘って捕り、協力者が毎日回収する。大きな個体ほどよく入る。"
+            Node Trapping Nothing 4 "🪤" "かご罠" ("かご罠" ++ String.fromInt M.firstCages ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
+
+        MoreCages ->
+            Node Trapping (Just CageTrapping) 3 "➕" "罠を増やす" ("かご罠を" ++ String.fromInt (M.moreCages - M.firstCages) ++ "個増やし、合わせて" ++ String.fromInt M.moreCages ++ "個にする。罠の性能は変わらないが、池の広い範囲で捕れる。")
+
+        CageNetwork ->
+            Node Trapping (Just MoreCages) 5 "🕸️" "岸を囲む罠" ("かご罠を" ++ String.fromInt (M.maxTraps - M.moreCages) ++ "個増やし、合わせて" ++ String.fromInt M.maxTraps ++ "個にする。約9mおきに並び、岸のどこにいても近くに罠がある。")
 
         BetterCages ->
-            Node Trapping (Just CageTrapping) 2 "🕸️" "餌と網目の改良" "すべての罠に効く。においの強い魚のあらで、誘う力が1.6倍になる。さらに罠の内側に目の細かい網（5mm目）を張る。逃げていた小さな成体（2.5倍）や稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
+            Node Trapping (Just CageTrapping) 3 "🐟" "餌と網目の改良" "すべての罠に効く。においの強い魚のあらで、誘う力が1.6倍になる。さらに罠の内側に目の細かい網（5mm目）を張る。逃げていた小さな成体（2.5倍）や稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
 
         TwinTrap ->
-            Node Trapping (Just BetterCages) 5 "⚙️" "連続捕獲装置" "かご罠のうち、まわりにザリガニが多い3個を改造する。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れないので、入口の部屋がいつも空いている。モデル：NPO法人シナイモツゴ郷の会の連続捕獲装置（実物の使用には都道府県の特別採捕許可が必要）。"
+            Node Trapping (Just BetterCages) 5 "⚙️" "連続捕獲装置" ("かご罠" ++ String.fromInt M.firstCages ++ "個を改造し、さらに" ++ String.fromInt (M.conversionSet - M.firstCages) ++ "個置く。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れないので、入口の部屋がいつも空いている。モデル：NPO法人シナイモツゴ郷の会の連続捕獲装置（実物の使用には都道府県の特別採捕許可が必要）。")
 
         FishingDay ->
             Node Community Nothing 1 "🎣" "釣り大会" "棚に「釣り大会」が並ぶ。岸辺の大きな個体がまとめて釣れ、年に1度、参加者が1人協力者に加わる。"
@@ -120,6 +129,27 @@ node skill =
 
 
 
+{-| そのスキルまで習得したときの、罠の合計
+-}
+cages : Skill -> Int
+cages skill =
+    case skill of
+        CageTrapping ->
+            M.firstCages
+
+        MoreCages ->
+            M.moreCages
+
+        CageNetwork ->
+            M.maxTraps
+
+        TwinTrap ->
+            M.conversionSet
+
+        _ ->
+            0
+
+
 branch : Skill -> Branch
 branch =
     node >> .branch
@@ -130,6 +160,77 @@ branch =
 parent : Skill -> Maybe Skill
 parent =
     node >> .parent
+
+
+{-| どちらか一方しか選べない相手。罠は、数を増やす道と、1個ずつの質を上げる道に分かれる
+-}
+rival : Skill -> Maybe Skill
+rival skill =
+    case skill of
+        MoreCages ->
+            Just BetterCages
+
+        BetterCages ->
+            Just MoreCages
+
+        _ ->
+            Nothing
+
+
+{-| ツリーの絵での横の位置（枝分かれの上の段は、下の2つの真ん中）
+-}
+column : Skill -> Float
+column skill =
+    case skill of
+        QuickHands ->
+            0.5
+
+        SureHands ->
+            0
+
+        ReadingCover ->
+            0
+
+        DipNetting ->
+            1
+
+        BurrowDigging ->
+            1
+
+        CageTrapping ->
+            2.5
+
+        MoreCages ->
+            2
+
+        CageNetwork ->
+            2
+
+        BetterCages ->
+            3
+
+        TwinTrap ->
+            3
+
+        FishingDay ->
+            4
+
+        RemovalClub ->
+            4
+
+        DrainingTogether ->
+            4
+
+        WeedFence ->
+            5
+
+        RefugeTub ->
+            5
+
+
+columns : Int
+columns =
+    6
 
 
 cost : Skill -> Int
@@ -168,32 +269,14 @@ description =
 -- POINTS
 
 
-{-| 1匹捕まえたときの経験。数が減るほど残りは見つけにくく、1匹から多くを学ぶ（ゲームとしての仮定）。
-捕る力が伸びた中盤にポイントが一気に貯まるのを防ぎ、数の少ない後半にも貯まるようにするため
--}
-experiencePerCatch : Phase -> Float
-experiencePerCatch phase =
-    case phase of
-        HighDensity ->
-            1
-
-        Declining ->
-            2
-
-        LowDensity ->
-            4
-
-        Eradicated ->
-            4
-
-
-{-| 経験の累計で得たスキルポイントの合計
+{-| 累計 `caught` 匹で得たスキルポイントの合計。
+1つ得るごとに、次に必要な数が増える。捕る力が伸びても、ポイントが同じ勢いで増えないようにするため
 -}
 pointsFrom : Float -> Int
-pointsFrom experience =
+pointsFrom caught =
     let
         count n =
-            if experience >= toFloat (experienceFor (n + 1)) then
+            if caught >= toFloat (caughtFor (n + 1)) then
                 count (n + 1)
 
             else
@@ -202,8 +285,8 @@ pointsFrom experience =
     count 0
 
 
-{-| `n` ポイント目を得るのに必要な経験の累計（20・55・105・170…。間隔は15ずつ広がる）
+{-| `n` ポイント目を得るのに必要な累計捕獲数（15・38・69・108…。間隔は8ずつ広がる）
 -}
-experienceFor : Int -> Int
-experienceFor n =
-    20 * n + 15 * (n * (n - 1) // 2)
+caughtFor : Int -> Int
+caughtFor n =
+    15 * n + 4 * n * (n - 1)

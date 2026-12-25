@@ -13,6 +13,9 @@ learn wanted w =
     let
         -- 先に要るスキルを習得しない方針なら、その先は飛ばす
         reachable s =
+            (Skill.rival s |> Maybe.map (\r -> not (World.knows r w)) |> Maybe.withDefault True) && parentWanted s
+
+        parentWanted s =
             case Skill.parent s of
                 Just p ->
                     List.member p wanted && reachable p
@@ -33,47 +36,40 @@ learn wanted w =
             w
 
 
-{-| 伸ばし方。名前の枝を先に進め、残りはどれも同じ順番で習得する
+{-| 伸ばし方。名前の枝を先に進め、残りはどれも同じ順番で習得する。
+罠の分かれ道は数の道を選ぶ。名前の後ろに `+gear` をつけると質の道になる
 -}
 order : String -> List Skill
 order name =
     let
-        search =
-            [ QuickHands, SureHands ]
+        ( near, far ) =
+            if String.endsWith "+gear" name then
+                ( BetterCages, TwinTrap )
 
-        tools =
-            [ DipNetting, ReadingCover, BurrowDigging ]
-
-        traps =
-            [ CageTrapping, BetterCages, TwinTrap ]
-
-        people =
-            [ FishingDay, RemovalClub, DrainingTogether ]
-
-        restore =
-            [ WeedFence, RefugeTub ]
+            else
+                ( MoreCages, CageNetwork )
 
         mixed =
-            [ DipNetting, QuickHands, WeedFence, CageTrapping, FishingDay, RefugeTub, BetterCages, SureHands, RemovalClub, ReadingCover, DrainingTogether, BurrowDigging, TwinTrap ]
+            [ QuickHands, WeedFence, DipNetting, FishingDay, CageTrapping, RefugeTub, near, SureHands, RemovalClub, far, ReadingCover, DrainingTogether, BurrowDigging ]
 
         first some =
             some ++ List.filter (\s -> not (List.member s some)) mixed
     in
-    case name of
+    case String.replace "+gear" "" name of
         "search" ->
-            first search
+            first [ QuickHands, SureHands, ReadingCover ]
 
-        "tools" ->
-            first tools
+        "net" ->
+            first [ QuickHands, DipNetting, BurrowDigging ]
 
         "traps" ->
-            first traps
+            first [ CageTrapping, near, far ]
 
         "people" ->
-            first people
+            first [ FishingDay, RemovalClub, DrainingTogether ]
 
         "restore" ->
-            first restore
+            first [ WeedFence, RefugeTub ]
 
         "none" ->
             []

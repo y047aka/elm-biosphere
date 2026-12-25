@@ -574,11 +574,6 @@ purchaseToast ware gained world =
 
                 Goods goods ->
                     case goods of
-                        MoreTraps ->
-                            "かご罠が増えました（置いた罠 "
-                                ++ String.fromInt (WaterDict.size world.traps)
-                                ++ "個）"
-
                         FishingDerby ->
                             "釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました"
 
@@ -792,10 +787,10 @@ treeButton w =
             List.any (\s -> World.learnable s w == Ok ()) Skill.all
 
         from =
-            toFloat (Skill.experienceFor (World.pointsEarned w))
+            toFloat (Skill.caughtFor (World.pointsEarned w))
 
         to =
-            toFloat (Skill.experienceFor (World.pointsEarned w + 1))
+            toFloat (Skill.caughtFor (World.pointsEarned w + 1))
     in
     button
         [ classList [ ( "tree-button", True ), ( "ready", ready ) ]
@@ -808,7 +803,7 @@ treeButton w =
 
           else
             text ""
-        , div [ class "ware-progress", style "width" (pct ((w.experience - from) / (to - from))) ] []
+        , div [ class "ware-progress", style "width" (pct ((World.totalCaught w - from) / (to - from))) ] []
         ]
 
 
@@ -879,8 +874,8 @@ titleScreen =
                 [ text "地域の仲間と力を合わせてザリガニを減らし、ため池の生きものを取り戻しましょう。はじめは手づかみだけ。捕まえるほど「スキルポイント」と地域の「応援」が集まります。どんな力を伸ばすかは、あなた次第です。" ]
             , div [ class "howto" ]
                 [ div [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
-                , div [] [ text "🌳 スキルツリーで、道具・罠・仲間・水辺の技を習得する" ]
-                , div [] [ text "💛 「応援」で、罠や水草の囲いなどの数をそろえる" ]
+                , div [] [ text "🌳 スキルツリーで、技・罠・仲間・水辺の力を伸ばす" ]
+                , div [] [ text "💛 「応援」で、水草の囲いを作ったり、釣り大会を開いたりする" ]
                 , div [] [ text "📈 くわしい数字やグラフは「くわしい情報」で確認" ]
                 , div [] [ text "🏁 生態系の回復、または根絶でクリア" ]
                 ]
@@ -1239,9 +1234,6 @@ onMouse event msg =
 kindClass : Ware -> String
 kindClass ware =
     case Shop.kind ware of
-        Shop.Trapping ->
-            "kind-trap"
-
         Shop.People ->
             "kind-crew"
 
@@ -1266,9 +1258,6 @@ wareCard model =
                     case ( ware, Shop.limit ware ) of
                         ( _, Just most ) ->
                             String.fromInt count ++ " / " ++ String.fromInt most
-
-                        ( Goods MoreTraps, _ ) ->
-                            "いま " ++ String.fromInt (WaterDict.size w.traps) ++ "個"
 
                         ( Goods Carp, _ ) ->
                             "いま " ++ String.fromInt w.carp ++ "匹"

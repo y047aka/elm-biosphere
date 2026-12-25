@@ -75,10 +75,10 @@ skills strategy =
             []
 
         HandsOnly ->
-            [ DipNetting, QuickHands, SureHands, ReadingCover, BurrowDigging ]
+            [ QuickHands, DipNetting, SureHands, ReadingCover, BurrowDigging ]
 
         TrapsOnly ->
-            [ CageTrapping, BetterCages, TwinTrap ]
+            [ CageTrapping, MoreCages, CageNetwork ]
 
         _ ->
             Learner.order "mixed"
@@ -99,7 +99,7 @@ wants strategy ware =
             False
 
         TrapsOnly ->
-            Shop.kind ware == Trapping
+            False
 
         _ ->
             ware /= Goods Carp

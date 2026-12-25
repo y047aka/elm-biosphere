@@ -7,7 +7,8 @@ module Domain.Management exposing
     , handLabel
     , handIcon
     , toolIcon
-    , trapsPerSet
+    , firstCages
+    , moreCages
     , maxTraps
     , methodLabel
     , methodDescription
@@ -60,7 +61,7 @@ module Domain.Management exposing
 
 # 探る道具と罠の数
 
-@docs Hand, handTool, handLabel, handIcon, toolIcon, trapsPerSet, maxTraps
+@docs Hand, handTool, handLabel, handIcon, toolIcon, firstCages, moreCages, maxTraps
 
 
 # 道具の性質
@@ -468,11 +469,11 @@ type Gear
     | StrongBaitFineMesh -- 2段目：さらに細かい網目で、小さな個体も逃がさない
 
 
-{-| 3段目で連続捕獲装置に改造するかご罠の数
+{-| 「連続捕獲装置」を習得したときの、装置の合計（置いてあるかご罠を改造し、足りない分は新しく置く）
 -}
 conversionSet : Int
 conversionSet =
-    3
+    8
 
 
 {-| 協力者の上限
@@ -514,11 +515,18 @@ handIcon hand =
     toolIcon (handTool hand)
 
 
-{-| 1回の買い物で増えるかご罠の数（`maxTraps` を割り切れる数にする）
+{-| 「かご罠」を習得したときに置く数
 -}
-trapsPerSet : Int
-trapsPerSet =
-    2
+firstCages : Int
+firstCages =
+    4
+
+
+{-| 「罠を増やす」を習得したときの、かご罠の合計
+-}
+moreCages : Int
+moreCages =
+    10
 
 
 {-| 持てる罠の上限（かご罠と連続捕獲装置の合計）。
@@ -550,6 +558,7 @@ toolIcon tool =
 type Refusal
     = AlreadyLearned
     | NeedsSkill String -- 先に習得するスキルの名前
+    | OtherWayTaken String -- 分かれ道で、もう一方（の名前）を選んだ
     | NotEnoughPoints Int -- 足りないスキルポイント
     | NoCharge Method Float
     | OutOfSeason String
@@ -558,7 +567,6 @@ type Refusal
     | OutOfReach
     | NoTrapHere
     | TrapAlreadyThere
-    | NoRoom
     | NotOnShelf -- 棚に並んでいない
     | TooExpensive Float -- 足りない応援の数
     | NotShallow -- 囲い・植え付けができる浅場ではない
@@ -574,6 +582,9 @@ refusalText r =
 
         NeedsSkill name ->
             "先に「" ++ name ++ "」を習得しましょう"
+
+        OtherWayTaken name ->
+            "「" ++ name ++ "」の道を選んだので、習得できません"
 
         NotEnoughPoints missing ->
             "スキルポイントがあと" ++ String.fromInt missing ++ "足りません"
@@ -592,9 +603,6 @@ refusalText r =
 
         InsideFence ->
             "囲いの中には罠を置けません"
-
-        NoRoom ->
-            "罠を置ける空いた場所がありません"
 
         NoCharge method days ->
             methodLabel method ++ "は準備中です（あと約" ++ String.fromInt (max 1 (ceiling days)) ++ "日）。協力者が増えると準備が速くなります"

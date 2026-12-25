@@ -1,6 +1,6 @@
 module View.SkillTree exposing (Config, view)
 
-{-| スキルツリーの絵：上の根から5本の枝が下へ伸びる。押すと下に説明が出て、そこで習得する
+{-| スキルツリーの絵：上の根から4本の枝が下へ伸び、技と罠の枝は途中で2つに分かれる。押すと下に説明が出て、そこで習得する
 （押しただけでは習得しないので、指で押しまちがえてもポイントは減らない）
 -}
 
@@ -27,6 +27,7 @@ type State
     | Ready -- 今すぐ習得できる
     | Saving -- 順番は来ているが、ポイントが足りない
     | Closed -- 先に習得するものがある
+    | GivenUp -- 分かれ道で、もう一方を選んだ
 
 
 stateOf : World -> Skill -> State
@@ -41,13 +42,16 @@ stateOf w skill =
         Err (M.NotEnoughPoints _) ->
             Saving
 
+        Err (M.OtherWayTaken _) ->
+            GivenUp
+
         Err _ ->
             Closed
 
 
 branches : List Branch
 branches =
-    [ Searching, Tools, Trapping, Community, Restoring ]
+    [ Searching, Trapping, Community, Restoring ]
 
 
 branchLabel : Branch -> String
@@ -55,9 +59,6 @@ branchLabel b =
     case b of
         Searching ->
             "技"
-
-        Tools ->
-            "道具"
 
         Trapping ->
             "罠"
@@ -74,9 +75,6 @@ branchClass b =
     case b of
         Searching ->
             "branch-search"
-
-        Tools ->
-            "branch-tools"
 
         Trapping ->
             "branch-traps"
@@ -95,47 +93,58 @@ view config w =
             World.pointsLeft w
 
         next =
-            Skill.experienceFor (World.pointsEarned w + 1)
-
-        weight =
-            World.experiencePerCatch w
-
-        weightNote =
-            if weight > 1 then
-                "（数が減り、1匹で" ++ String.fromFloat weight ++ "匹ぶん学べる）"
-
-            else
-                ""
+            Skill.caughtFor (World.pointsEarned w + 1)
     in
     div [ class "overlay" ]
         [ div [ class "dialog tree" ]
             [ div [ class "details-head" ]
                 [ h2 [] [ text "🌳 スキル" ]
                 , span [ class "tree-points" ] [ text "のこり ", span [ class "num" ] [ text (String.fromInt left) ], text " ポイント" ]
-                , span [ class "hint" ] [ text ("次の1ポイントまで、あと" ++ String.fromInt (max 1 (ceiling ((toFloat next - w.experience) / weight))) ++ "匹" ++ weightNote) ]
+                , span [ class "hint" ] [ text ("次の1ポイントまで、あと" ++ String.fromInt (max 1 (ceiling (toFloat next - World.totalCaught w))) ++ "匹") ]
                 , button [ class "start", onClick config.onClose ] [ text "池にもどる" ]
                 ]
             , div [ class "tree-map" ]
                 (edges w
                     :: div [ class "tree-root" ] [ span [ class "node-icon" ] [ text "🏞️" ] ]
-                    :: List.indexedMap (column config w) branches
+                    :: fork
+                    :: List.map branchName branches
+                    ++ List.map (nodeView config w) Skill.all
                 )
             , detail config w
             ]
         ]
 
 
-column : Config msg -> World -> Int -> Branch -> Html msg
-column config w i b =
-    div [ class ("tree-branch " ++ branchClass b), style "grid-column" (String.fromInt (i + 1)) ]
-        (div [ class "branch-name" ] [ text (branchLabel b) ]
-            :: List.map (nodeView config w) (inBranch b)
-        )
+{-| 枝の1段目のスキル
+-}
+top : Branch -> Maybe Skill
+top b =
+    List.filter (\s -> Skill.branch s == b && Skill.parent s == Nothing) Skill.all |> List.head
 
 
-inBranch : Branch -> List Skill
-inBranch b =
-    List.filter (\s -> Skill.branch s == b) Skill.all
+branchName : Branch -> Html msg
+branchName b =
+    div [ class ("branch-name " ++ branchClass b), across (top b |> Maybe.map Skill.column |> Maybe.withDefault 0) ]
+        [ span [] [ text (branchLabel b) ] ]
+
+
+{-| 横の位置を、半分ずつずらせる格子の列にする
+-}
+across : Float -> Html.Attribute msg
+across x =
+    style "grid-column" (String.fromInt (round (2 * x) + 1) ++ " / span 2")
+
+
+{-| 分かれ道の2つの間に置く印
+-}
+fork : Html msg
+fork =
+    case List.filter (\s -> Skill.rival s /= Nothing) Skill.all of
+        a :: b :: _ ->
+            div [ class "tree-fork", across ((Skill.column a + Skill.column b) / 2) ] [ span [] [ text "どちらか" ] ]
+
+        _ ->
+            text ""
 
 
 nodeView : Config msg -> World -> Skill -> Html msg
@@ -150,20 +159,28 @@ nodeView config w skill =
             , ( "learned", state == Learned )
             , ( "ready", state == Ready )
             , ( "saving", state == Saving )
-            , ( "closed", state == Closed )
+            , ( "closed", state == Closed || state == GivenUp )
+            , ( "given-up", state == GivenUp )
+            , ( branchClass (Skill.branch skill), True )
             , ( "selected", config.selected == Just skill )
             ]
+        , across (Skill.column skill)
+        , style "grid-row" (String.fromInt (Skill.tier skill + 2))
         , attribute "aria-label" (Skill.label skill)
         , onClick (config.onSelect skill)
         ]
         [ span [ class "node-icon" ] [ text (Skill.icon skill) ]
         , span [ class "node-cost" ]
             [ text
-                (if state == Learned then
-                    "✓"
+                (case state of
+                    Learned ->
+                        "✓"
 
-                 else
-                    String.fromInt (Skill.cost skill)
+                    GivenUp ->
+                        "✕"
+
+                    _ ->
+                        String.fromInt (Skill.cost skill)
                 )
             ]
         , span [ class "node-name" ] [ text (Skill.label skill) ]
@@ -171,7 +188,7 @@ nodeView config w skill =
 
 
 {-| 枝の線。習得したスキルまでの線は色がつく。
-座標は、横が枝の番号、縦が段（根が0、枝の1段目が1）
+座標は、横が列、縦が段（根が0、枝の1段目が1）
 -}
 edges : World -> Html msg
 edges w =
@@ -181,10 +198,10 @@ edges w =
                 [ A.x1 (String.fromFloat x1), A.y1 (String.fromFloat y1), A.x2 (String.fromFloat x2), A.y2 (String.fromFloat y2), A.class cls ]
                 []
 
-        edge i skill =
+        edge skill =
             let
                 x =
-                    toFloat i + 0.5
+                    Skill.column skill + 0.5
 
                 t =
                     toFloat (Skill.tier skill)
@@ -198,18 +215,22 @@ edges w =
                                 Closed ->
                                     " edge"
 
+                                GivenUp ->
+                                    " edge"
+
                                 _ ->
                                     " edge open"
                            )
             in
-            if Skill.tier skill == 0 then
-                line ( 2.5, 0.2 ) ( x, 1.4 ) cls
+            case Skill.parent skill of
+                Nothing ->
+                    line ( toFloat Skill.columns / 2, 0.2 ) ( x, 1.4 ) cls
 
-            else
-                line ( x, t + 0.4 ) ( x, t + 1.4 ) cls
+                Just p ->
+                    line ( Skill.column p + 0.5, t + 0.4 ) ( x, t + 1.4 ) cls
     in
-    Svg.svg [ A.class "tree-edges", A.viewBox "0 0 5 4", A.preserveAspectRatio "none" ]
-        (List.indexedMap (\i b -> List.map (edge i) (inBranch b)) branches |> List.concat)
+    Svg.svg [ A.class "tree-edges", A.viewBox ("0 0 " ++ String.fromInt Skill.columns ++ " 4"), A.preserveAspectRatio "none" ]
+        (List.map edge Skill.all)
 
 
 detail : Config msg -> World -> Html msg
@@ -224,6 +245,12 @@ detail config w =
                 [ div [ class "tree-detail-text" ]
                     [ div [ class "tree-detail-name" ] [ text (Skill.icon skill ++ " " ++ Skill.label skill) ]
                     , p [] [ text (Skill.description skill) ]
+                    , case ( Skill.rival skill, World.knows skill w ) of
+                        ( Just other, False ) ->
+                            p [ class "tree-warning" ] [ text ("「" ++ Skill.label other ++ "」とは、どちらか一方しか選べません。") ]
+
+                        _ ->
+                            text ""
                     ]
                 , case World.learnable skill w of
                     Ok () ->

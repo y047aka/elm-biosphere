@@ -9,14 +9,14 @@ module Domain.Shop exposing
 {-| 応援と、応援で買う品物。
 
 ザリガニを捕ることと、池が回復することで、地域からの「応援」が集まる。
-応援を使って、駆除の道具や、回復を手伝う品をそろえていく。
+応援を使って、釣り大会を開いたり、回復を手伝う品をそろえたりする。
 
     type Ware
         = Goods Goods -- 買ったその場で効く品
         | Fence -- 池の中の場所を選んで使う品（水草の囲い）
 
 場所の要る品を型で分けることで、「場所を選ばずに囲いを買う」「マスを指して容器を買う」とは書けない。
-棚には、数をそろえる品だけが並ぶ。できること（道具・技能・罠の改良）はスキルツリー（`Domain.Skill`）で習得する。
+棚には、くり返し使う品だけが並ぶ。道具・技能・罠はスキルツリー（`Domain.Skill`）で習得する。
 
 
 # 品物
@@ -46,8 +46,7 @@ type Ware
 {-| 買ったその場で効く品
 -}
 type Goods
-    = MoreTraps -- かご罠が増える
-    | FishingDerby -- その場で釣り大会を開く
+    = FishingDerby -- その場で釣り大会を開く
     | Carp -- コイを放流する（稚ザリを食べるが、国内外来種）
     | Tub -- 避難ビオトープ
 
@@ -55,8 +54,7 @@ type Goods
 {-| 品物の種類（棚での色分け）
 -}
 type Kind
-    = Trapping -- 罠
-    | People -- 出来事
+    = People -- 出来事
     | Recovery -- 回復を手伝う品
 
 
@@ -68,9 +66,6 @@ kind ware =
 
         Goods goods ->
             case goods of
-                MoreTraps ->
-                    Trapping
-
                 FishingDerby ->
                     People
 
@@ -89,9 +84,6 @@ label ware =
 
         Goods goods ->
             case goods of
-                MoreTraps ->
-                    "かご罠 ＋" ++ String.fromInt M.trapsPerSet ++ "個"
-
                 FishingDerby ->
                     "釣り大会"
 
@@ -110,9 +102,6 @@ icon ware =
 
         Goods goods ->
             case goods of
-                MoreTraps ->
-                    "🪤"
-
                 FishingDerby ->
                     "🎣"
 
@@ -131,9 +120,6 @@ description ware =
 
         Goods goods ->
             case goods of
-                MoreTraps ->
-                    "かご罠が" ++ String.fromInt M.trapsPerSet ++ "個増え、協力者が岸辺の空いている所に置く（" ++ String.fromInt M.maxTraps ++ "個まで）。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収するので、置いたら待つだけでよい。ドラッグで場所を変えられる。"
-
                 FishingDerby ->
                     "今すぐ開く。" ++ M.methodDescription Derby ++ "30匹以上釣れると、年に1度、参加者が1人協力者に加わる。開いたあとは、次の準備に日数がかかる。"
 
@@ -159,7 +145,7 @@ evidence ware =
             Nothing
 
 
-{-| `count` 個買ったあとの、次の1個の値段。段で進む品は、段ごとに決まっている
+{-| `count` 個買ったあとの、次の1個の値段
 -}
 price : Ware -> Int -> Float
 price ware count =
@@ -173,9 +159,6 @@ price ware count =
 
         Goods goods ->
             case goods of
-                MoreTraps ->
-                    from 60 1.24
-
                 FishingDerby ->
                     from 40 1.5
 
@@ -186,7 +169,7 @@ price ware count =
                     from 80 1.4
 
 
-{-| 買える数の上限（道具や罠のように、ほかの決まりで止まるものは `Nothing`）
+{-| 買える数の上限（決めていないものは `Nothing`）
 -}
 limit : Ware -> Maybe Int
 limit ware =

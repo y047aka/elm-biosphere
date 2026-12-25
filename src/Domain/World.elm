@@ -11,7 +11,7 @@ module Domain.World exposing
     , recovery
     , knows
     , learnable
-    , experiencePerCatch, pointsEarned
+    , pointsEarned
     , pointsLeft
     , hand
     , gear
@@ -146,7 +146,6 @@ type alias World =
     , clarity : Clarity
     , matedShare : Float
     , landed : List ( WaterCell, Float ) -- 最後の1日に、罠ごとに捕れた数（時計回り。画面の表示用）
-    , experience : Float -- 捕まえて積んだ経験（スキルポイントのもと。数が減るほど1匹の重みが増す）
     , learned : List Skill -- 習得したスキル（新しい順）
     , support : Float -- 手元の応援（捕獲で集まり、棚の品物を買うと減る）
     , bought : List Ware -- 買った品物（新しい順）
@@ -250,7 +249,6 @@ init seedValue =
             , clarity = Water.initialClarity
             , matedShare = Crayfish.matedShare 1000
             , landed = []
-            , experience = 0
             , learned = []
             , support = 0
             , bought = []
@@ -366,7 +364,7 @@ step world =
             stepEcology world
 
         w2 =
-            weekly (clubSearch { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
+            weekly (clubSearch <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
     in
     narrate before w2 ecoStories
         |> Tuple.mapFirst (earn world >> refreshPlan)
@@ -1354,14 +1352,11 @@ narrateCommand before w stories =
 -- SUPPORT
 
 
-{-| 操作や1日の経過で新しく捕れた（干上がって死んだ）数だけ、応援が集まる。捕まえた数は経験にもなる
+{-| 操作や1日の経過で新しく捕れた（干上がって死んだ）数だけ、応援が集まる
 -}
 earn : World -> World -> World
 earn before w =
-    { w
-        | support = w.support + Shop.perCatch * max 0 (removed w - removed before)
-        , experience = w.experience + experiencePerCatch before * max 0 (totalCaught w - totalCaught before)
-    }
+    { w | support = w.support + Shop.perCatch * max 0 (removed w - removed before) }
 
 
 removed : World -> Float
@@ -1377,16 +1372,9 @@ knows s w =
     List.member s w.learned
 
 
-{-| いま1匹捕まえると、何匹ぶんの経験になるか
--}
-experiencePerCatch : World -> Float
-experiencePerCatch w =
-    Skill.experiencePerCatch (currentPhase w)
-
-
 pointsEarned : World -> Int
 pointsEarned w =
-    Skill.pointsFrom w.experience
+    Skill.pointsFrom (totalCaught w)
 
 
 {-| まだ使っていないスキルポイント
@@ -1406,16 +1394,28 @@ learnable s w =
 
         waiting =
             Skill.parent s |> Maybe.andThen (\p -> if knows p w then Nothing else Just p)
+
+        -- 自分か、先に習得するスキルのどれかが、選ばなかった道にある
+        otherWay skill =
+            case Skill.rival skill |> Maybe.andThen (\r -> if knows r w then Just r else Nothing) of
+                Just taken ->
+                    Just taken
+
+                Nothing ->
+                    Skill.parent skill |> Maybe.andThen otherWay
     in
     if knows s w then
         Err AlreadyLearned
 
     else
-        case waiting of
-            Just p ->
+        case ( otherWay s, waiting ) of
+            ( Just taken, _ ) ->
+                Err (OtherWayTaken (Skill.label taken))
+
+            ( Nothing, Just p ) ->
                 Err (NeedsSkill (Skill.label p))
 
-            Nothing ->
+            ( Nothing, Nothing ) ->
                 if missing > 0 then
                     Err (NotEnoughPoints missing)
 
@@ -1435,11 +1435,20 @@ learn s w =
             w.crew
     in
     case s of
+        CageTrapping ->
+            readyTraps known
+
+        MoreCages ->
+            readyTraps known
+
+        CageNetwork ->
+            readyTraps known
+
         BetterCages ->
-            refitTraps known
+            readyTraps known
 
         TwinTrap ->
-            refitTraps known
+            readyTraps known
 
         RemovalClub ->
             { known | crew = { crew | volunteers = min M.maxVolunteers (crew.volunteers + 3) } }
@@ -1470,13 +1479,28 @@ gear w =
         M.PlainGear
 
 
-{-| 置いてある罠に改良を反映する。連続捕獲装置を習得していれば、`M.conversionSet` 個まで改造する
+{-| 習得したスキルで持っている罠の数
 -}
-refitTraps : World -> World
-refitTraps w =
+trapsOwned : World -> Int
+trapsOwned w =
+    List.map Skill.cages w.learned |> List.maximum |> Maybe.withDefault 0
+
+
+{-| 罠を、習得したスキルに合わせる：足りない数を協力者が良い場所に置き、改良を反映し、習得していれば改造する。
+水を抜いている間は置けないので、満水に戻った日に置く
+-}
+readyTraps : World -> World
+readyTraps w =
     let
+        placed =
+            if w.water == Full then
+                placeCages (trapsOwned w - WaterDict.size w.traps) w
+
+            else
+                w
+
         better =
-            { w | traps = WaterDict.map (Trap.regear (gear w)) w.traps }
+            { placed | traps = WaterDict.map (Trap.regear (gear w)) placed.traps }
     in
     { better | traps = List.foldl (\( c, trap ) -> WaterDict.insert c (Trap.upgrade trap)) better.traps (conversionTargets better) }
 
@@ -1577,9 +1601,6 @@ refreshPlan w =
 shelf : World -> List Ware
 shelf w =
     let
-        traps =
-            WaterDict.size w.traps
-
         inStock ware =
             Shop.limit ware |> Maybe.map (\most -> boughtCount ware w < most) |> Maybe.withDefault True
 
@@ -1591,8 +1612,7 @@ shelf w =
                 Nothing
     in
     List.filterMap identity
-        [ offer (knows CageTrapping w && traps < M.maxTraps) (Goods MoreTraps)
-        , offer (knows FishingDay w) (Goods FishingDerby)
+        [ offer (knows FishingDay w) (Goods FishingDerby)
         , offer (knows WeedFence w) Fence
         , offer (knows RefugeTub w) (Goods Tub)
         , offer True (Goods Carp)
@@ -1610,9 +1630,6 @@ obstacle ware w =
                     derbyReady w |> Result.map (\_ -> ())
 
                 Goods Carp ->
-                    requireWaterFull w
-
-                Goods MoreTraps ->
                     requireWaterFull w
 
                 Fence ->
@@ -1656,11 +1673,6 @@ deliver goods w =
             Ok ( w_, [] )
     in
     case goods of
-        MoreTraps ->
-            requireWaterFull w
-                |> Result.andThen (\_ -> placeCages M.trapsPerSet w)
-                |> Result.andThen (refitTraps >> plain)
-
         FishingDerby ->
             derbyReady w |> Result.map fishingDerby
 
@@ -1751,7 +1763,7 @@ conversionTargets w =
         |> List.take (M.conversionSet * (if knows TwinTrap w then 1 else 0) - trapsPlaced ContinuousTrap w)
 
 
-{-| 買った罠を置く場所：水があって罠のない岸辺のマスのうち、置いてある罠からいちばん離れた所。
+{-| 罠を置く場所：水があって罠のない岸辺のマスのうち、置いてある罠からいちばん離れた所。
 岸辺が埋まっていれば沖の浅場も使う
 -}
 openSpot : World -> Maybe WaterCell
@@ -1792,12 +1804,12 @@ openSpot w =
         |> Maybe.map Tuple.second
 
 
-{-| 買ったかご罠を、協力者が1個ずつ良い場所に置く
+{-| かご罠を、協力者が1個ずつ良い場所に置く（置ける所がなくなったら、そこまで）
 -}
-placeCages : Int -> World -> Result Refusal World
+placeCages : Int -> World -> World
 placeCages n w =
     if n <= 0 then
-        Ok w
+        w
 
     else
         case openSpot w of
@@ -1805,7 +1817,7 @@ placeCages n w =
                 placeCages (n - 1) { w | traps = WaterDict.insert c (Trap.set (gear w) CageTrap) w.traps }
 
             Nothing ->
-                Err NoRoom
+                w
 
 
 {-| 池干しを始められるか（始められるなら、水を抜き始めた状態を返す）
