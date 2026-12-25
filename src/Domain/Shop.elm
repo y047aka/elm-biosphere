@@ -1,7 +1,7 @@
 module Domain.Shop exposing
     ( Ware(..), Goods(..), Kind(..)
     , label, icon, kind, description, evidence, price, limit, sameLine
-    , perCatch, perDay
+    , perCatch
     , tubDragonfly, tubScorpion
     , plotDepth, plantingAmount
     )
@@ -26,7 +26,7 @@ module Domain.Shop exposing
 
 # 応援の入り方
 
-@docs perCatch, perDay
+@docs perCatch
 
 
 # 回復を手伝う品の効き目（大きさはどれも仮定。根拠は docs/design/recovery-aids.md）
@@ -113,9 +113,6 @@ label ware =
 
         Goods goods ->
             case goods of
-                Tool (Practice level) ->
-                    "道具の腕前 Lv." ++ String.fromInt level
-
                 Tool TakeNet ->
                     "たも網"
 
@@ -146,9 +143,6 @@ icon ware =
 
         Goods goods ->
             case goods of
-                Tool (Practice _) ->
-                    "💪"
-
                 Tool TakeNet ->
                     "🥅"
 
@@ -179,17 +173,8 @@ description ware =
 
         Goods goods ->
             case goods of
-                Tool (Practice level) ->
-                    "慣れて手際がよくなり、1回に捕れる数の上限が5割増える。"
-                        ++ (if level <= M.netAfterLevel then
-                                "手づかみが Lv." ++ String.fromInt M.netAfterLevel ++ " になると、次はたも網に持ちかえられる。"
-
-                            else
-                                "Lv." ++ String.fromInt M.toolMaxLevel ++ " まで育つと、次はシャベルが手に入る。"
-                           )
-
                 Tool TakeNet ->
-                    "手づかみの代わりに、たも網で探るようになる（レベルはそのまま）。" ++ M.methodDescription (Catch DipNet)
+                    "手づかみの代わりに、たも網で探るようになる。腕前はそのまま引き継ぐ。" ++ M.methodDescription (Catch DipNet)
 
                 Tool TakeSpade ->
                     "池をクリックしたマスに巣穴の個体がいれば、いっしょに掘る（準備ができているときだけ）。" ++ M.methodDescription (Catch Spade)
@@ -242,9 +227,6 @@ price ware count =
 
         Goods goods ->
             case goods of
-                Tool (Practice level) ->
-                    15 * 2 ^ toFloat (level - 2)
-
                 Tool TakeNet ->
                     40
 
@@ -292,18 +274,11 @@ limit ware =
 -- INCOME
 
 
-{-| 捕った（池干しで干上がって死んだ）ザリガニ1匹あたりの応援
+{-| 捕った（池干しで干上がって死んだ）ザリガニ1匹あたりの応援。応援が集まるのは捕獲だけで、時間がたっても増えない
 -}
 perCatch : Float
 perCatch =
     1
-
-
-{-| 池がすっかり回復したときの、1日あたりの応援
--}
-perDay : Float
-perDay =
-    26
 
 
 -- EFFECTS

@@ -15,7 +15,7 @@ module Domain.Story exposing
 {-| ゲーム中に起こる出来事と、そこから学べること（教材としての解説文）。
 -}
 
-import Domain.Management as Management exposing (Method)
+import Domain.Management as Management exposing (Method, Tool(..))
 import Domain.Natives as Natives exposing (Native)
 
 
@@ -46,6 +46,7 @@ type alias YearReview =
 type Story
     = Welcome
     | MethodUnlocked Method
+    | SkillUp Int -- 探る腕前がこのレベルになった
     | WinterDormancy
     | SpringAwakening
     | BroodingInBurrows
@@ -124,6 +125,13 @@ headline story =
         LowDensityReached ->
             "成体が始めの1割以下に。罠以外の方法も使おう"
 
+        SkillUp skill ->
+            if skill == Management.netAfterSkill then
+                title story ++ "。棚にたも網が並んだ"
+
+            else
+                title story ++ "。1回に多く捕れる"
+
         CatchRules ->
             "釣ったザリガニを別の場所へ放すのは法律で禁止"
 
@@ -148,6 +156,9 @@ icon story =
 
         MethodUnlocked _ ->
             "🔓"
+
+        SkillUp _ ->
+            "💪"
 
         WinterDormancy ->
             "❄️"
@@ -225,6 +236,9 @@ title story =
         MethodUnlocked method ->
             "使えるようになりました：" ++ Management.methodLabel method
 
+        SkillUp skill ->
+            "探る腕前が Lv." ++ String.fromInt skill ++ " になった"
+
         WinterDormancy ->
             "冬が来た：ザリガニは巣穴へ"
 
@@ -296,10 +310,27 @@ body : Story -> String
 body story =
     case story of
         Welcome ->
-            "このため池では、特定外来生物アメリカザリガニが増えすぎて、水草が食べ尽くされ、メダカやゲンゴロウなどの在来の生きものが姿を消しつつあります。\n\n最初は「手づかみ」しかできません。浅瀬をクリックしてザリガニを捕まえましょう。1匹捕まえるごとに、地域から「応援」が1つ集まります。\n\n応援がたまったら、画面の下の棚から品物を選びましょう。探る道具、水草を守る囲い、生きものの避難先などがあり、活動が進むと罠も並びます。\n\nザリガニが減ると、捕って集まる応援も減っていきます。代わりに、水草や在来の生きものが戻るほど、毎日の応援が増えます。池の回復が、次の活動を支えるのです。\n\n目標は、ザリガニを根絶するか、低密度に抑えて水草と在来生物を回復させることです。"
+            "このため池では、特定外来生物アメリカザリガニが増えすぎて、水草が食べ尽くされ、メダカやゲンゴロウなどの在来の生きものが姿を消しつつあります。\n\n最初は「手づかみ」しかできません。浅瀬をクリックしてザリガニを捕まえましょう。1匹捕まえるごとに、地域から「応援」が1つ集まります。\n\n自分で捕る経験を積むほど腕前が上がり、1回に多く捕れるようになります。\n\n応援がたまったら、画面の下の棚から品物を選びましょう。水草を守る囲い、生きものの避難先などがあり、活動が進むと新しい道具や罠も並びます。応援が集まるのは、ザリガニを捕ったときだけです。ザリガニが減ると応援も集まりにくくなるので、何に使うかをよく考えましょう。\n\n目標は、ザリガニを根絶するか、低密度に抑えて水草と在来生物を回復させることです。"
 
         MethodUnlocked method ->
             Management.methodDescription method
+
+        SkillUp skill ->
+            "ザリガニを探して捕る経験を積み、手際がよくなりました。1回に捕れる数の上限が、始めの"
+                ++ String.fromFloat (Management.toolPower Hands skill)
+                ++ "倍になりました。\n\n"
+                ++ (if skill == Management.netAfterSkill then
+                        "手づかみに慣れたので、棚に「たも網」が並びます。持ちかえても、腕前はそのままです。\n\n"
+
+                    else
+                        ""
+                   )
+                ++ (if skill < Management.maxSkill then
+                        "腕前は、自分で探って捕った数が増えると自然に上がります。罠や釣り大会で捕れた分は入りません。"
+
+                    else
+                        "腕前はこれが最高です。"
+                   )
 
         WinterDormancy ->
             "水温が10℃を下回ると、アメリカザリガニは活動が鈍り、岸の巣穴や泥の中でじっと冬を越します。この季節は罠にも入らず、釣りでも釣れません。\n\n逆に言えば、ザリガニが動かない冬は池干し（かいぼり）のチャンス。ただし巣穴に潜った個体は残ってしまいます。"

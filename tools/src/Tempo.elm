@@ -32,7 +32,7 @@ type alias Config =
 type alias Day =
     { day : Int
     , income : Float -- この日に集まった応援
-    , daily : Float -- そのうち、池の回復からの分
+    , skill : Int -- 探る腕前
     , support : Float
     , adults : Float
     , total : Float
@@ -106,7 +106,7 @@ oneDay c g =
     , days =
         { day = Calendar.daysElapsed after.date
         , income = after.support - shopped.support
-        , daily = World.dailySupport after
+        , skill = World.skill after
         , support = after.support
         , adults = totals.adults
         , total = totals.total

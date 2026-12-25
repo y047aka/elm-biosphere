@@ -12,10 +12,11 @@ module Domain.Management exposing
     , handTool
     , handLabel
     , handIcon
-    , gatherLevel
     , toolIcon
-    , toolMaxLevel
-    , netAfterLevel
+    , maxSkill
+    , netAfterSkill
+    , skillFrom
+    , experienceFor
     , toolPower
     , trapsPerSet
     , maxTraps
@@ -77,7 +78,7 @@ module Domain.Management exposing
 
 # 探る道具と罠の数
 
-@docs Hand, Gatherer, initialGatherer, handTool, handLabel, handIcon, toolIcon, gatherLevel, toolMaxLevel, netAfterLevel, toolPower, trapsPerSet, maxTraps
+@docs Hand, Gatherer, initialGatherer, handTool, handLabel, handIcon, toolIcon, maxSkill, netAfterSkill, skillFrom, experienceFor, toolPower, trapsPerSet, maxTraps
 
 
 # 道具の性質
@@ -157,7 +158,7 @@ unlockAt method =
             0
 
         Catch DipNet ->
-            -- 累計数ではなく、手づかみのレベル（`netAfterLevel`）で出る
+            -- 累計数ではなく、探る腕前（`netAfterSkill`）で出る
             0
 
         Catch Spade ->
@@ -609,42 +610,46 @@ type Hand
 
 
 {-| 探る道具。池をクリックすると、これで捕る。
-手（手づかみ・たも網のどちらか一方）とレベル、シャベル（持っていればそのレベル）を持つ。
-「手づかみとたも網を両方持っている」状態は書けない
+手の道具（手づかみ・たも網のどちらか一方）と、シャベルを持っているかどうか。
+「手づかみとたも網を両方持っている」状態は書けない。
+腕前は持ち物ではなく、捕った経験から決まる（`skillFrom`）
 -}
 type alias Gatherer =
     { hand : Hand
-    , level : Int
     , spade : Bool
     }
 
 
 initialGatherer : Gatherer
 initialGatherer =
-    { hand = Bare, level = 1, spade = False }
+    { hand = Bare, spade = False }
 
 
-{-| 探る道具の、次の段。順番は1通りで、手づかみに慣れる → たも網に持ちかえる → さらに慣れる → シャベルを足す
+{-| 探る道具の、次に手に入る物
 -}
 type ToolStep
-    = Practice Int -- このレベルになる
-    | TakeNet
+    = TakeNet
     | TakeSpade
 
 
-nextToolStep : Gatherer -> Maybe ToolStep
-nextToolStep g =
-    if g.hand == Bare && g.level >= netAfterLevel then
-        Just TakeNet
+{-| 次に棚に並ぶ道具。たも網は、手づかみに慣れて（`netAfterSkill`）から
+-}
+nextToolStep : Int -> Gatherer -> Maybe ToolStep
+nextToolStep skill g =
+    case g.hand of
+        Bare ->
+            if skill >= netAfterSkill then
+                Just TakeNet
 
-    else if g.level < toolMaxLevel then
-        Just (Practice (g.level + 1))
+            else
+                Nothing
 
-    else if not g.spade then
-        Just TakeSpade
+        Net ->
+            if g.spade then
+                Nothing
 
-    else
-        Nothing
+            else
+                Just TakeSpade
 
 
 {-| 手の道具の、捕り方の性質（届く深さ・捕れやすさなど）を決める `Tool`
@@ -669,36 +674,60 @@ handIcon hand =
     toolIcon (handTool hand)
 
 
-{-| 道具ごとのレベル（捕れる数の上限の倍率に使う）。シャベルはレベルが上がらない
+{-| たも網が棚に並ぶ腕前。腕前はたも網に引き継ぐ
 -}
-gatherLevel : Tool -> Gatherer -> Int
-gatherLevel tool g =
+netAfterSkill : Int
+netAfterSkill =
+    3
+
+
+maxSkill : Int
+maxSkill =
+    5
+
+
+{-| その腕前になるのに必要な経験（自分で探って捕った累計数）。買うのではなく、捕るほど自然に上がる
+-}
+experienceFor : Int -> Int
+experienceFor skill =
+    case skill of
+        1 ->
+            0
+
+        2 ->
+            15
+
+        3 ->
+            40
+
+        4 ->
+            150
+
+        _ ->
+            400
+
+
+{-| 経験から決まる腕前（1〜`maxSkill`）
+-}
+skillFrom : Float -> Int
+skillFrom experience =
+    List.range 2 maxSkill
+        |> List.filter (\skill -> experience >= toFloat (experienceFor skill))
+        |> List.length
+        |> (+) 1
+
+
+{-| 腕前による、1回に捕れる数の上限の倍率（Lv.1で1倍、1レベルごとに＋0.5倍、Lv.5で3倍）。
+巣穴掘りには効かない
+-}
+toolPower : Tool -> Int -> Float
+toolPower tool skill =
     case tool of
         Spade ->
             1
 
         _ ->
-            g.level
-
-
-{-| 棚にたも網が並ぶ、手づかみのレベル。レベルはたも網に引き継ぐので、
-手づかみのレベルアップはむだにならない
--}
-netAfterLevel : Int
-netAfterLevel =
-    3
-
-
-toolMaxLevel : Int
-toolMaxLevel =
-    5
-
-
-{-| 道具のレベルによる、1回に捕れる数の上限の倍率（Lv.1で1倍、1レベルごとに＋0.5倍、Lv.5で3倍）
--}
-toolPower : Int -> Float
-toolPower level =
-    1 + 0.5 * toFloat (level - 1)
+            1 + 0.5 * toFloat (skill - 1)
 
 
 {-| 1回の買い物で増えるかご罠の数（`maxTraps` を割り切れる数にする）

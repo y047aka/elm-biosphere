@@ -32,11 +32,12 @@ function report(seed, { runs, buys }) {
     const per = (k) => (q.reduce((n, d) => n + d[k], 0) / q.length).toFixed(1);
     const marks = [a, ...bought.filter((d) => d > a && d <= b), b];
     const wait = Math.max(...marks.slice(1).map((d, i) => d - marks[i]));
-    return `${buys.filter((x) => x.day > a && x.day <= b).length}回 最長${wait}秒 1日${per("income")}(うち回復${per("daily")})`;
+    return `${buys.filter((x) => x.day > a && x.day <= b).length}回 最長${wait}秒 1日${per("income")}`;
   });
   const late = buys.filter((b) => b.day > 180);
   const pct = (d) => Math.round(100 * runs[Math.min(d, runs.length) - 1].recovery);
   console.log(`種${seed} ` + spans.join(" | "));
+  console.log("    腕前 " + [2, 3, 4, 5].map((n) => `Lv.${n}:${day((d) => d.skill >= n)}日`).join(" "));
   console.log(`    低密度${day((d) => d.adults < start * 0.1)}日 根絶${day((d) => d.total <= 0)}日 目標の達成${day((d) => d.goals.every((g) => g >= 1))}日 最後の買物${buys.length ? buys[buys.length - 1].day : "-"}日 180日〜の品${new Set(late.map((b) => b.item)).size}種類 残りの応援${Math.round(last.support)}`);
   console.log(`    回復 120日${pct(120)}% 180日${pct(180)}% 365日${pct(365)}% 450日${pct(450)}% 最後${pct(9999)}% | 虫(ゲンゴ ミズカ ヤゴ)${last.insects.map((x) => x.toFixed(0)).join("/")}`);
   if (process.env.LIST) console.log(buys.map((b) => `${b.day}:${b.item}(${Math.round(b.cost)})`).join(" "));

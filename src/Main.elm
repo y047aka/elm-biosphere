@@ -557,9 +557,6 @@ purchaseToast ware gained world =
 
                 Goods goods ->
                     case goods of
-                        Tool (M.Practice level) ->
-                            M.handLabel world.gatherer.hand ++ "が Lv." ++ String.fromInt level ++ " になりました"
-
                         Tool M.TakeNet ->
                             "たも網に持ちかえました。池をクリックすると、たも網ですくいます"
 
@@ -1060,6 +1057,16 @@ belongingsPanel w =
         g =
             w.gatherer
 
+        skill =
+            World.skill w
+
+        nextSkill =
+            if skill < M.maxSkill then
+                "あと" ++ String.fromInt (ceiling (toFloat (M.experienceFor (skill + 1)) - World.experience w)) ++ "匹捕ると Lv." ++ String.fromInt (skill + 1)
+
+            else
+                "腕前は最高"
+
         -- 状態を示すチップ（押すものではない）。チャージ制のものは ●●○ を添える
         chip icon name method extra =
             div
@@ -1073,7 +1080,7 @@ belongingsPanel w =
 
         -- 探る道具：手に持っているもの（素手 → たも網）
         handChip =
-            chip (M.handIcon g.hand) (M.handLabel g.hand ++ " Lv." ++ String.fromInt g.level) (Catch (M.handTool g.hand)) "クリックで探る"
+            chip (M.handIcon g.hand) (M.handLabel g.hand ++ " Lv." ++ String.fromInt skill) (Catch (M.handTool g.hand)) nextSkill
 
         spadeChip =
             if g.spade then
@@ -1106,19 +1113,14 @@ belongingsPanel w =
         ]
 
 
-{-| 手元の応援と、池の回復の度合い（毎日の応援のもと）
+{-| 手元の応援と、池の回復の度合い
 -}
 supportView : World -> Html Msg
 supportView w =
-    div [ class "support", title "ザリガニを1匹捕まえると応援が1つ集まります。水草・在来の生きもの・水の澄み具合が戻るほど、毎日集まる応援も増えます" ]
+    div [ class "support", title "ザリガニを1匹捕まえると、応援が1つ集まります。池の回復は、水草・在来の生きもの・水の澄み具合が戻った度合いです" ]
         [ div [ class "support-total" ]
             [ text "💛 応援 "
             , span [ class "num" ] [ text (String.fromInt (floor w.support)) ]
-            , if World.dailySupport w >= 1 then
-                span [ class "support-daily" ] [ text ("毎日 ＋" ++ int (World.dailySupport w)) ]
-
-              else
-                text ""
             ]
         , div [ class "support-recovery" ]
             [ text "🌿 池の回復 "
@@ -1236,7 +1238,7 @@ wareCard model =
                             String.fromInt count ++ " / " ++ String.fromInt most
 
                         ( Goods (Tool _), _ ) ->
-                            "いま " ++ M.handLabel w.gatherer.hand ++ " Lv." ++ String.fromInt w.gatherer.level
+                            "いま " ++ M.handLabel w.gatherer.hand ++ " Lv." ++ String.fromInt (World.skill w)
 
                         ( Goods MoreTraps, _ ) ->
                             "いま " ++ String.fromInt (WaterDict.size w.traps) ++ "個"

@@ -9,7 +9,8 @@ module Domain.World exposing
     , obstacle
     , boughtCount
     , recovery
-    , dailySupport
+    , experience
+    , skill
     , plotAt
     , movedFence
     , fenceAt
@@ -142,7 +143,7 @@ type alias World =
     , landed : List ( WaterCell, Float ) -- 最後の1日に、罠ごとに捕れた数（時計回り。画面の表示用）
     , gear : M.Gear -- 道具の改良の段階
     , gatherer : M.Gatherer -- 探る道具（池をクリックすると、これで捕る）
-    , support : Float -- 手元の応援（捕獲と池の回復で集まり、棚の品物を買うと減る）
+    , support : Float -- 手元の応援（捕獲で集まり、棚の品物を買うと減る）
     , bought : List Ware -- 買った品物（新しい順）
     , fences : List (List WaterCell) -- 水草の囲い（1つが浅場の2×2マス）
     , startCover : Float -- 始めの水草の被度（回復の度合いを測る基準）
@@ -363,7 +364,7 @@ step world =
             weekly { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance }
     in
     narrate before w2 ecoStories
-        |> Tuple.mapFirst (earn world >> (\w -> { w | support = w.support + dailySupport w }) >> refreshPlan)
+        |> Tuple.mapFirst (earn world >> refreshPlan)
 
 
 {-| 生態系と水管理を1日分進める（物語の判定は含まない）
@@ -1148,6 +1149,7 @@ recordSnapshot w =
 type alias Observation =
     { phase : Phase
     , caught : Float
+    , skill : Int
     , natives : Natives
     , recovered : Bool
     , plantCover : Float
@@ -1158,6 +1160,7 @@ observe : World -> Observation
 observe w =
     { phase = currentPhase w
     , caught = totalCaught w
+    , skill = skill w
     , natives = w.natives
     , recovered = Progress.recovered (goals w)
     , plantCover = plantCover w
@@ -1345,7 +1348,9 @@ narrateCommand : Observation -> World -> List Story -> ( World, List Story )
 narrateCommand before w stories =
     let
         unlocks =
-            unlockStories before.caught (totalCaught w)
+            (unlockStories before.caught (totalCaught w)
+                ++ List.map SkillUp (List.range (before.skill + 1) (skill w))
+            )
                 |> List.filter (\s -> not (List.member s w.told))
 
         all =
@@ -1371,6 +1376,20 @@ removed w =
     totalCaught w + w.stranded
 
 
+{-| 探る経験：自分で探って（手づかみ・たも網・巣穴掘り）捕った累計数。罠・釣り大会・池干しの分は入らない
+-}
+experience : World -> Float
+experience w =
+    w.caught.hands + w.caught.net + w.caught.dig
+
+
+{-| 探る腕前。経験から決まるので、別に持たない
+-}
+skill : World -> Int
+skill w =
+    M.skillFrom (experience w)
+
+
 {-| 池の回復の度合い（始めの状態で0、すっかり回復して1）。
 水草の被度・在来種7種・水の澄み具合の平均で、澄み具合は2つ分に数える
 -}
@@ -1387,14 +1406,6 @@ recovery w =
     in
     (part w.startCover 0.35 (plantCover w) + natives + 2 * part 60 120 (transparency w))
         / toFloat (3 + List.length Natives.all)
-
-
-{-| 池の回復から1日に集まる応援
--}
-dailySupport : World -> Float
-dailySupport w =
-    Shop.perDay * recovery w
-
 
 
 -- SHOP
@@ -1452,7 +1463,7 @@ shelf w =
             Shop.limit ware |> Maybe.map (\most -> boughtCount ware w < most) |> Maybe.withDefault True
 
         tool =
-            M.nextToolStep w.gatherer
+            M.nextToolStep (skill w) w.gatherer
                 |> Maybe.andThen
                     (\s ->
                         if s /= M.TakeSpade || has (Catch Spade) then
@@ -1573,14 +1584,6 @@ deliver goods w =
             Ok ( w_, [] )
     in
     case goods of
-        Tool (M.Practice level) ->
-            let
-                -- 手づかみが育って、次はたも網に持ちかえられるようになった
-                netReady =
-                    g.hand == M.Bare && level == M.netAfterLevel
-            in
-            Ok ( { w | gatherer = { g | level = level } }, when netReady (MethodUnlocked (Catch M.DipNet)) )
-
         Tool M.TakeNet ->
             plain { w | gatherer = { g | hand = M.Net } }
 
@@ -1977,7 +1980,7 @@ catchAround tool center w =
                             Crayfish.map (\cl v -> v * Crayfish.catchRate (M.bias tool) eff cl * k) c
 
                 caught =
-                    pick (M.pickCap tool * M.toolPower (M.gatherLevel tool w.gatherer)) (Disturbance.catchability wc w.disturbance) found
+                    pick (M.pickCap tool * M.toolPower tool (skill w)) (Disturbance.catchability wc w.disturbance) found
             in
             ( WaterMap.set wc { p | crayfish = Crayfish.sub c caught } ps
             , total + Crayfish.total caught
