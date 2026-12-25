@@ -76,7 +76,7 @@ wants strategy ware =
             Shop.kind ware == Hunting
 
         TrapsOnly ->
-            Shop.kind ware == Trapping || List.member ware [ Goods Meeting, Goods Sharpen, Goods Net ]
+            Shop.kind ware == Trapping || (Shop.kind ware == Hunting && ware /= Goods (Tool M.TakeSpade))
 
         _ ->
             ware /= Goods Carp
@@ -272,7 +272,20 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ " 小" ++ r (Crayfish.adultsOf Crayfish.Smaller (World.crayfishCensus w)) ++ ") 稚" ++ r t.juveniles
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ String.fromInt w.gear.bait ++ "/" ++ String.fromInt w.gear.mesh ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 応援" ++ r w.support ++ " 囲" ++ String.fromInt (List.length w.fences) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon w.gatherer.hand ++ String.fromInt w.gatherer.level ++ (if w.gatherer.spade then "⛏" else "")
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt w.owned.continuous ++ ") 改" ++ gear w.gear ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 応援" ++ r w.support ++ " 囲" ++ String.fromInt (List.length w.fences) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon w.gatherer.hand ++ String.fromInt w.gatherer.level ++ (if w.gatherer.spade then "⛏" else "")
         ++ " 1周" ++ (World.loopDays w |> Maybe.map (\d -> String.fromFloat (toFloat (round (d * 10)) / 10) ++ "日") |> Maybe.withDefault "-")
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat
+
+
+gear : M.Gear -> String
+gear g =
+    case g of
+        M.PlainGear ->
+            "0"
+
+        M.StrongBait ->
+            "1"
+
+        M.StrongBaitFineMesh ->
+            "2"

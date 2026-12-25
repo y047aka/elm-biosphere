@@ -44,18 +44,15 @@ module Domain.Management exposing
     , noTraps
     , ownedOf
     , addOwned
-    , Gear
-    , noGear
-    , Upgrade(..)
-    , allUpgrades
-    , upgradeLabel
-    , upgradeIcon
-    , upgradeDescription
-    , upgradeLevel
-    , upgradeMax
-    , raise
+    , Gear(..)
+    , Refit(..)
+    , refitLabel
+    , refitIcon
+    , refitDescription
+    , conversionSet
+    , ToolStep(..)
+    , nextToolStep
     , maxVolunteers
-    , crewPerMeeting
     , Refusal(..)
     , refusalText
     )
@@ -118,10 +115,10 @@ module Domain.Management exposing
 
 # 改良と協力者
 
-道具の改良（餌・網目）と協力者も、棚の品物で増える。
+罠の改良（餌・網目・連続捕獲装置）は1段ずつ進む。協力者は、池が良くなると増える。
 連続捕獲装置は、買ったその場で、置いてあるかご罠のうちいちばん捕れている1個を改造して作る。
 
-@docs Gear, noGear, Upgrade, allUpgrades, upgradeLabel, upgradeIcon, upgradeDescription, upgradeLevel, upgradeMax, raise, maxVolunteers, crewPerMeeting
+@docs Gear, Refit, refitLabel, refitIcon, refitDescription, conversionSet, maxVolunteers, ToolStep, nextToolStep
 
 
 # 操作を断る理由
@@ -593,87 +590,66 @@ addOwned kind owned =
 -- UPGRADES
 
 
-{-| 道具の改良の段階（0〜3）。すべての罠に効く
+{-| 罠の改良。1段目から順に進み、すべての罠に効く
 -}
-type alias Gear =
-    { bait : Int, mesh : Int }
+type Gear
+    = PlainGear
+    | StrongBait -- 1段目：よく誘い、長持ちする餌
+    | StrongBaitFineMesh -- 2段目：さらに細かい網目で、小さな個体も逃がさない
 
 
-noGear : Gear
-noGear =
-    { bait = 0, mesh = 0 }
+{-| 罠の改良の、次の段。3段目は、置いてあるかご罠を連続捕獲装置に改造する
+-}
+type Refit
+    = ChangeBait
+    | LineMesh
+    | ConvertCages
 
 
-type Upgrade
-    = BetterBait -- 餌の改良：よく誘い、長持ちする
-    | FinerMesh -- 細かい網目：小さな個体も逃げない
+refitLabel : Refit -> String
+refitLabel r =
+    case r of
+        ChangeBait ->
+            "においの強い餌"
 
-
-allUpgrades : List Upgrade
-allUpgrades =
-    [ BetterBait, FinerMesh ]
-
-
-upgradeLabel : Upgrade -> String
-upgradeLabel u =
-    case u of
-        BetterBait ->
-            "餌の改良"
-
-        FinerMesh ->
+        LineMesh ->
             "細かい網目"
 
+        ConvertCages ->
+            "連続捕獲装置"
 
-upgradeIcon : Upgrade -> String
-upgradeIcon u =
-    case u of
-        BetterBait ->
+
+refitIcon : Refit -> String
+refitIcon r =
+    case r of
+        ChangeBait ->
             "🐟"
 
-        FinerMesh ->
+        LineMesh ->
             "🕸️"
 
-
-upgradeDescription : Upgrade -> String
-upgradeDescription u =
-    case u of
-        BetterBait ->
-            "においの強い魚のあらを使い、傷みにくい容器に入れる。罠がザリガニを誘う力が1段ごとに2割増え、かご罠の餌も古くなりにくくなる（1日ごとの効きの落ち方 0.7倍 → 1段ごとに0.75・0.8・0.85倍）。連続捕獲装置の餌は1段ごとに2日長くもつ。"
-
-        FinerMesh ->
-            "罠の内側に目の細かい網（5mm目）を張る。網目から逃げていた小さな成体や稚ザリが、罠に残るようになる（小さな成体は1段ごとに＋0.5倍、稚ザリは＋0.3倍）。英国の川の調査では、5mm目の網を足すと、罠で捕れる大きさの個体が全体の2.3%から10.1%に増えた（それでも罠だけでは駆除できないとされた）。"
+        ConvertCages ->
+            "⚙️"
 
 
-upgradeMax : Int
-upgradeMax =
-    3
+refitDescription : Refit -> String
+refitDescription r =
+    case r of
+        ChangeBait ->
+            "罠の改良の1段目。においの強い魚のあらを使い、傷みにくい容器に入れる。すべての罠の誘う力が1.6倍になり、かご罠の餌も古くなりにくくなる（1日ごとの効きの落ち方 0.7倍 → 0.85倍）。"
+
+        LineMesh ->
+            "罠の改良の2段目。罠の内側に目の細かい網（5mm目）を張る。網目から逃げていた小さな成体（2.5倍）や稚ザリ（1.9倍）が、罠に残るようになる。"
+
+        ConvertCages ->
+            "罠の改良の3段目。置いてあるかご罠のうち、まわりにザリガニが多い" ++ String.fromInt conversionSet ++ "個を改造する。" ++ methodDescription (SetTrap ContinuousTrap)
 
 
-upgradeLevel : Upgrade -> Gear -> Int
-upgradeLevel u gear =
-    case u of
-        BetterBait ->
-            gear.bait
-
-        FinerMesh ->
-            gear.mesh
-
-
-raise : Upgrade -> Gear -> Gear
-raise u gear =
-    case u of
-        BetterBait ->
-            { gear | bait = gear.bait + 1 }
-
-        FinerMesh ->
-            { gear | mesh = gear.mesh + 1 }
-
-
-{-| 観察会1回で増える協力者の人数
+{-| 3段目で連続捕獲装置に改造するかご罠の数
 -}
-crewPerMeeting : Int
-crewPerMeeting =
-    2
+conversionSet : Int
+conversionSet =
+    3
 
 
 {-| 協力者の上限
@@ -707,6 +683,29 @@ type alias Gatherer =
 initialGatherer : Gatherer
 initialGatherer =
     { hand = Bare, level = 1, spade = False }
+
+
+{-| 探る道具の、次の段。順番は1通りで、手づかみに慣れる → たも網に持ちかえる → さらに慣れる → シャベルを足す
+-}
+type ToolStep
+    = Practice Int -- このレベルになる
+    | TakeNet
+    | TakeSpade
+
+
+nextToolStep : Gatherer -> Maybe ToolStep
+nextToolStep g =
+    if g.hand == Bare && g.level >= netAfterLevel then
+        Just TakeNet
+
+    else if g.level < toolMaxLevel then
+        Just (Practice (g.level + 1))
+
+    else if not g.spade then
+        Just TakeSpade
+
+    else
+        Nothing
 
 
 {-| 手の道具の、捕り方の性質（届く深さ・捕れやすさなど）を決める `Tool`
@@ -810,7 +809,6 @@ type Refusal
     | TooExpensive Float -- 足りない応援の数
     | NotShallow -- 囲い・植え付けができる浅場ではない
     | PlotTaken -- 罠やほかの囲いと重なる
-    | AlreadyGreen -- もう水草が茂っている
     | InsideFence -- 囲いの中
 
 
@@ -831,9 +829,6 @@ refusalText r =
 
         PlotTaken ->
             "罠やほかの囲いと重なっています"
-
-        AlreadyGreen ->
-            "そこにはもう水草が茂っています"
 
         InsideFence ->
             "囲いの中には罠を置けません"

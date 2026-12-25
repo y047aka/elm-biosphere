@@ -35,7 +35,7 @@ module Domain.Trap exposing
 -}
 
 import Domain.Crayfish as Crayfish exposing (Census)
-import Domain.Management exposing (Gear, TrapKind(..))
+import Domain.Management exposing (Gear(..), TrapKind(..))
 import Domain.Pond exposing (Shore(..))
 
 
@@ -119,33 +119,38 @@ upgrade (Trap t) =
     Trap { t | kind = ContinuousTrap, soak = 0 }
 
 
-{-| 細かい網目の改良による、区分ごとの捕れやすさの倍率。
-網目から逃げていた小さな成体（1段ごとに＋0.5倍）と稚ザリ（＋0.3倍）が罠に残る。
+{-| 細かい網目による、区分ごとの捕れやすさの倍率。
+網目から逃げていた小さな成体（2.5倍）と稚ザリ（1.9倍）が罠に残る。
 5mm目の網を足すと、罠で捕れる大きさの個体が全体の2.3%から10.1%に増えたが、それでも罠では駆除できない
-とされた（Chadwick ほか 2021）。倍率は仮定で、3段にしても罠だけでは根絶しにくい強さにしてある
+とされた（Chadwick ほか 2021）。倍率は仮定で、罠だけでは根絶しにくい強さにしてある
 -}
 meshFactor : Trap -> Crayfish.Class -> Float
 meshFactor (Trap t) cl =
-    let
-        m =
-            toFloat t.gear.mesh
-    in
-    case cl of
-        Crayfish.Adult Crayfish.Smaller _ ->
-            1 + 0.5 * m
+    case ( t.gear, cl ) of
+        ( StrongBaitFineMesh, Crayfish.Adult Crayfish.Smaller _ ) ->
+            2.5
 
-        Crayfish.Young _ ->
-            1 + 0.3 * m
+        ( StrongBaitFineMesh, Crayfish.Young _ ) ->
+            1.9
 
         _ ->
             1
 
 
-{-| 餌の改良による、誘う力の倍率（1段ごとに＋2割、仮定）
+strongBait : Gear -> Bool
+strongBait gear =
+    gear /= PlainGear
+
+
+{-| においの強い餌による、誘う力の倍率（仮定）
 -}
 lureBoost : Trap -> Float
 lureBoost (Trap t) =
-    1 + 0.2 * toFloat t.gear.bait
+    if strongBait t.gear then
+        1.6
+
+    else
+        1
 
 
 kind : Trap -> TrapKind
@@ -175,20 +180,24 @@ soakDays (Trap t) =
 {-| 餌の効き（0〜1）。餌を入れた日が1で、1日ごとに0.7倍
 （2日目0.7、3日目0.5、1週間で約0.1）。
 餌を少しずつ出す罠は、決まった日数のあいだ1のままで、その後は同じように減る。
-餌の改良1段ごとに、1日ごとの落ち方が0.75・0.8・0.85倍になり、少しずつ出す罠は2日ずつ長くもつ
+においの強い餌にすると、1日ごとの落ち方が0.85倍になり、少しずつ出す罠は6日長くもつ
 -}
 bait : Trap -> Float
 bait (Trap t) =
     let
-        keep =
-            0.7 + 0.05 * toFloat t.gear.bait
+        ( keep, longer ) =
+            if strongBait t.gear then
+                ( 0.85, 6 )
+
+            else
+                ( 0.7, 0 )
     in
     case (spec t.kind).feeder of
         ByHand ->
             keep ^ toFloat t.soak
 
         SlowRelease days ->
-            keep ^ toFloat (max 0 (t.soak - (days + 2 * t.gear.bait) + 1))
+            keep ^ toFloat (max 0 (t.soak - (days + longer) + 1))
 
 
 {-| 罠が個体を呼び込んで捕る範囲（置いたマスからの相対位置。置いたマスが先頭）

@@ -23,7 +23,7 @@ import Domain.Crayfish as Crayfish exposing (Class(..), Place(..), Stature(..))
 import Domain.Management exposing (TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), Tile, WaterCell)
-import Domain.Shop as Shop exposing (Goods(..), Plot(..), Ware(..))
+import Domain.Shop as Shop exposing (Goods(..), Ware(..))
 import Domain.Trap as Trap exposing (Trap)
 import Domain.WaterDict as WaterDict
 import Domain.World as World exposing (World)
@@ -68,7 +68,7 @@ type alias Popup =
 type Carrying
     = CarryTrap WaterCell
     | CarryFence WaterCell
-    | CarryNew Plot
+    | CarryNew -- 棚で押した囲いの、場所を選んでいる
 
 
 type alias Config msg =
@@ -346,7 +346,7 @@ view scene config world =
                     :: List.map (\m -> place frame m { x = 0, y = 0, z = 0, heading = 0, size = 1 }) (seasonal frame.season)
                 , List.map (trap frame config) (WaterDict.toList world.traps)
                 , fences frame config world
-                , aids frame world
+                , tubs frame world
                 , volunteers frame world
                 , walker frame config.dayProgress world
                 ]
@@ -1008,33 +1008,12 @@ movedTo config world from =
         |> Maybe.andThen (\to -> World.movedFence from to world |> Result.toMaybe)
 
 
-{-| 買った、回復を手伝う品：看板・避難ビオトープの容器・土の岸・浅場の堤
+{-| 買った避難ビオトープの容器を、堤の下の道に並べる
 -}
-aids : Frame -> World -> List (Entity Space)
-aids frame world =
-    let
-        count goods =
-            World.boughtCount (Goods goods) world
-
-        standing model spots goods =
-            List.take (count goods) spots
-                |> List.map (\( x, y ) -> place frame model { x = x, y = y, z = Ground.height x y, heading = 0, size = 1 })
-
-        fixed models goods =
-            List.take (count goods) models
-                |> List.map (\m -> place frame m { x = 0, y = 0, z = 0, heading = 0, size = 1 })
-    in
-    List.concat
-        [ standing Models.sign Models.signSpots Sign
-        , standing Models.tub Models.tubSpots Tub
-        , fixed Models.banks Bank
-        , fixed [ Models.levee ] Levee
-        , if World.drawdownNow world > 0.3 then
-            fixed [ Models.leveePool ] Levee
-
-          else
-            []
-        ]
+tubs : Frame -> World -> List (Entity Space)
+tubs frame world =
+    List.take (World.boughtCount (Goods Tub) world) Models.tubSpots
+        |> List.map (\( x, y ) -> place frame Models.tub { x = x, y = y, z = Ground.height x y, heading = 0, size = 1 })
 
 
 people : Array Model
@@ -1171,7 +1150,7 @@ overlay frame config world =
                 Nothing ->
                     "pond-svg"
 
-                Just (CarryNew _) ->
+                Just CarryNew ->
                     "pond-svg choosing"
 
                 Just _ ->
@@ -1303,7 +1282,7 @@ hitArea corners config world t =
         -- 押して動かせるもの（罠か囲い）がある。場所を選んでいる間は、押しても持ち上げない
         movable =
             case ( config.carrying, t.water ) of
-                ( Just (CarryNew _), _ ) ->
+                ( Just CarryNew, _ ) ->
                     False
 
                 ( _, Just wc ) ->
@@ -1345,7 +1324,7 @@ hitArea corners config world t =
         []
 
 
-{-| 囲い・植え付けの場所を選んでいる間：使える浅場を明るくする
+{-| 囲いの場所を選んでいる間：使える浅場を明るくする
 -}
 openPlots : (Tile -> String) -> Config msg -> World -> List (Svg msg)
 openPlots corners config world =
@@ -1364,8 +1343,8 @@ openPlots corners config world =
                 |> List.map (\c -> Svg.polygon [ A.points (corners (Pond.waterTile c)), A.class "plot-open" ] [])
     in
     case config.carrying of
-        Just (CarryNew plot) ->
-            usable (\c -> World.plotAt plot c world)
+        Just CarryNew ->
+            usable (\c -> World.plotAt c world)
 
         Just (CarryFence from) ->
             usable (\c -> World.movedFence from c world)
@@ -1430,10 +1409,10 @@ dropMark corners above config world =
                 Nothing ->
                     [ mark "drop-ng" (Pond.tileAt over) ]
 
-        ( Just (CarryNew new), Just over ) ->
+        ( Just CarryNew, Just over ) ->
             case Pond.water over of
                 Just c ->
-                    plot (World.plotAt new c world) over
+                    plot (World.plotAt c world) over
 
                 Nothing ->
                     []

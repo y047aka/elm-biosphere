@@ -2,7 +2,7 @@ module View.Scene.Models exposing
     ( Model
     , beetle, burrow, cage, carp, continuous, crayfish, dragonfly, funa, juvenile, loach, medaka, scorpion, snail
     , pads, weeds
-    , banks, fence, levee, leveePool, sign, signSpots, tub, tubSpots
+    , fence, tub, tubSpots
     , damFlowers, person, rice, scenery, winterScenery
     )
 
@@ -349,32 +349,6 @@ fence =
     unshaded (List.map (\k -> side (toFloat k * pi / 2)) [ 0, 1, 2, 3 ])
 
 
-{-| 観察の看板（トンボとメダカの絵つき）。手前（-y）を向く
--}
-sign : Model
-sign =
-    let
-        board =
-            box Wood ( 0.86, 0.06, 0.56 ) |> move 0 0 0.42
-    in
-    shaded
-        [ both (\s -> stick 5 WoodDark ( 0.04, 0.04 ) ( 0.32 * s, 0.03, -0.1 ) ( 0.32 * s, 0.03, 0.98 ))
-        , board
-        , box White ( 0.74, 0.02, 0.44 ) |> move 0 -0.035 0.48
-        , ball 7 5 Medaka |> stretch 0.13 0.02 0.055 |> move -0.17 -0.05 0.6
-        , ball 6 4 Weed |> stretch 0.03 0.02 0.14 |> move 0.02 -0.05 0.64
-        , ball 7 5 Dragonfly |> stretch 0.12 0.02 0.025 |> move 0.2 -0.05 0.77
-        , both (\s -> ball 6 4 Dragonfly |> stretch 0.03 0.02 0.09 |> move 0.2 -0.05 (0.77 + 0.07 * s))
-        , lathe 4 Thatch [ ( 0, 0, 0.1 ), ( 0.62, 0, 0.4 ), ( 0, 0.2, 0.9 ) ] |> turn (pi / 4) |> stretch 1.05 0.35 1 |> move 0 0 1.0
-        ]
-        [ board ]
-
-
-signSpots : List ( Float, Float )
-signSpots =
-    [ ( -7.6, -7.0 ), ( 7.2, -7.0 ), ( -3.4, -7.0 ), ( 10.2, -7.0 ), ( 0.2, -7.0 ) ]
-
-
 {-| 避難ビオトープ：水草を植えた容器
 -}
 tub : Model
@@ -402,113 +376,7 @@ tub =
 
 tubSpots : List ( Float, Float )
 tubSpots =
-    [ ( 4.3, -6.95 ), ( 5.5, -7.05 ), ( 8.7, -6.95 ), ( 11.6, -7.0 ) ]
-
-
-{-| 池の中ほどから `angle` の向きへ進み、水面の上に出た所（岸）
--}
-shoreAt : Float -> ( Float, Float )
-shoreAt angle =
-    let
-        at r =
-            ( r * cos angle, 1 + r * sin angle )
-
-        go r =
-            let
-                ( x, y ) =
-                    at r
-            in
-            if r > 14 || Ground.height x y > 0.02 then
-                at r
-
-            else
-                go (r + 0.1)
-    in
-    go 3
-
-
-{-| なだらかな土の岸（1段ごとに1か所）。岸の段差に土を盛り、草を生やす
--}
-banks : List Model
-banks =
-    [ 0.12, pi - 0.12, 0.95 ]
-        |> List.indexedMap
-            (\i angle ->
-                let
-                    ( x, y ) =
-                        shoreAt angle
-
-                    tuft k =
-                        let
-                            r salt =
-                                hash (i * 97 + k * 5 + salt)
-
-                            ( gx, gy ) =
-                                ( -0.3 + 1.2 * r 1, 2.4 * (r 2 - 0.5) )
-                        in
-                        [ -1, 0, 1 ]
-                            |> List.concatMap (\s -> blade Blade 0.045 ( 0.12 * s, 0, 0.3 + 0.2 * r 3 ))
-                            |> turn -angle
-                            |> move gx gy 0.2
-                in
-                unshaded
-                    [ (ball 16 6 Mud |> stretch 1.3 1.6 0.16)
-                        ++ (ball 16 6 Leaf |> stretch 1.15 1.5 0.27 |> move 0.45 0 0)
-                        ++ List.concatMap tuft (List.range 0 26)
-                        |> turn angle
-                        |> move x y 0
-                    ]
-            )
-
-
-{-| 浅場の小さな堤：奥の浅場に、岸に沿って低く土を盛る。池干しで水を抜くと、内側に水が残る
--}
-levee : Model
-levee =
-    alongLevee 1.5
-        |> List.map
-            (\( k, angle, ( x, y ) ) ->
-                (ball 7 4 Mud |> stretch 0.42 0.3 0.5)
-                    ++ (if modBy 2 k == 0 then
-                            ball 6 4 Stone |> stretch 0.13 0.11 0.1 |> move 0.1 -0.1 0.42
-
-                        else
-                            []
-                       )
-                    |> turn (angle + pi / 2)
-                    |> move x y -0.33
-            )
-        |> unshaded
-
-
-{-| 堤の内側に残る水（池干しで水位が下がったときに見せる）
--}
-leveePool : Model
-leveePool =
-    alongLevee 0.75
-        |> List.map (\( _, _, ( x, y ) ) -> disc 12 Dragonfly 0.3 |> grow 0.68 |> move x y -0.2)
-        |> unshaded
-
-
-{-| 奥の岸から `inward` だけ池の側に入った線の上の点（番号・向き・位置）。岸の細かな出入りはならす
--}
-alongLevee : Float -> List ( Int, Float, ( Float, Float ) )
-alongLevee inward =
-    List.range 0 15
-        |> List.map
-            (\k ->
-                let
-                    angle =
-                        1.02 + 1.1 * toFloat k / 15
-
-                    r =
-                        List.range -4 4
-                            |> List.map (\i -> shoreAt (angle + 0.09 * toFloat i))
-                            |> List.map (\( sx, sy ) -> sqrt (sx ^ 2 + (sy - 1) ^ 2) / 9)
-                            |> List.sum
-                in
-                ( k, angle, ( (r - inward) * cos angle, 1 + (r - inward) * sin angle ) )
-            )
+    [ ( 4.3, -6.95 ), ( 5.5, -7.05 ), ( 8.7, -6.95 ), ( 11.6, -7.0 ), ( 7.1, -7.05 ) ]
 
 
 buoyPaint : Bool -> Paint

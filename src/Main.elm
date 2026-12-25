@@ -17,7 +17,7 @@ import Domain.WaterDict as WaterDict
 import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
-import Domain.Shop as Shop exposing (Goods(..), Plot(..), Ware(..))
+import Domain.Shop as Shop exposing (Goods(..), Ware(..))
 import Domain.Story as Story exposing (Story(..))
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
@@ -391,10 +391,15 @@ update msg model =
                         ( { model | toast = Just { text = M.refusalText refusal, age = 0 } }, Cmd.none )
 
                     ( Goods goods, Nothing ) ->
-                        ( command (Buy goods) Nothing { model | carrying = Nothing }, Cmd.none )
+                        let
+                            bought =
+                                command (Buy goods) Nothing { model | carrying = Nothing }
+                        in
+                        -- 段で進む品は、同じ枠に次の段が並ぶので、続けてその説明を見せる
+                        ( { bought | peek = World.shelf bought.world |> List.filter (Shop.sameLine ware) |> List.head }, Cmd.none )
 
-                    ( Plot plot, Nothing ) ->
-                        ( { model | carrying = Just (CarryNew plot), hover = Nothing, peek = Nothing, toast = Nothing }, Cmd.none )
+                    ( Fence, Nothing ) ->
+                        ( { model | carrying = Just CarryNew, hover = Nothing, peek = Nothing, toast = Nothing }, Cmd.none )
 
         CancelPlacing ->
             ( { model | carrying = Nothing }, Cmd.none )
@@ -419,10 +424,10 @@ update msg model =
 click : Cell -> Model -> ( Model, Cmd Msg )
 click cell model =
     case ( model.carrying, Pond.water cell ) of
-        ( Just (CarryNew plot), Just c ) ->
+        ( Just CarryNew, Just c ) ->
             let
                 laid =
-                    command (Lay plot c) Nothing model
+                    command (LayFence c) Nothing model
             in
             -- 使えない場所なら、そのまま選び直せる
             if List.length laid.world.bought > List.length model.world.bought then
@@ -431,7 +436,7 @@ click cell model =
             else
                 ( laid, Cmd.none )
 
-        ( Just (CarryNew _), Nothing ) ->
+        ( Just CarryNew, Nothing ) ->
             ( { model | toast = Just { text = M.refusalText M.NotShallow, age = 0 } }, Cmd.none )
 
         ( _, Nothing ) ->
@@ -505,8 +510,8 @@ command cmd popupCell model =
                         Buy goods ->
                             Just { text = purchaseToast (Goods goods) gained world, age = 0 }
 
-                        Lay plot _ ->
-                            Just { text = purchaseToast (Plot plot) gained world, age = 0 }
+                        LayFence _ ->
+                            Just { text = purchaseToast Fence gained world, age = 0 }
 
                         MoveFence _ _ ->
                             Just { text = "囲いを動かしました", age = 0 }
@@ -556,21 +561,18 @@ purchaseToast ware gained world =
 
         news =
             case ware of
-                Plot Fence ->
-                    "ネットで囲いました。中の水草は食べられません"
-
-                Plot Planting ->
-                    "水草を植えました"
+                Fence ->
+                    "ネットで囲い、中に水草の苗を植えました"
 
                 Goods goods ->
                     case goods of
-                        Sharpen ->
-                            M.handLabel world.gatherer.hand ++ "が Lv." ++ String.fromInt world.gatherer.level ++ " になりました"
+                        Tool (M.Practice level) ->
+                            M.handLabel world.gatherer.hand ++ "が Lv." ++ String.fromInt level ++ " になりました"
 
-                        Net ->
+                        Tool M.TakeNet ->
                             "たも網に持ちかえました。池をクリックすると、たも網ですくいます"
 
-                        Shovel ->
+                        Tool M.TakeSpade ->
                             "シャベルを手に入れました。巣穴のあるマスをクリックすると、先に掘ります"
 
                         MoreTraps ->
@@ -585,14 +587,14 @@ purchaseToast ware gained world =
                                    )
                                 ++ "）"
 
-                        Conversion ->
-                            "いちばん捕れているかご罠を、連続捕獲装置に改造しました（" ++ String.fromInt world.owned.continuous ++ "個）"
+                        Refit M.ChangeBait ->
+                            "すべての罠の餌を、においの強いものに替えました"
 
-                        GearUp u ->
-                            M.upgradeLabel u ++ "を " ++ String.fromInt (M.upgradeLevel u world.gear) ++ "段目にしました"
+                        Refit M.LineMesh ->
+                            "すべての罠に、目の細かい網を張りました"
 
-                        Meeting ->
-                            "観察会を開き、協力者が " ++ String.fromInt world.crew.volunteers ++ "人になりました"
+                        Refit M.ConvertCages ->
+                            "まわりにザリガニの多いかご罠を、連続捕獲装置に改造しました（" ++ String.fromInt world.owned.continuous ++ "個）"
 
                         FishingDerby ->
                             "釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました"
@@ -600,17 +602,8 @@ purchaseToast ware gained world =
                         Carp ->
                             "コイを3匹放流しました（池のコイ " ++ String.fromInt world.carp ++ "匹）"
 
-                        Sign ->
-                            "看板を立てました（" ++ String.fromInt count ++ "枚）。回復からの応援が ＋" ++ String.fromInt (round (100 * Shop.signBonus * toFloat count)) ++ "% です"
-
                         Tub ->
                             "池のそばに容器を置きました（" ++ String.fromInt count ++ "つ）"
-
-                        Bank ->
-                            "岸をなだらかにしました（" ++ String.fromInt count ++ "か所）"
-
-                        Levee ->
-                            "奥の浅場に低い堤を築きました"
     in
     Shop.icon ware ++ " " ++ news
 
@@ -695,7 +688,7 @@ subscriptions model =
             Nothing ->
                 Sub.none
 
-            Just (CarryNew _) ->
+            Just CarryNew ->
                 Sub.none
 
             Just _ ->
@@ -1125,7 +1118,7 @@ shelfView model =
                         , span [ class "ware-name" ] [ text
                                 (case method of
                                     Catch Spade ->
-                                        Shop.label (Goods Shovel)
+                                        "シャベル"
 
                                     _ ->
                                         M.methodLabel method
@@ -1191,20 +1184,11 @@ wareCard model =
                         ( _, Just most ) ->
                             String.fromInt count ++ " / " ++ String.fromInt most
 
-                        ( Goods Sharpen, _ ) ->
-                            "いま Lv." ++ String.fromInt w.gatherer.level
-
-                        ( Goods (GearUp u), _ ) ->
-                            "いま " ++ String.fromInt (M.upgradeLevel u w.gear) ++ "段（" ++ String.fromInt M.upgradeMax ++ "段まで）"
+                        ( Goods (Tool _), _ ) ->
+                            "いま " ++ M.handLabel w.gatherer.hand ++ " Lv." ++ String.fromInt w.gatherer.level
 
                         ( Goods MoreTraps, _ ) ->
                             "いま " ++ String.fromInt (w.owned.cage + w.owned.continuous) ++ "個"
-
-                        ( Goods Conversion, _ ) ->
-                            "いま " ++ String.fromInt w.owned.continuous ++ "個"
-
-                        ( Goods Meeting, _ ) ->
-                            "いま " ++ String.fromInt w.crew.volunteers ++ "人"
 
                         ( Goods Carp, _ ) ->
                             "いま " ++ String.fromInt w.carp ++ "匹"
@@ -1247,13 +1231,10 @@ wareCard model =
 buyVerb : Ware -> String
 buyVerb ware =
     case ware of
-        Plot _ ->
+        Fence ->
             "場所を選びます"
 
         Goods FishingDerby ->
-            "開きます"
-
-        Goods Meeting ->
             "開きます"
 
         Goods Carp ->
@@ -1263,28 +1244,18 @@ buyVerb ware =
             "そろえます"
 
 
-{-| 囲い・植え付けの場所を選んでいる間の案内。時間は止まっている
+{-| 囲いの場所を選んでいる間の案内。時間は止まっている
 -}
 placingView : Model -> Html Msg
 placingView model =
-    case model.carrying of
-        Just (CarryNew plot) ->
-            div [ class "placing" ]
-                [ text
-                    (Shop.icon (Plot plot)
-                        ++ (case plot of
-                                Fence ->
-                                    " 囲う所を選んでください（明るい浅場）"
+    if model.carrying == Just CarryNew then
+        div [ class "placing" ]
+            [ text (Shop.icon Fence ++ " 囲う所を選んでください（明るい浅場）")
+            , button [ onClick CancelPlacing ] [ text "やめる" ]
+            ]
 
-                                Planting ->
-                                    " 植える所を選んでください（明るい浅場）"
-                           )
-                    )
-                , button [ onClick CancelPlacing ] [ text "やめる" ]
-                ]
-
-        _ ->
-            text ""
+    else
+        text ""
 
 
 {-| 協力者の巡回：1日に引き上げられる罠の数と、1周にかかる日数。
@@ -1308,7 +1279,7 @@ roundsView w =
                     , title
                         ("協力者が池のまわりを時計回りに巡回し、1日に" ++ perDay ++ "個の罠を引き上げます。"
                             ++ (if slow then
-                                    "罠が多くて回りきれません。1周が3日を超えると、餌が切れたり罠がいっぱいになったりします。協力者を増やすか、罠をクリックして自分でも引き上げましょう"
+                                    "罠が多くて回りきれません。1周が3日を超えると、餌が切れたり罠がいっぱいになったりします。協力者は釣り大会・池干し・池の回復で増えます。罠をクリックして自分でも引き上げましょう"
 
                                 else
                                     "1周が3日以内なら、罠はよく働きます"

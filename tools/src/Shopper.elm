@@ -6,7 +6,7 @@ module Shopper exposing (shop, try)
 
 import Domain.Command exposing (Command(..))
 import Domain.Pond as Pond exposing (WaterCell)
-import Domain.Shop as Shop exposing (Plot(..), Ware(..))
+import Domain.Shop as Shop exposing (Ware(..))
 import Domain.World as World exposing (World)
 
 
@@ -39,32 +39,15 @@ order ware w =
         Goods goods ->
             run (Buy goods)
 
-        Plot plot ->
-            spot plot w |> Maybe.andThen (\c -> run (Lay plot c))
+        Fence ->
+            spot w |> Maybe.andThen (\c -> run (LayFence c))
 
 
-{-| 囲い・植え付けの場所：浅場のマスを端から。植え付けは囲いの中を先にする
+{-| 囲いの場所：浅場のマスを端から
 -}
-spot : Plot -> World -> Maybe WaterCell
-spot plot w =
-    let
-        ok c =
-            case World.plotAt plot c w of
-                Ok _ ->
-                    True
-
-                Err _ ->
-                    False
-
-        candidates =
-            case plot of
-                Fence ->
-                    shallows
-
-                Planting ->
-                    List.concat w.fences ++ shallows
-    in
-    candidates |> List.filter ok |> List.head
+spot : World -> Maybe WaterCell
+spot w =
+    shallows |> List.filter (\c -> Result.toMaybe (World.plotAt c w) /= Nothing) |> List.head
 
 
 shallows : List WaterCell

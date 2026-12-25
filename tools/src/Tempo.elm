@@ -75,7 +75,7 @@ oneDay c g =
             Calendar.daysElapsed g.world.date
 
         wants ware =
-            ware /= Goods Carp && (c.aids || Shop.kind ware /= Shop.Recovery || ware == Goods Sign)
+            ware /= Goods Carp && (c.aids || Shop.kind ware /= Shop.Recovery)
 
         shopped =
             Shopper.shop wants g.world

@@ -282,7 +282,7 @@ params n =
             { growth = 0.02, capacity = 600, plantDependence = 0.3, breeding = ( 130, 220 ), byCrayfish = Eaten 0.0025, byCarp = 0.002, refuge = 15, immigration = 0 }
 
         DivingBeetle ->
-            { growth = 0.015, capacity = 60, plantDependence = 0.9, breeding = ( 130, 230 ), byCrayfish = Eaten 0.006, byCarp = 0.003, refuge = 3, immigration = 0.004 }
+            { growth = 0.025, capacity = 60, plantDependence = 0.9, breeding = ( 130, 230 ), byCrayfish = Eaten 0.006, byCarp = 0.003, refuge = 3, immigration = 0.034 }
 
         WaterScorpion ->
             { growth = 0.02, capacity = 150, plantDependence = 0.95, breeding = ( 130, 230 ), byCrayfish = Eaten 0.004, byCarp = 0.002, refuge = 5, immigration = 0.006 }
@@ -383,7 +383,7 @@ stepOne p n count seed =
                     ( pr.immigration * habitat, False, seed )
 
                 else
-                    -- ゲンゴロウ・ミズカマキリ：環境が良くなると、まれに飛来する
+                    -- ゲンゴロウ・ミズカマキリ：水草が戻りザリガニが減った池に、目安の数になるまで、ときどき飛来して居つく（確率は仮定）
                     let
                         ( roll, s ) =
                             Random.step (Random.float 0 1) seed
@@ -391,8 +391,8 @@ stepOne p n count seed =
                         welcoming =
                             habitat > 0.6 && p.crayfishDensity < 1.5
                     in
-                    if welcoming && count < 3 && roll < pr.immigration then
-                        ( 2, True, s )
+                    if welcoming && count < target n && roll < pr.immigration then
+                        ( 2, count < 1, s )
 
                     else
                         ( 0, False, s )
