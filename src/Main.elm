@@ -906,7 +906,7 @@ dateView w =
 
 
 {-| これまでに駆除したザリガニの数と、先週の分。
-残っている数は、現実の池では数えられないので出さない
+残っている数は現実の池では数えられないので、「生息数の推定」を習得したときだけ、先週の分の代わりに出す
 -}
 caughtCount : World -> Html Msg
 caughtCount w =
@@ -916,13 +916,23 @@ caughtCount w =
             span [ class "pill-note" ] [ text "🎉 根絶" ]
 
           else
-            case World.weeklyCatches w of
-                lastWeek :: _ ->
+            case ( World.estimate w, World.weeklyCatches w ) of
+                ( Just remaining, _ ) ->
+                    span [ class "pill-note" ] [ text ("残り約" ++ approx (Crayfish.total remaining) ++ "匹") ]
+
+                ( Nothing, lastWeek :: _ ) ->
                     span [ class "pill-note" ] [ text ("先週 " ++ int (Catches.total lastWeek) ++ "匹") ]
 
-                [] ->
+                _ ->
                     text ""
         ]
+
+
+{-| 推定した数
+-}
+approx : Float -> String
+approx =
+    Report.approximate >> String.fromInt
 
 
 {-| 時間を止めずに知らせるできごとを、8日（約8秒）のあいだ1行ずつ、3つまで出す。押すと解説が開く。
@@ -999,6 +1009,29 @@ conditionPanel w =
               else
                 text ""
             ]
+        , case World.estimate w of
+            Just remaining ->
+                div [ class "stat", title "駆除の記録から推定した数です。週に1回更新します" ]
+                    [ text ("📊 残りの推定 約" ++ approx (Crayfish.total remaining) ++ "匹")
+                    , div [ class "catch-breakdown" ]
+                        [ text
+                            ("稚ザリ "
+                                ++ approx (Crayfish.get Juvenile remaining)
+                                ++ "・S "
+                                ++ approx (Crayfish.get Subadult remaining)
+                                ++ "・M "
+                                ++ approx (Crayfish.adultsOf Medium remaining)
+                                ++ "・L "
+                                ++ approx (Crayfish.adultsOf Large remaining)
+                                ++ "（うち抱卵メス "
+                                ++ approx (Crayfish.brooding remaining)
+                                ++ "）"
+                            )
+                        ]
+                    ]
+
+            Nothing ->
+                text ""
         , if List.isEmpty rates then
             text ""
 
@@ -1164,13 +1197,13 @@ pct ratio =
 -- PANELS
 
 
-{-| 積み上げグラフの1層。色と名前と、週ごとの累計から値を取り出す関数
+{-| 積み上げグラフの1層。色と名前と、週ごとの記録から値を取り出す関数
 -}
-type alias Layer =
-    { name : String, color : String, pick : Catches -> Float }
+type alias Layer record =
+    { name : String, color : String, pick : record -> Float }
 
 
-meansLayers : List Layer
+meansLayers : List (Layer Catches)
 meansLayers =
     let
         color means =
@@ -1199,23 +1232,20 @@ meansLayers =
     List.map (\means -> { name = Catches.label means, color = color means, pick = Catches.got means >> Crayfish.total }) Catches.allMeans
 
 
-sizeLayers : List Layer
+sizeLayers : List (Layer Crayfish.Census)
 sizeLayers =
-    [ { name = "稚ザリ", color = "#f7c6bd", pick = Catches.census >> Crayfish.get Juvenile }
-    , { name = "S", color = "#eda092", pick = Catches.census >> Crayfish.get Subadult }
-    , { name = "M", color = "#d9604f", pick = Catches.census >> Crayfish.adultsOf Medium }
-    , { name = "L", color = "#9b1515", pick = Catches.census >> Crayfish.adultsOf Large }
+    [ { name = "稚ザリ", color = "#f7c6bd", pick = Crayfish.get Juvenile }
+    , { name = "S", color = "#eda092", pick = Crayfish.get Subadult }
+    , { name = "M", color = "#d9604f", pick = Crayfish.adultsOf Medium }
+    , { name = "L", color = "#9b1515", pick = Crayfish.adultsOf Large }
     ]
 
 
-{-| 駆除した数の累計の積み上げグラフと凡例（数と割合）。凡例は、グラフの積み上げと同じく上から並べる
+{-| 積み上げグラフと凡例（いまの数と割合）。`records` は古い順。凡例は、グラフの積み上げと同じく上から並べる
 -}
-caughtChart : String -> List Layer -> List ( String, Int ) -> World -> Html Msg
-caughtChart name layers counts w =
+layeredChart : String -> List (Layer record) -> List ( String, Int ) -> List record -> Html Msg
+layeredChart name layers counts records =
     let
-        records =
-            List.reverse (w.caught :: List.map .caught w.history)
-
         whole =
             List.sum (List.map Tuple.second counts)
 
@@ -1351,6 +1381,21 @@ chartsPanel w =
         weeks =
             List.reverse (World.weeklyCatches w)
 
+        -- 週ごとの累計（古い順）
+        totals =
+            List.reverse (w.caught :: List.map .caught w.history)
+
+        -- 残りの推定。推定を始めてからの分だけを描く
+        remainingPanel now =
+            div [ class "panel" ]
+                [ div [ class "panel-head" ] [ h3 [] [ text "📊 残りの推定" ], span [ class "num" ] [ text ("約" ++ approx (Crayfish.total now) ++ "匹") ] ]
+                , layeredChart "残っているザリガニの推定"
+                    sizeLayers
+                    (List.map (\layer -> ( layer.name, Report.approximate (layer.pick now) )) sizeLayers)
+                    (w.history |> List.filter .surveyed |> List.reverse |> List.map .crayfish)
+                , p [ class "hint" ] [ text ("推定を始めてからの推移（週に1回更新）。M・Lのうち、抱卵メスは約" ++ approx (Crayfish.brooding now) ++ "匹") ]
+                ]
+
         -- 使った週だけをつないだ、手間あたりの捕獲の推移
         rateSeries ( means, color ) =
             case ( Catches.effortLabel means, List.filterMap (Catches.perEffort means) weeks ) of
@@ -1375,7 +1420,8 @@ chartsPanel w =
             series (Natives.label n) color (\s -> Natives.get n s.natives) (int (Natives.get n w.natives))
     in
     div [ class "more" ]
-        [ div [ class "panel" ]
+        [ World.estimate w |> Maybe.map remainingPanel |> Maybe.withDefault (text "")
+        , div [ class "panel" ]
             [ div [ class "panel-head" ] [ h3 [] [ text "🦞 これまでの駆除（累計）" ], span [ class "num" ] [ text (String.fromInt whole.total ++ "匹") ] ]
             , if whole.total == 0 then
                 p [ class "hint" ] [ text "まだ記録がありません" ]
@@ -1383,9 +1429,9 @@ chartsPanel w =
               else
                 div []
                     [ span [ class "section-label" ] [ text "手段ごと" ]
-                    , caughtChart "手段ごとの駆除数" meansLayers (List.map (Tuple.mapBoth Catches.label .total) rows) w
+                    , layeredChart "手段ごとの駆除数" meansLayers (List.map (Tuple.mapBoth Catches.label .total) rows) totals
                     , span [ class "section-label" ] [ text "大きさごと" ]
-                    , caughtChart "大きさごとの駆除数" sizeLayers [ ( "稚ザリ", whole.juvenile ), ( "S", whole.subadult ), ( "M", whole.medium ), ( "L", whole.large ) ] w
+                    , layeredChart "大きさごとの駆除数" sizeLayers [ ( "稚ザリ", whole.juvenile ), ( "S", whole.subadult ), ( "M", whole.medium ), ( "L", whole.large ) ] (List.map Catches.census totals)
                     , if whole.brooding > 0 then
                         p [ class "hint" ] [ text ("M・Lのうち、抱卵メスは" ++ String.fromInt whole.brooding ++ "匹") ]
 
@@ -1511,6 +1557,9 @@ reportTable r =
                 , Html.td [] [ text (String.fromInt (f r.end) ++ unit) ]
                 ]
 
+        remainingText mark =
+            mark.remaining |> Maybe.map (\n -> "約" ++ String.fromInt n ++ "匹") |> Maybe.withDefault "–"
+
     in
     div [ class "season-report" ]
         [ Html.table []
@@ -1521,6 +1570,17 @@ reportTable r =
                 , row "透明度" "cm" .transparency
                 , row "協力者" "人" .volunteers
                 , row "罠" "個" .traps
+                , case r.end.remaining of
+                    Just _ ->
+                        Html.tr []
+                            [ Html.th [] [ text "残りの推定" ]
+                            , Html.td [] [ text (remainingText r.start) ]
+                            , Html.td [] [ text "→" ]
+                            , Html.td [] [ text (remainingText r.end) ]
+                            ]
+
+                    Nothing ->
+                        text ""
                 ]
             ]
         , p [ class "report-caught" ]

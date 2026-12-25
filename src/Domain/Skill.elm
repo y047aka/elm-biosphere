@@ -44,6 +44,7 @@ type Skill
     | TwinRooms -- 3段目：明るい部屋と暗い部屋をつないだ罠に作り変える
     | FishingDay -- 釣り大会（習得したその場で1度だけ開く）
     | RemovalClub -- 協力者も毎日探る
+    | PopulationSurvey -- 駆除の記録から、残りの数を推定する
     | DrainingTogether -- 池干しに合わせて駆除する
     | WeedFence -- 水草の囲いを1か所に作る
     | RefugeTub -- 避難ビオトープの容器を置く
@@ -79,6 +80,7 @@ all =
     , TwinRooms
     , FishingDay
     , RemovalClub
+    , PopulationSurvey
     , DrainingTogether
     , WeedFence
     , RefugeTub
@@ -146,6 +148,9 @@ node skill =
 
         RemovalClub ->
             Node Community (Just FishingDay) 2 "👥" "駆除の会" (joining RemovalClub ++ "毎日、協力者2人に1回ぶん、浅場を手づかみで探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。")
+
+        PopulationSurvey ->
+            Node Community (Just RemovalClub) 2 "📊" "生息数の推定" "捕った数と手間の記録から、残っているザリガニの数を推定する。画面の上端・レポート・グラフに出て、週に1回更新される。"
 
         DrainingTogether ->
             Node Community (Just RemovalClub) 5 "🚰" "池干しと駆除" ("ため池を管理する人たちと話し合い、池干し（底の泥を出して水をためる量を保つための作業）に合わせて駆除できるようにする。10月中旬に、この冬に行うかを聞かれる。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
@@ -284,6 +289,9 @@ evidence skill =
         RefugeTub ->
             Just "環境省の手引きに、池の隣の容器をトンボ類が使った例があります。どれだけ増えるかは分かっていません。"
 
+        PopulationSurvey ->
+            Just "捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、実際の推定は大きく外れることもあります。"
+
         _ ->
             Nothing
 
@@ -322,6 +330,10 @@ column skill =
 
         FishingDay ->
             4
+
+        PopulationSurvey ->
+            -- 池干しの隣。水辺の2段目までの下が空いている
+            5
 
         WeedFence ->
             5

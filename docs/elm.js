@@ -1861,9 +1861,9 @@ var _Platform_worker = F4(function(impl, flagDecoder, debugMetadata, args)
 	return _Platform_initialize(
 		flagDecoder,
 		args,
-		impl.hy,
-		impl.ir,
-		impl.ig,
+		impl.hz,
+		impl.it,
+		impl.ii,
 		function() { return function() {} }
 	);
 });
@@ -2727,7 +2727,7 @@ var _VirtualDom_mapEventTuple = F2(function(func, tuple)
 var _VirtualDom_mapEventRecord = F2(function(func, record)
 {
 	return {
-		a$: func(record.a$),
+		a0: func(record.a0),
 		eQ: record.eQ,
 		eH: record.eH
 	}
@@ -2997,7 +2997,7 @@ function _VirtualDom_makeCallback(eventNode, initialHandler)
 		// 3 = Custom
 
 		var value = result.a;
-		var message = !tag ? value : tag < 3 ? value.a : value.a$;
+		var message = !tag ? value : tag < 3 ? value.a : value.a0;
 		var stopPropagation = tag == 1 ? value.b : tag == 3 && value.eQ;
 		var currentEventNode = (
 			stopPropagation && event.stopPropagation(),
@@ -3951,11 +3951,11 @@ var _Browser_element = _Debugger_element || F4(function(impl, flagDecoder, debug
 	return _Platform_initialize(
 		flagDecoder,
 		args,
-		impl.hy,
-		impl.ir,
-		impl.ig,
+		impl.hz,
+		impl.it,
+		impl.ii,
 		function(sendToApp, initialModel) {
-			var view = impl.iw;
+			var view = impl.iy;
 			/**/
 			var domNode = args['node'];
 			//*/
@@ -3987,12 +3987,12 @@ var _Browser_document = _Debugger_document || F4(function(impl, flagDecoder, deb
 	return _Platform_initialize(
 		flagDecoder,
 		args,
-		impl.hy,
-		impl.ir,
-		impl.ig,
+		impl.hz,
+		impl.it,
+		impl.ii,
 		function(sendToApp, initialModel) {
 			var divertHrefToApp = impl.eO && impl.eO(sendToApp)
-			var view = impl.iw;
+			var view = impl.iy;
 			var title = _VirtualDom_doc.title;
 			var bodyNode = _VirtualDom_doc.body;
 			var currNode = _VirtualDom_virtualize(bodyNode);
@@ -4005,7 +4005,7 @@ var _Browser_document = _Debugger_document || F4(function(impl, flagDecoder, deb
 				bodyNode = _VirtualDom_applyPatches(bodyNode, currNode, patches, sendToApp);
 				currNode = nextNode;
 				_VirtualDom_divertHrefToApp = 0;
-				(title !== doc.il) && (_VirtualDom_doc.title = title = doc.il);
+				(title !== doc.$9) && (_VirtualDom_doc.title = title = doc.$9);
 			});
 		}
 	);
@@ -4061,8 +4061,8 @@ function _Browser_makeAnimator(model, draw)
 
 function _Browser_application(impl)
 {
-	var onUrlChange = impl.h1;
-	var onUrlRequest = impl.h2;
+	var onUrlChange = impl.h2;
+	var onUrlRequest = impl.h3;
 	var key = function() { key.a(onUrlChange(_Browser_getUrl())); };
 
 	return _Browser_document({
@@ -4092,13 +4092,13 @@ function _Browser_application(impl)
 				}
 			});
 		},
-		hy: function(flags)
+		hz: function(flags)
 		{
-			return A3(impl.hy, flags, _Browser_getUrl(), key);
+			return A3(impl.hz, flags, _Browser_getUrl(), key);
 		},
-		iw: impl.iw,
-		ir: impl.ir,
-		ig: impl.ig
+		iy: impl.iy,
+		it: impl.it,
+		ii: impl.ii
 	});
 }
 
@@ -4164,17 +4164,17 @@ var _Browser_decodeEvent = F2(function(decoder, event)
 function _Browser_visibilityInfo()
 {
 	return (typeof _VirtualDom_doc.hidden !== 'undefined')
-		? { ft: 'hidden', g$: 'visibilitychange' }
+		? { ft: 'hidden', g0: 'visibilitychange' }
 		:
 	(typeof _VirtualDom_doc.mozHidden !== 'undefined')
-		? { ft: 'mozHidden', g$: 'mozvisibilitychange' }
+		? { ft: 'mozHidden', g0: 'mozvisibilitychange' }
 		:
 	(typeof _VirtualDom_doc.msHidden !== 'undefined')
-		? { ft: 'msHidden', g$: 'msvisibilitychange' }
+		? { ft: 'msHidden', g0: 'msvisibilitychange' }
 		:
 	(typeof _VirtualDom_doc.webkitHidden !== 'undefined')
-		? { ft: 'webkitHidden', g$: 'webkitvisibilitychange' }
-		: { ft: 'hidden', g$: 'visibilitychange' };
+		? { ft: 'webkitHidden', g0: 'webkitvisibilitychange' }
+		: { ft: 'hidden', g0: 'visibilitychange' };
 }
 
 
@@ -4256,11 +4256,11 @@ function _Browser_getViewport()
 {
 	return {
 		gq: _Browser_getScene(),
-		gN: {
+		gO: {
 			ck: _Browser_window.pageXOffset,
 			cl: _Browser_window.pageYOffset,
 			aV: _Browser_doc.documentElement.clientWidth,
-			bh: _Browser_doc.documentElement.clientHeight
+			bj: _Browser_doc.documentElement.clientHeight
 		}
 	};
 }
@@ -4271,7 +4271,7 @@ function _Browser_getScene()
 	var elem = _Browser_doc.documentElement;
 	return {
 		aV: Math.max(body.scrollWidth, body.offsetWidth, elem.scrollWidth, elem.offsetWidth, elem.clientWidth),
-		bh: Math.max(body.scrollHeight, body.offsetHeight, elem.scrollHeight, elem.offsetHeight, elem.clientHeight)
+		bj: Math.max(body.scrollHeight, body.offsetHeight, elem.scrollHeight, elem.offsetHeight, elem.clientHeight)
 	};
 }
 
@@ -4296,13 +4296,13 @@ function _Browser_getViewportOf(id)
 		return {
 			gq: {
 				aV: node.scrollWidth,
-				bh: node.scrollHeight
+				bj: node.scrollHeight
 			},
-			gN: {
+			gO: {
 				ck: node.scrollLeft,
 				cl: node.scrollTop,
 				aV: node.clientWidth,
-				bh: node.clientHeight
+				bj: node.clientHeight
 			}
 		};
 	});
@@ -4333,17 +4333,17 @@ function _Browser_getElement(id)
 		var y = _Browser_window.pageYOffset;
 		return {
 			gq: _Browser_getScene(),
-			gN: {
+			gO: {
 				ck: x,
 				cl: y,
 				aV: _Browser_doc.documentElement.clientWidth,
-				bh: _Browser_doc.documentElement.clientHeight
+				bj: _Browser_doc.documentElement.clientHeight
 			},
 			ea: {
 				ck: x + rect.left,
 				cl: y + rect.top,
 				aV: rect.width,
-				bh: rect.height
+				bj: rect.height
 			}
 		};
 	});
@@ -5464,7 +5464,7 @@ var _Texture_load = F6(function (magnify, mininify, horizontalWrap, verticalWrap
       if (isSizeValid) {
         callback(_Scheduler_succeed({
           $: 0,
-          g2: createTexture,
+          g3: createTexture,
           a: width,
           b: height
         }));
@@ -6152,7 +6152,7 @@ function _WebGL_createUniformSetters(gl, model, program, uniformsMap) {
           gl.activeTexture(gl.TEXTURE0 + currentTexture);
           var tex = cache.textures.get(texture);
           if (!tex) {
-            tex = texture.g2(gl);
+            tex = texture.g3(gl);
             cache.textures.set(texture, tex);
           }
           gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -7350,11 +7350,11 @@ var $ianmackenzie$elm_geometry$Unsafe$Direction3d$unsafeCrossProduct = F2(
 	});
 var $ianmackenzie$elm_geometry$SketchPlane3d$xDirection = function (_v0) {
 	var properties = _v0;
-	return properties.gR;
+	return properties.gS;
 };
 var $ianmackenzie$elm_geometry$SketchPlane3d$yDirection = function (_v0) {
 	var properties = _v0;
-	return properties.gS;
+	return properties.gT;
 };
 var $ianmackenzie$elm_geometry$SketchPlane3d$normalDirection = function (sketchPlane) {
 	return A2(
@@ -7369,9 +7369,9 @@ var $ianmackenzie$elm_geometry$SketchPlane3d$originPoint = function (_v0) {
 var $ianmackenzie$elm_geometry$SketchPlane3d$toFrame = function (sketchPlane) {
 	return {
 		ga: $ianmackenzie$elm_geometry$SketchPlane3d$originPoint(sketchPlane),
-		gR: $ianmackenzie$elm_geometry$SketchPlane3d$xDirection(sketchPlane),
-		gS: $ianmackenzie$elm_geometry$SketchPlane3d$yDirection(sketchPlane),
-		iJ: $ianmackenzie$elm_geometry$SketchPlane3d$normalDirection(sketchPlane)
+		gS: $ianmackenzie$elm_geometry$SketchPlane3d$xDirection(sketchPlane),
+		gT: $ianmackenzie$elm_geometry$SketchPlane3d$yDirection(sketchPlane),
+		iL: $ianmackenzie$elm_geometry$SketchPlane3d$normalDirection(sketchPlane)
 	};
 };
 var $ianmackenzie$elm_units$Quantity$twice = function (_v0) {
@@ -7382,7 +7382,7 @@ var $ianmackenzie$elm_3d_camera$Camera3d$with = function (given) {
 	return {
 		bP: given.bP,
 		fp: function () {
-			var _v0 = given.hn;
+			var _v0 = given.ho;
 			if (!_v0.$) {
 				var givenAngle = _v0.a;
 				return givenAngle;
@@ -7396,7 +7396,7 @@ var $ianmackenzie$elm_3d_camera$Camera3d$with = function (given) {
 			}
 		}(),
 		fr: $ianmackenzie$elm_geometry$SketchPlane3d$toFrame(given.eY),
-		a3: given.a3
+		a5: given.a5
 	};
 };
 var $ianmackenzie$elm_geometry$SketchPlane3d$through = F2(
@@ -7405,14 +7405,14 @@ var $ianmackenzie$elm_geometry$SketchPlane3d$through = F2(
 		var computedXDirection = _v0.a;
 		var computedYDirection = _v0.b;
 		return $ianmackenzie$elm_geometry$SketchPlane3d$unsafe(
-			{ga: givenOrigin, gR: computedXDirection, gS: computedYDirection});
+			{ga: givenOrigin, gS: computedXDirection, gT: computedYDirection});
 	});
 var $ianmackenzie$elm_geometry$SketchPlane3d$withNormalDirection = F2(
 	function (givenNormalDirection, givenOrigin) {
 		return A2($ianmackenzie$elm_geometry$SketchPlane3d$through, givenOrigin, givenNormalDirection);
 	});
 var $ianmackenzie$elm_3d_camera$Camera3d$lookAt = function (given) {
-	var zVector = A2($ianmackenzie$elm_geometry$Vector3d$from, given.hl, given.hg);
+	var zVector = A2($ianmackenzie$elm_geometry$Vector3d$from, given.hm, given.hh);
 	var yVector = $ianmackenzie$elm_geometry$Direction3d$toVector(given.eX);
 	var xVector = A2($ianmackenzie$elm_geometry$Vector3d$cross, zVector, yVector);
 	var computedViewPlane = function () {
@@ -7423,26 +7423,26 @@ var $ianmackenzie$elm_3d_camera$Camera3d$lookAt = function (given) {
 			var normalizedYDirection = _v1.b;
 			var normalizedXDirection = _v1.c;
 			return $ianmackenzie$elm_geometry$SketchPlane3d$unsafe(
-				{ga: given.hg, gR: normalizedXDirection, gS: normalizedYDirection});
+				{ga: given.hh, gS: normalizedXDirection, gT: normalizedYDirection});
 		} else {
 			var _v2 = $ianmackenzie$elm_geometry$Vector3d$direction(zVector);
 			if (!_v2.$) {
 				var zDirection = _v2.a;
-				return A2($ianmackenzie$elm_geometry$SketchPlane3d$withNormalDirection, zDirection, given.hg);
+				return A2($ianmackenzie$elm_geometry$SketchPlane3d$withNormalDirection, zDirection, given.hh);
 			} else {
 				var _v3 = $ianmackenzie$elm_geometry$Direction3d$perpendicularBasis(given.eX);
 				var arbitraryZDirection = _v3.a;
 				var arbitraryXDirection = _v3.b;
 				return $ianmackenzie$elm_geometry$SketchPlane3d$unsafe(
-					{ga: given.hg, gR: arbitraryXDirection, gS: given.eX});
+					{ga: given.hh, gS: arbitraryXDirection, gT: given.eX});
 			}
 		}
 	}();
 	return $ianmackenzie$elm_3d_camera$Camera3d$with(
 		{
-			bP: A2($ianmackenzie$elm_geometry$Point3d$distanceFrom, given.hg, given.hl),
-			hn: given.hn,
-			a3: given.a3,
+			bP: A2($ianmackenzie$elm_geometry$Point3d$distanceFrom, given.hh, given.hm),
+			ho: given.ho,
+			a5: given.a5,
 			eY: computedViewPlane
 		});
 };
@@ -7468,11 +7468,11 @@ var $author$project$View$PondScene$project = F4(
 	function (st, x, y, z) {
 		var p = A2(
 			$elm_explorations$linear_algebra$Math$Matrix4$transform,
-			st.a3,
+			st.a5,
 			A3($elm_explorations$linear_algebra$Math$Vector3$vec3, x, y, z));
 		return _Utils_Tuple2(
 			(($elm_explorations$linear_algebra$Math$Vector3$getX(p) + 1) / 2) * st.aV,
-			((1 - $elm_explorations$linear_algebra$Math$Vector3$getY(p)) / 2) * st.bh);
+			((1 - $elm_explorations$linear_algebra$Math$Vector3$getY(p)) / 2) * st.bj);
 	});
 var $ianmackenzie$elm_units$Angle$radians = function (numRadians) {
 	return numRadians;
@@ -7686,12 +7686,12 @@ var $elm_explorations$linear_algebra$Math$Matrix4$fromRecord = _MJS_m4x4fromReco
 var $elm$core$Basics$isInfinite = _Basics_isInfinite;
 var $ianmackenzie$elm_3d_camera$Camera3d$projection = function (_v0) {
 	var camera = _v0;
-	return camera.a3;
+	return camera.a5;
 };
 var $ianmackenzie$elm_3d_camera$WebGL$Matrices$projectionMatrix = F2(
 	function (camera, _v0) {
-		var nearClipDepth = _v0.hP;
-		var farClipDepth = _v0.hj;
+		var nearClipDepth = _v0.hQ;
+		var farClipDepth = _v0.hk;
 		var aspectRatio = _v0.e6;
 		var frustumSlope = $ianmackenzie$elm_3d_camera$Camera3d$frustumSlope(camera);
 		var _v1 = $ianmackenzie$elm_units$Quantity$abs(nearClipDepth);
@@ -7720,15 +7720,15 @@ var $ianmackenzie$elm_geometry$Point3d$relativeTo = F2(
 		var deltaX = p.ck - p0.ck;
 		var deltaY = p.cl - p0.cl;
 		var deltaZ = p.Z - p0.Z;
-		var _v3 = frame.iJ;
+		var _v3 = frame.iL;
 		var k = _v3;
-		var _v4 = frame.gS;
+		var _v4 = frame.gT;
 		var j = _v4;
-		var _v5 = frame.gR;
+		var _v5 = frame.gS;
 		var i = _v5;
 		return {ck: ((deltaX * i.ck) + (deltaY * i.cl)) + (deltaZ * i.Z), cl: ((deltaX * j.ck) + (deltaY * j.cl)) + (deltaZ * j.Z), Z: ((deltaX * k.ck) + (deltaY * k.cl)) + (deltaZ * k.Z)};
 	});
-var $author$project$View$Scene$Ground$extent = {ha: 34, hR: 32, ic: -19, ix: -34};
+var $author$project$View$Scene$Ground$extent = {hb: 34, hS: 32, ie: -19, iz: -34};
 var $ianmackenzie$elm_geometry$BoundingBox3d$from = F2(
 	function (firstPoint, secondPoint) {
 		var _v0 = secondPoint;
@@ -7752,8 +7752,8 @@ var $ianmackenzie$elm_geometry$BoundingBox3d$from = F2(
 	});
 var $author$project$View$PondScene$sceneBounds = A2(
 	$ianmackenzie$elm_geometry$BoundingBox3d$from,
-	A3($ianmackenzie$elm_geometry$Point3d$meters, $author$project$View$Scene$Ground$extent.ix - 1, $author$project$View$Scene$Ground$extent.ic - 1, -9),
-	A3($ianmackenzie$elm_geometry$Point3d$meters, $author$project$View$Scene$Ground$extent.ha + 1, $author$project$View$Scene$Ground$extent.hR + 1, 11));
+	A3($ianmackenzie$elm_geometry$Point3d$meters, $author$project$View$Scene$Ground$extent.iz - 1, $author$project$View$Scene$Ground$extent.ie - 1, -9),
+	A3($ianmackenzie$elm_geometry$Point3d$meters, $author$project$View$Scene$Ground$extent.hb + 1, $author$project$View$Scene$Ground$extent.hS + 1, 11));
 var $ianmackenzie$elm_geometry$BoundingBox3d$singleton = function (point) {
 	var _v0 = point;
 	var x = _v0.ck;
@@ -7768,7 +7768,7 @@ var $ianmackenzie$elm_geometry$Direction3d$positiveY = $ianmackenzie$elm_geometr
 	{ck: 0, cl: 1, Z: 0});
 var $ianmackenzie$elm_geometry$Direction3d$y = $ianmackenzie$elm_geometry$Direction3d$positiveY;
 var $ianmackenzie$elm_geometry$Direction3d$z = $ianmackenzie$elm_geometry$Direction3d$positiveZ;
-var $ianmackenzie$elm_geometry$Frame3d$atOrigin = {ga: $ianmackenzie$elm_geometry$Point3d$origin, gR: $ianmackenzie$elm_geometry$Direction3d$x, gS: $ianmackenzie$elm_geometry$Direction3d$y, iJ: $ianmackenzie$elm_geometry$Direction3d$z};
+var $ianmackenzie$elm_geometry$Frame3d$atOrigin = {ga: $ianmackenzie$elm_geometry$Point3d$origin, gS: $ianmackenzie$elm_geometry$Direction3d$x, gT: $ianmackenzie$elm_geometry$Direction3d$y, iL: $ianmackenzie$elm_geometry$Direction3d$z};
 var $ianmackenzie$elm_geometry$Frame3d$originPoint = function (_v0) {
 	var properties = _v0;
 	return properties.ga;
@@ -7777,25 +7777,25 @@ var $ianmackenzie$elm_geometry$Direction3d$relativeTo = F2(
 	function (_v0, _v1) {
 		var frame = _v0;
 		var d = _v1;
-		var _v2 = frame.iJ;
+		var _v2 = frame.iL;
 		var k = _v2;
-		var _v3 = frame.gS;
+		var _v3 = frame.gT;
 		var j = _v3;
-		var _v4 = frame.gR;
+		var _v4 = frame.gS;
 		var i = _v4;
 		return {ck: ((d.ck * i.ck) + (d.cl * i.cl)) + (d.Z * i.Z), cl: ((d.ck * j.ck) + (d.cl * j.cl)) + (d.Z * j.Z), Z: ((d.ck * k.ck) + (d.cl * k.cl)) + (d.Z * k.Z)};
 	});
 var $ianmackenzie$elm_geometry$Frame3d$xDirection = function (_v0) {
 	var properties = _v0;
-	return properties.gR;
+	return properties.gS;
 };
 var $ianmackenzie$elm_geometry$Frame3d$yDirection = function (_v0) {
 	var properties = _v0;
-	return properties.gS;
+	return properties.gT;
 };
 var $ianmackenzie$elm_geometry$Frame3d$zDirection = function (_v0) {
 	var properties = _v0;
-	return properties.iJ;
+	return properties.iL;
 };
 var $ianmackenzie$elm_geometry$Frame3d$relativeTo = F2(
 	function (otherFrame, frame) {
@@ -7804,15 +7804,15 @@ var $ianmackenzie$elm_geometry$Frame3d$relativeTo = F2(
 				$ianmackenzie$elm_geometry$Point3d$relativeTo,
 				otherFrame,
 				$ianmackenzie$elm_geometry$Frame3d$originPoint(frame)),
-			gR: A2(
-				$ianmackenzie$elm_geometry$Direction3d$relativeTo,
-				otherFrame,
-				$ianmackenzie$elm_geometry$Frame3d$xDirection(frame)),
 			gS: A2(
 				$ianmackenzie$elm_geometry$Direction3d$relativeTo,
 				otherFrame,
+				$ianmackenzie$elm_geometry$Frame3d$xDirection(frame)),
+			gT: A2(
+				$ianmackenzie$elm_geometry$Direction3d$relativeTo,
+				otherFrame,
 				$ianmackenzie$elm_geometry$Frame3d$yDirection(frame)),
-			iJ: A2(
+			iL: A2(
 				$ianmackenzie$elm_geometry$Direction3d$relativeTo,
 				otherFrame,
 				$ianmackenzie$elm_geometry$Frame3d$zDirection(frame))
@@ -7929,7 +7929,7 @@ var $author$project$View$PondScene$viewProjection = F2(
 			A2(
 				$ianmackenzie$elm_3d_camera$WebGL$Matrices$projectionMatrix,
 				camera,
-				{e6: aspect, hj: far, hP: near}),
+				{e6: aspect, hk: far, hQ: near}),
 			$ianmackenzie$elm_3d_camera$WebGL$Matrices$viewMatrix(camera));
 	});
 var $author$project$View$PondScene$stage = function (area) {
@@ -7942,19 +7942,19 @@ var $author$project$View$PondScene$stage = function (area) {
 				$elm$core$Basics$clamp,
 				0,
 				1,
-				(((((area.bh - area.$9) - area.gX) * 752) / area.aV) / 262) * $elm$core$Basics$sin(
+				(((((area.bj - area.ip) - area.gY) * 752) / area.aV) / 262) * $elm$core$Basics$sin(
 					$elm$core$Basics$degrees(39)))) * (180 / $elm$core$Basics$pi));
 	var pitch = A2(
 		$elm$core$Basics$max,
 		roomy,
-		A3($elm$core$Basics$clamp, 39, 64, 39 + ((1.45 - (area.aV / area.bh)) * 32)));
+		A3($elm$core$Basics$clamp, 39, 64, 39 + ((1.45 - (area.aV / area.bj)) * 32)));
 	var middle = function (st) {
 		return (A4($author$project$View$PondScene$project, st, 0, 8.2, 0).b + A4($author$project$View$PondScene$project, st, 0, -8.2, 0).b) / 2;
 	};
 	var density = A2(
 		$elm$core$Basics$min,
 		A2($elm$core$Basics$min, 2, area.dH),
-		$elm$core$Basics$sqrt(2600000 / (area.aV * area.bh)));
+		$elm$core$Basics$sqrt(2600000 / (area.aV * area.bj)));
 	var _v0 = _Utils_Tuple2(
 		752,
 		(262 * $elm$core$Basics$sin(
@@ -7965,39 +7965,39 @@ var $author$project$View$PondScene$stage = function (area) {
 	var scale = A2(
 		$elm$core$Basics$min,
 		area.aV / pondWidth,
-		A2($elm$core$Basics$max, 60, (area.bh - area.$9) - area.gX) / pondHeight);
-	var target = (area.$9 + (((area.bh - area.$9) - area.gX) / 2)) / scale;
-	var _v1 = _Utils_Tuple2(area.aV / scale, area.bh / scale);
+		A2($elm$core$Basics$max, 60, (area.bj - area.ip) - area.gY) / pondHeight);
+	var target = (area.ip + (((area.bj - area.ip) - area.gY) / 2)) / scale;
+	var _v1 = _Utils_Tuple2(area.aV / scale, area.bj / scale);
 	var w = _v1.a;
 	var h = _v1.b;
 	var at = function (y) {
 		var distance = 43.5;
 		var cam = $ianmackenzie$elm_3d_camera$Camera3d$lookAt(
 			{
-				hg: A3(
+				hh: A3(
 					$ianmackenzie$elm_geometry$Point3d$meters,
 					0,
 					y - (distance * $elm$core$Basics$cos(
 						$elm$core$Basics$degrees(pitch))),
 					distance * $elm$core$Basics$sin(
 						$elm$core$Basics$degrees(pitch))),
-				hl: A3($ianmackenzie$elm_geometry$Point3d$meters, 0, y, 0),
-				hn: $ianmackenzie$elm_3d_camera$Camera3d$angle(
+				hm: A3($ianmackenzie$elm_geometry$Point3d$meters, 0, y, 0),
+				ho: $ianmackenzie$elm_3d_camera$Camera3d$angle(
 					$ianmackenzie$elm_units$Angle$radians(
 						2 * $elm$core$Basics$atan(
 							($elm$core$Basics$tan(
 								$elm$core$Basics$degrees(11.75)) * h) / 480))),
-				a3: 0,
+				a5: 0,
 				eX: $ianmackenzie$elm_geometry$Direction3d$positiveZ
 			});
 		return {
 			cr: cam,
-			bh: h,
+			bj: h,
 			ef: A3($elm$core$Basics$clamp, 1, 1.7, 0.85 / scale),
 			dI: _Utils_Tuple2(
 				$elm$core$Basics$round(area.aV * density),
-				$elm$core$Basics$round(area.bh * density)),
-			a3: A2($author$project$View$PondScene$viewProjection, cam, w / h),
+				$elm$core$Basics$round(area.bj * density)),
+			a5: A2($author$project$View$PondScene$viewProjection, cam, w / h),
 			aV: w
 		};
 	};
@@ -8040,9 +8040,9 @@ var $author$project$Main$arrange = function (screen) {
 			return _Utils_Tuple2(
 				layout,
 				$author$project$View$PondScene$stage(
-					{gX: bottom, bh: screen.bh, dH: screen.dH, $9: top, aV: screen.aV}));
+					{gY: bottom, bj: screen.bj, dH: screen.dH, ip: top, aV: screen.aV}));
 		});
-	return ((_Utils_cmp(screen.aV, 0.95 * screen.bh) < 0) || (screen.aV < 700)) ? A3(on, 2, 90, 14) : ((screen.bh < 600) ? A3(on, 1, 44, 6) : A3(on, 0, 50, 14));
+	return ((_Utils_cmp(screen.aV, 0.95 * screen.bj) < 0) || (screen.aV < 700)) ? A3(on, 2, 90, 14) : ((screen.bj < 600) ? A3(on, 1, 44, 6) : A3(on, 0, 50, 14));
 };
 var $author$project$Domain$Crayfish$Active = 0;
 var $author$project$Domain$Crayfish$Adult = F2(
@@ -8308,7 +8308,7 @@ var $author$project$Domain$World$crayfishCensus = function (w) {
 		$author$project$Domain$WaterMap$foldl,
 		F3(
 			function (_v0, p, acc) {
-				return A2($author$project$Domain$Crayfish$add, p.f, acc);
+				return A2($author$project$Domain$Crayfish$add, p.a, acc);
 			}),
 		$author$project$Domain$Crayfish$empty,
 		w.m);
@@ -8331,8 +8331,8 @@ var $author$project$Domain$World$crayfishTotals = function (w) {
 	var sum = $author$project$Domain$World$crayfishCensus(w);
 	return {
 		an: $author$project$Domain$Crayfish$active(sum),
-		gU: $author$project$Domain$Crayfish$adultsTotal(sum),
-		gY: $author$project$Domain$Crayfish$burrowed(sum),
+		gV: $author$project$Domain$Crayfish$adultsTotal(sum),
+		gZ: $author$project$Domain$Crayfish$burrowed(sum),
 		ed: $author$project$Domain$Crayfish$immature(sum),
 		cg: $author$project$Domain$Crayfish$total(sum)
 	};
@@ -8346,7 +8346,7 @@ var $author$project$Domain$WaterDict$WaterDict = $elm$core$Basics$identity;
 var $elm$core$Dict$RBEmpty_elm_builtin = {$: -2};
 var $elm$core$Dict$empty = $elm$core$Dict$RBEmpty_elm_builtin;
 var $author$project$Domain$WaterDict$empty = $elm$core$Dict$empty;
-var $author$project$Domain$World$emptyMark = {g3: '', ge: 0, h7: 0, io: 0, ip: 0, eZ: 0};
+var $author$project$Domain$World$emptyMark = {g4: '', ge: 0, h8: 0, h9: $elm$core$Maybe$Nothing, iq: 0, ir: 0, eZ: 0};
 var $author$project$Domain$Crayfish$get = F2(
 	function (cl, _v0) {
 		var c = _v0;
@@ -8440,7 +8440,7 @@ var $author$project$Domain$Crayfish$fromList = A2(
 	$author$project$Domain$Crayfish$empty);
 var $author$project$Domain$Natives$initial = {dg: 0, dh: 80, dm: 70, dy: 40, dB: 60, dU: 150, dZ: 6};
 var $author$project$Domain$Water$Clarity = $elm$core$Basics$identity;
-var $author$project$Domain$Water$initialClarity = {cQ: 0, a6: 0.5};
+var $author$project$Domain$Water$initialClarity = {cQ: 0, a8: 0.5};
 var $author$project$Domain$Management$DigDays = 0;
 var $author$project$Domain$Management$chargeSpec = function (charged) {
 	return {cH: 3, dP: 2};
@@ -8523,14 +8523,49 @@ var $author$project$Domain$World$plantCover = function (w) {
 		},
 		w.m) / $author$project$Domain$Pond$waterTileCount;
 };
+var $author$project$Domain$Skill$PopulationSurvey = 15;
 var $author$project$Domain$Calendar$daysElapsed = function (_v0) {
 	var d = _v0;
 	return d;
 };
+var $elm$core$List$any = F2(
+	function (isOkay, list) {
+		any:
+		while (true) {
+			if (!list.b) {
+				return false;
+			} else {
+				var x = list.a;
+				var xs = list.b;
+				if (isOkay(x)) {
+					return true;
+				} else {
+					var $temp$isOkay = isOkay,
+						$temp$list = xs;
+					isOkay = $temp$isOkay;
+					list = $temp$list;
+					continue any;
+				}
+			}
+		}
+	});
+var $elm$core$List$member = F2(
+	function (x, xs) {
+		return A2(
+			$elm$core$List$any,
+			function (a) {
+				return _Utils_eq(a, x);
+			},
+			xs);
+	});
+var $author$project$Domain$World$knows = F2(
+	function (s, w) {
+		return A2($elm$core$List$member, s, w.bk);
+	});
 var $elm$core$Basics$pow = _Basics_pow;
 var $author$project$Domain$Water$transparency = function (_v0) {
 	var c = _v0;
-	return 15 + (135 * A2($elm$core$Basics$pow, 1 - c.a6, 1.5));
+	return 15 + (135 * A2($elm$core$Basics$pow, 1 - c.a8, 1.5));
 };
 var $author$project$Domain$World$transparency = function (w) {
 	return $author$project$Domain$Water$transparency(w.aG);
@@ -8540,19 +8575,45 @@ var $author$project$Domain$World$recordSnapshot = function (w) {
 	return _Utils_update(
 		w,
 		{
-			bi: A2(
+			a$: A2(
 				$elm$core$List$cons,
 				{
 					d7: w.d7,
 					c8: w.c8,
-					f: census,
-					aY: $author$project$Domain$Calendar$daysElapsed(w.g3),
-					hN: w.hN,
+					a: census,
+					aY: $author$project$Domain$Calendar$daysElapsed(w.g4),
+					hO: w.hO,
 					ge: $author$project$Domain$World$plantCover(w),
-					io: $author$project$Domain$World$transparency(w)
+					gE: A2($author$project$Domain$World$knows, 15, w),
+					iq: $author$project$Domain$World$transparency(w)
 				},
-				w.bi)
+				w.a$)
 		});
+};
+var $author$project$Domain$Report$approximate = function (x) {
+	var unit = function (n) {
+		return (n < 100) ? 1 : (10 * unit(n / 10));
+	};
+	return $elm$core$Basics$round(
+		x / unit(x)) * $elm$core$Basics$round(
+		unit(x));
+};
+var $elm$core$List$head = function (list) {
+	if (list.b) {
+		var x = list.a;
+		var xs = list.b;
+		return $elm$core$Maybe$Just(x);
+	} else {
+		return $elm$core$Maybe$Nothing;
+	}
+};
+var $author$project$Domain$World$estimate = function (w) {
+	return A2($author$project$Domain$World$knows, 15, w) ? A2(
+		$elm$core$Maybe$map,
+		function ($) {
+			return $.a;
+		},
+		$elm$core$List$head(w.a$)) : $elm$core$Maybe$Nothing;
 };
 var $author$project$Domain$Calendar$startOffset = 120;
 var $author$project$Domain$Calendar$dayOfYear = function (_v0) {
@@ -8580,15 +8641,6 @@ var $elm$core$List$drop = F2(
 			}
 		}
 	});
-var $elm$core$List$head = function (list) {
-	if (list.b) {
-		var x = list.a;
-		var xs = list.b;
-		return $elm$core$Maybe$Just(x);
-	} else {
-		return $elm$core$Maybe$Nothing;
-	}
-};
 var $author$project$Domain$Calendar$monthStarts = _List_fromArray(
 	[0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334]);
 var $author$project$Domain$Calendar$month = function (date) {
@@ -8682,7 +8734,7 @@ var $author$project$Domain$World$recovery = function (w) {
 					part,
 					A2($author$project$Domain$Natives$get, n, $author$project$Domain$Natives$initial),
 					$author$project$Domain$Natives$target(n),
-					A2($author$project$Domain$Natives$get, n, w.hN));
+					A2($author$project$Domain$Natives$get, n, w.hO));
 			},
 			$author$project$Domain$Natives$all));
 	return ((A3(
@@ -8721,24 +8773,28 @@ var $author$project$Domain$WaterDict$size = function (_v0) {
 };
 var $author$project$Domain$World$markNow = function (w) {
 	return {
-		g3: $author$project$Domain$Calendar$formatDay(w.g3),
+		g4: $author$project$Domain$Calendar$formatDay(w.g4),
 		ge: $elm$core$Basics$round(
 			$author$project$Domain$World$plantCover(w) * 100),
-		h7: $elm$core$Basics$round(
+		h8: $elm$core$Basics$round(
 			$author$project$Domain$World$recovery(w) * 100),
-		io: $elm$core$Basics$round(
+		h9: A2(
+			$elm$core$Maybe$map,
+			A2($elm$core$Basics$composeR, $author$project$Domain$Crayfish$total, $author$project$Domain$Report$approximate),
+			$author$project$Domain$World$estimate(w)),
+		iq: $elm$core$Basics$round(
 			$author$project$Domain$World$transparency(w)),
-		ip: $author$project$Domain$WaterDict$size(w.ip),
+		ir: $author$project$Domain$WaterDict$size(w.ir),
 		eZ: w.ao.eZ
 	};
 };
 var $author$project$Domain$World$seasonStartOf = function (w) {
 	return {
-		gU: $author$project$Domain$World$crayfishTotals(w).gU,
+		gV: $author$project$Domain$World$crayfishTotals(w).gV,
 		c8: w.c8,
-		aY: $author$project$Domain$Calendar$daysElapsed(w.g3),
+		aY: $author$project$Domain$Calendar$daysElapsed(w.g4),
 		dz: $author$project$Domain$World$markNow(w),
-		hN: w.hN,
+		hO: w.hO,
 		ge: $author$project$Domain$World$plantCover(w)
 	};
 };
@@ -8872,39 +8928,18 @@ var $author$project$Domain$Pond$bearing = function (wc) {
 };
 var $author$project$Domain$Crayfish$broodSuccess = 0.4;
 var $author$project$Domain$Crayfish$brooding = $author$project$Domain$Crayfish$inState(2);
-var $elm$core$List$any = F2(
-	function (isOkay, list) {
-		any:
-		while (true) {
-			if (!list.b) {
-				return false;
-			} else {
-				var x = list.a;
-				var xs = list.b;
-				if (isOkay(x)) {
-					return true;
-				} else {
-					var $temp$isOkay = isOkay,
-						$temp$list = xs;
-					isOkay = $temp$isOkay;
-					list = $temp$list;
-					continue any;
-				}
-			}
-		}
-	});
 var $author$project$Domain$Crayfish$broodDegreeDays = 1000;
 var $author$project$Domain$Crayfish$firstRelease = 253;
 var $author$project$Domain$Crayfish$spawnWindows = _List_fromArray(
 	[
-		{be: 205, gu: 1, cf: 300}
+		{bg: 205, gu: 1, cf: 300}
 	]);
 var $author$project$Domain$Crayfish$broodingEnds = F2(
 	function (doy, temperature) {
 		return A2(
 			$elm$core$List$any,
 			function (w) {
-				return (_Utils_cmp(doy, w.be) > -1) && (_Utils_cmp(doy, $author$project$Domain$Crayfish$firstRelease) < 0);
+				return (_Utils_cmp(doy, w.bg) > -1) && (_Utils_cmp(doy, $author$project$Domain$Crayfish$firstRelease) < 0);
 			},
 			$author$project$Domain$Crayfish$spawnWindows) ? 0 : A3(
 			$elm$core$Basics$clamp,
@@ -8917,19 +8952,19 @@ var $author$project$Domain$Crayfish$spawnRate = function (doy) {
 		A2(
 			$elm$core$List$map,
 			function (w) {
-				return w.gu / ((w.cf - w.be) + 1);
+				return w.gu / ((w.cf - w.bg) + 1);
 			},
 			A2(
 				$elm$core$List$filter,
 				function (w) {
-					return (_Utils_cmp(doy, w.be) > -1) && (_Utils_cmp(doy, w.cf) < 1);
+					return (_Utils_cmp(doy, w.bg) > -1) && (_Utils_cmp(doy, w.cf) < 1);
 				},
 				$author$project$Domain$Crayfish$spawnWindows)));
 };
 var $author$project$Domain$Crayfish$brood = F3(
 	function (h, _v0, c) {
-		var mated = _v0.hJ;
-		var gathering = _v0.ho;
+		var mated = _v0.hK;
+		var gathering = _v0.hp;
 		var spawning = ((h.dT === 2) || _Utils_eq(h.bQ, $author$project$Domain$Pond$Exposed)) ? 0 : A2(
 			$elm$core$Basics$min,
 			0.5,
@@ -9035,7 +9070,7 @@ var $author$project$Domain$World$crayfishDensity = function (w) {
 	var t = $author$project$Domain$World$crayfishTotals(w);
 	return (t.an + (0.3 * t.ed)) / $author$project$Domain$Pond$waterTileCount;
 };
-var $author$project$Domain$Crayfish$growthDays = {gH: 15, gI: 180, gJ: 30};
+var $author$project$Domain$Crayfish$growthDays = {gI: 15, gJ: 180, gK: 30};
 var $author$project$Domain$Crayfish$map = F2(
 	function (f, _v0) {
 		var c = _v0;
@@ -9068,12 +9103,12 @@ var $author$project$Domain$Crayfish$demography = F2(
 	function (h, c) {
 		var youngHere = $author$project$Domain$Crayfish$immature(c);
 		var warmth = A3($elm$core$Basics$clamp, 0, 1, (h.cd - 15) / 10);
-		var toSubadult = (A2($author$project$Domain$Crayfish$get, $author$project$Domain$Crayfish$Juvenile, c) * warmth) / $author$project$Domain$Crayfish$growthDays.gJ;
+		var toSubadult = (A2($author$project$Domain$Crayfish$get, $author$project$Domain$Crayfish$Juvenile, c) * warmth) / $author$project$Domain$Crayfish$growthDays.gK;
 		var toLarge = (A2(
 			$author$project$Domain$Crayfish$get,
 			A2($author$project$Domain$Crayfish$Adult, 0, 0),
-			c) * warmth) / $author$project$Domain$Crayfish$growthDays.gI;
-		var toAdult = (A2($author$project$Domain$Crayfish$get, $author$project$Domain$Crayfish$Subadult, c) * warmth) / $author$project$Domain$Crayfish$growthDays.gH;
+			c) * warmth) / $author$project$Domain$Crayfish$growthDays.gJ;
+		var toAdult = (A2($author$project$Domain$Crayfish$get, $author$project$Domain$Crayfish$Subadult, c) * warmth) / $author$project$Domain$Crayfish$growthDays.gI;
 		var submerged = function () {
 			var _v10 = h.bQ;
 			if (_v10.$ === 1) {
@@ -9209,7 +9244,7 @@ var $author$project$Domain$Water$light = F2(
 		var c = _v0;
 		if (!foot.$) {
 			var d = foot.a;
-			return A3($elm$core$Basics$clamp, 0.05, 1, 1 - (c.a6 * (0.4 + (0.9 * d))));
+			return A3($elm$core$Basics$clamp, 0.05, 1, 1 - (c.a8 * (0.4 + (0.9 * d))));
 		} else {
 			return 1;
 		}
@@ -9220,7 +9255,7 @@ var $author$project$Domain$World$growPlant = F9(
 		var v = p.eG;
 		var ceiling = $author$project$Domain$Pond$plantCeiling(t);
 		var carpDamage = ((0.0012 * carp) * act) * v;
-		var c = p.f;
+		var c = p.a;
 		var grazing = fenced ? 0 : ((((0.006 * act) * ($author$project$Domain$Crayfish$active(c) + (0.25 * $author$project$Domain$Crayfish$immature(c)))) * v) / (v + 0.05));
 		if (foot.$ === 1) {
 			return A2($elm$core$Basics$max, 0, v - (0.01 * v));
@@ -9287,15 +9322,6 @@ var $author$project$Domain$WaterMap$indexedMap = F2(
 						}
 					}),
 				values));
-	});
-var $elm$core$List$member = F2(
-	function (x, xs) {
-		return A2(
-			$elm$core$List$any,
-			function (a) {
-				return _Utils_eq(a, x);
-			},
-			xs);
 	});
 var $author$project$Domain$World$insideFence = F2(
 	function (c, w) {
@@ -9704,7 +9730,7 @@ var $author$project$Domain$World$kaiboriHarvest = function (w) {
 					A2($author$project$Domain$Natives$get, n, ns) * survival,
 					ns);
 			}),
-		w.hN,
+		w.hO,
 		$author$project$Domain$Natives$all);
 	var dd = $author$project$Domain$Water$drawdown(w.e_);
 	var results = A2(
@@ -9719,7 +9745,7 @@ var $author$project$Domain$World$kaiboriHarvest = function (w) {
 						return 0.8;
 					}
 				}();
-				var c = p.f;
+				var c = p.a;
 				var caughtHere = A2(
 					$author$project$Domain$Crayfish$map,
 					F2(
@@ -9735,7 +9761,7 @@ var $author$project$Domain$World$kaiboriHarvest = function (w) {
 					_Utils_update(
 						p,
 						{
-							f: A2($author$project$Domain$Crayfish$sub, c, caughtHere)
+							a: A2($author$project$Domain$Crayfish$sub, c, caughtHere)
 						}),
 					caughtHere);
 			}),
@@ -9748,7 +9774,7 @@ var $author$project$Domain$World$kaiboriHarvest = function (w) {
 		{
 			d7: 0,
 			c8: A3($author$project$Domain$Catches$record, 6, harvested, w.c8),
-			hN: natives,
+			hO: natives,
 			m: patches
 		});
 	return _Utils_Tuple2(
@@ -9762,7 +9788,7 @@ var $author$project$Domain$World$kaiboriHarvest = function (w) {
 						$author$project$Domain$Crayfish$total(harvested)),
 					ft: $author$project$Domain$World$crayfishTotals(w_).cg >= 1,
 					gB: $elm$core$Basics$round(w.bW),
-					ip: $author$project$Domain$WaterDict$size(w.ip)
+					ir: $author$project$Domain$WaterDict$size(w.ir)
 				})
 			]));
 };
@@ -9876,7 +9902,7 @@ var $author$project$Domain$World$keepOut = F2(
 				function (c, acc) {
 					return A2(
 						$author$project$Domain$Crayfish$add,
-						A2($author$project$Domain$WaterMap$get, c, patches).f,
+						A2($author$project$Domain$WaterMap$get, c, patches).a,
 						acc);
 				}),
 			$author$project$Domain$Crayfish$empty,
@@ -9899,7 +9925,7 @@ var $author$project$Domain$World$keepOut = F2(
 							return _Utils_update(
 								p,
 								{
-									f: A2($author$project$Domain$Crayfish$add, share, p.f)
+									a: A2($author$project$Domain$Crayfish$add, share, p.a)
 								});
 						});
 				},
@@ -9916,7 +9942,7 @@ var $author$project$Domain$World$keepOut = F2(
 							function (p) {
 								return _Utils_update(
 									p,
-									{f: $author$project$Domain$Crayfish$empty});
+									{a: $author$project$Domain$Crayfish$empty});
 							});
 					},
 					ps,
@@ -10184,7 +10210,7 @@ var $author$project$Domain$World$move = F5(
 									A2(
 										$elm$core$Basics$composeR,
 										function ($) {
-											return $.f;
+											return $.a;
 										},
 										$author$project$Domain$Crayfish$get(cl)),
 									patches)));
@@ -10199,7 +10225,7 @@ var $author$project$Domain$World$move = F5(
 					return _Utils_update(
 						p,
 						{
-							f: A3(
+							a: A3(
 								$elm$core$List$foldl,
 								F2(
 									function (_v0, cf) {
@@ -10211,7 +10237,7 @@ var $author$project$Domain$World$move = F5(
 											A2($author$project$Domain$WaterMap$get, c, field),
 											cf);
 									}),
-								p.f,
+								p.a,
 								moving)
 						});
 				}),
@@ -10226,7 +10252,7 @@ var $author$project$Domain$Water$stepClarity = F2(
 				case 1:
 					return 0.9;
 				case 2:
-					return c.a6;
+					return c.a8;
 				case 3:
 					return 0.7;
 				default:
@@ -10235,7 +10261,7 @@ var $author$project$Domain$Water$stepClarity = F2(
 		}();
 		return {
 			cQ: A2($elm$core$Basics$max, 0, c.cQ - (1 / (3 * 365))),
-			a6: c.a6 + (0.04 * (target - c.a6))
+			a8: c.a8 + (0.04 * (target - c.a8))
 		};
 	});
 var $author$project$Domain$World$murkiness = F2(
@@ -10272,7 +10298,7 @@ var $elm$random$Random$andThen = F2(
 			return genB(newSeed);
 		};
 	});
-var $author$project$Domain$Crayfish$broodSize = {hv: 400, hH: 200};
+var $author$project$Domain$Crayfish$broodSize = {hw: 400, hI: 200};
 var $elm$random$Random$constant = function (value) {
 	return function (seed) {
 		return _Utils_Tuple2(value, seed);
@@ -10436,7 +10462,7 @@ var $author$project$Domain$World$releaseBroods = F3(
 						$elm$random$Random$map2,
 						$elm$core$Tuple$pair,
 						A2($elm$random$Random$weighted, first, rest),
-						A2($elm$random$Random$float, $author$project$Domain$Crayfish$broodSize.hH, $author$project$Domain$Crayfish$broodSize.hv)));
+						A2($elm$random$Random$float, $author$project$Domain$Crayfish$broodSize.hI, $author$project$Domain$Crayfish$broodSize.hw)));
 			} else {
 				return $elm$random$Random$constant($elm$core$Maybe$Nothing);
 			}
@@ -10458,11 +10484,11 @@ var $author$project$Domain$World$releaseBroods = F3(
 						return _Utils_update(
 							p,
 							{
-								f: A3(
+								a: A3(
 									$author$project$Domain$Crayfish$update,
 									$author$project$Domain$Crayfish$Juvenile,
 									$elm$core$Basics$add(n),
-									p.f)
+									p.a)
 							});
 					},
 					ps);
@@ -10571,8 +10597,8 @@ var $author$project$Domain$Trap$room = F2(
 	});
 var $author$project$Domain$Trap$fish = F4(
 	function (activity, place, _v0, trap) {
-		var inside = _v0.hA;
-		var here = _v0.ht;
+		var inside = _v0.hB;
+		var here = _v0.hu;
 		var t = trap;
 		var share = F2(
 			function (part, whole) {
@@ -10707,7 +10733,7 @@ var $author$project$Domain$World$runTraps = F4(
 										$author$project$Domain$Trap$fish,
 										act,
 										place,
-										{ht: p.f, hA: inside},
+										{hu: p.a, hB: inside},
 										trap);
 									return _Utils_Tuple2(
 										A3(
@@ -10716,7 +10742,7 @@ var $author$project$Domain$World$runTraps = F4(
 											_Utils_update(
 												p,
 												{
-													f: A2($author$project$Domain$Crayfish$sub, p.f, entered)
+													a: A2($author$project$Domain$Crayfish$sub, p.a, entered)
 												}),
 											ps1),
 										A2($author$project$Domain$Crayfish$add, inside, entered));
@@ -10753,11 +10779,7 @@ var $author$project$Domain$World$runTraps = F4(
 			traps);
 	});
 var $author$project$Domain$Restoring$seeding = 0.0012;
-var $author$project$Domain$Skill$RefugeTub = 17;
-var $author$project$Domain$World$knows = F2(
-	function (s, w) {
-		return A2($elm$core$List$member, s, w.bj);
-	});
+var $author$project$Domain$Skill$RefugeTub = 18;
 var $author$project$Domain$Restoring$tubDragonfly = 15;
 var $author$project$Domain$Restoring$tubScorpion = 0.15;
 var $author$project$Domain$World$shelter = F2(
@@ -10770,11 +10792,11 @@ var $author$project$Domain$World$shelter = F2(
 					A2($author$project$Domain$Natives$get, _native, natives) + more,
 					natives);
 			});
-		return ((!A2($author$project$Domain$World$knows, 17, w)) || ((doy < 130) || (doy > 230))) ? w.hN : A3(
+		return ((!A2($author$project$Domain$World$knows, 18, w)) || ((doy < 130) || (doy > 230))) ? w.hO : A3(
 			bump,
 			4,
 			$author$project$Domain$Restoring$tubScorpion,
-			A3(bump, 5, $author$project$Domain$Restoring$tubDragonfly, w.hN));
+			A3(bump, 5, $author$project$Domain$Restoring$tubDragonfly, w.hO));
 	});
 var $elm$core$List$sortBy = _List_sortBy;
 var $author$project$Domain$World$sprout = F2(
@@ -10926,7 +10948,7 @@ var $author$project$Domain$Natives$stepOne = F4(
 		var exposure = (count * count) / (count + pr.aO);
 		var crayfishPressure = p.db * p.d$;
 		var capacity = A2($elm$core$Basics$max, 1, pr.aE * habitat);
-		var breeding = p.gO && A2($author$project$Domain$Natives$inWindow, pr.aB, p.d9);
+		var breeding = p.gP && A2($author$project$Domain$Natives$inWindow, pr.aB, p.d9);
 		var baseline = 0.0007 * count;
 		var _v0 = function () {
 			if (($author$project$Domain$Natives$mobility(n) === 1) && breeding) {
@@ -11019,11 +11041,11 @@ var $author$project$Domain$World$stepEcology = function (world) {
 					cells))) / $elm$core$List$length(cells);
 		}
 	}();
-	var pondAdults = $author$project$Domain$World$crayfishTotals(world).gU;
+	var pondAdults = $author$project$Domain$World$crayfishTotals(world).gV;
 	var freeAdults = function (p) {
-		return $author$project$Domain$Crayfish$active(p.f) + $author$project$Domain$Crayfish$burrowed(p.f);
+		return $author$project$Domain$Crayfish$active(p.a) + $author$project$Domain$Crayfish$burrowed(p.a);
 	};
-	var date = $author$project$Domain$Calendar$next(world.g3);
+	var date = $author$project$Domain$Calendar$next(world.g4);
 	var doy = $author$project$Domain$Calendar$dayOfYear(date);
 	var mated = _Utils_eq(doy, $author$project$Domain$Crayfish$matingSeasonEnd) ? $author$project$Domain$Crayfish$matedShare(pondAdults) : world.dA;
 	var temperature = $author$project$Domain$Calendar$waterTemperature(date);
@@ -11058,14 +11080,14 @@ var $author$project$Domain$World$stepEcology = function (world) {
 				return _Utils_update(
 					p,
 					{
-						f: A2(
+						a: A2(
 							$author$project$Domain$Crayfish$burrow,
 							A2(habitatOf, t, p),
-							p.f)
+							p.a)
 					});
 			}),
 		A2($author$project$Domain$World$keepOut, world.af, world.m));
-	var sunk = _Utils_eq(water, $author$project$Domain$Water$Full) ? world.ip : $author$project$Domain$WaterDict$empty;
+	var sunk = _Utils_eq(water, $author$project$Domain$Water$Full) ? world.ir : $author$project$Domain$WaterDict$empty;
 	var moved = A5($author$project$Domain$World$move, act, dd, world.af, sunk, burrowed);
 	var _v1 = A4($author$project$Domain$World$runTraps, act, dd, sunk, moved);
 	var trapped = _v1.a;
@@ -11081,7 +11103,7 @@ var $author$project$Domain$World$stepEcology = function (world) {
 					$author$project$Domain$Catches$record(4)),
 				world.c8,
 				landed),
-			g3: date,
+			g4: date,
 			eg: A2(
 				$elm$core$List$sortBy,
 				A2($elm$core$Basics$composeR, $elm$core$Tuple$first, $author$project$Domain$Pond$bearing),
@@ -11137,21 +11159,21 @@ var $author$project$Domain$World$stepEcology = function (world) {
 			function (c, p) {
 				var t = $author$project$Domain$Pond$waterTile(c);
 				var h = A2(habitatOf, t, p);
-				var survived = A2($author$project$Domain$Crayfish$demography, h, p.f);
+				var survived = A2($author$project$Domain$Crayfish$demography, h, p.a);
 				var stranded = (draining && _Utils_eq(h.bQ, $author$project$Domain$Pond$Exposed)) ? A2(
 					$elm$core$Basics$max,
 					0,
-					$author$project$Domain$Crayfish$total(p.f) - $author$project$Domain$Crayfish$total(survived)) : 0;
+					$author$project$Domain$Crayfish$total(p.a) - $author$project$Domain$Crayfish$total(survived)) : 0;
 				var _v11 = A3(
 					$author$project$Domain$Crayfish$brood,
 					h,
-					{ho: gathering, hJ: mated},
+					{hp: gathering, hK: mated},
 					survived);
 				var crayfish = _v11.a;
 				var released = _v11.b;
 				return _Utils_Tuple2(
 					{
-						f: crayfish,
+						a: crayfish,
 						eG: A9(
 							$author$project$Domain$World$growPlant,
 							temperature,
@@ -11202,9 +11224,9 @@ var $author$project$Domain$World$stepEcology = function (world) {
 			db: $author$project$Domain$World$crayfishDensity(w3),
 			d9: doy,
 			ge: $author$project$Domain$World$plantCover(w3),
-			gO: !draining
+			gP: !draining
 		},
-		w3.hN,
+		w3.hO,
 		w3.gs);
 	var grown = _v10.a;
 	var arrived = _v10.b;
@@ -11215,19 +11237,19 @@ var $author$project$Domain$World$stepEcology = function (world) {
 		function (p) {
 			return _Utils_update(
 				p,
-				{f: $author$project$Domain$Crayfish$empty});
+				{a: $author$project$Domain$Crayfish$empty});
 		},
 		w3.m) : w3.m;
 	return _Utils_Tuple2(
 		_Utils_update(
 			w3,
 			{
-				hN: A2(
+				hO: A2(
 					$author$project$Domain$World$shelter,
 					doy,
 					_Utils_update(
 						w3,
-						{hN: grown})),
+						{hO: grown})),
 				m: patches,
 				gs: seed
 			}),
@@ -11243,22 +11265,22 @@ var $author$project$Domain$World$init = function (seedValue) {
 		c8: $author$project$Domain$Catches$empty,
 		aG: $author$project$Domain$Water$initialClarity,
 		ao: $author$project$Domain$Management$initialCrew,
-		g3: $author$project$Domain$Calendar$start,
+		g4: $author$project$Domain$Calendar$start,
 		aZ: $author$project$Domain$Disturbance$none,
 		af: _List_Nil,
-		bi: _List_Nil,
-		hz: 1,
+		a$: _List_Nil,
+		hA: 1,
 		cB: _List_Nil,
 		bW: 0,
 		cC: _List_Nil,
 		eg: _List_Nil,
-		bj: _List_Nil,
+		bk: _List_Nil,
 		dA: $author$project$Domain$Crayfish$matedShare(1000),
-		hN: $author$project$Domain$Natives$initial,
+		hO: $author$project$Domain$Natives$initial,
 		m: $author$project$Domain$WaterMap$initialize(
 			function (c) {
 				return {
-					f: $author$project$Domain$Crayfish$fromList(
+					a: $author$project$Domain$Crayfish$fromList(
 						_List_fromArray(
 							[
 								_Utils_Tuple2($author$project$Domain$Crayfish$Juvenile, 4),
@@ -11272,11 +11294,11 @@ var $author$project$Domain$World$init = function (seedValue) {
 			}),
 		bo: $elm$core$Maybe$Nothing,
 		b4: _List_Nil,
-		ak: {gU: 1, c8: $author$project$Domain$Catches$empty, aY: 0, dz: $author$project$Domain$World$emptyMark, hN: $author$project$Domain$Natives$initial, ge: 0},
+		ak: {gV: 1, c8: $author$project$Domain$Catches$empty, aY: 0, dz: $author$project$Domain$World$emptyMark, hO: $author$project$Domain$Natives$initial, ge: 0},
 		gs: $elm$random$Random$initialSeed(seedValue),
 		dV: 0,
 		am: _List_Nil,
-		ip: $author$project$Domain$WaterDict$empty,
+		ir: $author$project$Domain$WaterDict$empty,
 		e_: $author$project$Domain$Water$Full
 	};
 	var spunUp = A3(
@@ -11287,7 +11309,7 @@ var $author$project$Domain$World$init = function (seedValue) {
 			}),
 		blank,
 		A2($elm$core$List$range, 1, 365 * 3));
-	var adults = $author$project$Domain$World$crayfishTotals(spunUp).gU;
+	var adults = $author$project$Domain$World$crayfishTotals(spunUp).gV;
 	return $author$project$Domain$World$recordSnapshot(
 		function (w) {
 			return _Utils_update(
@@ -11300,9 +11322,9 @@ var $author$project$Domain$World$init = function (seedValue) {
 				spunUp,
 				{
 					d7: 0,
-					g3: $author$project$Domain$Calendar$start,
-					hz: adults,
-					hN: $author$project$Domain$Natives$initial,
+					g4: $author$project$Domain$Calendar$start,
+					hA: adults,
+					hO: $author$project$Domain$Natives$initial,
 					dV: $author$project$Domain$World$plantCover(spunUp),
 					am: _List_fromArray(
 						[$author$project$Domain$Story$Welcome])
@@ -11314,7 +11336,7 @@ var $author$project$Main$GotLooks = function (a) {
 };
 var $author$project$Main$SeasonLooks = F4(
 	function (spring, summer, autumn, winter) {
-		return {e7: autumn, gz: spring, gD: summer, gQ: winter};
+		return {e7: autumn, gz: spring, gD: summer, gR: winter};
 	});
 var $author$project$Domain$Calendar$Spring = 0;
 var $author$project$Domain$Calendar$Summer = 1;
@@ -11343,13 +11365,13 @@ var $author$project$View$Scene$Ground$centerOf = function (t) {
 var $author$project$View$Scene$Ground$colors = function (season) {
 	switch (season) {
 		case 0:
-			return {bM: '#ffe45c', bN: '#ffffff', bO: 700, bS: '#8cc25a', bf: '#5f9f45', bg: '#b4dc72', bl: '#8fb7bd', b2: '#d8bd86', b5: '#a9d66a', b6: '#7fae4f', b8: '#d3b582'};
+			return {bM: '#ffe45c', bN: '#ffffff', bO: 700, bS: '#8cc25a', bh: '#5f9f45', bi: '#b4dc72', bm: '#8fb7bd', b2: '#d8bd86', b5: '#a9d66a', b6: '#7fae4f', b8: '#d3b582'};
 		case 1:
-			return {bM: '#ffffff', bN: '#c3b4ff', bO: 260, bS: '#6fae48', bf: '#46873a', bg: '#93cb58', bl: '#4f8f3f', b2: '#cfb27a', b5: '#8fd057', b6: '#5f9a43', b8: '#c9aa76'};
+			return {bM: '#ffffff', bN: '#c3b4ff', bO: 260, bS: '#6fae48', bh: '#46873a', bi: '#93cb58', bm: '#4f8f3f', b2: '#cfb27a', b5: '#8fd057', b6: '#5f9a43', b8: '#c9aa76'};
 		case 2:
-			return {bM: '#e2622e', bN: '#f0b13c', bO: 900, bS: '#b3a852', bf: '#8b8a3e', bg: '#d6c468', bl: '#c99b36', b2: '#cda871', b5: '#f4d060', b6: '#a39a4a', b8: '#c7a572'};
+			return {bM: '#e2622e', bN: '#f0b13c', bO: 900, bS: '#b3a852', bh: '#8b8a3e', bi: '#d6c468', bm: '#c99b36', b2: '#cda871', b5: '#f4d060', b6: '#a39a4a', b8: '#c7a572'};
 		default:
-			return {bM: '#f6f8f8', bN: '#ffffff', bO: 900, bS: '#dcdccb', bf: '#b5ae8a', bg: '#fbfcfa', bl: '#8f7a58', b2: '#ddd6c4', b5: '#c9b27c', b6: '#cbc8b4', b8: '#bda883'};
+			return {bM: '#f6f8f8', bN: '#ffffff', bO: 900, bS: '#dcdccb', bh: '#b5ae8a', bi: '#fbfcfa', bm: '#8f7a58', b2: '#ddd6c4', b5: '#c9b27c', b6: '#cbc8b4', b8: '#bda883'};
 	}
 };
 var $elm$core$String$concat = function (strings) {
@@ -11367,8 +11389,8 @@ var $author$project$View$Scene$Ground$image = function (season) {
 	var spot = F2(
 		function (salt, k) {
 			return _Utils_Tuple2(
-				$author$project$View$Scene$Ground$extent.ix + (($author$project$View$Scene$Ground$extent.ha - $author$project$View$Scene$Ground$extent.ix) * $author$project$View$Scene$Palette$hash(salt + (k * 2))),
-				$author$project$View$Scene$Ground$extent.ic + (($author$project$View$Scene$Ground$extent.hR - $author$project$View$Scene$Ground$extent.ic) * $author$project$View$Scene$Palette$hash((salt + (k * 2)) + 1)));
+				$author$project$View$Scene$Ground$extent.iz + (($author$project$View$Scene$Ground$extent.hb - $author$project$View$Scene$Ground$extent.iz) * $author$project$View$Scene$Palette$hash(salt + (k * 2))),
+				$author$project$View$Scene$Ground$extent.ie + (($author$project$View$Scene$Ground$extent.hS - $author$project$View$Scene$Ground$extent.ie) * $author$project$View$Scene$Palette$hash((salt + (k * 2)) + 1)));
 		});
 	var ofWater = function (fn) {
 		return A2(
@@ -11386,7 +11408,7 @@ var $author$project$View$Scene$Ground$image = function (season) {
 			var y0 = _v4.b;
 			var x1 = _v5.a;
 			var y1 = _v5.b;
-			return '<rect x=\'' + (n(x0 - $author$project$View$Scene$Ground$extent.ix) + ('\' y=\'' + (n($author$project$View$Scene$Ground$extent.hR - y1) + ('\' width=\'' + (n(x1 - x0) + ('\' height=\'' + (n(y1 - y0) + ('\' fill=\'' + (color + '\'/>')))))))));
+			return '<rect x=\'' + (n(x0 - $author$project$View$Scene$Ground$extent.iz) + ('\' y=\'' + (n($author$project$View$Scene$Ground$extent.hS - y1) + ('\' width=\'' + (n(x1 - x0) + ('\' height=\'' + (n(y1 - y0) + ('\' fill=\'' + (color + '\'/>')))))))));
 		});
 	var c = $author$project$View$Scene$Ground$colors(season);
 	var tufts = A2(
@@ -11395,14 +11417,14 @@ var $author$project$View$Scene$Ground$image = function (season) {
 			var _v3 = A2(spot, 5000, k);
 			var x = _v3.a;
 			var y = _v3.b;
-			return '<path d=\'M' + (n(x - $author$project$View$Scene$Ground$extent.ix) + (' ' + (n($author$project$View$Scene$Ground$extent.hR - y) + ('l-.07 -.17m.07 .17l.01 -.22m-.01 .22l.08 -.16\' stroke=\'' + (((!A2($elm$core$Basics$modBy, 3, k)) ? c.bf : c.bg) + '\'/>')))));
+			return '<path d=\'M' + (n(x - $author$project$View$Scene$Ground$extent.iz) + (' ' + (n($author$project$View$Scene$Ground$extent.hS - y) + ('l-.07 -.17m.07 .17l.01 -.22m-.01 .22l.08 -.16\' stroke=\'' + (((!A2($elm$core$Basics$modBy, 3, k)) ? c.bh : c.bi) + '\'/>')))));
 		},
 		A2($elm$core$List$range, 1, 4200));
 	var blob = F4(
 		function (color, opacity, _v2, r) {
 			var x = _v2.a;
 			var y = _v2.b;
-			return '<ellipse cx=\'' + (n(x - $author$project$View$Scene$Ground$extent.ix) + ('\' cy=\'' + (n($author$project$View$Scene$Ground$extent.hR - y) + ('\' rx=\'' + (n(r) + ('\' ry=\'' + (n(r * 0.8) + ('\' fill=\'' + (color + ('\' opacity=\'' + (n(opacity) + '\'/>')))))))))));
+			return '<ellipse cx=\'' + (n(x - $author$project$View$Scene$Ground$extent.iz) + ('\' cy=\'' + (n($author$project$View$Scene$Ground$extent.hS - y) + ('\' rx=\'' + (n(r) + ('\' ry=\'' + (n(r * 0.8) + ('\' fill=\'' + (color + ('\' opacity=\'' + (n(opacity) + '\'/>')))))))))));
 		});
 	var flowers = A2(
 		$elm$core$List$map,
@@ -11430,14 +11452,14 @@ var $author$project$View$Scene$Ground$image = function (season) {
 					$elm$core$List$cons,
 					A3(
 						rect,
-						c.bl,
+						c.bm,
 						_Utils_Tuple2(x0, -13.4),
 						_Utils_Tuple2(x0 + 6.4, -8.7)),
 					A2(
 						$elm$core$List$cons,
 						A3(
 							rect,
-							c.bl,
+							c.bm,
 							_Utils_Tuple2(x0, -19),
 							_Utils_Tuple2(x0 + 6.4, -13.9)),
 						A2(
@@ -11460,7 +11482,7 @@ var $author$project$View$Scene$Ground$image = function (season) {
 		function (k) {
 			return A4(
 				blob,
-				(!A2($elm$core$Basics$modBy, 2, k)) ? c.bg : c.bf,
+				(!A2($elm$core$Basics$modBy, 2, k)) ? c.bi : c.bh,
 				0.35,
 				A2(spot, 100, k),
 				0.6 + (1.6 * $author$project$View$Scene$Palette$hash(k * 17)));
@@ -11507,8 +11529,8 @@ var $author$project$View$Scene$Ground$image = function (season) {
 	var _v0 = _Utils_Tuple2(2048, 1024);
 	var imageWidth = _v0.a;
 	var imageHeight = _v0.b;
-	var sy = imageHeight / ($author$project$View$Scene$Ground$extent.hR - $author$project$View$Scene$Ground$extent.ic);
-	var sx = imageWidth / ($author$project$View$Scene$Ground$extent.ha - $author$project$View$Scene$Ground$extent.ix);
+	var sy = imageHeight / ($author$project$View$Scene$Ground$extent.hS - $author$project$View$Scene$Ground$extent.ie);
+	var sx = imageWidth / ($author$project$View$Scene$Ground$extent.hb - $author$project$View$Scene$Ground$extent.iz);
 	return $elm$core$String$concat(
 		_Utils_ap(
 			_List_fromArray(
@@ -11572,7 +11594,7 @@ var $author$project$View$Scene$Ground$image = function (season) {
 };
 var $author$project$View$Scene$Palette$Look = F2(
 	function (props, ground) {
-		return {hp: ground, h5: props};
+		return {hq: ground, h6: props};
 	});
 var $elm_explorations$webgl$WebGL$Texture$Wrap = $elm$core$Basics$identity;
 var $elm_explorations$webgl$WebGL$Texture$clampToEdge = 33071;
@@ -11589,11 +11611,11 @@ var $elm_explorations$webgl$WebGL$Texture$SizeError = F2(
 	});
 var $elm_explorations$webgl$WebGL$Texture$loadWith = F2(
 	function (_v0, url) {
-		var magnify = _v0.hI;
+		var magnify = _v0.hJ;
 		var minify = _v0.f2;
-		var horizontalWrap = _v0.hw;
-		var verticalWrap = _v0.iv;
-		var flipY = _v0.hk;
+		var horizontalWrap = _v0.hx;
+		var verticalWrap = _v0.ix;
+		var flipY = _v0.hl;
 		var expand = F4(
 			function (_v1, _v2, _v3, _v4) {
 				var mag = _v1;
@@ -11610,7 +11632,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Material$loadWith = F2(
 			$elm$core$Task$map,
 			function (data) {
 				return $ianmackenzie$elm_3d_scene$Scene3d$Types$Texture(
-					{x: data, dE: options, gM: url});
+					{x: data, dE: options, gN: url});
 			},
 			A2($elm_explorations$webgl$WebGL$Texture$loadWith, options, url));
 	});
@@ -11830,7 +11852,7 @@ var $author$project$View$Scene$Palette$load = F2(
 				'%23',
 				A3($elm$core$String$replace, '%', '%25', svg));
 		};
-		var options = {hk: true, hw: $elm_explorations$webgl$WebGL$Texture$clampToEdge, hI: $elm_explorations$webgl$WebGL$Texture$linear, f2: $elm_explorations$webgl$WebGL$Texture$linearMipmapLinear, iv: $elm_explorations$webgl$WebGL$Texture$clampToEdge};
+		var options = {hl: true, hx: $elm_explorations$webgl$WebGL$Texture$clampToEdge, hJ: $elm_explorations$webgl$WebGL$Texture$linear, f2: $elm_explorations$webgl$WebGL$Texture$linearMipmapLinear, ix: $elm_explorations$webgl$WebGL$Texture$clampToEdge};
 		return A3(
 			$elm$core$Task$map2,
 			$author$project$View$Scene$Palette$Look,
@@ -11897,19 +11919,19 @@ var $author$project$Main$init = function (flags) {
 	var stage = _v0.b;
 	return _Utils_Tuple2(
 		{
-			ba: 0,
+			bc: 0,
 			q: $elm$core$Maybe$Nothing,
 			ab: _List_Nil,
 			bL: flags,
 			aL: $elm$core$Maybe$Nothing,
 			ds: layout,
 			bY: _List_Nil,
-			bk: flags.d_ ? $author$project$Main$Preparing : $author$project$Main$Unavailable,
-			a1: $author$project$Main$NoPanel,
+			bl: flags.d_ ? $author$project$Main$Preparing : $author$project$Main$Unavailable,
+			a2: $author$project$Main$NoPanel,
 			cM: $elm$core$Maybe$Nothing,
 			aw: _List_Nil,
 			cO: 0,
-			a5: 0,
+			a7: 0,
 			cb: stage,
 			Y: $elm$core$Maybe$Nothing,
 			k: $author$project$Domain$World$init(flags.gs)
@@ -11953,12 +11975,12 @@ var $author$project$Domain$Calendar$season = function (date) {
 	}
 };
 var $author$project$Main$currentLook = function (model) {
-	var _v0 = model.bk;
+	var _v0 = model.bl;
 	if (_v0.$ === 1) {
 		var looks = _v0.a;
 		return $elm$core$Maybe$Just(
 			function () {
-				var _v1 = $author$project$Domain$Calendar$season(model.k.g3);
+				var _v1 = $author$project$Domain$Calendar$season(model.k.g4);
 				switch (_v1) {
 					case 0:
 						return looks.gz;
@@ -11967,7 +11989,7 @@ var $author$project$Main$currentLook = function (model) {
 					case 2:
 						return looks.e7;
 					default:
-						return looks.gQ;
+						return looks.gR;
 				}
 			}());
 	} else {
@@ -11975,7 +11997,7 @@ var $author$project$Main$currentLook = function (model) {
 	}
 };
 var $author$project$Main$lively = function (model) {
-	return (model.a5 === 1) && ((!_Utils_eq(
+	return (model.a7 === 1) && ((!_Utils_eq(
 		$author$project$Main$currentLook(model),
 		$elm$core$Maybe$Nothing)) && (!model.bL.d6));
 };
@@ -12496,9 +12518,9 @@ var $author$project$Main$pauseKey = A2(
 		A2($elm$json$Json$Decode$field, 'key', $elm$json$Json$Decode$string),
 		A2($elm$json$Json$Decode$field, 'repeat', $elm$json$Json$Decode$bool)));
 var $author$project$Main$running = function (model) {
-	return (model.a5 === 1) && ((!_Utils_eq(
+	return (model.a7 === 1) && ((!_Utils_eq(
 		$author$project$Main$currentLook(model),
-		$elm$core$Maybe$Nothing)) && (_Utils_eq(model.a1, $author$project$Main$NoPanel) && (_Utils_eq(model.q, $elm$core$Maybe$Nothing) && ($elm$core$List$isEmpty(model.ab) && _Utils_eq(model.k.bo, $elm$core$Maybe$Nothing)))));
+		$elm$core$Maybe$Nothing)) && (_Utils_eq(model.a2, $author$project$Main$NoPanel) && (_Utils_eq(model.q, $elm$core$Maybe$Nothing) && ($elm$core$List$isEmpty(model.ab) && _Utils_eq(model.k.bo, $elm$core$Maybe$Nothing)))));
 };
 var $author$project$Main$subscriptions = function (model) {
 	return $elm$core$Platform$Sub$batch(
@@ -12506,7 +12528,7 @@ var $author$project$Main$subscriptions = function (model) {
 			[
 				($author$project$Main$running(model) || ($author$project$Main$lively(model) || ((!$elm$core$List$isEmpty(model.aw)) || (!_Utils_eq(model.Y, $elm$core$Maybe$Nothing))))) ? $elm$browser$Browser$Events$onAnimationFrameDelta($author$project$Main$Frame) : $elm$core$Platform$Sub$none,
 				$elm$browser$Browser$Events$onResize($author$project$Main$Resized),
-				(model.a5 === 1) ? $elm$browser$Browser$Events$onKeyDown($author$project$Main$pauseKey) : $elm$core$Platform$Sub$none,
+				(model.a7 === 1) ? $elm$browser$Browser$Events$onKeyDown($author$project$Main$pauseKey) : $elm$core$Platform$Sub$none,
 				function () {
 				var _v0 = model.q;
 				if (_v0.$ === 1) {
@@ -12561,7 +12583,7 @@ var $author$project$Main$ReportTab = function (a) {
 var $author$project$Main$daysPerSecond = 1;
 var $author$project$Main$LogEntry = F3(
 	function (day, date, story) {
-		return {g3: date, aY: day, ax: story};
+		return {g4: date, aY: day, ax: story};
 	});
 var $author$project$Domain$Calendar$gameYear = function (_v0) {
 	var d = _v0;
@@ -12713,7 +12735,7 @@ var $elm$core$List$take = F2(
 	});
 var $author$project$Main$receive = F2(
 	function (stories, model) {
-		var date = $author$project$Domain$Calendar$format(model.k.g3);
+		var date = $author$project$Domain$Calendar$format(model.k.g4);
 		return _Utils_update(
 			model,
 			{
@@ -12728,7 +12750,7 @@ var $author$project$Main$receive = F2(
 							$elm$core$List$map,
 							A2(
 								$author$project$Main$LogEntry,
-								$author$project$Domain$Calendar$daysElapsed(model.k.g3),
+								$author$project$Domain$Calendar$daysElapsed(model.k.g4),
 								date),
 							$elm$core$List$reverse(stories)),
 						model.bY))
@@ -13357,7 +13379,7 @@ var $author$project$Domain$Management$reach = F3(
 		}
 	});
 var $author$project$Domain$World$waterTemperature = function (w) {
-	return $author$project$Domain$Calendar$waterTemperature(w.g3);
+	return $author$project$Domain$Calendar$waterTemperature(w.g4);
 };
 var $author$project$Domain$World$catchAround = F4(
 	function (means, tool, center, w) {
@@ -13389,7 +13411,7 @@ var $author$project$Domain$World$catchAround = F4(
 				var total = _v3.b;
 				var p = A2($author$project$Domain$WaterMap$get, wc, ps);
 				var k = ((1 - (0.5 * p.eG)) * (0.5 + (0.5 * act))) * insight;
-				var c = p.f;
+				var c = p.a;
 				var found = function () {
 					if (tool === 2) {
 						return A2(
@@ -13425,7 +13447,7 @@ var $author$project$Domain$World$catchAround = F4(
 						_Utils_update(
 							p,
 							{
-								f: A2($author$project$Domain$Crayfish$sub, c, caught)
+								a: A2($author$project$Domain$Crayfish$sub, c, caught)
 							}),
 						ps),
 					A2($author$project$Domain$Crayfish$add, total, caught));
@@ -13481,7 +13503,7 @@ var $author$project$Domain$World$clubSearch = function (w) {
 					A2(
 						$elm$core$Basics$modBy,
 						size,
-						($author$project$Domain$Calendar$daysElapsed(w.g3) * 11) + (k * 17)),
+						($author$project$Domain$Calendar$daysElapsed(w.g4) * 11) + (k * 17)),
 					spots));
 		};
 		return A3(
@@ -13545,22 +13567,22 @@ var $author$project$Domain$World$applyStory = F2(
 	});
 var $author$project$Domain$Crayfish$releaseWindows = _List_fromArray(
 	[
-		{be: 260, cf: 340},
-		{be: 60, cf: 150}
+		{bg: 260, cf: 340},
+		{bg: 60, cf: 150}
 	]);
 var $author$project$Domain$Crayfish$isBreedingRelease = function (doy) {
 	return A2(
 		$elm$core$List$any,
 		function (w) {
-			return (_Utils_cmp(doy, w.be) > -1) && (_Utils_cmp(doy, w.cf) < 1);
+			return (_Utils_cmp(doy, w.bg) > -1) && (_Utils_cmp(doy, w.cf) < 1);
 		},
 		$author$project$Domain$Crayfish$releaseWindows);
 };
 var $author$project$Domain$Progress$Declining = 1;
 var $author$project$Domain$Progress$HighDensity = 0;
 var $author$project$Domain$Progress$phase = function (_v0) {
-	var initialAdults = _v0.hz;
-	var adults = _v0.gU;
+	var initialAdults = _v0.hA;
+	var adults = _v0.gV;
 	var total = _v0.cg;
 	var ratio = adults / A2($elm$core$Basics$max, 1, initialAdults);
 	return (total <= 0) ? 3 : ((ratio < 0.1) ? 2 : ((ratio < 0.5) ? 1 : 0));
@@ -13568,7 +13590,7 @@ var $author$project$Domain$Progress$phase = function (_v0) {
 var $author$project$Domain$World$currentPhase = function (w) {
 	var t = $author$project$Domain$World$crayfishTotals(w);
 	return $author$project$Domain$Progress$phase(
-		{gU: t.gU, hz: w.hz, cg: t.cg});
+		{gV: t.gV, hA: w.hA, cg: t.cg});
 };
 var $author$project$Domain$Natives$label = function (n) {
 	switch (n) {
@@ -13590,7 +13612,7 @@ var $author$project$Domain$Natives$label = function (n) {
 };
 var $author$project$Domain$Progress$recoveryGoals = function (_v0) {
 	var plantCover = _v0.ge;
-	var natives = _v0.hN;
+	var natives = _v0.hO;
 	var nativeGoal = function (n) {
 		return {
 			de: A2($author$project$Domain$Natives$get, n, natives),
@@ -13611,7 +13633,7 @@ var $author$project$Domain$Progress$recoveryGoals = function (_v0) {
 var $author$project$Domain$World$goals = function (w) {
 	return $author$project$Domain$Progress$recoveryGoals(
 		{
-			hN: w.hN,
+			hO: w.hO,
 			ge: $author$project$Domain$World$plantCover(w)
 		});
 };
@@ -13673,7 +13695,7 @@ var $author$project$Domain$World$totalCaught = function (w) {
 var $author$project$Domain$World$observe = function (w) {
 	return {
 		c8: $author$project$Domain$World$totalCaught(w),
-		hN: w.hN,
+		hO: w.hO,
 		cL: $author$project$Domain$World$currentPhase(w),
 		ge: $author$project$Domain$World$plantCover(w),
 		eI: $author$project$Domain$Progress$recovered(
@@ -13748,13 +13770,13 @@ var $author$project$Domain$Trouble$arising = F2(
 			case 2:
 				return ((!s.cP) || (s.cP === 1)) && ((s.ge < 0.1) && ((s.gf < 0.01) && (s.aW >= 0.4)));
 			case 3:
-				return (_Utils_cmp(s.c8, 0.7 * s.g5) > -1) && ((s.e5 >= 0.9) && (s.aW >= 0.5));
+				return (_Utils_cmp(s.c8, 0.7 * s.g6) > -1) && ((s.e5 >= 0.9) && (s.aW >= 0.5));
 			case 4:
 				return (s.aW >= 0.2) && (_Utils_cmp(s.fh, 0.85 * s.gt) > -1);
 			case 5:
 				return (s.aW < 0.8) && ((s.aW > 0.05) && (s.fA <= 0.25));
 			case 6:
-				return (s.e$ > 0) && ((s.e$ < 4) && ((s.gP >= 0.3) && (s.ge < 0.1)));
+				return (s.e$ > 0) && ((s.e$ < 4) && ((s.gQ >= 0.3) && (s.ge < 0.1)));
 			default:
 				return (s.aW > 0) && (s.aW <= 0.25);
 		}
@@ -13832,13 +13854,13 @@ var $author$project$Domain$World$reportFor = F2(
 	function (day, w) {
 		return {
 			c8: A2($author$project$Domain$Catches$since, w.ak.c8, w.c8),
-			g5: $author$project$Domain$Calendar$daysElapsed(w.g3) - w.ak.aY,
+			g6: $author$project$Domain$Calendar$daysElapsed(w.g4) - w.ak.aY,
 			fm: $author$project$Domain$World$markNow(w),
 			cP: $author$project$Domain$Calendar$season(day),
 			gA: w.ak.dz,
-			iq: _List_Nil,
+			is: _List_Nil,
 			e2: $author$project$Domain$Calendar$gameYear(day),
-			gT: $elm$core$Maybe$Nothing
+			gU: $elm$core$Maybe$Nothing
 		};
 	});
 var $author$project$Domain$Crayfish$adultsOf = F2(
@@ -13879,8 +13901,8 @@ var $author$project$Domain$World$signs = F4(
 			function (from, to) {
 				var count = function (c) {
 					return $author$project$Domain$Crayfish$active(
-						A2($author$project$Domain$World$patchAt, c, w).f) + (0.3 * $author$project$Domain$Crayfish$immature(
-						A2($author$project$Domain$World$patchAt, c, w).f));
+						A2($author$project$Domain$World$patchAt, c, w).a) + (0.3 * $author$project$Domain$Crayfish$immature(
+						A2($author$project$Domain$World$patchAt, c, w).a));
 				};
 				var cells = A2(
 					$elm$core$List$filter,
@@ -13901,8 +13923,8 @@ var $author$project$Domain$World$signs = F4(
 		var census = $author$project$Domain$World$crayfishCensus(w);
 		var adults = $author$project$Domain$Crayfish$adultsTotal(census);
 		return {
-			aW: A2(ratio, adults, w.hz),
-			e5: A2(ratio, adults, w.ak.gU),
+			aW: A2(ratio, adults, w.hA),
+			e5: A2(ratio, adults, w.ak.gV),
 			fa: A2(
 				$elm$core$Maybe$withDefault,
 				0,
@@ -13912,7 +13934,7 @@ var $author$project$Domain$World$signs = F4(
 						A2(
 							$elm$core$Basics$composeR,
 							function ($) {
-								return $.f;
+								return $.a;
 							},
 							$author$project$Domain$Crayfish$brooding),
 						A2(
@@ -13920,9 +13942,9 @@ var $author$project$Domain$World$signs = F4(
 							function (h) {
 								return _Utils_cmp(h.aY, w.ak.aY) > -1;
 							},
-							w.bi)))),
+							w.a$)))),
 			c8: caught,
-			g5: days,
+			g6: days,
 			fh: A2(crowd, 0.4, 1),
 			fA: A2(
 				ratio,
@@ -13932,15 +13954,15 @@ var $author$project$Domain$World$signs = F4(
 			gf: $author$project$Domain$World$plantCover(w) - w.ak.ge,
 			cP: season,
 			gt: A2(crowd, 0, 0.4),
-			e$: A2($author$project$Domain$Natives$get, 4, w.hN),
-			gP: A2($author$project$Domain$Natives$get, 4, w.ak.hN) - A2($author$project$Domain$Natives$get, 4, w.hN)
+			e$: A2($author$project$Domain$Natives$get, 4, w.hO),
+			gQ: A2($author$project$Domain$Natives$get, 4, w.ak.hO) - A2($author$project$Domain$Natives$get, 4, w.hO)
 		};
 	});
 var $author$project$Domain$World$seasonReport = function (w) {
-	if ($author$project$Domain$Calendar$isSeasonStart(w.g3)) {
+	if ($author$project$Domain$Calendar$isSeasonStart(w.g4)) {
 		var report = A2(
 			$author$project$Domain$World$reportFor,
-			$author$project$Domain$Calendar$yesterday(w.g3),
+			$author$project$Domain$Calendar$yesterday(w.g4),
 			w);
 		return _List_fromArray(
 			[
@@ -13948,24 +13970,24 @@ var $author$project$Domain$World$seasonReport = function (w) {
 				_Utils_update(
 					report,
 					{
-						iq: A2(
+						is: A2(
 							$author$project$Domain$Trouble$choose,
 							A2(
 								$elm$core$List$concatMap,
 								function ($) {
-									return $.iq;
+									return $.is;
 								},
 								A2($elm$core$List$take, 3, w.b4)),
 							A4(
 								$author$project$Domain$World$signs,
 								report.cP,
-								report.g5,
+								report.g6,
 								$author$project$Domain$Catches$total(report.c8),
 								w)),
-						gT: A2(
+						gU: A2(
 							$elm$core$Maybe$andThen,
 							function (r) {
-								return _Utils_eq(r.g5, report.g5) ? $elm$core$Maybe$Just(r.c8) : $elm$core$Maybe$Nothing;
+								return _Utils_eq(r.g6, report.g6) ? $elm$core$Maybe$Just(r.c8) : $elm$core$Maybe$Nothing;
 							},
 							$elm$core$List$head(
 								A2($elm$core$List$drop, 3, w.b4)))
@@ -13987,7 +14009,7 @@ var $author$project$Domain$World$narrate = F3(
 		var repeatable = function (s) {
 			return $author$project$Domain$Story$recurrence(s) === 1;
 		};
-		var doy = $author$project$Domain$Calendar$dayOfYear(w.g3);
+		var doy = $author$project$Domain$Calendar$dayOfYear(w.g4);
 		var after = $author$project$Domain$World$observe(w);
 		var candidates = $elm$core$List$concat(
 			_List_fromArray(
@@ -14002,13 +14024,13 @@ var $author$project$Domain$World$narrate = F3(
 					A2($author$project$Domain$World$when, doy === 276, $author$project$Domain$Story$JuvenileRelease),
 					A2(
 					$author$project$Domain$World$when,
-					(_Utils_cmp(totals.gU, 0.5 * w.hz) < 0) && ((_Utils_cmp(totals.ed, 2.5 * totals.gU) > 0) && (!$author$project$Domain$Crayfish$isBreedingRelease(doy))),
+					(_Utils_cmp(totals.gV, 0.5 * w.hA) < 0) && ((_Utils_cmp(totals.ed, 2.5 * totals.gV) > 0) && (!$author$project$Domain$Crayfish$isBreedingRelease(doy))),
 					$author$project$Domain$Story$Compensation),
 					A2($author$project$Domain$World$when, (after.cL === 2) || (after.cL === 3), $author$project$Domain$Story$LowDensityReached),
 					A2($author$project$Domain$World$when, after.ge >= 0.15, $author$project$Domain$Story$PlantsReturning),
 					A2(
 					$author$project$Domain$World$when,
-					($author$project$Domain$Calendar$daysElapsed(w.g3) >= 20) && ($author$project$Domain$World$transparency(w) < 40),
+					($author$project$Domain$Calendar$daysElapsed(w.g4) >= 20) && ($author$project$Domain$World$transparency(w) < 40),
 					$author$project$Domain$Story$MurkyWater),
 					A2(
 					$author$project$Domain$World$when,
@@ -14016,7 +14038,7 @@ var $author$project$Domain$World$narrate = F3(
 					$author$project$Domain$Story$WaterClearing),
 					A2(
 					$author$project$Domain$World$when,
-					A2($author$project$Domain$Natives$get, 5, after.hN) >= 500,
+					A2($author$project$Domain$Natives$get, 5, after.hO) >= 500,
 					$author$project$Domain$Story$DragonflyBoom),
 					A2($author$project$Domain$World$when, after.cL === 3, $author$project$Domain$Story$EradicationAchieved),
 					A2($author$project$Domain$World$when, after.eI, $author$project$Domain$Story$EcosystemRecovered),
@@ -14026,7 +14048,7 @@ var $author$project$Domain$World$narrate = F3(
 					A2(
 						$elm$core$List$filter,
 						function (n) {
-							return (A2($author$project$Domain$Natives$get, n, before.hN) > 0) && (A2($author$project$Domain$Natives$get, n, after.hN) <= 0);
+							return (A2($author$project$Domain$Natives$get, n, before.hO) > 0) && (A2($author$project$Domain$Natives$get, n, after.hO) <= 0);
 						},
 						$author$project$Domain$Natives$all)),
 					$author$project$Domain$World$seasonReport(w)
@@ -14082,7 +14104,7 @@ var $author$project$Domain$World$trapsPlaced = F2(
 						kind) ? (n + 1) : n;
 				}),
 			0,
-			w.ip);
+			w.ir);
 	});
 var $author$project$Domain$World$conversionTargets = function (w) {
 	return A2(
@@ -14093,7 +14115,7 @@ var $author$project$Domain$World$conversionTargets = function (w) {
 			function (_v1) {
 				var c = _v1.a;
 				return -$author$project$Domain$Crayfish$adultsTotal(
-					A2($author$project$Domain$World$patchAt, c, w).f);
+					A2($author$project$Domain$World$patchAt, c, w).a);
 			},
 			A2(
 				$elm$core$List$filter,
@@ -14101,7 +14123,7 @@ var $author$project$Domain$World$conversionTargets = function (w) {
 					var t = _v0.b;
 					return !$author$project$Domain$Trap$kind(t);
 				},
-				$author$project$Domain$WaterDict$toList(w.ip))));
+				$author$project$Domain$WaterDict$toList(w.ir))));
 };
 var $author$project$Domain$Skill$FinerMesh = 11;
 var $author$project$Domain$Management$StrongBait = 1;
@@ -14151,7 +14173,7 @@ var $author$project$Domain$World$openSpot = function (w) {
 	var placed = A2(
 		$elm$core$List$map,
 		A2($elm$core$Basics$composeR, $elm$core$Tuple$first, $author$project$Domain$Pond$waterTile),
-		$author$project$Domain$WaterDict$toList(w.ip));
+		$author$project$Domain$WaterDict$toList(w.ir));
 	var distance = function (c) {
 		var t = $author$project$Domain$Pond$waterTile(c);
 		return A2(
@@ -14167,7 +14189,7 @@ var $author$project$Domain$World$openSpot = function (w) {
 	};
 	var dd = $author$project$Domain$World$drawdownNow(w);
 	var free = function (c) {
-		return (!A2($author$project$Domain$WaterDict$member, c, w.ip)) && ((!A2($author$project$Domain$World$insideFence, c, w)) && (!_Utils_eq(
+		return (!A2($author$project$Domain$WaterDict$member, c, w.ir)) && ((!A2($author$project$Domain$World$insideFence, c, w)) && (!_Utils_eq(
 			A2(
 				$author$project$Domain$Pond$footing,
 				dd,
@@ -14232,14 +14254,14 @@ var $author$project$Domain$World$placeCages = F2(
 						$temp$w = _Utils_update(
 						w,
 						{
-							ip: A3(
+							ir: A3(
 								$author$project$Domain$WaterDict$insert,
 								c,
 								A2(
 									$author$project$Domain$Trap$set,
 									$author$project$Domain$World$gear(w),
 									0),
-								w.ip)
+								w.ir)
 						});
 					n = $temp$n;
 					w = $temp$w;
@@ -14278,7 +14300,7 @@ var $author$project$Domain$World$trapsOwned = function (w) {
 		$elm$core$Maybe$withDefault,
 		0,
 		$elm$core$List$maximum(
-			A2($elm$core$List$map, $author$project$Domain$Skill$cages, w.bj)));
+			A2($elm$core$List$map, $author$project$Domain$Skill$cages, w.bk)));
 };
 var $author$project$Domain$Trap$upgrade = function (_v0) {
 	var t = _v0;
@@ -14289,21 +14311,21 @@ var $author$project$Domain$Trap$upgrade = function (_v0) {
 var $author$project$Domain$World$readyTraps = function (w) {
 	var placed = _Utils_eq(w.e_, $author$project$Domain$Water$Full) ? A2(
 		$author$project$Domain$World$placeCages,
-		$author$project$Domain$World$trapsOwned(w) - $author$project$Domain$WaterDict$size(w.ip),
+		$author$project$Domain$World$trapsOwned(w) - $author$project$Domain$WaterDict$size(w.ir),
 		w) : w;
 	var better = _Utils_update(
 		placed,
 		{
-			ip: A2(
+			ir: A2(
 				$author$project$Domain$WaterDict$map,
 				$author$project$Domain$Trap$regear(
 					$author$project$Domain$World$gear(w)),
-				placed.ip)
+				placed.ir)
 		});
 	return _Utils_update(
 		better,
 		{
-			ip: A3(
+			ir: A3(
 				$elm$core$List$foldl,
 				function (_v0) {
 					var c = _v0.a;
@@ -14313,7 +14335,7 @@ var $author$project$Domain$World$readyTraps = function (w) {
 						c,
 						$author$project$Domain$Trap$upgrade(trap));
 				},
-				better.ip,
+				better.ir,
 				$author$project$Domain$World$conversionTargets(better))
 		});
 };
@@ -14363,7 +14385,7 @@ var $author$project$Domain$Management$recharge = function (crew) {
 		_List_fromArray(
 			[0]));
 };
-var $author$project$Domain$Skill$DrainingTogether = 15;
+var $author$project$Domain$Skill$DrainingTogether = 16;
 var $author$project$Domain$World$KaiboriPlan = 0;
 var $author$project$Domain$Story$KaiboriStarted = {$: 9};
 var $author$project$Domain$Management$OutOfSeason = function (a) {
@@ -14418,7 +14440,7 @@ var $author$project$Domain$World$startKaibori = function (w) {
 						bW: 0,
 						cC: A2(
 							$elm$core$List$cons,
-							$author$project$Domain$Calendar$gameYear(w.g3),
+							$author$project$Domain$Calendar$gameYear(w.g4),
 							w.cC),
 						e_: $author$project$Domain$Water$Draining(0)
 					}),
@@ -14430,14 +14452,14 @@ var $author$project$Domain$World$startKaibori = function (w) {
 			function (_v1) {
 				return A2(
 					$elm$core$List$member,
-					$author$project$Domain$Calendar$gameYear(w.g3),
+					$author$project$Domain$Calendar$gameYear(w.g4),
 					w.cC) ? $elm$core$Result$Err(
 					$author$project$Domain$Management$OutOfSeason('池干しは1シーズンに1回までです。池の生きものや農業への影響も考えましょう')) : $elm$core$Result$Ok(0);
 			},
 			A2(
 				$elm$core$Result$andThen,
 				function (_v0) {
-					return $author$project$Domain$Water$kaiboriSeason(w.g3) ? $elm$core$Result$Ok(0) : $elm$core$Result$Err(
+					return $author$project$Domain$Water$kaiboriSeason(w.g4) ? $elm$core$Result$Ok(0) : $elm$core$Result$Err(
 						$author$project$Domain$Management$OutOfSeason('池干しは、農業用水を使わない10月中旬〜2月にしかできません'));
 				},
 				$author$project$Domain$World$requireWaterFull(w))));
@@ -14451,8 +14473,8 @@ var $elm$core$Result$toMaybe = function (result) {
 	}
 };
 var $author$project$Domain$World$refreshPlan = function (w) {
-	var year = $author$project$Domain$Calendar$gameYear(w.g3);
-	return (_Utils_eq(w.bo, $elm$core$Maybe$Nothing) && (A2($author$project$Domain$World$knows, 15, w) && ((!A2($elm$core$List$member, year, w.cB)) && (!_Utils_eq(
+	var year = $author$project$Domain$Calendar$gameYear(w.g4);
+	return (_Utils_eq(w.bo, $elm$core$Maybe$Nothing) && (A2($author$project$Domain$World$knows, 16, w) && ((!A2($elm$core$List$member, year, w.cB)) && (!_Utils_eq(
 		$elm$core$Result$toMaybe(
 			$author$project$Domain$World$startKaibori(w)),
 		$elm$core$Maybe$Nothing))))) ? _Utils_update(
@@ -14467,7 +14489,7 @@ var $author$project$Domain$Calendar$isWeekStart = function (_v0) {
 	return !A2($elm$core$Basics$modBy, 7, d);
 };
 var $author$project$Domain$World$weekly = function (w) {
-	return $author$project$Domain$Calendar$isWeekStart(w.g3) ? $author$project$Domain$World$recordSnapshot(w) : w;
+	return $author$project$Domain$Calendar$isWeekStart(w.g4) ? $author$project$Domain$World$recordSnapshot(w) : w;
 };
 var $author$project$Domain$World$step = function (world) {
 	var before = $author$project$Domain$World$observe(world);
@@ -14491,7 +14513,7 @@ var $author$project$Domain$World$step = function (world) {
 var $author$project$Main$advance = F2(
 	function (dt, model) {
 		if ($author$project$Main$running(model)) {
-			var progress = model.ba + ((A2($elm$core$Basics$min, 250, dt) / 1000) * $author$project$Main$daysPerSecond);
+			var progress = model.bc + ((A2($elm$core$Basics$min, 250, dt) / 1000) * $author$project$Main$daysPerSecond);
 			if (progress >= 1) {
 				var _v0 = $author$project$Domain$World$step(model.k);
 				var world = _v0.a;
@@ -14501,11 +14523,11 @@ var $author$project$Main$advance = F2(
 					stories,
 					_Utils_update(
 						model,
-						{ba: progress - 1, k: world}));
+						{bc: progress - 1, k: world}));
 			} else {
 				return _Utils_update(
 					model,
-					{ba: progress});
+					{bc: progress});
 			}
 		} else {
 			return model;
@@ -14557,20 +14579,20 @@ var $author$project$Domain$Management$NoTrapHere = {$: 8};
 var $author$project$Domain$Management$TrapAlreadyThere = {$: 9};
 var $author$project$Domain$World$burrowedAt = F2(
 	function (i, w) {
-		var c = A2($author$project$Domain$World$patchAt, i, w).f;
+		var c = A2($author$project$Domain$World$patchAt, i, w).a;
 		return $author$project$Domain$Crayfish$burrowed(c) + $author$project$Domain$Crayfish$brooding(c);
 	});
-var $author$project$Domain$Skill$CarpRelease = 18;
-var $author$project$Domain$Skill$CrowdedCarp = 21;
-var $author$project$Domain$Skill$ManyCarp = 20;
-var $author$project$Domain$Skill$MoreCarp = 19;
+var $author$project$Domain$Skill$CarpRelease = 19;
+var $author$project$Domain$Skill$CrowdedCarp = 22;
+var $author$project$Domain$Skill$ManyCarp = 21;
+var $author$project$Domain$Skill$MoreCarp = 20;
 var $author$project$Domain$Restoring$carpReleased = 3;
 var $author$project$Domain$Skill$carp = function (skill) {
 	return A2(
 		$elm$core$List$member,
 		skill,
 		_List_fromArray(
-			[18, 19, 20, 21])) ? $author$project$Domain$Restoring$carpReleased : 0;
+			[19, 20, 21, 22])) ? $author$project$Domain$Restoring$carpReleased : 0;
 };
 var $author$project$Domain$World$digSign = 0.05;
 var $author$project$Domain$Story$CatchRules = {$: 13};
@@ -14584,7 +14606,7 @@ var $author$project$Domain$Skill$people = function (skill) {
 			return 2;
 		case 14:
 			return 4;
-		case 15:
+		case 16:
 			return 5;
 		default:
 			return 0;
@@ -14601,7 +14623,7 @@ var $author$project$Domain$World$fishingDerby = function (w) {
 				if ((t.dT !== 2) && (!_Utils_eq(
 					A2($author$project$Domain$Pond$footing, dd, t),
 					$author$project$Domain$Pond$Exposed))) {
-					var c = p.f;
+					var c = p.a;
 					var caught = A2(
 						$author$project$Domain$Crayfish$map,
 						F2(
@@ -14622,7 +14644,7 @@ var $author$project$Domain$World$fishingDerby = function (w) {
 						_Utils_update(
 							p,
 							{
-								f: A2($author$project$Domain$Crayfish$sub, c, caught)
+								a: A2($author$project$Domain$Crayfish$sub, c, caught)
 							}),
 						caught);
 				} else {
@@ -14645,7 +14667,7 @@ var $author$project$Domain$World$fishingDerby = function (w) {
 				{
 					c8: $elm$core$Basics$round(
 						$author$project$Domain$Crayfish$total(got)),
-					hE: $author$project$Domain$Skill$people(13)
+					hF: $author$project$Domain$Skill$people(13)
 				}),
 			A2($elm$core$List$member, $author$project$Domain$Story$CatchRules, w.am) ? _List_Nil : _List_fromArray(
 				[$author$project$Domain$Story$CatchRules])));
@@ -14683,7 +14705,7 @@ var $author$project$Domain$World$clearTraps = function (w) {
 	var shift = F2(
 		function (c, acc) {
 			var _v0 = _Utils_Tuple2(
-				A2($author$project$Domain$WaterDict$get, c, acc.ip),
+				A2($author$project$Domain$WaterDict$get, c, acc.ir),
 				$author$project$Domain$World$openSpot(acc));
 			if ((!_v0.a.$) && (!_v0.b.$)) {
 				var trap = _v0.a.a;
@@ -14691,11 +14713,11 @@ var $author$project$Domain$World$clearTraps = function (w) {
 				return _Utils_update(
 					acc,
 					{
-						ip: A3(
+						ir: A3(
 							$author$project$Domain$WaterDict$insert,
 							to,
 							trap,
-							A2($author$project$Domain$WaterDict$remove, c, acc.ip))
+							A2($author$project$Domain$WaterDict$remove, c, acc.ir))
 					});
 			} else {
 				return acc;
@@ -14755,7 +14777,7 @@ var $author$project$Domain$World$buildFence = function (w) {
 			A2(
 				$elm$core$List$filter,
 				function (c) {
-					return A2($author$project$Domain$WaterDict$member, c, w.ip);
+					return A2($author$project$Domain$WaterDict$member, c, w.ir);
 				},
 				p.aF));
 	};
@@ -14818,7 +14840,7 @@ var $author$project$Domain$World$learn = F2(
 					{
 						eZ: crew.eZ + $author$project$Domain$Skill$people(s)
 					}),
-				bj: A2($elm$core$List$cons, s, w.bj)
+				bk: A2($elm$core$List$cons, s, w.bk)
 			});
 		switch (s) {
 			case 6:
@@ -14835,7 +14857,7 @@ var $author$project$Domain$World$learn = F2(
 				return $author$project$Domain$World$readyTraps(known);
 			case 12:
 				return $author$project$Domain$World$readyTraps(known);
-			case 16:
+			case 17:
 				return $author$project$Domain$World$buildFence(known);
 			default:
 				return known;
@@ -14859,7 +14881,7 @@ var $author$project$Domain$Skill$Node = F6(
 var $author$project$Domain$Skill$Restoring = 3;
 var $author$project$Domain$Skill$Searching = 0;
 var $author$project$Domain$Skill$Trapping = 1;
-var $author$project$Domain$Skill$WeedFence = 16;
+var $author$project$Domain$Skill$WeedFence = 17;
 var $author$project$Domain$Skill$joining = function (skill) {
 	return '協力者が' + ($elm$core$String$fromInt(
 		$author$project$Domain$Skill$people(skill)) + '人増える。');
@@ -15003,11 +15025,20 @@ var $author$project$Domain$Skill$node = function (skill) {
 				$author$project$Domain$Skill$Node,
 				2,
 				$elm$core$Maybe$Just(14),
+				2,
+				'📊',
+				'生息数の推定',
+				'捕った数と手間の記録から、残っているザリガニの数を推定する。画面の上端・レポート・グラフに出て、週に1回更新される。');
+		case 16:
+			return A6(
+				$author$project$Domain$Skill$Node,
+				2,
+				$elm$core$Maybe$Just(14),
 				5,
 				'🚰',
 				'池干しと駆除',
-				'ため池を管理する人たちと話し合い、池干し（底の泥を出して水をためる量を保つための作業）に合わせて駆除できるようにする。10月中旬に、この冬に行うかを聞かれる。大勢の手が要るので仲間を集め、' + $author$project$Domain$Skill$joining(15));
-		case 16:
+				'ため池を管理する人たちと話し合い、池干し（底の泥を出して水をためる量を保つための作業）に合わせて駆除できるようにする。10月中旬に、この冬に行うかを聞かれる。大勢の手が要るので仲間を集め、' + $author$project$Domain$Skill$joining(16));
+		case 17:
 			return A6(
 				$author$project$Domain$Skill$Node,
 				3,
@@ -15016,16 +15047,16 @@ var $author$project$Domain$Skill$node = function (skill) {
 				'🥬',
 				'水草の囲い',
 				'協力者が、浅場の1か所（約' + ($author$project$Domain$Skill$metres($author$project$Domain$Restoring$plotWidth) + ('×' + ($author$project$Domain$Skill$metres($author$project$Domain$Restoring$plotHeight) + 'm）を細かい網で囲い、水草の苗を植える。食べられずに育ち、池じゅうへ広がるもとになる。ドラッグで苗ごと動かせる。'))));
-		case 17:
+		case 18:
 			return A6(
 				$author$project$Domain$Skill$Node,
 				3,
-				$elm$core$Maybe$Just(16),
+				$elm$core$Maybe$Just(17),
 				2,
 				'🪣',
 				'避難ビオトープ',
 				'池のそばに、水草を植えた容器を' + ($elm$core$String$fromInt($author$project$Domain$Restoring$tubs) + 'つ置き、ザリガニを抑えきれない間の避難先にする。春〜夏に、ヤゴとミズカマキリが少しずつ増える。'));
-		case 18:
+		case 19:
 			return A6(
 				$author$project$Domain$Skill$Node,
 				3,
@@ -15034,20 +15065,20 @@ var $author$project$Domain$Skill$node = function (skill) {
 				'🐟',
 				'コイの放流 I',
 				'コイを' + ($elm$core$String$fromInt($author$project$Domain$Restoring$carpReleased) + '匹放す。稚ザリを食べるのでザリガニは減るが、コイも国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。'));
-		case 19:
-			return A6(
-				$author$project$Domain$Skill$Node,
-				3,
-				$elm$core$Maybe$Just(18),
-				1,
-				'🐟',
-				'コイの放流 II',
-				$author$project$Domain$Skill$moreCarp(2));
 		case 20:
 			return A6(
 				$author$project$Domain$Skill$Node,
 				3,
 				$elm$core$Maybe$Just(19),
+				1,
+				'🐟',
+				'コイの放流 II',
+				$author$project$Domain$Skill$moreCarp(2));
+		case 21:
+			return A6(
+				$author$project$Domain$Skill$Node,
+				3,
+				$elm$core$Maybe$Just(20),
 				1,
 				'🐟',
 				'コイの放流 III',
@@ -15056,7 +15087,7 @@ var $author$project$Domain$Skill$node = function (skill) {
 			return A6(
 				$author$project$Domain$Skill$Node,
 				3,
-				$elm$core$Maybe$Just(20),
+				$elm$core$Maybe$Just(21),
 				1,
 				'🐟',
 				'コイの放流 IV',
@@ -15093,7 +15124,7 @@ var $author$project$Domain$Skill$parent = A2(
 	});
 var $author$project$Domain$World$pointsLeft = function (w) {
 	return $author$project$Domain$World$pointsEarned(w) - $elm$core$List$sum(
-		A2($elm$core$List$map, $author$project$Domain$Skill$cost, w.bj));
+		A2($elm$core$List$map, $author$project$Domain$Skill$cost, w.bk));
 };
 var $author$project$Domain$World$learnable = F2(
 	function (s, w) {
@@ -15120,7 +15151,7 @@ var $author$project$Domain$World$learnable = F2(
 					switch (s) {
 						case 13:
 							return $author$project$Domain$World$derbyReady(w);
-						case 16:
+						case 17:
 							return $author$project$Domain$World$requireWaterFull(w);
 						default:
 							return ($author$project$Domain$Skill$carp(s) > 0) ? $author$project$Domain$World$requireWaterFull(w) : $elm$core$Result$Ok(0);
@@ -15392,13 +15423,13 @@ var $author$project$Domain$World$applyCommand = F2(
 			case 3:
 				var from = cmd.a;
 				var to = cmd.b;
-				var _v6 = A2($author$project$Domain$WaterDict$get, from, w.ip);
+				var _v6 = A2($author$project$Domain$WaterDict$get, from, w.ir);
 				if (_v6.$ === 1) {
 					return $elm$core$Result$Err($author$project$Domain$Management$NoTrapHere);
 				} else {
 					var trap = _v6.a;
 					return (!$author$project$Domain$World$trapsWorking(w)) ? $elm$core$Result$Err($author$project$Domain$Management$WaterBusy) : (_Utils_eq(from, to) ? $elm$core$Result$Ok(
-						_Utils_Tuple2(w, _List_Nil)) : (A2($author$project$Domain$WaterDict$member, to, w.ip) ? $elm$core$Result$Err($author$project$Domain$Management$TrapAlreadyThere) : (_Utils_eq(
+						_Utils_Tuple2(w, _List_Nil)) : (A2($author$project$Domain$WaterDict$member, to, w.ir) ? $elm$core$Result$Err($author$project$Domain$Management$TrapAlreadyThere) : (_Utils_eq(
 						A2(
 							$author$project$Domain$Pond$footing,
 							$author$project$Domain$World$drawdownNow(w),
@@ -15408,11 +15439,11 @@ var $author$project$Domain$World$applyCommand = F2(
 							_Utils_update(
 								w,
 								{
-									ip: A3(
+									ir: A3(
 										$author$project$Domain$WaterDict$insert,
 										to,
 										trap,
-										A2($author$project$Domain$WaterDict$remove, from, w.ip))
+										A2($author$project$Domain$WaterDict$remove, from, w.ir))
 								}),
 							_List_Nil))))));
 				}
@@ -15475,9 +15506,9 @@ var $author$project$Main$learnedToast = F2(
 		switch (skill) {
 			case 13:
 				return '釣り大会で ' + ($elm$core$String$fromInt(gained) + ' 匹釣れました');
-			case 16:
-				return '浅場を囲い、中に水草の苗を植えました';
 			case 17:
+				return '浅場を囲い、中に水草の苗を植えました';
+			case 18:
 				return '池のそばに、水草を植えた容器を置きました';
 			default:
 				return ($author$project$Domain$Skill$carp(skill) > 0) ? ('コイを' + ($elm$core$String$fromInt(
@@ -15854,7 +15885,7 @@ var $author$project$Main$update = F2(
 								[$author$project$Domain$Story$Welcome]),
 							_Utils_update(
 								model,
-								{a5: 1})),
+								{a7: 1})),
 						$elm$core$Platform$Cmd$none);
 				case 19:
 					var width = msg.a;
@@ -15862,7 +15893,7 @@ var $author$project$Main$update = F2(
 					var flags = model.bL;
 					var resized = _Utils_update(
 						flags,
-						{bh: height, aV: width});
+						{bj: height, aV: width});
 					var _v1 = $author$project$Main$arrange(resized);
 					var layout = _v1.a;
 					var stage = _v1.b;
@@ -15872,10 +15903,10 @@ var $author$project$Main$update = F2(
 							{q: $elm$core$Maybe$Nothing, bL: resized, ds: layout, cb: stage}),
 						$elm$core$Platform$Cmd$none);
 				case 17:
-					return ((!$elm$core$List$isEmpty(model.ab)) || (!_Utils_eq(model.k.bo, $elm$core$Maybe$Nothing))) ? _Utils_Tuple2(model, $elm$core$Platform$Cmd$none) : ((!_Utils_eq(model.a1, $author$project$Main$NoPanel)) ? _Utils_Tuple2(
+					return ((!$elm$core$List$isEmpty(model.ab)) || (!_Utils_eq(model.k.bo, $elm$core$Maybe$Nothing))) ? _Utils_Tuple2(model, $elm$core$Platform$Cmd$none) : ((!_Utils_eq(model.a2, $author$project$Main$NoPanel)) ? _Utils_Tuple2(
 						_Utils_update(
 							model,
-							{a1: $author$project$Main$NoPanel}),
+							{a2: $author$project$Main$NoPanel}),
 						$elm$core$Platform$Cmd$none) : ((!_Utils_eq(model.q, $elm$core$Maybe$Nothing)) ? _Utils_Tuple2(
 						_Utils_update(
 							model,
@@ -15884,7 +15915,7 @@ var $author$project$Main$update = F2(
 						_Utils_update(
 							model,
 							{
-								a1: $author$project$Main$Menu(
+								a2: $author$project$Main$Menu(
 									$author$project$Main$ReportTab(0))
 							}),
 						$elm$core$Platform$Cmd$none)));
@@ -15893,7 +15924,7 @@ var $author$project$Main$update = F2(
 					return _Utils_Tuple2(
 						_Utils_update(
 							model,
-							{q: $elm$core$Maybe$Nothing, a1: panel}),
+							{q: $elm$core$Maybe$Nothing, a2: panel}),
 						$elm$core$Platform$Cmd$none);
 				case 18:
 					var skill = msg.a;
@@ -15925,7 +15956,7 @@ var $author$project$Main$update = F2(
 						_Utils_update(
 							model,
 							{
-								bk: function () {
+								bl: function () {
 									if (!result.$) {
 										var looks = result.a;
 										return $author$project$Main$Ready(looks);
@@ -15953,7 +15984,7 @@ var $author$project$Main$update = F2(
 					if ((_v3.a.$ === 1) && (!_v3.b.$)) {
 						var _v4 = _v3.a;
 						var c = _v3.b.a;
-						return A2($author$project$Domain$WaterDict$member, c, model.k.ip) ? _Utils_Tuple2(
+						return A2($author$project$Domain$WaterDict$member, c, model.k.ir) ? _Utils_Tuple2(
 							_Utils_update(
 								model,
 								{
@@ -16186,7 +16217,7 @@ var $author$project$Main$update = F2(
 						_Utils_update(
 							model,
 							{
-								ba: 0,
+								bc: 0,
 								ab: A2($elm$core$List$drop, 1, model.ab)
 							}),
 						$elm$core$Platform$Cmd$none);
@@ -16206,11 +16237,12 @@ var $author$project$Main$update = F2(
 								[$author$project$Domain$Story$Welcome]),
 							_Utils_update(
 								fresh,
-								{bk: model.bk, a5: 1})),
+								{bl: model.bl, a7: 1})),
 						$elm$core$Platform$Cmd$none);
 			}
 		}
 	});
+var $author$project$Main$approx = A2($elm$core$Basics$composeR, $author$project$Domain$Report$approximate, $elm$core$String$fromInt);
 var $elm$json$Json$Encode$string = _Json_wrap;
 var $elm$html$Html$Attributes$stringProperty = F2(
 	function (key, string) {
@@ -16236,8 +16268,8 @@ var $author$project$Domain$World$weeklyCatches = function (w) {
 			function (newer, older) {
 				return A2($author$project$Domain$Catches$since, older.c8, newer.c8);
 			}),
-		w.bi,
-		A2($elm$core$List$drop, 1, w.bi));
+		w.a$,
+		A2($elm$core$List$drop, 1, w.a$));
 };
 var $author$project$Main$caughtCount = function (w) {
 	return A2(
@@ -16293,9 +16325,11 @@ var $author$project$Main$caughtCount = function (w) {
 								$elm$html$Html$text('🎉 根絶')
 							]));
 				} else {
-					var _v0 = $author$project$Domain$World$weeklyCatches(w);
-					if (_v0.b) {
-						var lastWeek = _v0.a;
+					var _v0 = _Utils_Tuple2(
+						$author$project$Domain$World$estimate(w),
+						$author$project$Domain$World$weeklyCatches(w));
+					if (!_v0.a.$) {
+						var remaining = _v0.a.a;
 						return A2(
 							$elm$html$Html$span,
 							_List_fromArray(
@@ -16305,11 +16339,29 @@ var $author$project$Main$caughtCount = function (w) {
 							_List_fromArray(
 								[
 									$elm$html$Html$text(
-									'先週 ' + ($author$project$Main$int(
-										$author$project$Domain$Catches$total(lastWeek)) + '匹'))
+									'残り約' + ($author$project$Main$approx(
+										$author$project$Domain$Crayfish$total(remaining)) + '匹'))
 								]));
 					} else {
-						return $elm$html$Html$text('');
+						if (_v0.b.b) {
+							var _v1 = _v0.a;
+							var _v2 = _v0.b;
+							var lastWeek = _v2.a;
+							return A2(
+								$elm$html$Html$span,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('pill-note')
+									]),
+								_List_fromArray(
+									[
+										$elm$html$Html$text(
+										'先週 ' + ($author$project$Main$int(
+											$author$project$Domain$Catches$total(lastWeek)) + '匹'))
+									]));
+						} else {
+							return $elm$html$Html$text('');
+						}
 					}
 				}
 			}()
@@ -16352,8 +16404,8 @@ var $author$project$Main$dateView = function (w) {
 		_List_fromArray(
 			[
 				$elm$html$Html$text(
-				'📅 ' + ($author$project$Domain$Calendar$format(w.g3) + ('（' + ($author$project$Domain$Calendar$seasonLabel(
-					$author$project$Domain$Calendar$season(w.g3)) + '）')))),
+				'📅 ' + ($author$project$Domain$Calendar$format(w.g4) + ('（' + ($author$project$Domain$Calendar$seasonLabel(
+					$author$project$Domain$Calendar$season(w.g4)) + '）')))),
 				$author$project$Domain$Water$isLowered(w.e_) ? A2(
 				$elm$html$Html$span,
 				_List_fromArray(
@@ -16501,7 +16553,7 @@ var $author$project$Domain$Report$changes = function (r) {
 		A2(
 			$elm$core$Maybe$withDefault,
 			_List_Nil,
-			A2($elm$core$Maybe$map, sinceLastYear, r.gT)),
+			A2($elm$core$Maybe$map, sinceLastYear, r.gU)),
 		plants);
 };
 var $author$project$Domain$Natives$note = function (n) {
@@ -16546,7 +16598,7 @@ var $author$project$Domain$Story$body = function (story) {
 			return '池の水を抜き始めました。水位が下がると、浅場が干上がり、ザリガニや魚は残った水たまりに集まります。\n\nザリガニの一部は乾燥を避けて巣穴に逃げ込みます。水がなくても湿った巣穴の中で生き延びられるのが、アメリカザリガニの手強いところです。';
 		case 10:
 			var r = story.a;
-			return '地域のみんなで一斉に捕獲し、ザリガニを' + ($elm$core$String$fromInt(r.c8) + ('匹捕まえました。' + (((r.gB > 0) ? ('水を抜く間に、干上がった浅場に取り残されて死んだザリガニ（多くは稚ザリ）も約' + ($elm$core$String$fromInt(r.gB) + '匹いました（捕獲には数えません）。')) : '') + (((r.d7 > 0) ? ('コイ' + ($elm$core$String$fromInt(r.d7) + '匹も回収しました。')) : '') + (((r.ip > 0) ? ('\n\n置いてあった罠' + ($elm$core$String$fromInt(r.ip) + '個は、協力者が引き上げています。池が満水に戻ったら、元の場所に置き直します。')) : '') + ((r.ft ? '\n\nしかし、巣穴や泥の中にはまだ潜んでいます。何匹残っているかは、水を抜いても分かりません。' : '\n\n') + '池干しの間に、干上がった池底や水たまりを網で探しましょう。在来の魚は一時的に保護して、注水後に池へ戻します。'))))));
+			return '地域のみんなで一斉に捕獲し、ザリガニを' + ($elm$core$String$fromInt(r.c8) + ('匹捕まえました。' + (((r.gB > 0) ? ('水を抜く間に、干上がった浅場に取り残されて死んだザリガニ（多くは稚ザリ）も約' + ($elm$core$String$fromInt(r.gB) + '匹いました（捕獲には数えません）。')) : '') + (((r.d7 > 0) ? ('コイ' + ($elm$core$String$fromInt(r.d7) + '匹も回収しました。')) : '') + (((r.ir > 0) ? ('\n\n置いてあった罠' + ($elm$core$String$fromInt(r.ir) + '個は、協力者が引き上げています。池が満水に戻ったら、元の場所に置き直します。')) : '') + ((r.ft ? '\n\nしかし、巣穴や泥の中にはまだ潜んでいます。何匹残っているかは、水を抜いても分かりません。' : '\n\n') + '池干しの間に、干上がった池底や水たまりを網で探しましょう。在来の魚は一時的に保護して、注水後に池へ戻します。'))))));
 		case 11:
 			return '池底を干して日光に当てると、泥の中で眠っていた水草のタネ（埋土種子）が目を覚まします。かいぼりには水草を復活させる効果もあるのです。';
 		case 13:
@@ -16574,7 +16626,7 @@ var $author$project$Domain$Story$body = function (story) {
 			}
 		case 20:
 			var r = story.a;
-			return '釣り大会で' + ($elm$core$String$fromInt(r.c8) + ('匹釣れました。楽しかった参加者が仲間になり、協力者が' + ($elm$core$String$fromInt(r.hE) + '人増えました。')));
+			return '釣り大会で' + ($elm$core$String$fromInt(r.c8) + ('匹釣れました。楽しかった参加者が仲間になり、協力者が' + ($elm$core$String$fromInt(r.hF) + '人増えました。')));
 		case 21:
 			return '池の中のアメリカザリガニがいなくなりました！\n\n実際の駆除では、捕獲がゼロの状態が何年も続くことを確認して初めて「根絶」と判断します。また、近くの水路や池からの再侵入を防ぐことも大切です。';
 		case 22:
@@ -17138,6 +17190,17 @@ var $author$project$Main$reportTable = function (r) {
 							]))
 					]));
 		});
+	var remainingText = function (mark) {
+		return A2(
+			$elm$core$Maybe$withDefault,
+			'–',
+			A2(
+				$elm$core$Maybe$map,
+				function (n) {
+					return '約' + ($elm$core$String$fromInt(n) + '匹');
+				},
+				mark.h9));
+	};
 	return A2(
 		$elm$html$Html$div,
 		_List_fromArray(
@@ -17167,7 +17230,7 @@ var $author$project$Main$reportTable = function (r) {
 										_List_Nil,
 										_List_fromArray(
 											[
-												$elm$html$Html$text(r.gA.g3)
+												$elm$html$Html$text(r.gA.g4)
 											])),
 										A2($elm$html$Html$th, _List_Nil, _List_Nil),
 										A2(
@@ -17175,7 +17238,7 @@ var $author$project$Main$reportTable = function (r) {
 										_List_Nil,
 										_List_fromArray(
 											[
-												$elm$html$Html$text(r.fm.g3)
+												$elm$html$Html$text(r.fm.g4)
 											]))
 									]))
 							])),
@@ -17189,7 +17252,7 @@ var $author$project$Main$reportTable = function (r) {
 								'池の回復',
 								'%',
 								function ($) {
-									return $.h7;
+									return $.h8;
 								}),
 								A3(
 								row,
@@ -17203,7 +17266,7 @@ var $author$project$Main$reportTable = function (r) {
 								'透明度',
 								'cm',
 								function ($) {
-									return $.io;
+									return $.iq;
 								}),
 								A3(
 								row,
@@ -17217,8 +17280,51 @@ var $author$project$Main$reportTable = function (r) {
 								'罠',
 								'個',
 								function ($) {
-									return $.ip;
-								})
+									return $.ir;
+								}),
+								function () {
+								var _v0 = r.fm.h9;
+								if (!_v0.$) {
+									return A2(
+										$elm$html$Html$tr,
+										_List_Nil,
+										_List_fromArray(
+											[
+												A2(
+												$elm$html$Html$th,
+												_List_Nil,
+												_List_fromArray(
+													[
+														$elm$html$Html$text('残りの推定')
+													])),
+												A2(
+												$elm$html$Html$td,
+												_List_Nil,
+												_List_fromArray(
+													[
+														$elm$html$Html$text(
+														remainingText(r.gA))
+													])),
+												A2(
+												$elm$html$Html$td,
+												_List_Nil,
+												_List_fromArray(
+													[
+														$elm$html$Html$text('→')
+													])),
+												A2(
+												$elm$html$Html$td,
+												_List_Nil,
+												_List_fromArray(
+													[
+														$elm$html$Html$text(
+														remainingText(r.fm))
+													]))
+											]));
+								} else {
+									return $elm$html$Html$text('');
+								}
+							}()
 							]))
 					])),
 				A2(
@@ -17307,7 +17413,7 @@ var $author$project$Domain$Trouble$icon = function (trouble) {
 	}
 };
 var $author$project$Main$reportTroubles = function (r) {
-	return $elm$core$List$isEmpty(r.iq) ? _List_Nil : _List_fromArray(
+	return $elm$core$List$isEmpty(r.is) ? _List_Nil : _List_fromArray(
 		[
 			A2(
 			$elm$html$Html$div,
@@ -17345,7 +17451,7 @@ var $author$project$Main$reportTroubles = function (r) {
 									$author$project$Domain$Trouble$explanation(t))
 								]));
 					},
-					r.iq)))
+					r.is)))
 		]);
 };
 var $author$project$Domain$Report$title = function (r) {
@@ -17599,7 +17705,7 @@ var $author$project$Main$SkillTab = function (a) {
 };
 var $author$project$Domain$Skill$CageNetwork = 9;
 var $author$project$Domain$Skill$all = _List_fromArray(
-	[0, 1, 2, 3, 4, 5, 6, 7, 10, 8, 11, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+	[0, 1, 2, 3, 4, 5, 6, 7, 10, 8, 11, 9, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
 var $author$project$Main$pct = function (ratio) {
 	return $elm$core$String$fromFloat(
 		100 * A3($elm$core$Basics$clamp, 0, 1, ratio)) + '%';
@@ -17770,11 +17876,11 @@ var $author$project$View$Charts$stacked = F2(
 							var prev = acc.a;
 							return A2(
 								$elm$core$List$cons,
-								A3($elm$core$List$map2, $elm$core$Basics$add, prev, layer.it),
+								A3($elm$core$List$map2, $elm$core$Basics$add, prev, layer.iv),
 								acc);
 						} else {
 							return _List_fromArray(
-								[layer.it]);
+								[layer.iv]);
 						}
 					}),
 				_List_Nil,
@@ -17898,20 +18004,10 @@ var $author$project$View$Charts$stacked = F2(
 						_List_Nil),
 					(n >= 2) ? A4($elm$core$List$map3, band, layers, tops, bottoms) : _List_Nil)));
 	});
-var $author$project$Main$caughtChart = F4(
-	function (name, layers, counts, w) {
+var $author$project$Main$layeredChart = F4(
+	function (name, layers, counts, records) {
 		var whole = $elm$core$List$sum(
 			A2($elm$core$List$map, $elm$core$Tuple$second, counts));
-		var records = $elm$core$List$reverse(
-			A2(
-				$elm$core$List$cons,
-				w.c8,
-				A2(
-					$elm$core$List$map,
-					function ($) {
-						return $.c8;
-					},
-					w.bi)));
 		var countOf = function (layer) {
 			return $elm$core$List$sum(
 				A2(
@@ -18008,7 +18104,7 @@ var $author$project$Main$caughtChart = F4(
 								function (layer) {
 									return {
 										R: layer.R,
-										it: A2($elm$core$List$map, layer.bn, records)
+										iv: A2($elm$core$List$map, layer.a3, records)
 									};
 								},
 								used))
@@ -18058,7 +18154,7 @@ var $author$project$Main$meansLayers = function () {
 			return {
 				R: color(means),
 				f6: $author$project$Domain$Catches$label(means),
-				bn: A2(
+				a3: A2(
 					$elm$core$Basics$composeR,
 					$author$project$Domain$Catches$got(means),
 					$author$project$Domain$Crayfish$total)
@@ -18071,34 +18167,22 @@ var $author$project$Main$sizeLayers = _List_fromArray(
 		{
 		R: '#f7c6bd',
 		f6: '稚ザリ',
-		bn: A2(
-			$elm$core$Basics$composeR,
-			$author$project$Domain$Catches$census,
-			$author$project$Domain$Crayfish$get($author$project$Domain$Crayfish$Juvenile))
+		a3: $author$project$Domain$Crayfish$get($author$project$Domain$Crayfish$Juvenile)
 	},
 		{
 		R: '#eda092',
 		f6: 'S',
-		bn: A2(
-			$elm$core$Basics$composeR,
-			$author$project$Domain$Catches$census,
-			$author$project$Domain$Crayfish$get($author$project$Domain$Crayfish$Subadult))
+		a3: $author$project$Domain$Crayfish$get($author$project$Domain$Crayfish$Subadult)
 	},
 		{
 		R: '#d9604f',
 		f6: 'M',
-		bn: A2(
-			$elm$core$Basics$composeR,
-			$author$project$Domain$Catches$census,
-			$author$project$Domain$Crayfish$adultsOf(0))
+		a3: $author$project$Domain$Crayfish$adultsOf(0)
 	},
 		{
 		R: '#9b1515',
 		f6: 'L',
-		bn: A2(
-			$elm$core$Basics$composeR,
-			$author$project$Domain$Catches$census,
-			$author$project$Domain$Crayfish$adultsOf(1))
+		a3: $author$project$Domain$Crayfish$adultsOf(1)
 	}
 	]);
 var $elm$svg$Svg$circle = $elm$svg$Svg$trustedNode('circle');
@@ -18239,8 +18323,94 @@ var $author$project$View$Charts$sparkline = F2(
 var $author$project$Main$chartsPanel = function (w) {
 	var weeks = $elm$core$List$reverse(
 		$author$project$Domain$World$weeklyCatches(w));
+	var totals = $elm$core$List$reverse(
+		A2(
+			$elm$core$List$cons,
+			w.c8,
+			A2(
+				$elm$core$List$map,
+				function ($) {
+					return $.c8;
+				},
+				w.a$)));
 	var rows = $author$project$Domain$Catches$table(w.c8);
 	var whole = $author$project$Domain$Catches$sumRows(rows);
+	var remainingPanel = function (now) {
+		return A2(
+			$elm$html$Html$div,
+			_List_fromArray(
+				[
+					$elm$html$Html$Attributes$class('panel')
+				]),
+			_List_fromArray(
+				[
+					A2(
+					$elm$html$Html$div,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('panel-head')
+						]),
+					_List_fromArray(
+						[
+							A2(
+							$elm$html$Html$h3,
+							_List_Nil,
+							_List_fromArray(
+								[
+									$elm$html$Html$text('📊 残りの推定')
+								])),
+							A2(
+							$elm$html$Html$span,
+							_List_fromArray(
+								[
+									$elm$html$Html$Attributes$class('num')
+								]),
+							_List_fromArray(
+								[
+									$elm$html$Html$text(
+									'約' + ($author$project$Main$approx(
+										$author$project$Domain$Crayfish$total(now)) + '匹'))
+								]))
+						])),
+					A4(
+					$author$project$Main$layeredChart,
+					'残っているザリガニの推定',
+					$author$project$Main$sizeLayers,
+					A2(
+						$elm$core$List$map,
+						function (layer) {
+							return _Utils_Tuple2(
+								layer.f6,
+								$author$project$Domain$Report$approximate(
+									layer.a3(now)));
+						},
+						$author$project$Main$sizeLayers),
+					A2(
+						$elm$core$List$map,
+						function ($) {
+							return $.a;
+						},
+						$elm$core$List$reverse(
+							A2(
+								$elm$core$List$filter,
+								function ($) {
+									return $.gE;
+								},
+								w.a$)))),
+					A2(
+					$elm$html$Html$p,
+					_List_fromArray(
+						[
+							$elm$html$Html$Attributes$class('hint')
+						]),
+					_List_fromArray(
+						[
+							$elm$html$Html$text(
+							'推定を始めてからの推移（週に1回更新）。M・Lのうち、抱卵メスは約' + ($author$project$Main$approx(
+								$author$project$Domain$Crayfish$brooding(now)) + '匹'))
+						]))
+				]));
+	};
 	var rateSeries = function (_v1) {
 		var means = _v1.a;
 		var color = _v1.b;
@@ -18319,7 +18489,7 @@ var $author$project$Main$chartsPanel = function (w) {
 				}),
 			$author$project$Domain$Catches$allMeans,
 			$author$project$Main$meansLayers));
-	var history = $elm$core$List$reverse(w.bi);
+	var history = $elm$core$List$reverse(w.a$);
 	var series = F4(
 		function (label, color, pick, current) {
 			return A2(
@@ -18369,10 +18539,10 @@ var $author$project$Main$chartsPanel = function (w) {
 				$author$project$Domain$Natives$label(n),
 				color,
 				function (s) {
-					return A2($author$project$Domain$Natives$get, n, s.hN);
+					return A2($author$project$Domain$Natives$get, n, s.hO);
 				},
 				$author$project$Main$int(
-					A2($author$project$Domain$Natives$get, n, w.hN)));
+					A2($author$project$Domain$Natives$get, n, w.hO)));
 		});
 	return A2(
 		$elm$html$Html$div,
@@ -18382,6 +18552,13 @@ var $author$project$Main$chartsPanel = function (w) {
 			]),
 		_List_fromArray(
 			[
+				A2(
+				$elm$core$Maybe$withDefault,
+				$elm$html$Html$text(''),
+				A2(
+					$elm$core$Maybe$map,
+					remainingPanel,
+					$author$project$Domain$World$estimate(w))),
 				A2(
 				$elm$html$Html$div,
 				_List_fromArray(
@@ -18442,7 +18619,7 @@ var $author$project$Main$chartsPanel = function (w) {
 										$elm$html$Html$text('手段ごと')
 									])),
 								A4(
-								$author$project$Main$caughtChart,
+								$author$project$Main$layeredChart,
 								'手段ごとの駆除数',
 								$author$project$Main$meansLayers,
 								A2(
@@ -18454,7 +18631,7 @@ var $author$project$Main$chartsPanel = function (w) {
 											return $.cg;
 										}),
 									rows),
-								w),
+								totals),
 								A2(
 								$elm$html$Html$span,
 								_List_fromArray(
@@ -18466,7 +18643,7 @@ var $author$project$Main$chartsPanel = function (w) {
 										$elm$html$Html$text('大きさごと')
 									])),
 								A4(
-								$author$project$Main$caughtChart,
+								$author$project$Main$layeredChart,
 								'大きさごとの駆除数',
 								$author$project$Main$sizeLayers,
 								_List_fromArray(
@@ -18476,7 +18653,7 @@ var $author$project$Main$chartsPanel = function (w) {
 										_Utils_Tuple2('M', whole.cI),
 										_Utils_Tuple2('L', whole.cD)
 									]),
-								w),
+								A2($elm$core$List$map, $author$project$Domain$Catches$census, totals)),
 								(whole.cq > 0) ? A2(
 								$elm$html$Html$p,
 								_List_fromArray(
@@ -18621,7 +18798,7 @@ var $author$project$Main$chartsPanel = function (w) {
 						'透明度',
 						'#4a90b8',
 						function ($) {
-							return $.io;
+							return $.iq;
 						},
 						$author$project$Main$int(
 							$author$project$Domain$World$transparency(w)) + 'cm'),
@@ -18659,7 +18836,7 @@ var $author$project$Main$logView = function (model) {
 						]),
 					_List_fromArray(
 						[
-							$elm$html$Html$text(e.g3)
+							$elm$html$Html$text(e.g4)
 						])),
 					$elm$html$Html$text(
 					$author$project$Domain$Story$icon(e.ax) + (' ' + $author$project$Domain$Story$title(e.ax)))
@@ -18906,11 +19083,11 @@ var $author$project$Main$belongingsPanel = function (w) {
 		'シャベル',
 		$author$project$Domain$Management$Catch(2),
 		'') : $elm$html$Html$text('');
-	var trapChip = (!$author$project$Domain$WaterDict$size(w.ip)) ? $elm$html$Html$text('') : A4(
+	var trapChip = (!$author$project$Domain$WaterDict$size(w.ir)) ? $elm$html$Html$text('') : A4(
 		chip,
 		'🪤',
 		'罠 ' + ($elm$core$String$fromInt(
-			$author$project$Domain$WaterDict$size(w.ip)) + '個'),
+			$author$project$Domain$WaterDict$size(w.ir)) + '個'),
 		$author$project$Domain$Management$SetTrap(0),
 		(A2($author$project$Domain$World$trapsPlaced, 1, w) > 0) ? ('うち2部屋 ' + $elm$core$String$fromInt(
 			A2($author$project$Domain$World$trapsPlaced, 1, w))) : 'ドラッグで動かす');
@@ -18996,9 +19173,9 @@ var $author$project$Main$conditionPanel = function (w) {
 			return $author$project$Domain$Catches$icon(means) + (' ' + ($author$project$Domain$Catches$label(means) + (unit + ('あたり ' + ($author$project$Domain$Catches$decimal(n) + '匹')))));
 		});
 	var rates = function () {
-		var _v0 = $author$project$Domain$World$weeklyCatches(w);
-		if (_v0.b) {
-			var lastWeek = _v0.a;
+		var _v1 = $author$project$Domain$World$weeklyCatches(w);
+		if (_v1.b) {
+			var lastWeek = _v1.a;
 			return A2(
 				$elm$core$List$filterMap,
 				function (means) {
@@ -19078,6 +19255,43 @@ var $author$project$Main$conditionPanel = function (w) {
 								'（うち抱卵メス ' + ($elm$core$String$fromInt(total.cq) + '匹）'))
 							])) : $elm$html$Html$text('')
 					])),
+				function () {
+				var _v0 = $author$project$Domain$World$estimate(w);
+				if (!_v0.$) {
+					var remaining = _v0.a;
+					return A2(
+						$elm$html$Html$div,
+						_List_fromArray(
+							[
+								$elm$html$Html$Attributes$class('stat'),
+								$elm$html$Html$Attributes$title('駆除の記録から推定した数です。週に1回更新します')
+							]),
+						_List_fromArray(
+							[
+								$elm$html$Html$text(
+								'📊 残りの推定 約' + ($author$project$Main$approx(
+									$author$project$Domain$Crayfish$total(remaining)) + '匹')),
+								A2(
+								$elm$html$Html$div,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('catch-breakdown')
+									]),
+								_List_fromArray(
+									[
+										$elm$html$Html$text(
+										'稚ザリ ' + ($author$project$Main$approx(
+											A2($author$project$Domain$Crayfish$get, $author$project$Domain$Crayfish$Juvenile, remaining)) + ('・S ' + ($author$project$Main$approx(
+											A2($author$project$Domain$Crayfish$get, $author$project$Domain$Crayfish$Subadult, remaining)) + ('・M ' + ($author$project$Main$approx(
+											A2($author$project$Domain$Crayfish$adultsOf, 0, remaining)) + ('・L ' + ($author$project$Main$approx(
+											A2($author$project$Domain$Crayfish$adultsOf, 1, remaining)) + ('（うち抱卵メス ' + ($author$project$Main$approx(
+											$author$project$Domain$Crayfish$brooding(remaining)) + '）'))))))))))
+									]))
+							]));
+				} else {
+					return $elm$html$Html$text('');
+				}
+			}(),
 				$elm$core$List$isEmpty(rates) ? $elm$html$Html$text('') : A2(
 				$elm$html$Html$div,
 				_List_fromArray(
@@ -19216,7 +19430,7 @@ var $author$project$Main$goalsPanel = function (w) {
 			]));
 };
 var $author$project$Domain$World$reportSoFar = function (w) {
-	return A2($author$project$Domain$World$reportFor, w.g3, w);
+	return A2($author$project$Domain$World$reportFor, w.g4, w);
 };
 var $author$project$Main$reportTab = F2(
 	function (ago, w) {
@@ -19396,9 +19610,11 @@ var $author$project$Domain$Skill$column = function (skill) {
 			return 3;
 		case 13:
 			return 4;
-		case 16:
+		case 15:
 			return 5;
-		case 18:
+		case 17:
+			return 5;
+		case 19:
 			return 6;
 		default:
 			return A2(
@@ -19460,9 +19676,9 @@ var $author$project$Domain$Skill$deed = function (skill) {
 	switch (skill) {
 		case 13:
 			return $elm$core$Maybe$Just(0);
-		case 16:
-			return $elm$core$Maybe$Just(1);
 		case 17:
+			return $elm$core$Maybe$Just(1);
+		case 18:
 			return $elm$core$Maybe$Just(1);
 		default:
 			return ($author$project$Domain$Skill$carp(skill) > 0) ? $elm$core$Maybe$Just(2) : $elm$core$Maybe$Nothing;
@@ -19476,17 +19692,19 @@ var $author$project$Domain$Skill$description = A2(
 	});
 var $author$project$Domain$Skill$evidence = function (skill) {
 	switch (skill) {
-		case 16:
-			return $elm$core$Maybe$Just('オランダの湖の実験では、囲って植えた水草は育ち、囲っただけの所は6週間たっても芽生えませんでした。');
 		case 17:
+			return $elm$core$Maybe$Just('オランダの湖の実験では、囲って植えた水草は育ち、囲っただけの所は6週間たっても芽生えませんでした。');
+		case 18:
 			return $elm$core$Maybe$Just('環境省の手引きに、池の隣の容器をトンボ類が使った例があります。どれだけ増えるかは分かっていません。');
+		case 15:
+			return $elm$core$Maybe$Just('捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、実際の推定は大きく外れることもあります。');
 		default:
 			return $elm$core$Maybe$Nothing;
 	}
 };
 var $author$project$View$SkillTree$detail = F2(
 	function (config, w) {
-		var _v0 = config.h9;
+		var _v0 = config.ib;
 		if (_v0.$ === 1) {
 			return A2(
 				$elm$html$Html$div,
@@ -19571,7 +19789,7 @@ var $author$project$View$SkillTree$detail = F2(
 									[
 										$elm$html$Html$Attributes$class('start'),
 										$elm$html$Html$Events$onClick(
-										config.hV(skill))
+										config.hW(skill))
 									]),
 								_List_fromArray(
 									[
@@ -19768,7 +19986,7 @@ var $author$project$View$SkillTree$nodeView = F3(
 							_Utils_Tuple2(
 							'selected',
 							_Utils_eq(
-								config.h9,
+								config.ib,
 								$elm$core$Maybe$Just(skill)))
 						])),
 					$author$project$View$SkillTree$across(
@@ -19783,7 +20001,7 @@ var $author$project$View$SkillTree$nodeView = F3(
 					'aria-label',
 					$author$project$Domain$Skill$label(skill)),
 					$elm$html$Html$Events$onClick(
-					config.hY(skill))
+					config.hZ(skill))
 				]),
 			_List_fromArray(
 				[
@@ -19929,7 +20147,7 @@ var $author$project$View$SkillTree$view = F2(
 				]));
 	});
 var $author$project$Main$menuView = function (model) {
-	var _v0 = model.a1;
+	var _v0 = model.a2;
 	if (!_v0.$) {
 		return $elm$html$Html$text('');
 	} else {
@@ -20080,15 +20298,15 @@ var $author$project$Main$menuView = function (model) {
 									return A2(
 										$author$project$View$SkillTree$view,
 										{
-											hV: $author$project$Main$LearnSkill,
-											hY: A2(
+											hW: $author$project$Main$LearnSkill,
+											hZ: A2(
 												$elm$core$Basics$composeR,
 												$elm$core$Maybe$Just,
 												A2(
 													$elm$core$Basics$composeR,
 													$author$project$Main$SkillTab,
 													A2($elm$core$Basics$composeR, $author$project$Main$Menu, $author$project$Main$Open))),
-											h9: selected
+											ib: selected
 										},
 										model.k);
 								case 2:
@@ -20159,7 +20377,7 @@ var $elm$core$List$partition = F2(
 	});
 var $author$project$Main$newsView = function (model) {
 	var recent = function (e) {
-		return (($author$project$Domain$Calendar$daysElapsed(model.k.g3) - e.aY) < 8) && (!$author$project$Domain$Story$stopsTime(e.ax));
+		return (($author$project$Domain$Calendar$daysElapsed(model.k.g4) - e.aY) < 8) && (!$author$project$Domain$Story$stopsTime(e.ax));
 	};
 	var item = function (e) {
 		return _Utils_Tuple2(
@@ -20397,8 +20615,8 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Types$OpaqueMeshNode = F2(
 	});
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$bumpyVertex = {
 	src: '\n        precision highp float;\n        \n        attribute highp vec3 position;\n        attribute highp vec3 normal;\n        attribute mediump vec2 uv;\n        attribute highp vec4 tangent;\n        \n        uniform highp vec4 modelScale;\n        uniform highp mat4 modelMatrix;\n        uniform highp mat4 viewMatrix;\n        uniform highp mat4 projectionMatrix;\n        uniform highp mat4 sceneProperties;\n        \n        varying highp vec3 interpolatedPosition;\n        varying highp vec3 interpolatedNormal;\n        varying mediump vec2 interpolatedUv;\n        varying highp vec4 interpolatedTangent;\n        \n        vec4 getWorldPosition(vec3 modelPosition, vec4 modelScale, mat4 modelMatrix) {\n            vec4 scaledPosition = vec4(modelScale.xyz * modelPosition, 1.0);\n            return modelMatrix * scaledPosition;\n        }\n        \n        vec3 safeNormalize(vec3 vector) {\n            if (vector == vec3(0.0, 0.0, 0.0)) {\n                return vector;\n            } else {\n                return normalize(vector);\n            }\n        }\n        \n        vec3 getWorldNormal(vec3 modelNormal, vec4 modelScale, mat4 modelMatrix) {\n            vec3 normalScale = vec3(modelScale.w / modelScale.x, modelScale.w / modelScale.y, modelScale.w / modelScale.z);\n            return (modelMatrix * vec4(safeNormalize(normalScale * modelNormal), 0.0)).xyz;\n        }\n        \n        vec4 getWorldTangent(vec4 modelTangent, vec4 modelScale, mat4 modelMatrix) {\n            return vec4((modelMatrix * vec4(safeNormalize(modelScale.xyz * modelTangent.xyz), 0.0)).xyz, modelScale.w * modelTangent.w);\n        }\n        \n        void main () {\n            vec4 worldPosition = getWorldPosition(position, modelScale, modelMatrix);\n            gl_Position = projectionMatrix * (viewMatrix * worldPosition);\n            interpolatedPosition = worldPosition.xyz;\n            interpolatedNormal = getWorldNormal(normal, modelScale, modelMatrix);\n            interpolatedUv = uv;\n            interpolatedTangent = getWorldTangent(tangent, modelScale, modelMatrix);\n        }\n    ',
-	attributes: {normal: 'hQ', position: 'h4', tangent: 'gF', uv: 'is'},
-	uniforms: {modelMatrix: 'a', modelScale: 'b', projectionMatrix: 'c', sceneProperties: 'd', viewMatrix: 'e'}
+	attributes: {normal: 'hR', position: 'h5', tangent: 'gG', uv: 'iu'},
+	uniforms: {modelMatrix: 'b', modelScale: 'c', projectionMatrix: 'd', sceneProperties: 'e', viewMatrix: 'f'}
 };
 var $elm_explorations$webgl$WebGL$Internal$enableOption = F2(
 	function (ctx, option) {
@@ -20444,7 +20662,7 @@ var $elm_explorations$webgl$WebGL$entityWith = _WebGL_entity;
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$lambertianTextureFragment = {
 	src: '\n        precision highp float;\n        \n        uniform highp mat4 sceneProperties;\n        uniform highp mat4 lights12;\n        uniform highp mat4 lights34;\n        uniform highp mat4 lights56;\n        uniform highp mat4 lights78;\n        uniform lowp vec4 enabledLights;\n        uniform mediump sampler2D materialColorTexture;\n        uniform lowp vec4 constantMaterialColor;\n        uniform mediump sampler2D ambientOcclusionTexture;\n        uniform lowp vec2 constantAmbientOcclusion;\n        uniform mediump sampler2D normalMapTexture;\n        uniform lowp float normalMapType;\n        uniform highp mat4 viewMatrix;\n        \n        varying highp vec3 interpolatedPosition;\n        varying highp vec3 interpolatedNormal;\n        varying mediump vec2 interpolatedUv;\n        varying highp vec4 interpolatedTangent;\n        \n        const lowp float kPerspectiveProjection = 0.0;\n        const lowp float kOrthographicProjection = 1.0;\n        const lowp float kDirectionalLight = 1.0;\n        const lowp float kPointLight = 2.0;\n        const highp float kPi = 3.14159265359;\n        const lowp float kDisabledLight = 0.0;\n        const lowp float kSoftLighting = 3.0;\n        \n        vec3 getLocalNormal(sampler2D normalMap, float normalMapType, vec2 uv) {\n            if (normalMapType == 0.0) {\n                return vec3(0.0, 0.0, 1.0);\n            } else {\n                vec3 rgb = texture2D(normalMap, uv).rgb;\n                float x = 2.0 * (rgb.r - 0.5);\n                float y = 2.0 * (rgb.g - 0.5) * normalMapType;\n                float z = 2.0 * (rgb.b - 0.5);\n                return normalize(vec3(x, y, z));\n            }\n        }\n        \n        float getNormalSign() {\n            return 2.0 * float(gl_FrontFacing) - 1.0;\n        }\n        \n        vec3 getMappedNormal(vec3 normal, vec4 tangent, vec3 localNormal) {\n            vec3 bitangent = cross(normal, tangent.xyz) * tangent.w;\n            return normalize(localNormal.x * tangent.xyz + localNormal.y * bitangent + localNormal.z * normal);\n        }\n        \n        float getFloatValue(sampler2D texture, vec2 uv, vec2 constantValue) {\n            if (constantValue.y == 1.0) {\n                return constantValue.x;\n            } else {\n                vec4 textureColor = texture2D(texture, uv);\n                return dot(textureColor, vec4(0.2126, 0.7152, 0.0722, 0.0));\n            }\n        }\n        \n        vec3 getDirectionToCamera(vec3 surfacePosition, mat4 sceneProperties) {\n            float projectionType = sceneProperties[1].w;\n            if (projectionType == kPerspectiveProjection) {\n                vec3 cameraPoint = sceneProperties[1].xyz;\n                return normalize(cameraPoint - surfacePosition);\n            } else if (projectionType == kOrthographicProjection) {\n                return sceneProperties[1].xyz;\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        void getDirectionToLightAndNormalIlluminance(\n            vec4 xyz_type,\n            vec4 rgb_parameter,\n            vec3 surfacePosition,\n            out vec3 directionToLight,\n            out vec3 normalIlluminance\n        ) {\n            float lightType = xyz_type.w;\n            if (lightType == kDirectionalLight) {\n                directionToLight = xyz_type.xyz;\n                normalIlluminance = rgb_parameter.rgb;\n            } else if (lightType == kPointLight) {\n                vec3 lightPosition = xyz_type.xyz;\n                vec3 displacement = lightPosition - surfacePosition;\n                float distance = length(displacement);\n                directionToLight = displacement / distance;\n                normalIlluminance = rgb_parameter.rgb / (4.0 * kPi * distance * distance);\n            }\n        }\n        \n        float positiveDotProduct(vec3 v1, vec3 v2) {\n            return clamp(dot(v1, v2), 0.0, 1.0);\n        }\n        \n        vec3 softLightingLuminance(\n            vec3 aboveLuminance,\n            vec3 belowLuminance,\n            vec3 localUpDirection,\n            vec3 localLightDirection\n        ) {\n            float sinElevation = dot(localLightDirection, localUpDirection);\n            float t = (sinElevation + 1.0) / 2.0;\n            return aboveLuminance * t + belowLuminance * (1.0 - t);\n        }\n        \n        vec3 lambertianLight(\n            vec3 surfacePosition,\n            vec3 surfaceNormal,\n            vec3 materialColor,\n            float ambientOcclusion,\n            vec4 xyz_type,\n            vec4 rgb_parameter\n        ) {\n            float lightType = xyz_type.w;\n            if (lightType == kDisabledLight) {\n                return vec3(0.0, 0.0, 0.0);\n            } else if (lightType == kSoftLighting) {\n                vec3 upDirection = xyz_type.xyz;\n                vec3 aboveLuminance = rgb_parameter.rgb;\n                vec3 belowLuminance = rgb_parameter.a * aboveLuminance;\n                vec3 luminance = softLightingLuminance(aboveLuminance, belowLuminance, upDirection, surfaceNormal);\n                return luminance * materialColor * ambientOcclusion;\n            }\n        \n            vec3 directionToLight = vec3(0.0, 0.0, 0.0);\n            vec3 normalIlluminance = vec3(0.0, 0.0, 0.0);\n            getDirectionToLightAndNormalIlluminance(\n                xyz_type,\n                rgb_parameter,\n                surfacePosition,\n                directionToLight,\n                normalIlluminance\n            );\n        \n            float dotNL = positiveDotProduct(directionToLight, surfaceNormal);\n            return (normalIlluminance * dotNL) * (materialColor / kPi);\n        }\n        \n        vec3 lambertianLighting(\n            vec3 surfacePosition,\n            vec3 surfaceNormal,\n            vec3 materialColor,\n            float ambientOcclusion,\n            mat4 lights12,\n            mat4 lights34,\n            mat4 lights56,\n            mat4 lights78,\n            vec4 enabledLights\n        ) {\n            vec3 litColor1 = enabledLights[0] == 1.0 ? lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights12[0], lights12[1]) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor2 = enabledLights[1] == 1.0 ? lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights12[2], lights12[3]) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor3 = enabledLights[2] == 1.0 ? lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights34[0], lights34[1]) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor4 = enabledLights[3] == 1.0 ? lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights34[2], lights34[3]) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor5 = lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights56[0], lights56[1]);\n            vec3 litColor6 = lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights56[2], lights56[3]);\n            vec3 litColor7 = lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights78[0], lights78[1]);\n            vec3 litColor8 = lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights78[2], lights78[3]);\n            return litColor1 + litColor2 + litColor3 + litColor4 + litColor5 + litColor6 + litColor7 + litColor8;\n        }\n        \n        float inverseGamma(float u) {\n            if (u <= 0.04045) {\n                return clamp(u / 12.92, 0.0, 1.0);\n            } else {\n                return clamp(pow((u + 0.055) / 1.055, 2.4), 0.0, 1.0);\n            }\n        }\n        \n        float inverseAlpha(float value) {\n            // the value used for alpha cannot be less than zero\n            float signValue = float(sign(value));\n            return signValue / (value + (signValue - 1.0));\n        }\n        \n        vec4 fromSrgb(vec4 srgbColor) {\n            float invAlpha = inverseAlpha(srgbColor.a);\n            return vec4(\n                inverseGamma(srgbColor.r * invAlpha) * srgbColor.a,\n                inverseGamma(srgbColor.g * invAlpha) * srgbColor.a,\n                inverseGamma(srgbColor.b * invAlpha) * srgbColor.a,\n                srgbColor.a\n            );\n        }\n        \n        float gammaCorrect(float u) {\n            if (u <= 0.0031308) {\n                return 12.92 * u;\n            } else {\n                return 1.055 * pow(u, 1.0 / 2.4) - 0.055;\n            }\n        }\n        \n        vec3 gammaCorrectedColor(vec3 color) {\n            float red = gammaCorrect(color.r);\n            float green = gammaCorrect(color.g);\n            float blue = gammaCorrect(color.b);\n            return vec3(red, green, blue);\n        }\n        \n        vec3 reinhardLuminanceToneMap(vec3 color) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scale = 1.0 / (1.0 + luminance);\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 reinhardPerChannelToneMap(vec3 color) {\n            return gammaCorrectedColor(color / (color + 1.0));\n        }\n        \n        float extendedReinhardToneMap(float x, float xMax) {\n            return x * (1.0 + (x / (xMax * xMax))) / (1.0 + x);\n        }\n        \n        vec3 extendedReinhardLuminanceToneMap(vec3 color, float overexposureLimit) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scaledLuminance = extendedReinhardToneMap(luminance, overexposureLimit);\n            float scale = scaledLuminance / luminance;\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 extendedReinhardPerChannelToneMap(vec3 color, float overexposureLimit) {\n            float red = extendedReinhardToneMap(color.r, overexposureLimit);\n            float green = extendedReinhardToneMap(color.g, overexposureLimit);\n            float blue = extendedReinhardToneMap(color.b, overexposureLimit);\n            return gammaCorrectedColor(vec3(red, green, blue));\n        }\n        \n        vec3 hableFilmicHelper(vec3 color) {\n            float a = 0.15;\n            float b = 0.5;\n            float c = 0.1;\n            float d = 0.2;\n            float e = 0.02;\n            float f = 0.3;\n            return (color * (a * color + c * b) + d * e) / (color * (a * color + b) + d * f) - e / f;\n        }\n        \n        vec3 hableFilmicToneMap(vec3 color) {\n            float exposureBias = 2.0;\n            vec3 unscaled = hableFilmicHelper(exposureBias * color);\n            vec3 scale = 1.0 / hableFilmicHelper(vec3(11.2));\n            return gammaCorrectedColor(scale * unscaled);\n        }\n        \n        vec3 toneMap(vec3 color, float toneMapType, float toneMapParam) {\n            if (toneMapType == 0.0) {\n                return gammaCorrectedColor(color);\n            } else if (toneMapType == 1.0) {\n                return reinhardLuminanceToneMap(color);\n            } else if (toneMapType == 2.0) {\n                return reinhardPerChannelToneMap(color);\n            } else if (toneMapType == 3.0) {\n                return extendedReinhardLuminanceToneMap(color, toneMapParam);\n            } else if (toneMapType == 4.0) {\n                return extendedReinhardPerChannelToneMap(color, toneMapParam);\n            } else if (toneMapType == 5.0) {\n                return hableFilmicToneMap(color);\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        vec4 toSrgb(vec4 linearColor, mat4 sceneProperties) {\n            vec3 referenceWhite = sceneProperties[2].rgb;\n            // linearColor has premultiplied alpha, but tone mapping works on\n            // non-premultiplied linear RGB so we need to temporarily \'undo\' the\n            // premultiplication before applying tone mapping\n            float invAlpha = inverseAlpha(linearColor.a);\n            float unitR = (linearColor.r * invAlpha) / referenceWhite.r;\n            float unitG = (linearColor.g * invAlpha) / referenceWhite.g;\n            float unitB = (linearColor.b * invAlpha) / referenceWhite.b;\n            float toneMapType = sceneProperties[3][2];\n            float toneMapParam = sceneProperties[3][3];\n            // Apply tone mapping\n            vec3 toneMapped = toneMap(vec3(unitR, unitG, unitB), toneMapType, toneMapParam);\n            // Re-apply premultiplied alpha after tone mapping\n            return vec4(toneMapped * linearColor.a, linearColor.a);\n        }\n        \n        void main() {\n            vec3 localNormal = getLocalNormal(normalMapTexture, normalMapType, interpolatedUv);\n            float normalSign = getNormalSign();\n            vec3 originalNormal = normalize(interpolatedNormal) * normalSign;\n            vec3 normalDirection = getMappedNormal(originalNormal, interpolatedTangent, localNormal);\n            float ambientOcclusion = getFloatValue(ambientOcclusionTexture, interpolatedUv, constantAmbientOcclusion);\n            vec3 directionToCamera = getDirectionToCamera(interpolatedPosition, sceneProperties);\n            float useConstantColor = float(sign(constantMaterialColor.a));  // 1.0 for color, 0.0 for texture\n            vec4 materialColor = fromSrgb(texture2D(materialColorTexture, interpolatedUv)) * (1.0 - useConstantColor) + constantMaterialColor * useConstantColor;\n        \n            vec3 linearColor = lambertianLighting(\n                interpolatedPosition,\n                normalDirection,\n                materialColor.rgb,\n                ambientOcclusion,\n                lights12,\n                lights34,\n                lights56,\n                lights78,\n                enabledLights\n            );\n        \n            gl_FragColor = toSrgb(vec4(linearColor, materialColor.a), sceneProperties);\n        }\n    ',
 	attributes: {},
-	uniforms: {ambientOcclusionTexture: '_', constantAmbientOcclusion: 'aa', constantMaterialColor: 'bA', enabledLights: 'v', lights12: 'cF', lights34: 'dv', lights56: 'dw', lights78: 'dx', materialColorTexture: 'bZ', normalMapTexture: 'ag', normalMapType: 'ah', sceneProperties: 'd', viewMatrix: 'e'}
+	uniforms: {ambientOcclusionTexture: '_', constantAmbientOcclusion: 'aa', constantMaterialColor: 'bA', enabledLights: 'v', lights12: 'cF', lights34: 'dv', lights56: 'dw', lights78: 'dx', materialColorTexture: 'bZ', normalMapTexture: 'ag', normalMapType: 'ah', sceneProperties: 'e', viewMatrix: 'f'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Types$TransparentMeshNode = F2(
 	function (a, b) {
@@ -20507,7 +20725,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$bumpyLambertianMesh = F8(
 							$ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$bumpyVertex,
 							$ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$lambertianTextureFragment,
 							webGLMesh,
-							{_: ambientOcclusionData, aa: constantAmbientOcclusion, bA: $ianmackenzie$elm_3d_scene$Scene3d$Entity$zeroVec4, v: enabledLights, cF: lights.cF, dv: lights.dv, dw: lights.dw, dx: lights.dx, bZ: materialColorData, a: modelMatrix, b: modelScale, ag: normalMapData, ah: normalMapType, c: projectionMatrix, d: sceneProperties, e: viewMatrix});
+							{_: ambientOcclusionData, aa: constantAmbientOcclusion, bA: $ianmackenzie$elm_3d_scene$Scene3d$Entity$zeroVec4, v: enabledLights, cF: lights.cF, dv: lights.dv, dw: lights.dw, dx: lights.dx, bZ: materialColorData, b: modelMatrix, c: modelScale, ag: normalMapData, ah: normalMapType, d: projectionMatrix, e: sceneProperties, f: viewMatrix});
 					}));
 		} else {
 			var constantMaterialColor = useTextureOrColor.a;
@@ -20536,13 +20754,13 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$bumpyLambertianMesh = F8(
 								dw: lights.dw,
 								dx: lights.dx,
 								bZ: dummyTexture,
-								a: modelMatrix,
-								b: modelScale,
+								b: modelMatrix,
+								c: modelScale,
 								ag: normalMapData,
 								ah: normalMapType,
-								c: projectionMatrix,
-								d: sceneProperties,
-								e: viewMatrix
+								d: projectionMatrix,
+								e: sceneProperties,
+								f: viewMatrix
 							});
 					}));
 		}
@@ -20550,7 +20768,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$bumpyLambertianMesh = F8(
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$physicalTexturesFragment = {
 	src: '\n        precision highp float;\n        \n        uniform highp mat4 sceneProperties;\n        uniform highp mat4 viewMatrix;\n        uniform highp mat4 lights12;\n        uniform highp mat4 lights34;\n        uniform highp mat4 lights56;\n        uniform highp mat4 lights78;\n        uniform lowp vec4 enabledLights;\n        uniform mediump sampler2D baseColorTexture;\n        uniform lowp vec4 constantBaseColor;\n        uniform mediump sampler2D roughnessTexture;\n        uniform lowp vec2 constantRoughness;\n        uniform mediump sampler2D metallicTexture;\n        uniform lowp vec2 constantMetallic;\n        uniform mediump sampler2D ambientOcclusionTexture;\n        uniform lowp vec2 constantAmbientOcclusion;\n        uniform mediump sampler2D normalMapTexture;\n        uniform lowp float normalMapType;\n        \n        varying highp vec3 interpolatedPosition;\n        varying highp vec3 interpolatedNormal;\n        varying mediump vec2 interpolatedUv;\n        varying highp vec4 interpolatedTangent;\n        \n        const lowp float kPerspectiveProjection = 0.0;\n        const lowp float kOrthographicProjection = 1.0;\n        const lowp float kDirectionalLight = 1.0;\n        const lowp float kPointLight = 2.0;\n        const highp float kPi = 3.14159265359;\n        const mediump float kMediumpFloatMax = 65504.0;\n        const lowp float kDisabledLight = 0.0;\n        const lowp float kSoftLighting = 3.0;\n        \n        float getFloatValue(sampler2D texture, vec2 uv, vec2 constantValue) {\n            if (constantValue.y == 1.0) {\n                return constantValue.x;\n            } else {\n                vec4 textureColor = texture2D(texture, uv);\n                return dot(textureColor, vec4(0.2126, 0.7152, 0.0722, 0.0));\n            }\n        }\n        \n        vec3 getLocalNormal(sampler2D normalMap, float normalMapType, vec2 uv) {\n            if (normalMapType == 0.0) {\n                return vec3(0.0, 0.0, 1.0);\n            } else {\n                vec3 rgb = texture2D(normalMap, uv).rgb;\n                float x = 2.0 * (rgb.r - 0.5);\n                float y = 2.0 * (rgb.g - 0.5) * normalMapType;\n                float z = 2.0 * (rgb.b - 0.5);\n                return normalize(vec3(x, y, z));\n            }\n        }\n        \n        float getNormalSign() {\n            return 2.0 * float(gl_FrontFacing) - 1.0;\n        }\n        \n        vec3 getMappedNormal(vec3 normal, vec4 tangent, vec3 localNormal) {\n            vec3 bitangent = cross(normal, tangent.xyz) * tangent.w;\n            return normalize(localNormal.x * tangent.xyz + localNormal.y * bitangent + localNormal.z * normal);\n        }\n        \n        vec3 getDirectionToCamera(vec3 surfacePosition, mat4 sceneProperties) {\n            float projectionType = sceneProperties[1].w;\n            if (projectionType == kPerspectiveProjection) {\n                vec3 cameraPoint = sceneProperties[1].xyz;\n                return normalize(cameraPoint - surfacePosition);\n            } else if (projectionType == kOrthographicProjection) {\n                return sceneProperties[1].xyz;\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        void getDirectionToLightAndNormalIlluminance(\n            vec4 xyz_type,\n            vec4 rgb_parameter,\n            vec3 surfacePosition,\n            out vec3 directionToLight,\n            out vec3 normalIlluminance\n        ) {\n            float lightType = xyz_type.w;\n            if (lightType == kDirectionalLight) {\n                directionToLight = xyz_type.xyz;\n                normalIlluminance = rgb_parameter.rgb;\n            } else if (lightType == kPointLight) {\n                vec3 lightPosition = xyz_type.xyz;\n                vec3 displacement = lightPosition - surfacePosition;\n                float distance = length(displacement);\n                directionToLight = displacement / distance;\n                normalIlluminance = rgb_parameter.rgb / (4.0 * kPi * distance * distance);\n            }\n        }\n        \n        float positiveDotProduct(vec3 v1, vec3 v2) {\n            return clamp(dot(v1, v2), 0.0, 1.0);\n        }\n        \n        // Adapted from https://google.github.io/filament/Filament.md.html#materialsystem/specularbrdf/normaldistributionfunction(speculard)\n        float specularD(float alpha, float dotNH, vec3 normalDirection, vec3 halfDirection) {\n            vec3 crossNH = cross(normalDirection, halfDirection);\n            float a = dotNH * alpha;\n            float k = alpha / (dot(crossNH, crossNH) + a * a);\n            float d = k * k * (1.0 / kPi);\n            return min(d, kMediumpFloatMax);\n        }\n        \n        float safeQuotient(float numerator, float denominator) {\n            if (denominator == 0.0) {\n                return 0.0;\n            } else {\n                return numerator / denominator;\n            }\n        }\n        \n        float g1(float dotNV, float alphaSquared) {\n            return safeQuotient(2.0 * dotNV, dotNV + sqrt(alphaSquared + (1.0 - alphaSquared) * dotNV * dotNV));\n        }\n        \n        float specularG(float dotNL, float dotNV, float alphaSquared) {\n            return g1(dotNV, alphaSquared) * g1(dotNL, alphaSquared);\n        }\n        \n        vec3 fresnelColor(vec3 specularBaseColor, float dotVH) {\n            vec3 one = vec3(1.0, 1.0, 1.0);\n            float scale = exp2((-5.55473 * dotVH - 6.98316) * dotVH);\n            return specularBaseColor + (one - specularBaseColor) * scale;\n        }\n        \n        vec3 brdf(vec3 normalDirection, vec3 directionToCamera, vec3 directionToLight, float alpha, float dotNV, float dotNL, vec3 specularBaseColor, vec3 normalIlluminance) {\n            vec3 halfDirection = normalize(directionToCamera + directionToLight);\n            float dotVH = positiveDotProduct(directionToCamera, halfDirection);\n            float dotNH = positiveDotProduct(normalDirection, halfDirection);\n            float dotNHSquared = dotNH * dotNH;\n        \n            float d = specularD(alpha, dotNH, normalDirection, halfDirection);\n            float g = specularG(dotNL, dotNV, alpha * alpha);\n            vec3 f = fresnelColor(specularBaseColor, dotVH);\n            return safeQuotient(d * g, 4.0 * dotNL * dotNV) * f;\n        }\n        \n        vec3 sampleFacetNormal(vec3 vH, vec3 vT1, vec3 vT2, float s, float alpha) {\n            float t2 = (1.0 - s);\n            vec3 vNh = t2 * vT2 + sqrt(max(0.0, 1.0 - t2 * t2)) * vH;\n            return normalize(vec3(alpha * vNh.x, alpha * vNh.y, max(0.0, vNh.z)));\n        }\n        \n        vec3 softLightingLuminance(\n            vec3 aboveLuminance,\n            vec3 belowLuminance,\n            vec3 localUpDirection,\n            vec3 localLightDirection\n        ) {\n            float sinElevation = dot(localLightDirection, localUpDirection);\n            float t = (sinElevation + 1.0) / 2.0;\n            return aboveLuminance * t + belowLuminance * (1.0 - t);\n        }\n        \n        vec3 softLightingSpecularSample(\n            vec3 aboveLuminance,\n            vec3 belowLuminance,\n            vec3 localUpDirection,\n            vec3 localViewDirection,\n            vec3 localLightDirection,\n            vec3 localHalfDirection,\n            float alphaSquared,\n            vec3 specularBaseColor\n        ) {\n            vec3 luminance = softLightingLuminance(aboveLuminance, belowLuminance, localUpDirection, localLightDirection);\n            float dotVH = positiveDotProduct(localViewDirection, localHalfDirection);\n            float dotNL = localLightDirection.z;\n            return luminance * (fresnelColor(specularBaseColor, dotVH) * g1(dotNL, alphaSquared));\n        }\n        \n        vec3 softLighting(\n            vec3 normalDirection,\n            vec3 diffuseBaseColor,\n            vec3 specularBaseColor,\n            float alpha,\n            vec3 directionToCamera,\n            vec3 viewY,\n            vec4 xyz_type,\n            vec4 rgb_parameter\n        ) {\n            float alphaSquared = alpha * alpha;\n            vec3 upDirection = xyz_type.xyz;\n            vec3 luminanceAbove = rgb_parameter.rgb;\n            vec3 luminanceBelow = rgb_parameter.a * luminanceAbove;\n            vec3 crossProduct = cross(normalDirection, directionToCamera);\n            float crossMagnitude = length(crossProduct);\n            vec3 xDirection = vec3(0.0, 0.0, 0.0);\n            vec3 yDirection = vec3(0.0, 0.0, 0.0);\n            if (crossMagnitude > 1.0e-6) {\n                yDirection = (1.0 / crossMagnitude) * crossProduct;\n                xDirection = cross(yDirection, normalDirection);\n            } else {\n                vec3 viewY = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);\n                xDirection = normalize(cross(viewY, normalDirection));\n                yDirection = cross(normalDirection, xDirection);\n            }\n            float localViewX = dot(directionToCamera, xDirection);\n            float localViewZ = dot(directionToCamera, normalDirection);\n            vec3 localViewDirection = vec3(localViewX, 0, localViewZ);\n            float localUpX = dot(upDirection, xDirection);\n            float localUpY = dot(upDirection, yDirection);\n            float localUpZ = dot(upDirection, normalDirection);\n            vec3 localUpDirection = vec3(localUpX, localUpY, localUpZ);\n        \n            vec3 vH = normalize(vec3(alpha * localViewX, 0.0, localViewZ));\n            vec3 vT1 = vec3(0.0, 1.0, 0.0);\n            vec3 vT2 = cross(vH, vT1);\n            float s = 0.5 * (1.0 + vH.z);\n        \n            vec3 localHalfDirection = sampleFacetNormal(vH, vT1, vT2, s, alpha);\n            vec3 localLightDirection = vec3(0.0, 0.0, 0.0);\n        \n            localLightDirection = -reflect(localViewDirection, localHalfDirection);\n            vec3 specular = softLightingSpecularSample(luminanceAbove, luminanceBelow, localUpDirection, localViewDirection, localLightDirection, localHalfDirection, alphaSquared, specularBaseColor);\n        \n            localLightDirection = vec3(0.000000, 0.000000, 1.000000);\n            vec3 diffuse = softLightingLuminance(luminanceAbove, luminanceBelow, localUpDirection, localLightDirection) * localLightDirection.z;\n        \n            return specular + diffuse * diffuseBaseColor;\n        }\n        \n        vec3 physicalLight(\n            vec4 xyz_type,\n            vec4 rgb_parameter,\n            vec3 surfacePosition,\n            vec3 normalDirection,\n            vec3 directionToCamera,\n            vec3 viewY,\n            float dotNV,\n            vec3 diffuseBaseColor,\n            vec3 specularBaseColor,\n            float alpha,\n            float ambientOcclusion\n        ) {\n            float lightType = xyz_type.w;\n            if (lightType == kDisabledLight) {\n                return vec3(0.0, 0.0, 0.0);\n            } else if (lightType == kSoftLighting) {\n                return softLighting(normalDirection, diffuseBaseColor, specularBaseColor, alpha, directionToCamera, viewY, xyz_type, rgb_parameter) * ambientOcclusion;\n            }\n        \n            vec3 directionToLight = vec3(0.0, 0.0, 0.0);\n            vec3 normalIlluminance = vec3(0.0, 0.0, 0.0);\n            getDirectionToLightAndNormalIlluminance(xyz_type, rgb_parameter, surfacePosition, directionToLight, normalIlluminance);\n        \n            float dotNL = positiveDotProduct(normalDirection, directionToLight);\n            vec3 specularColor = brdf(normalDirection, directionToCamera, directionToLight, alpha, dotNV, dotNL, specularBaseColor, normalIlluminance);\n            return (normalIlluminance * dotNL) * ((diffuseBaseColor / kPi) + specularColor);\n        }\n        \n        vec3 physicalLighting(\n            vec3 surfacePosition,\n            vec3 surfaceNormal,\n            vec3 baseColor,\n            vec3 directionToCamera,\n            mat4 viewMatrix,\n            float roughness,\n            float metallic,\n            float ambientOcclusion,\n            mat4 lights12,\n            mat4 lights34,\n            mat4 lights56,\n            mat4 lights78,\n            vec4 enabledLights\n        ) {\n            float dotNV = positiveDotProduct(surfaceNormal, directionToCamera);\n            float alpha = roughness * roughness;\n            float nonmetallic = 1.0 - metallic;\n            vec3 diffuseBaseColor = nonmetallic * 0.96 * baseColor;\n            vec3 specularBaseColor = nonmetallic * 0.04 * vec3(1.0, 1.0, 1.0) + metallic * baseColor;\n            vec3 viewY = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);\n        \n            vec3 litColor1 = enabledLights[0] == 1.0 ? physicalLight(lights12[0], lights12[1], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor2 = enabledLights[1] == 1.0 ? physicalLight(lights12[2], lights12[3], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor3 = enabledLights[2] == 1.0 ? physicalLight(lights34[0], lights34[1], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor4 = enabledLights[3] == 1.0 ? physicalLight(lights34[2], lights34[3], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor5 = physicalLight(lights56[0], lights56[1], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion);\n            vec3 litColor6 = physicalLight(lights56[2], lights56[3], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion);\n            vec3 litColor7 = physicalLight(lights78[0], lights78[1], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion);\n            vec3 litColor8 = physicalLight(lights78[2], lights78[3], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion);\n            return litColor1 + litColor2 + litColor3 + litColor4 + litColor5 + litColor6 + litColor7 + litColor8;\n        }\n        \n        float inverseGamma(float u) {\n            if (u <= 0.04045) {\n                return clamp(u / 12.92, 0.0, 1.0);\n            } else {\n                return clamp(pow((u + 0.055) / 1.055, 2.4), 0.0, 1.0);\n            }\n        }\n        \n        float inverseAlpha(float value) {\n            // the value used for alpha cannot be less than zero\n            float signValue = float(sign(value));\n            return signValue / (value + (signValue - 1.0));\n        }\n        \n        vec4 fromSrgb(vec4 srgbColor) {\n            float invAlpha = inverseAlpha(srgbColor.a);\n            return vec4(\n                inverseGamma(srgbColor.r * invAlpha) * srgbColor.a,\n                inverseGamma(srgbColor.g * invAlpha) * srgbColor.a,\n                inverseGamma(srgbColor.b * invAlpha) * srgbColor.a,\n                srgbColor.a\n            );\n        }\n        \n        float gammaCorrect(float u) {\n            if (u <= 0.0031308) {\n                return 12.92 * u;\n            } else {\n                return 1.055 * pow(u, 1.0 / 2.4) - 0.055;\n            }\n        }\n        \n        vec3 gammaCorrectedColor(vec3 color) {\n            float red = gammaCorrect(color.r);\n            float green = gammaCorrect(color.g);\n            float blue = gammaCorrect(color.b);\n            return vec3(red, green, blue);\n        }\n        \n        vec3 reinhardLuminanceToneMap(vec3 color) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scale = 1.0 / (1.0 + luminance);\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 reinhardPerChannelToneMap(vec3 color) {\n            return gammaCorrectedColor(color / (color + 1.0));\n        }\n        \n        float extendedReinhardToneMap(float x, float xMax) {\n            return x * (1.0 + (x / (xMax * xMax))) / (1.0 + x);\n        }\n        \n        vec3 extendedReinhardLuminanceToneMap(vec3 color, float overexposureLimit) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scaledLuminance = extendedReinhardToneMap(luminance, overexposureLimit);\n            float scale = scaledLuminance / luminance;\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 extendedReinhardPerChannelToneMap(vec3 color, float overexposureLimit) {\n            float red = extendedReinhardToneMap(color.r, overexposureLimit);\n            float green = extendedReinhardToneMap(color.g, overexposureLimit);\n            float blue = extendedReinhardToneMap(color.b, overexposureLimit);\n            return gammaCorrectedColor(vec3(red, green, blue));\n        }\n        \n        vec3 hableFilmicHelper(vec3 color) {\n            float a = 0.15;\n            float b = 0.5;\n            float c = 0.1;\n            float d = 0.2;\n            float e = 0.02;\n            float f = 0.3;\n            return (color * (a * color + c * b) + d * e) / (color * (a * color + b) + d * f) - e / f;\n        }\n        \n        vec3 hableFilmicToneMap(vec3 color) {\n            float exposureBias = 2.0;\n            vec3 unscaled = hableFilmicHelper(exposureBias * color);\n            vec3 scale = 1.0 / hableFilmicHelper(vec3(11.2));\n            return gammaCorrectedColor(scale * unscaled);\n        }\n        \n        vec3 toneMap(vec3 color, float toneMapType, float toneMapParam) {\n            if (toneMapType == 0.0) {\n                return gammaCorrectedColor(color);\n            } else if (toneMapType == 1.0) {\n                return reinhardLuminanceToneMap(color);\n            } else if (toneMapType == 2.0) {\n                return reinhardPerChannelToneMap(color);\n            } else if (toneMapType == 3.0) {\n                return extendedReinhardLuminanceToneMap(color, toneMapParam);\n            } else if (toneMapType == 4.0) {\n                return extendedReinhardPerChannelToneMap(color, toneMapParam);\n            } else if (toneMapType == 5.0) {\n                return hableFilmicToneMap(color);\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        vec4 toSrgb(vec4 linearColor, mat4 sceneProperties) {\n            vec3 referenceWhite = sceneProperties[2].rgb;\n            // linearColor has premultiplied alpha, but tone mapping works on\n            // non-premultiplied linear RGB so we need to temporarily \'undo\' the\n            // premultiplication before applying tone mapping\n            float invAlpha = inverseAlpha(linearColor.a);\n            float unitR = (linearColor.r * invAlpha) / referenceWhite.r;\n            float unitG = (linearColor.g * invAlpha) / referenceWhite.g;\n            float unitB = (linearColor.b * invAlpha) / referenceWhite.b;\n            float toneMapType = sceneProperties[3][2];\n            float toneMapParam = sceneProperties[3][3];\n            // Apply tone mapping\n            vec3 toneMapped = toneMap(vec3(unitR, unitG, unitB), toneMapType, toneMapParam);\n            // Re-apply premultiplied alpha after tone mapping\n            return vec4(toneMapped * linearColor.a, linearColor.a);\n        }\n        \n        void main() {\n            float useConstantColor = float(sign(constantBaseColor.a));  // 1.0 for color, 0.0 for texture\n            vec4 baseColor = fromSrgb(texture2D(baseColorTexture, interpolatedUv)) * (1.0 - useConstantColor) + constantBaseColor * useConstantColor;\n        \n            float roughness = getFloatValue(roughnessTexture, interpolatedUv, constantRoughness);\n            float metallic = getFloatValue(metallicTexture, interpolatedUv, constantMetallic);\n            float ambientOcclusion = getFloatValue(ambientOcclusionTexture, interpolatedUv, constantAmbientOcclusion);\n        \n            vec3 localNormal = getLocalNormal(normalMapTexture, normalMapType, interpolatedUv);\n            float normalSign = getNormalSign();\n            vec3 originalNormal = normalize(interpolatedNormal) * normalSign;\n            vec3 normalDirection = getMappedNormal(originalNormal, interpolatedTangent, localNormal);\n            vec3 directionToCamera = getDirectionToCamera(interpolatedPosition, sceneProperties);\n        \n            vec3 linearColor = physicalLighting(\n                interpolatedPosition,\n                normalDirection,\n                baseColor.rgb,\n                directionToCamera,\n                viewMatrix,\n                roughness,\n                metallic,\n                ambientOcclusion,\n                lights12,\n                lights34,\n                lights56,\n                lights78,\n                enabledLights\n            );\n        \n            gl_FragColor = toSrgb(vec4(linearColor, baseColor.a), sceneProperties);\n        }\n    ',
 	attributes: {},
-	uniforms: {ambientOcclusionTexture: '_', baseColorTexture: 'bw', constantAmbientOcclusion: 'aa', constantBaseColor: 'by', constantMetallic: 'bB', constantRoughness: 'bC', enabledLights: 'v', lights12: 'cF', lights34: 'dv', lights56: 'dw', lights78: 'dx', metallicTexture: 'b_', normalMapTexture: 'ag', normalMapType: 'ah', roughnessTexture: 'b7', sceneProperties: 'd', viewMatrix: 'e'}
+	uniforms: {ambientOcclusionTexture: '_', baseColorTexture: 'bw', constantAmbientOcclusion: 'aa', constantBaseColor: 'by', constantMetallic: 'bB', constantRoughness: 'bC', enabledLights: 'v', lights12: 'cF', lights34: 'dv', lights56: 'dw', lights78: 'dx', metallicTexture: 'b_', normalMapTexture: 'ag', normalMapType: 'ah', roughnessTexture: 'b7', sceneProperties: 'e', viewMatrix: 'f'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Entity$bumpyPhysicalMesh = function (useTextureOrColor) {
 	return function (roughnessData) {
@@ -20579,7 +20797,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$bumpyPhysicalMesh = function (useT
 																	$ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$bumpyVertex,
 																	$ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$physicalTexturesFragment,
 																	webGLMesh,
-																	{_: ambientOcclusionData, bw: baseColorData, aa: constantAmbientOcclusion, by: $ianmackenzie$elm_3d_scene$Scene3d$Entity$zeroVec4, bB: constantMetallic, bC: constantRoughness, v: enabledLights, cF: lights.cF, dv: lights.dv, dw: lights.dw, dx: lights.dx, b_: metallicData, a: modelMatrix, b: modelScale, ag: normalMapData, ah: normalMapType, c: projectionMatrix, b7: roughnessData, d: sceneProperties, e: viewMatrix});
+																	{_: ambientOcclusionData, bw: baseColorData, aa: constantAmbientOcclusion, by: $ianmackenzie$elm_3d_scene$Scene3d$Entity$zeroVec4, bB: constantMetallic, bC: constantRoughness, v: enabledLights, cF: lights.cF, dv: lights.dv, dw: lights.dw, dx: lights.dx, b_: metallicData, b: modelMatrix, c: modelScale, ag: normalMapData, ah: normalMapType, d: projectionMatrix, b7: roughnessData, e: sceneProperties, f: viewMatrix});
 															}));
 												} else {
 													var constantBaseColor = useTextureOrColor.a;
@@ -20611,14 +20829,14 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$bumpyPhysicalMesh = function (useT
 																		dw: lights.dw,
 																		dx: lights.dx,
 																		b_: metallicData,
-																		a: modelMatrix,
-																		b: modelScale,
+																		b: modelMatrix,
+																		c: modelScale,
 																		ag: normalMapData,
 																		ah: normalMapType,
-																		c: projectionMatrix,
+																		d: projectionMatrix,
 																		b7: roughnessData,
-																		d: sceneProperties,
-																		e: viewMatrix
+																		e: sceneProperties,
+																		f: viewMatrix
 																	});
 															}));
 												}
@@ -20641,8 +20859,8 @@ var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$colorTextureFragment =
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$unlitVertex = {
 	src: '\n        precision highp float;\n        \n        attribute highp vec3 position;\n        attribute mediump vec2 uv;\n        \n        uniform highp vec4 modelScale;\n        uniform highp mat4 modelMatrix;\n        uniform highp mat4 viewMatrix;\n        uniform highp mat4 projectionMatrix;\n        uniform highp mat4 sceneProperties;\n        \n        varying mediump vec2 interpolatedUv;\n        \n        vec4 getWorldPosition(vec3 modelPosition, vec4 modelScale, mat4 modelMatrix) {\n            vec4 scaledPosition = vec4(modelScale.xyz * modelPosition, 1.0);\n            return modelMatrix * scaledPosition;\n        }\n        \n        void main() {\n            vec4 worldPosition = getWorldPosition(position, modelScale, modelMatrix);\n            gl_Position = projectionMatrix * (viewMatrix * worldPosition);\n            interpolatedUv = uv;\n        }\n    ',
-	attributes: {position: 'h4', uv: 'is'},
-	uniforms: {modelMatrix: 'a', modelScale: 'b', projectionMatrix: 'c', sceneProperties: 'd', viewMatrix: 'e'}
+	attributes: {position: 'h5', uv: 'iu'},
+	uniforms: {modelMatrix: 'b', modelScale: 'c', projectionMatrix: 'd', sceneProperties: 'e', viewMatrix: 'f'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Entity$colorTextureMesh = F4(
 	function (data, bounds, webGLMesh, backFaceSetting) {
@@ -20657,7 +20875,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$colorTextureMesh = F4(
 						$ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$unlitVertex,
 						$ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$colorTextureFragment,
 						webGLMesh,
-						{da: data, a: modelMatrix, b: modelScale, c: projectionMatrix, d: sceneProperties, e: viewMatrix});
+						{da: data, b: modelMatrix, c: modelScale, d: projectionMatrix, e: sceneProperties, f: viewMatrix});
 				}));
 	});
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$constantFragment = {
@@ -20667,8 +20885,8 @@ var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$constantFragment = {
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$plainVertex = {
 	src: '\n        precision highp float;\n        \n        attribute highp vec3 position;\n        \n        uniform highp vec4 modelScale;\n        uniform highp mat4 modelMatrix;\n        uniform highp mat4 viewMatrix;\n        uniform highp mat4 projectionMatrix;\n        uniform highp mat4 sceneProperties;\n        \n        vec4 getWorldPosition(vec3 modelPosition, vec4 modelScale, mat4 modelMatrix) {\n            vec4 scaledPosition = vec4(modelScale.xyz * modelPosition, 1.0);\n            return modelMatrix * scaledPosition;\n        }\n        \n        void main () {\n            vec4 worldPosition = getWorldPosition(position, modelScale, modelMatrix);\n            gl_Position = projectionMatrix * (viewMatrix * worldPosition);\n        }\n    ',
-	attributes: {position: 'h4'},
-	uniforms: {modelMatrix: 'a', modelScale: 'b', projectionMatrix: 'c', sceneProperties: 'd', viewMatrix: 'e'}
+	attributes: {position: 'h5'},
+	uniforms: {modelMatrix: 'b', modelScale: 'c', projectionMatrix: 'd', sceneProperties: 'e', viewMatrix: 'f'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Entity$constantMesh = F4(
 	function (color, bounds, webGLMesh, backFaceSetting) {
@@ -20686,11 +20904,11 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$constantMesh = F4(
 						webGLMesh,
 						{
 							bz: $ianmackenzie$elm_3d_scene$Scene3d$Entity$premultiplyColor(color),
-							a: modelMatrix,
-							b: modelScale,
-							c: projectionMatrix,
-							d: sceneProperties,
-							e: viewMatrix
+							b: modelMatrix,
+							c: modelScale,
+							d: projectionMatrix,
+							e: sceneProperties,
+							f: viewMatrix
 						});
 				}));
 	});
@@ -20701,12 +20919,12 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Types$PointNode = F2(
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$constantPointFragment = {
 	src: '\n        precision lowp float;\n        \n        uniform lowp vec4 constantColor;\n        uniform lowp float pointRadius;\n        uniform highp mat4 sceneProperties;\n        \n        float pointAlpha(float pointRadius, vec2 pointCoord) {\n            float pointSize = 2.0 * pointRadius;\n            float x = (pointSize + 2.0) * (pointCoord.s - 0.5);\n            float y = (pointSize + 2.0) * (pointCoord.t - 0.5);\n            float r = sqrt(x * x + y * y);\n            float innerRadius = pointRadius;\n            float outerRadius = pointRadius + 1.0;\n            if (r > outerRadius) {\n                return 0.0;\n            } else if (r > innerRadius) {\n                return outerRadius - r;\n            } else {\n                return 1.0;\n            }\n        }\n        \n        void main () {\n            float supersampling = sceneProperties[3][0];\n            float alpha = pointAlpha(pointRadius * supersampling, gl_PointCoord);\n            gl_FragColor = constantColor * alpha;\n        }\n    ',
 	attributes: {},
-	uniforms: {constantColor: 'bz', pointRadius: 'dJ', sceneProperties: 'd'}
+	uniforms: {constantColor: 'bz', pointRadius: 'dJ', sceneProperties: 'e'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$pointVertex = {
 	src: '\n        precision highp float;\n        \n        attribute highp vec3 position;\n        \n        uniform highp vec4 modelScale;\n        uniform highp mat4 modelMatrix;\n        uniform lowp float pointRadius;\n        uniform highp mat4 viewMatrix;\n        uniform highp mat4 projectionMatrix;\n        uniform highp mat4 sceneProperties;\n        \n        vec4 getWorldPosition(vec3 modelPosition, vec4 modelScale, mat4 modelMatrix) {\n            vec4 scaledPosition = vec4(modelScale.xyz * modelPosition, 1.0);\n            return modelMatrix * scaledPosition;\n        }\n        \n        void main () {\n            vec4 worldPosition = getWorldPosition(position, modelScale, modelMatrix);\n            gl_Position = projectionMatrix * (viewMatrix * worldPosition);\n            float supersampling = sceneProperties[3][0];\n            gl_PointSize = 2.0 * pointRadius * supersampling + 2.0;\n        }\n    ',
-	attributes: {position: 'h4'},
-	uniforms: {modelMatrix: 'a', modelScale: 'b', pointRadius: 'dJ', projectionMatrix: 'c', sceneProperties: 'd', viewMatrix: 'e'}
+	attributes: {position: 'h5'},
+	uniforms: {modelMatrix: 'b', modelScale: 'c', pointRadius: 'dJ', projectionMatrix: 'd', sceneProperties: 'e', viewMatrix: 'f'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Entity$constantPointMesh = F4(
 	function (color, radius, bounds, webGLMesh) {
@@ -20723,19 +20941,19 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$constantPointMesh = F4(
 						webGLMesh,
 						{
 							bz: $ianmackenzie$elm_3d_scene$Scene3d$Entity$premultiplyColor(color),
-							a: modelMatrix,
-							b: modelScale,
+							b: modelMatrix,
+							c: modelScale,
 							dJ: radius,
-							c: projectionMatrix,
-							d: sceneProperties,
-							e: viewMatrix
+							d: projectionMatrix,
+							e: sceneProperties,
+							f: viewMatrix
 						});
 				}));
 	});
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$emissiveFragment = {
 	src: '\n        precision mediump float;\n        \n        uniform mediump vec4 emissiveColor;\n        uniform highp mat4 sceneProperties;\n        \n        float gammaCorrect(float u) {\n            if (u <= 0.0031308) {\n                return 12.92 * u;\n            } else {\n                return 1.055 * pow(u, 1.0 / 2.4) - 0.055;\n            }\n        }\n        \n        vec3 gammaCorrectedColor(vec3 color) {\n            float red = gammaCorrect(color.r);\n            float green = gammaCorrect(color.g);\n            float blue = gammaCorrect(color.b);\n            return vec3(red, green, blue);\n        }\n        \n        vec3 reinhardLuminanceToneMap(vec3 color) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scale = 1.0 / (1.0 + luminance);\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 reinhardPerChannelToneMap(vec3 color) {\n            return gammaCorrectedColor(color / (color + 1.0));\n        }\n        \n        float extendedReinhardToneMap(float x, float xMax) {\n            return x * (1.0 + (x / (xMax * xMax))) / (1.0 + x);\n        }\n        \n        vec3 extendedReinhardLuminanceToneMap(vec3 color, float overexposureLimit) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scaledLuminance = extendedReinhardToneMap(luminance, overexposureLimit);\n            float scale = scaledLuminance / luminance;\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 extendedReinhardPerChannelToneMap(vec3 color, float overexposureLimit) {\n            float red = extendedReinhardToneMap(color.r, overexposureLimit);\n            float green = extendedReinhardToneMap(color.g, overexposureLimit);\n            float blue = extendedReinhardToneMap(color.b, overexposureLimit);\n            return gammaCorrectedColor(vec3(red, green, blue));\n        }\n        \n        vec3 hableFilmicHelper(vec3 color) {\n            float a = 0.15;\n            float b = 0.5;\n            float c = 0.1;\n            float d = 0.2;\n            float e = 0.02;\n            float f = 0.3;\n            return (color * (a * color + c * b) + d * e) / (color * (a * color + b) + d * f) - e / f;\n        }\n        \n        vec3 hableFilmicToneMap(vec3 color) {\n            float exposureBias = 2.0;\n            vec3 unscaled = hableFilmicHelper(exposureBias * color);\n            vec3 scale = 1.0 / hableFilmicHelper(vec3(11.2));\n            return gammaCorrectedColor(scale * unscaled);\n        }\n        \n        vec3 toneMap(vec3 color, float toneMapType, float toneMapParam) {\n            if (toneMapType == 0.0) {\n                return gammaCorrectedColor(color);\n            } else if (toneMapType == 1.0) {\n                return reinhardLuminanceToneMap(color);\n            } else if (toneMapType == 2.0) {\n                return reinhardPerChannelToneMap(color);\n            } else if (toneMapType == 3.0) {\n                return extendedReinhardLuminanceToneMap(color, toneMapParam);\n            } else if (toneMapType == 4.0) {\n                return extendedReinhardPerChannelToneMap(color, toneMapParam);\n            } else if (toneMapType == 5.0) {\n                return hableFilmicToneMap(color);\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        float inverseAlpha(float value) {\n            // the value used for alpha cannot be less than zero\n            float signValue = float(sign(value));\n            return signValue / (value + (signValue - 1.0));\n        }\n        \n        vec4 toSrgb(vec4 linearColor, mat4 sceneProperties) {\n            vec3 referenceWhite = sceneProperties[2].rgb;\n            // linearColor has premultiplied alpha, but tone mapping works on\n            // non-premultiplied linear RGB so we need to temporarily \'undo\' the\n            // premultiplication before applying tone mapping\n            float invAlpha = inverseAlpha(linearColor.a);\n            float unitR = (linearColor.r * invAlpha) / referenceWhite.r;\n            float unitG = (linearColor.g * invAlpha) / referenceWhite.g;\n            float unitB = (linearColor.b * invAlpha) / referenceWhite.b;\n            float toneMapType = sceneProperties[3][2];\n            float toneMapParam = sceneProperties[3][3];\n            // Apply tone mapping\n            vec3 toneMapped = toneMap(vec3(unitR, unitG, unitB), toneMapType, toneMapParam);\n            // Re-apply premultiplied alpha after tone mapping\n            return vec4(toneMapped * linearColor.a, linearColor.a);\n        }\n        \n        void main () {\n            gl_FragColor = toSrgb(emissiveColor, sceneProperties);\n        }\n    ',
 	attributes: {},
-	uniforms: {emissiveColor: 'bI', sceneProperties: 'd'}
+	uniforms: {emissiveColor: 'bI', sceneProperties: 'e'}
 };
 var $ianmackenzie$elm_units$Luminance$inNits = function (_v0) {
 	var numNits = _v0;
@@ -20760,18 +20978,18 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$emissiveMesh = F5(
 								$elm_explorations$linear_algebra$Math$Vector4$scale,
 								$ianmackenzie$elm_units$Luminance$inNits(backlight),
 								color),
-							a: modelMatrix,
-							b: modelScale,
-							c: projectionMatrix,
-							d: sceneProperties,
-							e: viewMatrix
+							b: modelMatrix,
+							c: modelScale,
+							d: projectionMatrix,
+							e: sceneProperties,
+							f: viewMatrix
 						});
 				}));
 	});
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$emissivePointFragment = {
 	src: '\n        precision mediump float;\n        \n        uniform mediump vec4 emissiveColor;\n        uniform lowp float pointRadius;\n        uniform highp mat4 sceneProperties;\n        \n        float gammaCorrect(float u) {\n            if (u <= 0.0031308) {\n                return 12.92 * u;\n            } else {\n                return 1.055 * pow(u, 1.0 / 2.4) - 0.055;\n            }\n        }\n        \n        vec3 gammaCorrectedColor(vec3 color) {\n            float red = gammaCorrect(color.r);\n            float green = gammaCorrect(color.g);\n            float blue = gammaCorrect(color.b);\n            return vec3(red, green, blue);\n        }\n        \n        vec3 reinhardLuminanceToneMap(vec3 color) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scale = 1.0 / (1.0 + luminance);\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 reinhardPerChannelToneMap(vec3 color) {\n            return gammaCorrectedColor(color / (color + 1.0));\n        }\n        \n        float extendedReinhardToneMap(float x, float xMax) {\n            return x * (1.0 + (x / (xMax * xMax))) / (1.0 + x);\n        }\n        \n        vec3 extendedReinhardLuminanceToneMap(vec3 color, float overexposureLimit) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scaledLuminance = extendedReinhardToneMap(luminance, overexposureLimit);\n            float scale = scaledLuminance / luminance;\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 extendedReinhardPerChannelToneMap(vec3 color, float overexposureLimit) {\n            float red = extendedReinhardToneMap(color.r, overexposureLimit);\n            float green = extendedReinhardToneMap(color.g, overexposureLimit);\n            float blue = extendedReinhardToneMap(color.b, overexposureLimit);\n            return gammaCorrectedColor(vec3(red, green, blue));\n        }\n        \n        vec3 hableFilmicHelper(vec3 color) {\n            float a = 0.15;\n            float b = 0.5;\n            float c = 0.1;\n            float d = 0.2;\n            float e = 0.02;\n            float f = 0.3;\n            return (color * (a * color + c * b) + d * e) / (color * (a * color + b) + d * f) - e / f;\n        }\n        \n        vec3 hableFilmicToneMap(vec3 color) {\n            float exposureBias = 2.0;\n            vec3 unscaled = hableFilmicHelper(exposureBias * color);\n            vec3 scale = 1.0 / hableFilmicHelper(vec3(11.2));\n            return gammaCorrectedColor(scale * unscaled);\n        }\n        \n        vec3 toneMap(vec3 color, float toneMapType, float toneMapParam) {\n            if (toneMapType == 0.0) {\n                return gammaCorrectedColor(color);\n            } else if (toneMapType == 1.0) {\n                return reinhardLuminanceToneMap(color);\n            } else if (toneMapType == 2.0) {\n                return reinhardPerChannelToneMap(color);\n            } else if (toneMapType == 3.0) {\n                return extendedReinhardLuminanceToneMap(color, toneMapParam);\n            } else if (toneMapType == 4.0) {\n                return extendedReinhardPerChannelToneMap(color, toneMapParam);\n            } else if (toneMapType == 5.0) {\n                return hableFilmicToneMap(color);\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        float inverseAlpha(float value) {\n            // the value used for alpha cannot be less than zero\n            float signValue = float(sign(value));\n            return signValue / (value + (signValue - 1.0));\n        }\n        \n        vec4 toSrgb(vec4 linearColor, mat4 sceneProperties) {\n            vec3 referenceWhite = sceneProperties[2].rgb;\n            // linearColor has premultiplied alpha, but tone mapping works on\n            // non-premultiplied linear RGB so we need to temporarily \'undo\' the\n            // premultiplication before applying tone mapping\n            float invAlpha = inverseAlpha(linearColor.a);\n            float unitR = (linearColor.r * invAlpha) / referenceWhite.r;\n            float unitG = (linearColor.g * invAlpha) / referenceWhite.g;\n            float unitB = (linearColor.b * invAlpha) / referenceWhite.b;\n            float toneMapType = sceneProperties[3][2];\n            float toneMapParam = sceneProperties[3][3];\n            // Apply tone mapping\n            vec3 toneMapped = toneMap(vec3(unitR, unitG, unitB), toneMapType, toneMapParam);\n            // Re-apply premultiplied alpha after tone mapping\n            return vec4(toneMapped * linearColor.a, linearColor.a);\n        }\n        \n        float pointAlpha(float pointRadius, vec2 pointCoord) {\n            float pointSize = 2.0 * pointRadius;\n            float x = (pointSize + 2.0) * (pointCoord.s - 0.5);\n            float y = (pointSize + 2.0) * (pointCoord.t - 0.5);\n            float r = sqrt(x * x + y * y);\n            float innerRadius = pointRadius;\n            float outerRadius = pointRadius + 1.0;\n            if (r > outerRadius) {\n                return 0.0;\n            } else if (r > innerRadius) {\n                return outerRadius - r;\n            } else {\n                return 1.0;\n            }\n        }\n        \n        void main () {\n            vec4 color = toSrgb(emissiveColor, sceneProperties);\n            float supersampling = sceneProperties[3][0];\n            float alpha = pointAlpha(pointRadius * supersampling, gl_PointCoord);\n            gl_FragColor = color * alpha;\n        }\n    ',
 	attributes: {},
-	uniforms: {emissiveColor: 'bI', pointRadius: 'dJ', sceneProperties: 'd'}
+	uniforms: {emissiveColor: 'bI', pointRadius: 'dJ', sceneProperties: 'e'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Entity$emissivePointMesh = F5(
 	function (color, backlight, radius, bounds, webGLMesh) {
@@ -20791,12 +21009,12 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$emissivePointMesh = F5(
 								$elm_explorations$linear_algebra$Math$Vector4$scale,
 								$ianmackenzie$elm_units$Luminance$inNits(backlight),
 								color),
-							a: modelMatrix,
-							b: modelScale,
+							b: modelMatrix,
+							c: modelScale,
 							dJ: radius,
-							c: projectionMatrix,
-							d: sceneProperties,
-							e: viewMatrix
+							d: projectionMatrix,
+							e: sceneProperties,
+							f: viewMatrix
 						});
 				}));
 	});
@@ -20804,12 +21022,12 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$empty = $ianmackenzie$elm_3d_scene
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$lambertianFragment = {
 	src: '\n        precision highp float;\n        \n        uniform highp mat4 sceneProperties;\n        uniform highp mat4 lights12;\n        uniform highp mat4 lights34;\n        uniform highp mat4 lights56;\n        uniform highp mat4 lights78;\n        uniform lowp vec4 enabledLights;\n        uniform lowp vec4 materialColor;\n        uniform lowp float ambientOcclusion;\n        uniform highp mat4 viewMatrix;\n        \n        varying highp vec3 interpolatedPosition;\n        varying highp vec3 interpolatedNormal;\n        \n        const lowp float kPerspectiveProjection = 0.0;\n        const lowp float kOrthographicProjection = 1.0;\n        const lowp float kDirectionalLight = 1.0;\n        const lowp float kPointLight = 2.0;\n        const highp float kPi = 3.14159265359;\n        const lowp float kDisabledLight = 0.0;\n        const lowp float kSoftLighting = 3.0;\n        \n        float getNormalSign() {\n            return 2.0 * float(gl_FrontFacing) - 1.0;\n        }\n        \n        vec3 getDirectionToCamera(vec3 surfacePosition, mat4 sceneProperties) {\n            float projectionType = sceneProperties[1].w;\n            if (projectionType == kPerspectiveProjection) {\n                vec3 cameraPoint = sceneProperties[1].xyz;\n                return normalize(cameraPoint - surfacePosition);\n            } else if (projectionType == kOrthographicProjection) {\n                return sceneProperties[1].xyz;\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        void getDirectionToLightAndNormalIlluminance(\n            vec4 xyz_type,\n            vec4 rgb_parameter,\n            vec3 surfacePosition,\n            out vec3 directionToLight,\n            out vec3 normalIlluminance\n        ) {\n            float lightType = xyz_type.w;\n            if (lightType == kDirectionalLight) {\n                directionToLight = xyz_type.xyz;\n                normalIlluminance = rgb_parameter.rgb;\n            } else if (lightType == kPointLight) {\n                vec3 lightPosition = xyz_type.xyz;\n                vec3 displacement = lightPosition - surfacePosition;\n                float distance = length(displacement);\n                directionToLight = displacement / distance;\n                normalIlluminance = rgb_parameter.rgb / (4.0 * kPi * distance * distance);\n            }\n        }\n        \n        float positiveDotProduct(vec3 v1, vec3 v2) {\n            return clamp(dot(v1, v2), 0.0, 1.0);\n        }\n        \n        vec3 softLightingLuminance(\n            vec3 aboveLuminance,\n            vec3 belowLuminance,\n            vec3 localUpDirection,\n            vec3 localLightDirection\n        ) {\n            float sinElevation = dot(localLightDirection, localUpDirection);\n            float t = (sinElevation + 1.0) / 2.0;\n            return aboveLuminance * t + belowLuminance * (1.0 - t);\n        }\n        \n        vec3 lambertianLight(\n            vec3 surfacePosition,\n            vec3 surfaceNormal,\n            vec3 materialColor,\n            float ambientOcclusion,\n            vec4 xyz_type,\n            vec4 rgb_parameter\n        ) {\n            float lightType = xyz_type.w;\n            if (lightType == kDisabledLight) {\n                return vec3(0.0, 0.0, 0.0);\n            } else if (lightType == kSoftLighting) {\n                vec3 upDirection = xyz_type.xyz;\n                vec3 aboveLuminance = rgb_parameter.rgb;\n                vec3 belowLuminance = rgb_parameter.a * aboveLuminance;\n                vec3 luminance = softLightingLuminance(aboveLuminance, belowLuminance, upDirection, surfaceNormal);\n                return luminance * materialColor * ambientOcclusion;\n            }\n        \n            vec3 directionToLight = vec3(0.0, 0.0, 0.0);\n            vec3 normalIlluminance = vec3(0.0, 0.0, 0.0);\n            getDirectionToLightAndNormalIlluminance(\n                xyz_type,\n                rgb_parameter,\n                surfacePosition,\n                directionToLight,\n                normalIlluminance\n            );\n        \n            float dotNL = positiveDotProduct(directionToLight, surfaceNormal);\n            return (normalIlluminance * dotNL) * (materialColor / kPi);\n        }\n        \n        vec3 lambertianLighting(\n            vec3 surfacePosition,\n            vec3 surfaceNormal,\n            vec3 materialColor,\n            float ambientOcclusion,\n            mat4 lights12,\n            mat4 lights34,\n            mat4 lights56,\n            mat4 lights78,\n            vec4 enabledLights\n        ) {\n            vec3 litColor1 = enabledLights[0] == 1.0 ? lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights12[0], lights12[1]) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor2 = enabledLights[1] == 1.0 ? lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights12[2], lights12[3]) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor3 = enabledLights[2] == 1.0 ? lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights34[0], lights34[1]) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor4 = enabledLights[3] == 1.0 ? lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights34[2], lights34[3]) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor5 = lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights56[0], lights56[1]);\n            vec3 litColor6 = lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights56[2], lights56[3]);\n            vec3 litColor7 = lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights78[0], lights78[1]);\n            vec3 litColor8 = lambertianLight(surfacePosition, surfaceNormal, materialColor, ambientOcclusion, lights78[2], lights78[3]);\n            return litColor1 + litColor2 + litColor3 + litColor4 + litColor5 + litColor6 + litColor7 + litColor8;\n        }\n        \n        float gammaCorrect(float u) {\n            if (u <= 0.0031308) {\n                return 12.92 * u;\n            } else {\n                return 1.055 * pow(u, 1.0 / 2.4) - 0.055;\n            }\n        }\n        \n        vec3 gammaCorrectedColor(vec3 color) {\n            float red = gammaCorrect(color.r);\n            float green = gammaCorrect(color.g);\n            float blue = gammaCorrect(color.b);\n            return vec3(red, green, blue);\n        }\n        \n        vec3 reinhardLuminanceToneMap(vec3 color) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scale = 1.0 / (1.0 + luminance);\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 reinhardPerChannelToneMap(vec3 color) {\n            return gammaCorrectedColor(color / (color + 1.0));\n        }\n        \n        float extendedReinhardToneMap(float x, float xMax) {\n            return x * (1.0 + (x / (xMax * xMax))) / (1.0 + x);\n        }\n        \n        vec3 extendedReinhardLuminanceToneMap(vec3 color, float overexposureLimit) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scaledLuminance = extendedReinhardToneMap(luminance, overexposureLimit);\n            float scale = scaledLuminance / luminance;\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 extendedReinhardPerChannelToneMap(vec3 color, float overexposureLimit) {\n            float red = extendedReinhardToneMap(color.r, overexposureLimit);\n            float green = extendedReinhardToneMap(color.g, overexposureLimit);\n            float blue = extendedReinhardToneMap(color.b, overexposureLimit);\n            return gammaCorrectedColor(vec3(red, green, blue));\n        }\n        \n        vec3 hableFilmicHelper(vec3 color) {\n            float a = 0.15;\n            float b = 0.5;\n            float c = 0.1;\n            float d = 0.2;\n            float e = 0.02;\n            float f = 0.3;\n            return (color * (a * color + c * b) + d * e) / (color * (a * color + b) + d * f) - e / f;\n        }\n        \n        vec3 hableFilmicToneMap(vec3 color) {\n            float exposureBias = 2.0;\n            vec3 unscaled = hableFilmicHelper(exposureBias * color);\n            vec3 scale = 1.0 / hableFilmicHelper(vec3(11.2));\n            return gammaCorrectedColor(scale * unscaled);\n        }\n        \n        vec3 toneMap(vec3 color, float toneMapType, float toneMapParam) {\n            if (toneMapType == 0.0) {\n                return gammaCorrectedColor(color);\n            } else if (toneMapType == 1.0) {\n                return reinhardLuminanceToneMap(color);\n            } else if (toneMapType == 2.0) {\n                return reinhardPerChannelToneMap(color);\n            } else if (toneMapType == 3.0) {\n                return extendedReinhardLuminanceToneMap(color, toneMapParam);\n            } else if (toneMapType == 4.0) {\n                return extendedReinhardPerChannelToneMap(color, toneMapParam);\n            } else if (toneMapType == 5.0) {\n                return hableFilmicToneMap(color);\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        float inverseAlpha(float value) {\n            // the value used for alpha cannot be less than zero\n            float signValue = float(sign(value));\n            return signValue / (value + (signValue - 1.0));\n        }\n        \n        vec4 toSrgb(vec4 linearColor, mat4 sceneProperties) {\n            vec3 referenceWhite = sceneProperties[2].rgb;\n            // linearColor has premultiplied alpha, but tone mapping works on\n            // non-premultiplied linear RGB so we need to temporarily \'undo\' the\n            // premultiplication before applying tone mapping\n            float invAlpha = inverseAlpha(linearColor.a);\n            float unitR = (linearColor.r * invAlpha) / referenceWhite.r;\n            float unitG = (linearColor.g * invAlpha) / referenceWhite.g;\n            float unitB = (linearColor.b * invAlpha) / referenceWhite.b;\n            float toneMapType = sceneProperties[3][2];\n            float toneMapParam = sceneProperties[3][3];\n            // Apply tone mapping\n            vec3 toneMapped = toneMap(vec3(unitR, unitG, unitB), toneMapType, toneMapParam);\n            // Re-apply premultiplied alpha after tone mapping\n            return vec4(toneMapped * linearColor.a, linearColor.a);\n        }\n        \n        void main() {\n            vec3 normalDirection = normalize(interpolatedNormal) * getNormalSign();\n            vec3 directionToCamera = getDirectionToCamera(interpolatedPosition, sceneProperties);\n        \n            vec3 linearColor = lambertianLighting(\n                interpolatedPosition,\n                normalDirection,\n                materialColor.rgb,\n                ambientOcclusion,\n                lights12,\n                lights34,\n                lights56,\n                lights78,\n                enabledLights\n            );\n        \n            gl_FragColor = toSrgb(vec4(linearColor, materialColor.a), sceneProperties);\n        }\n    ',
 	attributes: {},
-	uniforms: {ambientOcclusion: 'bu', enabledLights: 'v', lights12: 'cF', lights34: 'dv', lights56: 'dw', lights78: 'dx', materialColor: 'eq', sceneProperties: 'd', viewMatrix: 'e'}
+	uniforms: {ambientOcclusion: 'bu', enabledLights: 'v', lights12: 'cF', lights34: 'dv', lights56: 'dw', lights78: 'dx', materialColor: 'eq', sceneProperties: 'e', viewMatrix: 'f'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$uniformVertex = {
 	src: '\n        precision highp float;\n        \n        attribute highp vec3 position;\n        attribute highp vec3 normal;\n        \n        uniform highp vec4 modelScale;\n        uniform highp mat4 modelMatrix;\n        uniform highp mat4 viewMatrix;\n        uniform highp mat4 projectionMatrix;\n        uniform highp mat4 sceneProperties;\n        \n        varying highp vec3 interpolatedPosition;\n        varying highp vec3 interpolatedNormal;\n        \n        vec4 getWorldPosition(vec3 modelPosition, vec4 modelScale, mat4 modelMatrix) {\n            vec4 scaledPosition = vec4(modelScale.xyz * modelPosition, 1.0);\n            return modelMatrix * scaledPosition;\n        }\n        \n        vec3 safeNormalize(vec3 vector) {\n            if (vector == vec3(0.0, 0.0, 0.0)) {\n                return vector;\n            } else {\n                return normalize(vector);\n            }\n        }\n        \n        vec3 getWorldNormal(vec3 modelNormal, vec4 modelScale, mat4 modelMatrix) {\n            vec3 normalScale = vec3(modelScale.w / modelScale.x, modelScale.w / modelScale.y, modelScale.w / modelScale.z);\n            return (modelMatrix * vec4(safeNormalize(normalScale * modelNormal), 0.0)).xyz;\n        }\n        \n        void main () {\n            vec4 worldPosition = getWorldPosition(position, modelScale, modelMatrix);\n            gl_Position = projectionMatrix * (viewMatrix * worldPosition);\n            interpolatedPosition = worldPosition.xyz;\n            interpolatedNormal = getWorldNormal(normal, modelScale, modelMatrix);\n        }\n    ',
-	attributes: {normal: 'hQ', position: 'h4'},
-	uniforms: {modelMatrix: 'a', modelScale: 'b', projectionMatrix: 'c', sceneProperties: 'd', viewMatrix: 'e'}
+	attributes: {normal: 'hR', position: 'h5'},
+	uniforms: {modelMatrix: 'b', modelScale: 'c', projectionMatrix: 'd', sceneProperties: 'e', viewMatrix: 'f'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Entity$lambertianMesh = F5(
 	function (color, ambientOcclusion, bounds, webGLMesh, backFaceSetting) {
@@ -20835,18 +21053,18 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$lambertianMesh = F5(
 							dw: lights.dw,
 							dx: lights.dx,
 							eq: $ianmackenzie$elm_3d_scene$Scene3d$Entity$premultiplyColor(color),
-							a: modelMatrix,
-							b: modelScale,
-							c: projectionMatrix,
-							d: sceneProperties,
-							e: viewMatrix
+							b: modelMatrix,
+							c: modelScale,
+							d: projectionMatrix,
+							e: sceneProperties,
+							f: viewMatrix
 						});
 				}));
 	});
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$physicalFragment = {
 	src: '\n        precision highp float;\n        \n        uniform highp mat4 sceneProperties;\n        uniform highp mat4 viewMatrix;\n        uniform highp mat4 lights12;\n        uniform highp mat4 lights34;\n        uniform highp mat4 lights56;\n        uniform highp mat4 lights78;\n        uniform lowp vec4 enabledLights;\n        uniform lowp vec4 baseColor;\n        uniform lowp float roughness;\n        uniform lowp float metallic;\n        uniform lowp float ambientOcclusion;\n        \n        varying highp vec3 interpolatedPosition;\n        varying highp vec3 interpolatedNormal;\n        \n        const lowp float kPerspectiveProjection = 0.0;\n        const lowp float kOrthographicProjection = 1.0;\n        const lowp float kDirectionalLight = 1.0;\n        const lowp float kPointLight = 2.0;\n        const highp float kPi = 3.14159265359;\n        const mediump float kMediumpFloatMax = 65504.0;\n        const lowp float kDisabledLight = 0.0;\n        const lowp float kSoftLighting = 3.0;\n        \n        float getNormalSign() {\n            return 2.0 * float(gl_FrontFacing) - 1.0;\n        }\n        \n        vec3 getDirectionToCamera(vec3 surfacePosition, mat4 sceneProperties) {\n            float projectionType = sceneProperties[1].w;\n            if (projectionType == kPerspectiveProjection) {\n                vec3 cameraPoint = sceneProperties[1].xyz;\n                return normalize(cameraPoint - surfacePosition);\n            } else if (projectionType == kOrthographicProjection) {\n                return sceneProperties[1].xyz;\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        void getDirectionToLightAndNormalIlluminance(\n            vec4 xyz_type,\n            vec4 rgb_parameter,\n            vec3 surfacePosition,\n            out vec3 directionToLight,\n            out vec3 normalIlluminance\n        ) {\n            float lightType = xyz_type.w;\n            if (lightType == kDirectionalLight) {\n                directionToLight = xyz_type.xyz;\n                normalIlluminance = rgb_parameter.rgb;\n            } else if (lightType == kPointLight) {\n                vec3 lightPosition = xyz_type.xyz;\n                vec3 displacement = lightPosition - surfacePosition;\n                float distance = length(displacement);\n                directionToLight = displacement / distance;\n                normalIlluminance = rgb_parameter.rgb / (4.0 * kPi * distance * distance);\n            }\n        }\n        \n        float positiveDotProduct(vec3 v1, vec3 v2) {\n            return clamp(dot(v1, v2), 0.0, 1.0);\n        }\n        \n        // Adapted from https://google.github.io/filament/Filament.md.html#materialsystem/specularbrdf/normaldistributionfunction(speculard)\n        float specularD(float alpha, float dotNH, vec3 normalDirection, vec3 halfDirection) {\n            vec3 crossNH = cross(normalDirection, halfDirection);\n            float a = dotNH * alpha;\n            float k = alpha / (dot(crossNH, crossNH) + a * a);\n            float d = k * k * (1.0 / kPi);\n            return min(d, kMediumpFloatMax);\n        }\n        \n        float safeQuotient(float numerator, float denominator) {\n            if (denominator == 0.0) {\n                return 0.0;\n            } else {\n                return numerator / denominator;\n            }\n        }\n        \n        float g1(float dotNV, float alphaSquared) {\n            return safeQuotient(2.0 * dotNV, dotNV + sqrt(alphaSquared + (1.0 - alphaSquared) * dotNV * dotNV));\n        }\n        \n        float specularG(float dotNL, float dotNV, float alphaSquared) {\n            return g1(dotNV, alphaSquared) * g1(dotNL, alphaSquared);\n        }\n        \n        vec3 fresnelColor(vec3 specularBaseColor, float dotVH) {\n            vec3 one = vec3(1.0, 1.0, 1.0);\n            float scale = exp2((-5.55473 * dotVH - 6.98316) * dotVH);\n            return specularBaseColor + (one - specularBaseColor) * scale;\n        }\n        \n        vec3 brdf(vec3 normalDirection, vec3 directionToCamera, vec3 directionToLight, float alpha, float dotNV, float dotNL, vec3 specularBaseColor, vec3 normalIlluminance) {\n            vec3 halfDirection = normalize(directionToCamera + directionToLight);\n            float dotVH = positiveDotProduct(directionToCamera, halfDirection);\n            float dotNH = positiveDotProduct(normalDirection, halfDirection);\n            float dotNHSquared = dotNH * dotNH;\n        \n            float d = specularD(alpha, dotNH, normalDirection, halfDirection);\n            float g = specularG(dotNL, dotNV, alpha * alpha);\n            vec3 f = fresnelColor(specularBaseColor, dotVH);\n            return safeQuotient(d * g, 4.0 * dotNL * dotNV) * f;\n        }\n        \n        vec3 sampleFacetNormal(vec3 vH, vec3 vT1, vec3 vT2, float s, float alpha) {\n            float t2 = (1.0 - s);\n            vec3 vNh = t2 * vT2 + sqrt(max(0.0, 1.0 - t2 * t2)) * vH;\n            return normalize(vec3(alpha * vNh.x, alpha * vNh.y, max(0.0, vNh.z)));\n        }\n        \n        vec3 softLightingLuminance(\n            vec3 aboveLuminance,\n            vec3 belowLuminance,\n            vec3 localUpDirection,\n            vec3 localLightDirection\n        ) {\n            float sinElevation = dot(localLightDirection, localUpDirection);\n            float t = (sinElevation + 1.0) / 2.0;\n            return aboveLuminance * t + belowLuminance * (1.0 - t);\n        }\n        \n        vec3 softLightingSpecularSample(\n            vec3 aboveLuminance,\n            vec3 belowLuminance,\n            vec3 localUpDirection,\n            vec3 localViewDirection,\n            vec3 localLightDirection,\n            vec3 localHalfDirection,\n            float alphaSquared,\n            vec3 specularBaseColor\n        ) {\n            vec3 luminance = softLightingLuminance(aboveLuminance, belowLuminance, localUpDirection, localLightDirection);\n            float dotVH = positiveDotProduct(localViewDirection, localHalfDirection);\n            float dotNL = localLightDirection.z;\n            return luminance * (fresnelColor(specularBaseColor, dotVH) * g1(dotNL, alphaSquared));\n        }\n        \n        vec3 softLighting(\n            vec3 normalDirection,\n            vec3 diffuseBaseColor,\n            vec3 specularBaseColor,\n            float alpha,\n            vec3 directionToCamera,\n            vec3 viewY,\n            vec4 xyz_type,\n            vec4 rgb_parameter\n        ) {\n            float alphaSquared = alpha * alpha;\n            vec3 upDirection = xyz_type.xyz;\n            vec3 luminanceAbove = rgb_parameter.rgb;\n            vec3 luminanceBelow = rgb_parameter.a * luminanceAbove;\n            vec3 crossProduct = cross(normalDirection, directionToCamera);\n            float crossMagnitude = length(crossProduct);\n            vec3 xDirection = vec3(0.0, 0.0, 0.0);\n            vec3 yDirection = vec3(0.0, 0.0, 0.0);\n            if (crossMagnitude > 1.0e-6) {\n                yDirection = (1.0 / crossMagnitude) * crossProduct;\n                xDirection = cross(yDirection, normalDirection);\n            } else {\n                vec3 viewY = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);\n                xDirection = normalize(cross(viewY, normalDirection));\n                yDirection = cross(normalDirection, xDirection);\n            }\n            float localViewX = dot(directionToCamera, xDirection);\n            float localViewZ = dot(directionToCamera, normalDirection);\n            vec3 localViewDirection = vec3(localViewX, 0, localViewZ);\n            float localUpX = dot(upDirection, xDirection);\n            float localUpY = dot(upDirection, yDirection);\n            float localUpZ = dot(upDirection, normalDirection);\n            vec3 localUpDirection = vec3(localUpX, localUpY, localUpZ);\n        \n            vec3 vH = normalize(vec3(alpha * localViewX, 0.0, localViewZ));\n            vec3 vT1 = vec3(0.0, 1.0, 0.0);\n            vec3 vT2 = cross(vH, vT1);\n            float s = 0.5 * (1.0 + vH.z);\n        \n            vec3 localHalfDirection = sampleFacetNormal(vH, vT1, vT2, s, alpha);\n            vec3 localLightDirection = vec3(0.0, 0.0, 0.0);\n        \n            localLightDirection = -reflect(localViewDirection, localHalfDirection);\n            vec3 specular = softLightingSpecularSample(luminanceAbove, luminanceBelow, localUpDirection, localViewDirection, localLightDirection, localHalfDirection, alphaSquared, specularBaseColor);\n        \n            localLightDirection = vec3(0.000000, 0.000000, 1.000000);\n            vec3 diffuse = softLightingLuminance(luminanceAbove, luminanceBelow, localUpDirection, localLightDirection) * localLightDirection.z;\n        \n            return specular + diffuse * diffuseBaseColor;\n        }\n        \n        vec3 physicalLight(\n            vec4 xyz_type,\n            vec4 rgb_parameter,\n            vec3 surfacePosition,\n            vec3 normalDirection,\n            vec3 directionToCamera,\n            vec3 viewY,\n            float dotNV,\n            vec3 diffuseBaseColor,\n            vec3 specularBaseColor,\n            float alpha,\n            float ambientOcclusion\n        ) {\n            float lightType = xyz_type.w;\n            if (lightType == kDisabledLight) {\n                return vec3(0.0, 0.0, 0.0);\n            } else if (lightType == kSoftLighting) {\n                return softLighting(normalDirection, diffuseBaseColor, specularBaseColor, alpha, directionToCamera, viewY, xyz_type, rgb_parameter) * ambientOcclusion;\n            }\n        \n            vec3 directionToLight = vec3(0.0, 0.0, 0.0);\n            vec3 normalIlluminance = vec3(0.0, 0.0, 0.0);\n            getDirectionToLightAndNormalIlluminance(xyz_type, rgb_parameter, surfacePosition, directionToLight, normalIlluminance);\n        \n            float dotNL = positiveDotProduct(normalDirection, directionToLight);\n            vec3 specularColor = brdf(normalDirection, directionToCamera, directionToLight, alpha, dotNV, dotNL, specularBaseColor, normalIlluminance);\n            return (normalIlluminance * dotNL) * ((diffuseBaseColor / kPi) + specularColor);\n        }\n        \n        vec3 physicalLighting(\n            vec3 surfacePosition,\n            vec3 surfaceNormal,\n            vec3 baseColor,\n            vec3 directionToCamera,\n            mat4 viewMatrix,\n            float roughness,\n            float metallic,\n            float ambientOcclusion,\n            mat4 lights12,\n            mat4 lights34,\n            mat4 lights56,\n            mat4 lights78,\n            vec4 enabledLights\n        ) {\n            float dotNV = positiveDotProduct(surfaceNormal, directionToCamera);\n            float alpha = roughness * roughness;\n            float nonmetallic = 1.0 - metallic;\n            vec3 diffuseBaseColor = nonmetallic * 0.96 * baseColor;\n            vec3 specularBaseColor = nonmetallic * 0.04 * vec3(1.0, 1.0, 1.0) + metallic * baseColor;\n            vec3 viewY = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);\n        \n            vec3 litColor1 = enabledLights[0] == 1.0 ? physicalLight(lights12[0], lights12[1], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor2 = enabledLights[1] == 1.0 ? physicalLight(lights12[2], lights12[3], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor3 = enabledLights[2] == 1.0 ? physicalLight(lights34[0], lights34[1], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor4 = enabledLights[3] == 1.0 ? physicalLight(lights34[2], lights34[3], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion) : vec3(0.0, 0.0, 0.0);\n            vec3 litColor5 = physicalLight(lights56[0], lights56[1], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion);\n            vec3 litColor6 = physicalLight(lights56[2], lights56[3], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion);\n            vec3 litColor7 = physicalLight(lights78[0], lights78[1], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion);\n            vec3 litColor8 = physicalLight(lights78[2], lights78[3], surfacePosition, surfaceNormal, directionToCamera, viewY, dotNV, diffuseBaseColor, specularBaseColor, alpha, ambientOcclusion);\n            return litColor1 + litColor2 + litColor3 + litColor4 + litColor5 + litColor6 + litColor7 + litColor8;\n        }\n        \n        float gammaCorrect(float u) {\n            if (u <= 0.0031308) {\n                return 12.92 * u;\n            } else {\n                return 1.055 * pow(u, 1.0 / 2.4) - 0.055;\n            }\n        }\n        \n        vec3 gammaCorrectedColor(vec3 color) {\n            float red = gammaCorrect(color.r);\n            float green = gammaCorrect(color.g);\n            float blue = gammaCorrect(color.b);\n            return vec3(red, green, blue);\n        }\n        \n        vec3 reinhardLuminanceToneMap(vec3 color) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scale = 1.0 / (1.0 + luminance);\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 reinhardPerChannelToneMap(vec3 color) {\n            return gammaCorrectedColor(color / (color + 1.0));\n        }\n        \n        float extendedReinhardToneMap(float x, float xMax) {\n            return x * (1.0 + (x / (xMax * xMax))) / (1.0 + x);\n        }\n        \n        vec3 extendedReinhardLuminanceToneMap(vec3 color, float overexposureLimit) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scaledLuminance = extendedReinhardToneMap(luminance, overexposureLimit);\n            float scale = scaledLuminance / luminance;\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 extendedReinhardPerChannelToneMap(vec3 color, float overexposureLimit) {\n            float red = extendedReinhardToneMap(color.r, overexposureLimit);\n            float green = extendedReinhardToneMap(color.g, overexposureLimit);\n            float blue = extendedReinhardToneMap(color.b, overexposureLimit);\n            return gammaCorrectedColor(vec3(red, green, blue));\n        }\n        \n        vec3 hableFilmicHelper(vec3 color) {\n            float a = 0.15;\n            float b = 0.5;\n            float c = 0.1;\n            float d = 0.2;\n            float e = 0.02;\n            float f = 0.3;\n            return (color * (a * color + c * b) + d * e) / (color * (a * color + b) + d * f) - e / f;\n        }\n        \n        vec3 hableFilmicToneMap(vec3 color) {\n            float exposureBias = 2.0;\n            vec3 unscaled = hableFilmicHelper(exposureBias * color);\n            vec3 scale = 1.0 / hableFilmicHelper(vec3(11.2));\n            return gammaCorrectedColor(scale * unscaled);\n        }\n        \n        vec3 toneMap(vec3 color, float toneMapType, float toneMapParam) {\n            if (toneMapType == 0.0) {\n                return gammaCorrectedColor(color);\n            } else if (toneMapType == 1.0) {\n                return reinhardLuminanceToneMap(color);\n            } else if (toneMapType == 2.0) {\n                return reinhardPerChannelToneMap(color);\n            } else if (toneMapType == 3.0) {\n                return extendedReinhardLuminanceToneMap(color, toneMapParam);\n            } else if (toneMapType == 4.0) {\n                return extendedReinhardPerChannelToneMap(color, toneMapParam);\n            } else if (toneMapType == 5.0) {\n                return hableFilmicToneMap(color);\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        float inverseAlpha(float value) {\n            // the value used for alpha cannot be less than zero\n            float signValue = float(sign(value));\n            return signValue / (value + (signValue - 1.0));\n        }\n        \n        vec4 toSrgb(vec4 linearColor, mat4 sceneProperties) {\n            vec3 referenceWhite = sceneProperties[2].rgb;\n            // linearColor has premultiplied alpha, but tone mapping works on\n            // non-premultiplied linear RGB so we need to temporarily \'undo\' the\n            // premultiplication before applying tone mapping\n            float invAlpha = inverseAlpha(linearColor.a);\n            float unitR = (linearColor.r * invAlpha) / referenceWhite.r;\n            float unitG = (linearColor.g * invAlpha) / referenceWhite.g;\n            float unitB = (linearColor.b * invAlpha) / referenceWhite.b;\n            float toneMapType = sceneProperties[3][2];\n            float toneMapParam = sceneProperties[3][3];\n            // Apply tone mapping\n            vec3 toneMapped = toneMap(vec3(unitR, unitG, unitB), toneMapType, toneMapParam);\n            // Re-apply premultiplied alpha after tone mapping\n            return vec4(toneMapped * linearColor.a, linearColor.a);\n        }\n        \n        void main() {\n            vec3 normalDirection = normalize(interpolatedNormal) * getNormalSign();\n            vec3 directionToCamera = getDirectionToCamera(interpolatedPosition, sceneProperties);\n        \n            vec3 linearColor = physicalLighting(\n                interpolatedPosition,\n                normalDirection,\n                baseColor.rgb,\n                directionToCamera,\n                viewMatrix,\n                roughness,\n                metallic,\n                ambientOcclusion,\n                lights12,\n                lights34,\n                lights56,\n                lights78,\n                enabledLights\n            );\n        \n            gl_FragColor = toSrgb(vec4(linearColor, baseColor.a), sceneProperties);\n        }\n    ',
 	attributes: {},
-	uniforms: {ambientOcclusion: 'bu', baseColor: 'd3', enabledLights: 'v', lights12: 'cF', lights34: 'dv', lights56: 'dw', lights78: 'dx', metallic: 'es', roughness: 'eN', sceneProperties: 'd', viewMatrix: 'e'}
+	uniforms: {ambientOcclusion: 'bu', baseColor: 'd3', enabledLights: 'v', lights12: 'cF', lights34: 'dv', lights56: 'dw', lights78: 'dx', metallic: 'es', roughness: 'eN', sceneProperties: 'e', viewMatrix: 'f'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Entity$physicalMesh = F7(
 	function (color, roughness, metallic, ambientOcclusion, bounds, webGLMesh, backFaceSetting) {
@@ -20873,12 +21091,12 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$physicalMesh = F7(
 							dw: lights.dw,
 							dx: lights.dx,
 							es: metallic,
-							a: modelMatrix,
-							b: modelScale,
-							c: projectionMatrix,
+							b: modelMatrix,
+							c: modelScale,
+							d: projectionMatrix,
 							eN: roughness,
-							d: sceneProperties,
-							e: viewMatrix
+							e: sceneProperties,
+							f: viewMatrix
 						});
 				}));
 	});
@@ -20920,7 +21138,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$normalMapTuple = F2(
 			return _Utils_Tuple2(fallbackData, 0.0);
 		} else {
 			var data = channel.a.x;
-			var format = channel.a.hm;
+			var format = channel.a.hn;
 			return _Utils_Tuple2(
 				data,
 				function () {
@@ -21053,7 +21271,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$resolvePbr = F5(
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$emissiveTextureFragment = {
 	src: '\n        precision mediump float;\n        \n        uniform mediump sampler2D colorTexture;\n        uniform mediump float backlight;\n        uniform highp mat4 sceneProperties;\n        \n        varying mediump vec2 interpolatedUv;\n        \n        float inverseGamma(float u) {\n            if (u <= 0.04045) {\n                return clamp(u / 12.92, 0.0, 1.0);\n            } else {\n                return clamp(pow((u + 0.055) / 1.055, 2.4), 0.0, 1.0);\n            }\n        }\n        \n        float inverseAlpha(float value) {\n            // the value used for alpha cannot be less than zero\n            float signValue = float(sign(value));\n            return signValue / (value + (signValue - 1.0));\n        }\n        \n        vec4 fromSrgb(vec4 srgbColor) {\n            float invAlpha = inverseAlpha(srgbColor.a);\n            return vec4(\n                inverseGamma(srgbColor.r * invAlpha) * srgbColor.a,\n                inverseGamma(srgbColor.g * invAlpha) * srgbColor.a,\n                inverseGamma(srgbColor.b * invAlpha) * srgbColor.a,\n                srgbColor.a\n            );\n        }\n        \n        float gammaCorrect(float u) {\n            if (u <= 0.0031308) {\n                return 12.92 * u;\n            } else {\n                return 1.055 * pow(u, 1.0 / 2.4) - 0.055;\n            }\n        }\n        \n        vec3 gammaCorrectedColor(vec3 color) {\n            float red = gammaCorrect(color.r);\n            float green = gammaCorrect(color.g);\n            float blue = gammaCorrect(color.b);\n            return vec3(red, green, blue);\n        }\n        \n        vec3 reinhardLuminanceToneMap(vec3 color) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scale = 1.0 / (1.0 + luminance);\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 reinhardPerChannelToneMap(vec3 color) {\n            return gammaCorrectedColor(color / (color + 1.0));\n        }\n        \n        float extendedReinhardToneMap(float x, float xMax) {\n            return x * (1.0 + (x / (xMax * xMax))) / (1.0 + x);\n        }\n        \n        vec3 extendedReinhardLuminanceToneMap(vec3 color, float overexposureLimit) {\n            float luminance = 0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b;\n            float scaledLuminance = extendedReinhardToneMap(luminance, overexposureLimit);\n            float scale = scaledLuminance / luminance;\n            return gammaCorrectedColor(color * scale);\n        }\n        \n        vec3 extendedReinhardPerChannelToneMap(vec3 color, float overexposureLimit) {\n            float red = extendedReinhardToneMap(color.r, overexposureLimit);\n            float green = extendedReinhardToneMap(color.g, overexposureLimit);\n            float blue = extendedReinhardToneMap(color.b, overexposureLimit);\n            return gammaCorrectedColor(vec3(red, green, blue));\n        }\n        \n        vec3 hableFilmicHelper(vec3 color) {\n            float a = 0.15;\n            float b = 0.5;\n            float c = 0.1;\n            float d = 0.2;\n            float e = 0.02;\n            float f = 0.3;\n            return (color * (a * color + c * b) + d * e) / (color * (a * color + b) + d * f) - e / f;\n        }\n        \n        vec3 hableFilmicToneMap(vec3 color) {\n            float exposureBias = 2.0;\n            vec3 unscaled = hableFilmicHelper(exposureBias * color);\n            vec3 scale = 1.0 / hableFilmicHelper(vec3(11.2));\n            return gammaCorrectedColor(scale * unscaled);\n        }\n        \n        vec3 toneMap(vec3 color, float toneMapType, float toneMapParam) {\n            if (toneMapType == 0.0) {\n                return gammaCorrectedColor(color);\n            } else if (toneMapType == 1.0) {\n                return reinhardLuminanceToneMap(color);\n            } else if (toneMapType == 2.0) {\n                return reinhardPerChannelToneMap(color);\n            } else if (toneMapType == 3.0) {\n                return extendedReinhardLuminanceToneMap(color, toneMapParam);\n            } else if (toneMapType == 4.0) {\n                return extendedReinhardPerChannelToneMap(color, toneMapParam);\n            } else if (toneMapType == 5.0) {\n                return hableFilmicToneMap(color);\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        vec4 toSrgb(vec4 linearColor, mat4 sceneProperties) {\n            vec3 referenceWhite = sceneProperties[2].rgb;\n            // linearColor has premultiplied alpha, but tone mapping works on\n            // non-premultiplied linear RGB so we need to temporarily \'undo\' the\n            // premultiplication before applying tone mapping\n            float invAlpha = inverseAlpha(linearColor.a);\n            float unitR = (linearColor.r * invAlpha) / referenceWhite.r;\n            float unitG = (linearColor.g * invAlpha) / referenceWhite.g;\n            float unitB = (linearColor.b * invAlpha) / referenceWhite.b;\n            float toneMapType = sceneProperties[3][2];\n            float toneMapParam = sceneProperties[3][3];\n            // Apply tone mapping\n            vec3 toneMapped = toneMap(vec3(unitR, unitG, unitB), toneMapType, toneMapParam);\n            // Re-apply premultiplied alpha after tone mapping\n            return vec4(toneMapped * linearColor.a, linearColor.a);\n        }\n        \n        void main () {\n            vec4 linearTextureColor = fromSrgb(texture2D(colorTexture, interpolatedUv));\n            vec4 emissiveColor = vec4(linearTextureColor.rgb * backlight, linearTextureColor.a);\n            gl_FragColor = toSrgb(emissiveColor, sceneProperties);\n        }\n    ',
 	attributes: {},
-	uniforms: {backlight: 'd0', colorTexture: 'da', sceneProperties: 'd'}
+	uniforms: {backlight: 'd0', colorTexture: 'da', sceneProperties: 'e'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Entity$texturedEmissiveMesh = F5(
 	function (colorData, backlight, bounds, webGLMesh, backFaceSetting) {
@@ -21071,18 +21289,18 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$texturedEmissiveMesh = F5(
 						{
 							d0: $ianmackenzie$elm_units$Luminance$inNits(backlight),
 							da: colorData,
-							a: modelMatrix,
-							b: modelScale,
-							c: projectionMatrix,
-							d: sceneProperties,
-							e: viewMatrix
+							b: modelMatrix,
+							c: modelScale,
+							d: projectionMatrix,
+							e: sceneProperties,
+							f: viewMatrix
 						});
 				}));
 	});
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$texturedVertex = {
 	src: '\n        precision highp float;\n        \n        attribute highp vec3 position;\n        attribute highp vec3 normal;\n        attribute mediump vec2 uv;\n        \n        uniform highp vec4 modelScale;\n        uniform highp mat4 modelMatrix;\n        uniform highp mat4 viewMatrix;\n        uniform highp mat4 projectionMatrix;\n        uniform highp mat4 sceneProperties;\n        \n        varying highp vec3 interpolatedPosition;\n        varying highp vec3 interpolatedNormal;\n        varying mediump vec2 interpolatedUv;\n        varying highp vec4 interpolatedTangent;\n        \n        vec4 getWorldPosition(vec3 modelPosition, vec4 modelScale, mat4 modelMatrix) {\n            vec4 scaledPosition = vec4(modelScale.xyz * modelPosition, 1.0);\n            return modelMatrix * scaledPosition;\n        }\n        \n        vec3 safeNormalize(vec3 vector) {\n            if (vector == vec3(0.0, 0.0, 0.0)) {\n                return vector;\n            } else {\n                return normalize(vector);\n            }\n        }\n        \n        vec3 getWorldNormal(vec3 modelNormal, vec4 modelScale, mat4 modelMatrix) {\n            vec3 normalScale = vec3(modelScale.w / modelScale.x, modelScale.w / modelScale.y, modelScale.w / modelScale.z);\n            return (modelMatrix * vec4(safeNormalize(normalScale * modelNormal), 0.0)).xyz;\n        }\n        \n        void main () {\n            vec4 worldPosition = getWorldPosition(position, modelScale, modelMatrix);\n            gl_Position = projectionMatrix * (viewMatrix * worldPosition);\n            interpolatedPosition = worldPosition.xyz;\n            interpolatedNormal = getWorldNormal(normal, modelScale, modelMatrix);\n            interpolatedUv = uv;\n            interpolatedTangent = vec4(0.0, 0.0, 0.0, 0.0);\n        }\n    ',
-	attributes: {normal: 'hQ', position: 'h4', uv: 'is'},
-	uniforms: {modelMatrix: 'a', modelScale: 'b', projectionMatrix: 'c', sceneProperties: 'd', viewMatrix: 'e'}
+	attributes: {normal: 'hR', position: 'h5', uv: 'iu'},
+	uniforms: {modelMatrix: 'b', modelScale: 'c', projectionMatrix: 'd', sceneProperties: 'e', viewMatrix: 'f'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Entity$texturedLambertianMesh = F6(
 	function (useTextureOrColor, ambientOcclusionData, constantAmbientOcclusion, bounds, webGLMesh, backFaceSetting) {
@@ -21101,7 +21319,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$texturedLambertianMesh = F6(
 							$ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$texturedVertex,
 							$ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$lambertianTextureFragment,
 							webGLMesh,
-							{_: ambientOcclusionData, aa: constantAmbientOcclusion, bA: $ianmackenzie$elm_3d_scene$Scene3d$Entity$zeroVec4, v: enabledLights, cF: lights.cF, dv: lights.dv, dw: lights.dw, dx: lights.dx, bZ: materialColorData, a: modelMatrix, b: modelScale, ag: materialColorData, ah: 0.0, c: projectionMatrix, d: sceneProperties, e: viewMatrix});
+							{_: ambientOcclusionData, aa: constantAmbientOcclusion, bA: $ianmackenzie$elm_3d_scene$Scene3d$Entity$zeroVec4, v: enabledLights, cF: lights.cF, dv: lights.dv, dw: lights.dw, dx: lights.dx, bZ: materialColorData, b: modelMatrix, c: modelScale, ag: materialColorData, ah: 0.0, d: projectionMatrix, e: sceneProperties, f: viewMatrix});
 					}));
 		} else {
 			var constantMaterialColor = useTextureOrColor.a;
@@ -21130,13 +21348,13 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$texturedLambertianMesh = F6(
 								dw: lights.dw,
 								dx: lights.dx,
 								bZ: dummyTexture,
-								a: modelMatrix,
-								b: modelScale,
+								b: modelMatrix,
+								c: modelScale,
 								ag: dummyTexture,
 								ah: 0.0,
-								c: projectionMatrix,
-								d: sceneProperties,
-								e: viewMatrix
+								d: projectionMatrix,
+								e: sceneProperties,
+								f: viewMatrix
 							});
 					}));
 		}
@@ -21171,14 +21389,14 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$texturedPhysicalMesh = F8(
 								dw: lights.dw,
 								dx: lights.dx,
 								b_: metallicData,
-								a: modelMatrix,
-								b: modelScale,
+								b: modelMatrix,
+								c: modelScale,
 								ag: baseColorData,
 								ah: 0.0,
-								c: projectionMatrix,
+								d: projectionMatrix,
 								b7: roughnessData,
-								d: sceneProperties,
-								e: viewMatrix
+								e: sceneProperties,
+								f: viewMatrix
 							});
 					}));
 		} else {
@@ -21211,14 +21429,14 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$texturedPhysicalMesh = F8(
 								dw: lights.dw,
 								dx: lights.dx,
 								b_: metallicData,
-								a: modelMatrix,
-								b: modelScale,
+								b: modelMatrix,
+								c: modelScale,
 								ag: dummyTexture,
 								ah: 0.0,
-								c: projectionMatrix,
+								d: projectionMatrix,
 								b7: roughnessData,
-								d: sceneProperties,
-								e: viewMatrix
+								e: sceneProperties,
+								f: viewMatrix
 							});
 					}));
 		}
@@ -21240,11 +21458,11 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$toBounds = function (boundingBox) 
 	var yDimension = _v0.b;
 	var zDimension = _v0.c;
 	return {
-		g_: $ianmackenzie$elm_geometry$Point3d$unwrap(
+		g$: $ianmackenzie$elm_geometry$Point3d$unwrap(
 			$ianmackenzie$elm_geometry$BoundingBox3d$centerPoint(boundingBox)),
-		hq: xDimension / 2,
-		hr: yDimension / 2,
-		hs: zDimension / 2
+		hr: xDimension / 2,
+		hs: yDimension / 2,
+		ht: zDimension / 2
 	};
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Entity$mesh = F2(
@@ -21980,7 +22198,7 @@ var $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlg
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$plainVertex = function (point) {
 	return {
-		h4: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(point)
+		h5: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(point)
 	};
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$triangleAttributes = function (triangle) {
@@ -22267,18 +22485,18 @@ var $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlg
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$collectSmoothTextured = F2(
 	function (_v0, accumulated) {
-		var position = _v0.h4;
-		var normal = _v0.hQ;
-		var uv = _v0.is;
+		var position = _v0.h5;
+		var normal = _v0.hR;
+		var uv = _v0.iu;
 		var _v1 = uv;
 		var u = _v1.a;
 		var v = _v1.b;
 		return A2(
 			$elm$core$List$cons,
 			{
-				hQ: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Vector3d$toVec3(normal),
-				h4: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(position),
-				is: A2($elm_explorations$linear_algebra$Math$Vector2$vec2, u, v)
+				hR: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Vector3d$toVec3(normal),
+				h5: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(position),
+				iu: A2($elm_explorations$linear_algebra$Math$Vector2$vec2, u, v)
 			},
 			accumulated);
 	});
@@ -22300,9 +22518,9 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$vertexBoundsHelp = F7(
 			if (remaining.b) {
 				var next = remaining.a;
 				var rest = remaining.b;
-				var z = $elm_explorations$linear_algebra$Math$Vector3$getZ(next.h4);
-				var y = $elm_explorations$linear_algebra$Math$Vector3$getY(next.h4);
-				var x = $elm_explorations$linear_algebra$Math$Vector3$getX(next.h4);
+				var z = $elm_explorations$linear_algebra$Math$Vector3$getZ(next.h5);
+				var y = $elm_explorations$linear_algebra$Math$Vector3$getY(next.h5);
+				var x = $elm_explorations$linear_algebra$Math$Vector3$getX(next.h5);
 				var $temp$minX = A2($elm$core$Basics$min, minX, x),
 					$temp$maxX = A2($elm$core$Basics$max, maxX, x),
 					$temp$minY = A2($elm$core$Basics$min, minY, y),
@@ -22326,9 +22544,9 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$vertexBoundsHelp = F7(
 	});
 var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$vertexBounds = F2(
 	function (first, rest) {
-		var z = $elm_explorations$linear_algebra$Math$Vector3$getZ(first.h4);
-		var y = $elm_explorations$linear_algebra$Math$Vector3$getY(first.h4);
-		var x = $elm_explorations$linear_algebra$Math$Vector3$getX(first.h4);
+		var z = $elm_explorations$linear_algebra$Math$Vector3$getZ(first.h5);
+		var y = $elm_explorations$linear_algebra$Math$Vector3$getY(first.h5);
+		var x = $elm_explorations$linear_algebra$Math$Vector3$getX(first.h5);
 		return A7($ianmackenzie$elm_3d_scene$Scene3d$Mesh$vertexBoundsHelp, x, x, y, y, z, z, rest);
 	});
 var $ianmackenzie$elm_triangular_mesh$TriangularMesh$vertices = function (_v0) {
@@ -22387,9 +22605,9 @@ var $ianmackenzie$elm_geometry$Vector3d$unitless = F3(
 var $author$project$View$Scene$Shape$mesh = function (shape) {
 	var vertex = function (p) {
 		return {
-			hQ: A3($ianmackenzie$elm_geometry$Vector3d$unitless, p.U, p.as, p.at),
-			h4: A3($ianmackenzie$elm_geometry$Point3d$meters, p.ck, p.cl, p.Z),
-			is: _Utils_Tuple2(p.cY, p.c_)
+			hR: A3($ianmackenzie$elm_geometry$Vector3d$unitless, p.U, p.as, p.at),
+			h5: A3($ianmackenzie$elm_geometry$Point3d$meters, p.ck, p.cl, p.Z),
+			iu: _Utils_Tuple2(p.cY, p.c_)
 		};
 	};
 	return $ianmackenzie$elm_3d_scene$Scene3d$Mesh$texturedFaces(
@@ -22411,7 +22629,7 @@ var $author$project$View$Scene$Models$unshaded = function (parts) {
 	return {
 		e8: $author$project$View$Scene$Shape$mesh(
 			$elm$core$List$concat(parts)),
-		ia: $elm$core$Maybe$Nothing
+		ic: $elm$core$Maybe$Nothing
 	};
 };
 var $author$project$View$Scene$Models$burrow = $author$project$View$Scene$Models$unshaded(
@@ -22817,8 +23035,8 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$shadowSettings = F2(
 	});
 var $ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$shadowVertex = {
 	src: '\n        precision highp float;\n        \n        attribute highp vec3 position;\n        attribute highp vec3 normal;\n        \n        uniform highp vec4 modelScale;\n        uniform highp mat4 modelMatrix;\n        uniform highp mat4 viewMatrix;\n        uniform highp mat4 projectionMatrix;\n        uniform highp mat4 sceneProperties;\n        uniform highp mat4 shadowLight;\n        \n        const lowp float kDirectionalLight = 1.0;\n        const lowp float kPointLight = 2.0;\n        \n        vec4 getWorldPosition(vec3 modelPosition, vec4 modelScale, mat4 modelMatrix) {\n            vec4 scaledPosition = vec4(modelScale.xyz * modelPosition, 1.0);\n            return modelMatrix * scaledPosition;\n        }\n        \n        vec3 safeNormalize(vec3 vector) {\n            if (vector == vec3(0.0, 0.0, 0.0)) {\n                return vector;\n            } else {\n                return normalize(vector);\n            }\n        }\n        \n        vec3 getWorldNormal(vec3 modelNormal, vec4 modelScale, mat4 modelMatrix) {\n            vec3 normalScale = vec3(modelScale.w / modelScale.x, modelScale.w / modelScale.y, modelScale.w / modelScale.z);\n            return (modelMatrix * vec4(safeNormalize(normalScale * modelNormal), 0.0)).xyz;\n        }\n        \n        vec3 getDirectionToLight(vec3 surfacePosition, vec4 xyz_type, vec4 rgb_parameter) {\n            float lightType = xyz_type.w;\n            if (lightType == kDirectionalLight) {\n                return xyz_type.xyz;\n            } else if (lightType == kPointLight) {\n                vec3 lightPosition = xyz_type.xyz;\n                return normalize(lightPosition - surfacePosition);\n            } else {\n                return vec3(0.0, 0.0, 0.0);\n            }\n        }\n        \n        vec4 shadowVertexPosition(vec3 position, vec3 normal, mat4 shadowLight, vec4 modelScale, mat4 modelMatrix, mat4 viewMatrix, mat4 projectionMatrix, mat4 sceneProperties) {\n            vec4 worldPosition = getWorldPosition(position, modelScale, modelMatrix);\n            vec3 worldNormal = getWorldNormal(normal, vec4(modelScale.xyz, 1.0), modelMatrix);\n            vec4 xyz_type = shadowLight[0];\n            vec4 rgb_parameter = shadowLight[1];\n            vec3 directionToLight = getDirectionToLight(worldPosition.xyz, xyz_type, rgb_parameter);\n            vec3 offset = vec3(0.0, 0.0, 0.0);\n            float sceneDiameter = sceneProperties[3][1];\n            if (dot(directionToLight, worldNormal) <= 0.0) {\n                offset = -sceneDiameter * directionToLight;\n            } else {\n                offset = -0.001 * sceneDiameter * directionToLight;\n            }\n            vec4 offsetPosition = worldPosition + vec4(offset, 0.0);\n            return projectionMatrix * (viewMatrix * offsetPosition);\n        }\n        \n        void main () {\n            gl_Position = shadowVertexPosition(\n                position,\n                normal,\n                shadowLight,\n                modelScale,\n                modelMatrix,\n                viewMatrix,\n                projectionMatrix,\n                sceneProperties\n            );\n        }\n    ',
-	attributes: {normal: 'hQ', position: 'h4'},
-	uniforms: {modelMatrix: 'a', modelScale: 'b', projectionMatrix: 'c', sceneProperties: 'd', shadowLight: 'dS', viewMatrix: 'e'}
+	attributes: {normal: 'hR', position: 'h5'},
+	uniforms: {modelMatrix: 'b', modelScale: 'c', projectionMatrix: 'd', sceneProperties: 'e', shadowLight: 'dS', viewMatrix: 'f'}
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Entity$shadowDrawFunction = function (givenShadow) {
 	if (!givenShadow.$) {
@@ -22834,7 +23052,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Entity$shadowDrawFunction = function (giv
 						$ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$shadowVertex,
 						$ianmackenzie$elm_3d_scene$Scene3d$UnoptimizedShaders$shadowFragment,
 						webGLMesh,
-						{a: modelMatrix, b: modelScale, c: projectionMatrix, d: sceneProperties, dS: shadowLight, e: viewMatrix});
+						{b: modelMatrix, c: modelScale, d: projectionMatrix, e: sceneProperties, dS: shadowLight, f: viewMatrix});
 				}));
 	}
 };
@@ -22862,7 +23080,7 @@ var $ianmackenzie$elm_geometry$Vector3d$meters = F3(
 	});
 var $ianmackenzie$elm_geometry$Axis3d$direction = function (_v0) {
 	var axis = _v0;
-	return axis.g7;
+	return axis.g8;
 };
 var $ianmackenzie$elm_geometry$Axis3d$originPoint = function (_v0) {
 	var axis = _v0;
@@ -23041,12 +23259,12 @@ var $ianmackenzie$elm_3d_scene$Scene3d$translateBy = F2(
 var $ianmackenzie$elm_geometry$Geometry$Types$Axis3d = $elm$core$Basics$identity;
 var $ianmackenzie$elm_geometry$Axis3d$through = F2(
 	function (givenPoint, givenDirection) {
-		return {g7: givenDirection, ga: givenPoint};
+		return {g8: givenDirection, ga: givenPoint};
 	});
 var $ianmackenzie$elm_geometry$Axis3d$z = A2($ianmackenzie$elm_geometry$Axis3d$through, $ianmackenzie$elm_geometry$Point3d$origin, $ianmackenzie$elm_geometry$Direction3d$z);
 var $author$project$View$PondScene$place = F3(
 	function (frame, model, pose) {
-		var material = $ianmackenzie$elm_3d_scene$Scene3d$Material$texturedMatte(frame.hG.h5);
+		var material = $ianmackenzie$elm_3d_scene$Scene3d$Material$texturedMatte(frame.hH.h6);
 		return A2(
 			$ianmackenzie$elm_3d_scene$Scene3d$translateBy,
 			A3($ianmackenzie$elm_geometry$Vector3d$meters, pose.ck, pose.cl, pose.Z),
@@ -23059,7 +23277,7 @@ var $author$project$View$PondScene$place = F3(
 					$ianmackenzie$elm_geometry$Point3d$origin,
 					pose.X,
 					function () {
-						var _v0 = model.ia;
+						var _v0 = model.ic;
 						if (!_v0.$) {
 							var shadow = _v0.a;
 							return A3($ianmackenzie$elm_3d_scene$Scene3d$meshWithShadow, material, model.e8, shadow);
@@ -23172,7 +23390,7 @@ var $author$project$View$PondScene$crayfish = F3(
 			$elm$core$List$concatMap,
 			function (c) {
 				var t = $author$project$Domain$Pond$waterTile(c);
-				var p = A2($author$project$Domain$World$patchAt, c, world).f;
+				var p = A2($author$project$Domain$World$patchAt, c, world).a;
 				return $elm$core$List$concat(
 					_List_fromArray(
 						[
@@ -23260,7 +23478,7 @@ var $author$project$View$Scene$Water$driftFragment = {
 var $author$project$View$Scene$Water$driftVertex = {
 	src: '\n        precision highp float;\n        attribute vec3 start;\n        attribute vec3 corner;\n        uniform mat4 view;\n        uniform float time;\n        uniform float fall;\n        uniform float size;\n        varying vec3 place;\n\n        void main() {\n            float z = mod(start.z - time * fall * (0.7 + corner.z * 0.6), 7.0);\n            float sway = time * 1.3 + corner.z * 40.0;\n            float spin = sway * 1.7;\n            vec3 at = vec3(start.x + sin(sway) * 0.35 + (7.0 - z) * 0.25, start.y + cos(sway * 0.8) * 0.2, z);\n            vec2 q = corner.xy * vec2(1.0, 0.35 + 0.65 * abs(cos(spin))) * size;\n            q = mat2(cos(spin), sin(spin), -sin(spin), cos(spin)) * q;\n            place = corner;\n            gl_Position = view * vec4(at + vec3(q.x, q.y * 0.6, q.y * 0.7), 1.0);\n        }\n    ',
 	attributes: {corner: 'ff', start: 'gA'},
-	uniforms: {fall: 'dl', size: 'X', time: 'ik', view: 'iw'}
+	uniforms: {fall: 'dl', size: 'X', time: 'im', view: 'iy'}
 };
 var $author$project$View$Scene$Water$flakes = function (count) {
 	return $elm_explorations$webgl$WebGL$triangles(
@@ -23366,9 +23584,9 @@ var $elm_explorations$webgl$WebGL$Internal$DepthTest = F4(
 		return {$: 1, a: a, b: b, c: c, d: d};
 	});
 var $elm_explorations$webgl$WebGL$Settings$DepthTest$lessOrEqual = function (_v0) {
-	var write = _v0.iA;
-	var near = _v0.hO;
-	var far = _v0.hi;
+	var write = _v0.iC;
+	var near = _v0.hP;
+	var far = _v0.hj;
 	return A4($elm_explorations$webgl$WebGL$Internal$DepthTest, 515, write, near, far);
 };
 var $elm_explorations$webgl$WebGL$Settings$Blend$Factor = $elm$core$Basics$identity;
@@ -23378,7 +23596,7 @@ var $author$project$View$Scene$Water$settings = _List_fromArray(
 	[
 		A2($elm_explorations$webgl$WebGL$Settings$Blend$add, $elm_explorations$webgl$WebGL$Settings$Blend$one, $elm_explorations$webgl$WebGL$Settings$Blend$oneMinusSrcAlpha),
 		$elm_explorations$webgl$WebGL$Settings$DepthTest$lessOrEqual(
-		{hi: 1, hO: 0, iA: false})
+		{hj: 1, hP: 0, iC: false})
 	]);
 var $author$project$View$Scene$Water$drift = F3(
 	function (kind, view, time) {
@@ -23402,8 +23620,8 @@ var $author$project$View$Scene$Water$drift = F3(
 							c9: A3($elm_explorations$linear_algebra$Math$Vector3$vec3, 1, 0.93, 0.95),
 							dl: 0.55,
 							X: 0.085,
-							ik: time,
-							iw: view
+							im: time,
+							iy: view
 						};
 					case 1:
 						return {
@@ -23411,8 +23629,8 @@ var $author$project$View$Scene$Water$drift = F3(
 							c9: A3($elm_explorations$linear_algebra$Math$Vector3$vec3, 0.96, 0.72, 0.2),
 							dl: 0.7,
 							X: 0.11,
-							ik: time,
-							iw: view
+							im: time,
+							iy: view
 						};
 					default:
 						return {
@@ -23420,8 +23638,8 @@ var $author$project$View$Scene$Water$drift = F3(
 							c9: A3($elm_explorations$linear_algebra$Math$Vector3$vec3, 0.93, 0.97, 1),
 							dl: 0.8,
 							X: 0.055,
-							ik: time,
-							iw: view
+							im: time,
+							iy: view
 						};
 				}
 			}());
@@ -23874,7 +24092,7 @@ var $author$project$View$PondScene$natives = F2(
 							$elm$core$Basics$min,
 							most,
 							$elm$core$Basics$ceiling(
-								A2($author$project$Domain$Natives$get, species, world.hN) / each))));
+								A2($author$project$Domain$Natives$get, species, world.hO) / each))));
 			});
 		var roam = F2(
 			function (period, seed) {
@@ -23899,7 +24117,7 @@ var $author$project$View$PondScene$natives = F2(
 							var x = _v3.a;
 							var y = _v3.b;
 							return {
-								r: A2($elm$core$Basics$atan2, by - ay, bx - ax) + (0.12 * $elm$core$Basics$sin((frame.ik * 5) + seed)),
+								r: A2($elm$core$Basics$atan2, by - ay, bx - ax) + (0.12 * $elm$core$Basics$sin((frame.im * 5) + seed)),
 								ck: x,
 								cl: y
 							};
@@ -23981,9 +24199,9 @@ var $author$project$View$PondScene$natives = F2(
 									{
 										r: p.r,
 										X: 0.95,
-										ck: p.ck + (0.4 * $elm$core$Basics$sin((frame.ik * 0.9) + k)),
-										cl: p.cl + (0.3 * $elm$core$Basics$cos((frame.ik * 0.7) + k)),
-										Z: (0.75 + (0.35 * $author$project$View$Scene$Palette$hash(k))) + (0.08 * $elm$core$Basics$sin((frame.ik * 3) + k))
+										ck: p.ck + (0.4 * $elm$core$Basics$sin((frame.im * 0.9) + k)),
+										cl: p.cl + (0.3 * $elm$core$Basics$cos((frame.im * 0.7) + k)),
+										Z: (0.75 + (0.35 * $author$project$View$Scene$Palette$hash(k))) + (0.08 * $elm$core$Basics$sin((frame.im * 3) + k))
 									});
 							},
 							A2(roam, 5, 1600 + k));
@@ -24040,7 +24258,7 @@ var $author$project$View$PondScene$dropMark = F3(
 						var over = _v0.b.a;
 						var t = $author$project$Domain$Pond$tileAt(over);
 						var ok = function (wc) {
-							return (!A2($author$project$Domain$WaterDict$member, wc, world.ip)) && ((!A2($author$project$Domain$World$insideFence, wc, world)) && (!_Utils_eq(
+							return (!A2($author$project$Domain$WaterDict$member, wc, world.ir)) && ((!A2($author$project$Domain$World$insideFence, wc, world)) && (!_Utils_eq(
 								A2(
 									$author$project$Domain$Pond$footing,
 									$author$project$Domain$World$drawdownNow(world),
@@ -24204,7 +24422,7 @@ var $author$project$View$PondScene$hitArea = F4(
 			var _v0 = t.e_;
 			if (!_v0.$) {
 				var wc = _v0.a;
-				return (A2($author$project$Domain$WaterDict$member, wc, world.ip) && $author$project$Domain$World$trapsWorking(world)) || A2($author$project$Domain$World$insideFence, wc, world);
+				return (A2($author$project$Domain$WaterDict$member, wc, world.ir) && $author$project$Domain$World$trapsWorking(world)) || A2($author$project$Domain$World$insideFence, wc, world);
 			} else {
 				return false;
 			}
@@ -24219,17 +24437,17 @@ var $author$project$View$PondScene$hitArea = F4(
 						$elm$svg$Svg$Attributes$class(
 						movable ? 'hit has-trap' : ($author$project$Domain$Pond$isWater(t) ? 'hit' : 'land')),
 						$elm$svg$Svg$Events$onClick(
-						config.hT(t.fc)),
+						config.hU(t.fc)),
 						$elm$svg$Svg$Events$onMouseDown(
-						config.hW(t.fc)),
+						config.hX(t.fc)),
 						$elm$svg$Svg$Events$onMouseUp(
-						config.hX(t.fc))
+						config.hY(t.fc))
 					]),
 				_Utils_ap(
 					(!_Utils_eq(config.q, $elm$core$Maybe$Nothing)) ? _List_fromArray(
 						[
 							$elm$svg$Svg$Events$onMouseOver(
-							config.hU(
+							config.hV(
 								$elm$core$Maybe$Just(t.fc)))
 						]) : _List_Nil,
 					movable ? _List_fromArray(
@@ -24239,7 +24457,7 @@ var $author$project$View$PondScene$hitArea = F4(
 							'touchstart',
 							$elm$json$Json$Decode$succeed(
 								_Utils_Tuple2(
-									config.h0(t.fc),
+									config.h1(t.fc),
 									true)))
 						]) : _List_Nil)),
 			_List_Nil);
@@ -24415,15 +24633,15 @@ var $author$project$View$PondScene$touchDragEvents = function (config) {
 			A2(
 			$elm$svg$Svg$Events$preventDefaultOn,
 			'touchmove',
-			point(config.h$)),
+			point(config.h0)),
 			A2(
 			$elm$svg$Svg$Events$preventDefaultOn,
 			'touchend',
-			point(config.h_)),
+			point(config.h$)),
 			A2(
 			$elm$svg$Svg$Events$on,
 			'touchcancel',
-			$elm$json$Json$Decode$succeed(config.hZ))
+			$elm$json$Json$Decode$succeed(config.h_))
 		]);
 	var _v0 = config.q;
 	if (!_v0.$) {
@@ -24492,7 +24710,7 @@ var $author$project$View$PondScene$overlay = F3(
 				_List_fromArray(
 					[
 						$elm$svg$Svg$Attributes$viewBox(
-						'0 0 ' + ($author$project$View$PondScene$f(frame.cb.aV) + (' ' + $author$project$View$PondScene$f(frame.cb.bh)))),
+						'0 0 ' + ($author$project$View$PondScene$f(frame.cb.aV) + (' ' + $author$project$View$PondScene$f(frame.cb.bj)))),
 						$elm$svg$Svg$Attributes$style(
 						'--label:' + $author$project$View$PondScene$f(frame.cb.ef)),
 						$elm$svg$Svg$Attributes$id('pond-svg'),
@@ -24574,7 +24792,7 @@ var $author$project$View$PondScene$overlay = F3(
 					A2(
 					$elm$svg$Svg$g,
 					_List_Nil,
-					A3($author$project$View$PondScene$gains, above, config.g4, world)),
+					A3($author$project$View$PondScene$gains, above, config.g5, world)),
 					A2(
 					$elm$svg$Svg$g,
 					_List_Nil,
@@ -24708,7 +24926,7 @@ var $author$project$View$PondScene$plants = F2(
 				var x = _v0.a;
 				var y = _v0.b;
 				var heading = (($elm$core$Basics$floor(
-					4 * $author$project$View$Scene$Palette$hash(t.gs * 7)) * $elm$core$Basics$pi) / 2) + (0.12 * $elm$core$Basics$sin((frame.ik * 0.5) + x));
+					4 * $author$project$View$Scene$Palette$hash(t.gs * 7)) * $elm$core$Basics$pi) / 2) + (0.12 * $elm$core$Basics$sin((frame.im * 0.5) + x));
 				var bed = A2($author$project$View$Scene$Ground$height, x, y);
 				var draw = F3(
 					function (models, z, size) {
@@ -24742,7 +24960,7 @@ var $author$project$View$PondScene$plants = F2(
 							A2(
 								$elm$core$Basics$max,
 								bed + 0.03,
-								(frame.aM + 0.012) + (0.006 * $elm$core$Basics$sin((frame.ik * 1.2) + (x * 2)))),
+								(frame.aM + 0.012) + (0.006 * $elm$core$Basics$sin((frame.im * 1.2) + (x * 2)))),
 							1) : $elm$core$Maybe$Nothing
 						]));
 			},
@@ -24806,7 +25024,7 @@ var $elm_explorations$linear_algebra$Math$Vector4$getZ = _MJS_v4getZ;
 var $ianmackenzie$elm_3d_scene$Scene3d$Light$directional = F2(
 	function (_v0, light) {
 		var shadowFlag = _v0;
-		var _v1 = $ianmackenzie$elm_geometry$Direction3d$unwrap(light.g7);
+		var _v1 = $ianmackenzie$elm_geometry$Direction3d$unwrap(light.g8);
 		var x = _v1.ck;
 		var y = _v1.cl;
 		var z = _v1.Z;
@@ -24814,7 +25032,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Light$directional = F2(
 		var rgb = _v2;
 		return {
 			c6: $elm_explorations$linear_algebra$Math$Vector4$getZ(rgb),
-			gZ: shadowFlag,
+			g_: shadowFlag,
 			dn: $elm_explorations$linear_algebra$Math$Vector4$getY(rgb),
 			eF: 0,
 			dM: $elm_explorations$linear_algebra$Math$Vector4$getX(rgb),
@@ -24843,7 +25061,7 @@ var $ianmackenzie$elm_geometry$Direction3d$negativeZ = $ianmackenzie$elm_geometr
 	{ck: 0, cl: 0, Z: -1});
 var $ianmackenzie$elm_3d_scene$Scene3d$NoToneMapping = {$: 0};
 var $ianmackenzie$elm_3d_scene$Scene3d$noToneMapping = $ianmackenzie$elm_3d_scene$Scene3d$NoToneMapping;
-var $ianmackenzie$elm_3d_scene$Scene3d$Light$disabled = {c6: 0, gZ: false, dn: 0, eF: 0, dM: 0, eT: 0, ck: 0, cl: 0, Z: 0};
+var $ianmackenzie$elm_3d_scene$Scene3d$Light$disabled = {c6: 0, g_: false, dn: 0, eF: 0, dM: 0, eT: 0, ck: 0, cl: 0, Z: 0};
 var $ianmackenzie$elm_units$Quantity$float = function (value) {
 	return value;
 };
@@ -24858,26 +25076,26 @@ var $ianmackenzie$elm_geometry$Direction3d$reverse = function (_v0) {
 var $ianmackenzie$elm_3d_scene$Scene3d$Light$soft = function (light) {
 	soft:
 	while (true) {
-		if (_Utils_eq(light.hB, $ianmackenzie$elm_units$Quantity$zero) && _Utils_eq(light.hC, $ianmackenzie$elm_units$Quantity$zero)) {
+		if (_Utils_eq(light.hC, $ianmackenzie$elm_units$Quantity$zero) && _Utils_eq(light.hD, $ianmackenzie$elm_units$Quantity$zero)) {
 			return $ianmackenzie$elm_3d_scene$Scene3d$Light$disabled;
 		} else {
 			if (A2(
 				$ianmackenzie$elm_units$Quantity$greaterThan,
-				$ianmackenzie$elm_units$Quantity$abs(light.hB),
-				$ianmackenzie$elm_units$Quantity$abs(light.hC))) {
+				$ianmackenzie$elm_units$Quantity$abs(light.hC),
+				$ianmackenzie$elm_units$Quantity$abs(light.hD))) {
 				var $temp$light = {
 					d8: light.d8,
-					hB: light.hC,
-					hC: light.hB,
+					hC: light.hD,
+					hD: light.hC,
 					eX: $ianmackenzie$elm_geometry$Direction3d$reverse(light.eX)
 				};
 				light = $temp$light;
 				continue soft;
 			} else {
 				var nitsBelow = $elm$core$Basics$abs(
-					$ianmackenzie$elm_units$Illuminance$inLux(light.hC) / $elm$core$Basics$pi);
+					$ianmackenzie$elm_units$Illuminance$inLux(light.hD) / $elm$core$Basics$pi);
 				var nitsAbove = $elm$core$Basics$abs(
-					$ianmackenzie$elm_units$Illuminance$inLux(light.hB) / $elm$core$Basics$pi);
+					$ianmackenzie$elm_units$Illuminance$inLux(light.hC) / $elm$core$Basics$pi);
 				var _v0 = $ianmackenzie$elm_geometry$Direction3d$unwrap(light.eX);
 				var x = _v0.ck;
 				var y = _v0.cl;
@@ -24889,7 +25107,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Light$soft = function (light) {
 				var rgb = _v1;
 				return {
 					c6: nitsAbove * $elm_explorations$linear_algebra$Math$Vector4$getZ(rgb),
-					gZ: false,
+					g_: false,
 					dn: nitsAbove * $elm_explorations$linear_algebra$Math$Vector4$getY(rgb),
 					eF: nitsBelow / nitsAbove,
 					dM: nitsAbove * $elm_explorations$linear_algebra$Math$Vector4$getX(rgb),
@@ -24904,7 +25122,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Light$soft = function (light) {
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Light$overhead = function (_arguments) {
 	return $ianmackenzie$elm_3d_scene$Scene3d$Light$soft(
-		{d8: _arguments.d8, hB: _arguments.ee, hC: $ianmackenzie$elm_units$Quantity$zero, eX: _arguments.eX});
+		{d8: _arguments.d8, hC: _arguments.ee, hD: $ianmackenzie$elm_units$Quantity$zero, eX: _arguments.eX});
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$Light$skylight = $ianmackenzie$elm_3d_scene$Scene3d$Light$colorTemperature(
 	$ianmackenzie$elm_units$Temperature$kelvins(12000));
@@ -24921,7 +25139,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$eraseLight = function (_v0) {
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$lightCastsShadows = function (_v0) {
 	var properties = _v0;
-	return properties.gZ;
+	return properties.g_;
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$lightPair = F2(
 	function (_v0, _v1) {
@@ -25116,9 +25334,9 @@ var $elm_explorations$webgl$WebGL$Internal$ColorMask = F4(
 	});
 var $elm_explorations$webgl$WebGL$Settings$colorMask = $elm_explorations$webgl$WebGL$Internal$ColorMask;
 var $elm_explorations$webgl$WebGL$Settings$DepthTest$greaterOrEqual = function (_v0) {
-	var write = _v0.iA;
-	var near = _v0.hO;
-	var far = _v0.hi;
+	var write = _v0.iC;
+	var near = _v0.hP;
+	var far = _v0.hj;
 	return A4($elm_explorations$webgl$WebGL$Internal$DepthTest, 518, write, near, far);
 };
 var $elm_explorations$webgl$WebGL$Internal$PolygonOffset = F2(
@@ -25129,7 +25347,7 @@ var $elm_explorations$webgl$WebGL$Settings$polygonOffset = $elm_explorations$web
 var $ianmackenzie$elm_3d_scene$Scene3d$createShadowStencil = _List_fromArray(
 	[
 		$elm_explorations$webgl$WebGL$Settings$DepthTest$greaterOrEqual(
-		{hi: 1, hO: 0, iA: false}),
+		{hj: 1, hP: 0, iC: false}),
 		A4($elm_explorations$webgl$WebGL$Settings$colorMask, false, false, false, false),
 		A2($elm_explorations$webgl$WebGL$Settings$polygonOffset, 0.0, 1.0)
 	]);
@@ -25151,21 +25369,21 @@ var $ianmackenzie$elm_3d_scene$Scene3d$fullScreenQuadMesh = $elm_explorations$we
 	_List_fromArray(
 		[
 			{
-			h4: A2($elm_explorations$linear_algebra$Math$Vector2$vec2, -1, -1)
+			h5: A2($elm_explorations$linear_algebra$Math$Vector2$vec2, -1, -1)
 		},
 			{
-			h4: A2($elm_explorations$linear_algebra$Math$Vector2$vec2, 1, -1)
+			h5: A2($elm_explorations$linear_algebra$Math$Vector2$vec2, 1, -1)
 		},
 			{
-			h4: A2($elm_explorations$linear_algebra$Math$Vector2$vec2, -1, 1)
+			h5: A2($elm_explorations$linear_algebra$Math$Vector2$vec2, -1, 1)
 		},
 			{
-			h4: A2($elm_explorations$linear_algebra$Math$Vector2$vec2, 1, 1)
+			h5: A2($elm_explorations$linear_algebra$Math$Vector2$vec2, 1, 1)
 		}
 		]));
 var $ianmackenzie$elm_3d_scene$Scene3d$fullScreenQuadVertexShader = {
 	src: '\n        precision lowp float;\n\n        attribute vec2 position;\n\n        void main() {\n            gl_Position = vec4(position, 0.0, 1.0);\n        }\n    ',
-	attributes: {position: 'h4'},
+	attributes: {position: 'h5'},
 	uniforms: {}
 };
 var $elm_explorations$webgl$WebGL$Settings$StencilTest$test = function (stencilTest) {
@@ -25236,35 +25454,35 @@ var $ianmackenzie$elm_3d_scene$Scene3d$blendSettings = _List_fromArray(
 		$elm_explorations$webgl$WebGL$Settings$sampleAlphaToCoverage
 	]);
 var $elm_explorations$webgl$WebGL$Settings$DepthTest$less = function (_v0) {
-	var write = _v0.iA;
-	var near = _v0.hO;
-	var far = _v0.hi;
+	var write = _v0.iC;
+	var near = _v0.hP;
+	var far = _v0.hj;
 	return A4($elm_explorations$webgl$WebGL$Internal$DepthTest, 513, write, near, far);
 };
 var $elm_explorations$webgl$WebGL$Settings$DepthTest$default = $elm_explorations$webgl$WebGL$Settings$DepthTest$less(
-	{hi: 1, hO: 0, iA: true});
+	{hj: 1, hP: 0, iC: true});
 var $ianmackenzie$elm_3d_scene$Scene3d$drawNormally = A2($elm$core$List$cons, $elm_explorations$webgl$WebGL$Settings$DepthTest$default, $ianmackenzie$elm_3d_scene$Scene3d$blendSettings);
 var $elm_explorations$webgl$WebGL$Settings$StencilTest$equal = 514;
 var $ianmackenzie$elm_3d_scene$Scene3d$upperFourBits = 240;
 var $ianmackenzie$elm_3d_scene$Scene3d$drawOutsideStencil = A2(
 	$elm$core$List$cons,
 	$elm_explorations$webgl$WebGL$Settings$DepthTest$lessOrEqual(
-		{hi: 1, hO: 0, iA: true}),
+		{hj: 1, hP: 0, iC: true}),
 	A2(
 		$elm$core$List$cons,
 		$elm_explorations$webgl$WebGL$Settings$StencilTest$test(
 			{cw: $elm_explorations$webgl$WebGL$Settings$StencilTest$keep, ep: $ianmackenzie$elm_3d_scene$Scene3d$upperFourBits, eK: 0, cT: $elm_explorations$webgl$WebGL$Settings$StencilTest$equal, e1: 0, c$: $elm_explorations$webgl$WebGL$Settings$StencilTest$keep, c0: $elm_explorations$webgl$WebGL$Settings$StencilTest$keep}),
 		$ianmackenzie$elm_3d_scene$Scene3d$blendSettings));
 var $elm_explorations$webgl$WebGL$Settings$DepthTest$equal = function (_v0) {
-	var write = _v0.iA;
-	var near = _v0.hO;
-	var far = _v0.hi;
+	var write = _v0.iC;
+	var near = _v0.hP;
+	var far = _v0.hj;
 	return A4($elm_explorations$webgl$WebGL$Internal$DepthTest, 514, write, near, far);
 };
 var $ianmackenzie$elm_3d_scene$Scene3d$drawWhereDepthTestEqual = A2(
 	$elm$core$List$cons,
 	$elm_explorations$webgl$WebGL$Settings$DepthTest$equal(
-		{hi: 1, hO: 0, iA: true}),
+		{hj: 1, hP: 0, iC: true}),
 	$ianmackenzie$elm_3d_scene$Scene3d$blendSettings);
 var $ianmackenzie$elm_geometry$Frame3d$unsafe = function (properties) {
 	return properties;
@@ -25277,11 +25495,11 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Transformation$placementFrame = function 
 		{
 			ga: $ianmackenzie$elm_geometry$Point3d$unsafe(
 				{ck: transformation.N, cl: transformation.O, Z: transformation.P}),
-			gR: $ianmackenzie$elm_geometry$Direction3d$unsafe(
-				{ck: transformation.y, cl: transformation.z, Z: transformation.A}),
 			gS: $ianmackenzie$elm_geometry$Direction3d$unsafe(
+				{ck: transformation.y, cl: transformation.z, Z: transformation.A}),
+			gT: $ianmackenzie$elm_geometry$Direction3d$unsafe(
 				{ck: transformation.B, cl: transformation.C, Z: transformation.D}),
-			iJ: $ianmackenzie$elm_geometry$Direction3d$unsafe(
+			iL: $ianmackenzie$elm_geometry$Direction3d$unsafe(
 				{ck: transformation.E, cl: transformation.F, Z: transformation.G})
 		});
 };
@@ -25317,10 +25535,10 @@ var $ianmackenzie$elm_geometry$BoundingBox3d$withDimensions = F2(
 	});
 var $ianmackenzie$elm_3d_scene$Scene3d$updateViewBounds = F4(
 	function (viewFrame, scale, modelBounds, current) {
-		var originalCenter = modelBounds.g_;
-		var modelZDimension = (2 * modelBounds.hs) * scale;
-		var modelYDimension = (2 * modelBounds.hr) * scale;
-		var modelXDimension = (2 * modelBounds.hq) * scale;
+		var originalCenter = modelBounds.g$;
+		var modelZDimension = (2 * modelBounds.ht) * scale;
+		var modelYDimension = (2 * modelBounds.hs) * scale;
+		var modelXDimension = (2 * modelBounds.hr) * scale;
 		var modelCenterZ = originalCenter.Z * scale;
 		var modelCenterY = originalCenter.cl * scale;
 		var modelCenterX = originalCenter.ck * scale;
@@ -25463,7 +25681,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$drawInsideStencil = function (lightMask) 
 	return A2(
 		$elm$core$List$cons,
 		$elm_explorations$webgl$WebGL$Settings$DepthTest$lessOrEqual(
-			{hi: 1, hO: 0, iA: true}),
+			{hj: 1, hP: 0, iC: true}),
 		A2(
 			$elm$core$List$cons,
 			$elm_explorations$webgl$WebGL$Settings$StencilTest$test(
@@ -25510,7 +25728,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$writeDepth = _List_fromArray(
 	]);
 var $ianmackenzie$elm_3d_scene$Scene3d$toWebGLEntities = function (_arguments) {
 	var cameraFrame = $ianmackenzie$elm_3d_camera$Camera3d$frame(_arguments.cr);
-	var _v0 = $ianmackenzie$elm_3d_scene$Scene3d$Entity$group(_arguments.hc);
+	var _v0 = $ianmackenzie$elm_3d_scene$Scene3d$Entity$group(_arguments.hd);
 	var rootNode = _v0;
 	var _v1 = A4(
 		$ianmackenzie$elm_3d_scene$Scene3d$getViewBounds,
@@ -25525,7 +25743,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$toWebGLEntities = function (_arguments) {
 		var viewBounds = _v1.a;
 		var viewMatrix = $ianmackenzie$elm_3d_camera$WebGL$Matrices$viewMatrix(_arguments.cr);
 		var _v2 = function () {
-			var _v3 = _arguments.im;
+			var _v3 = _arguments.io;
 			switch (_v3.$) {
 				case 0:
 					return _Utils_Tuple2(0, 0);
@@ -25545,27 +25763,27 @@ var $ianmackenzie$elm_3d_scene$Scene3d$toWebGLEntities = function (_arguments) {
 		}();
 		var toneMapType = _v2.a;
 		var toneMapParam = _v2.b;
-		var _v4 = A2($ianmackenzie$elm_3d_scene$Scene3d$computeClipDepths, _arguments.g1, viewBounds);
+		var _v4 = A2($ianmackenzie$elm_3d_scene$Scene3d$computeClipDepths, _arguments.g2, viewBounds);
 		var nearClipDepth = _v4.a;
 		var farClipDepth = _v4.b;
 		var projectionMatrix = A2(
 			$ianmackenzie$elm_3d_camera$WebGL$Matrices$projectionMatrix,
 			_arguments.cr,
-			{e6: _arguments.e6, hj: farClipDepth, hP: nearClipDepth});
+			{e6: _arguments.e6, hk: farClipDepth, hQ: nearClipDepth});
 		var projectionType = $elm_explorations$linear_algebra$Math$Matrix4$toRecord(projectionMatrix).fW;
 		var eyePointOrDirectionToCamera = (!projectionType) ? $ianmackenzie$elm_geometry$Point3d$toMeters(
 			$ianmackenzie$elm_3d_camera$Camera3d$eyePoint(_arguments.cr)) : $ianmackenzie$elm_geometry$Direction3d$unwrap(
 			$ianmackenzie$elm_geometry$Frame3d$zDirection(cameraFrame));
-		var _v5 = _arguments.he;
+		var _v5 = _arguments.hf;
 		var exposureLuminance = _v5;
-		var _v6 = A2($ianmackenzie$elm_3d_scene$Scene3d$ColorConversions$chromaticityToLinearRgb, exposureLuminance, _arguments.iy);
+		var _v6 = A2($ianmackenzie$elm_3d_scene$Scene3d$ColorConversions$chromaticityToLinearRgb, exposureLuminance, _arguments.iA);
 		var referenceWhite = _v6;
 		var sceneProperties = $elm_explorations$linear_algebra$Math$Matrix4$fromRecord(
 			{
 				fH: 0,
 				fI: eyePointOrDirectionToCamera.ck,
 				fJ: $elm_explorations$linear_algebra$Math$Vector4$getX(referenceWhite),
-				fK: _arguments.ii,
+				fK: _arguments.ik,
 				fL: 0,
 				fM: eyePointOrDirectionToCamera.cl,
 				fN: $elm_explorations$linear_algebra$Math$Vector4$getY(referenceWhite),
@@ -25588,7 +25806,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$toWebGLEntities = function (_arguments) {
 			$ianmackenzie$elm_3d_scene$Scene3d$Transformation$identity,
 			rootNode,
 			{M: _List_Nil, V: _List_Nil, W: _List_Nil, o: _List_Nil});
-		var _v7 = _arguments.hF;
+		var _v7 = _arguments.hG;
 		switch (_v7.$) {
 			case 0:
 				var lightMatrices = _v7.a;
@@ -25752,7 +25970,7 @@ var $author$project$View$PondScene$render = F4(
 			{
 				d8: $ianmackenzie$elm_3d_scene$Scene3d$Light$colorTemperature(
 					$ianmackenzie$elm_units$Temperature$kelvins(sunTemperature)),
-				g7: A2(
+				g8: A2(
 					$ianmackenzie$elm_geometry$Direction3d$xyZ,
 					$ianmackenzie$elm_units$Angle$degrees(38),
 					$ianmackenzie$elm_units$Angle$degrees(-44)),
@@ -25760,15 +25978,15 @@ var $author$project$View$PondScene$render = F4(
 			});
 		return $ianmackenzie$elm_3d_scene$Scene3d$toWebGLEntities(
 			{
-				e6: st.aV / st.bh,
+				e6: st.aV / st.bj,
 				cr: st.cr,
-				g1: $author$project$View$PondScene$clipDepth,
-				hc: entities,
-				he: $ianmackenzie$elm_3d_scene$Scene3d$exposureValue(14.75),
-				hF: A3($ianmackenzie$elm_3d_scene$Scene3d$threeLights, sun, sky, bounce),
-				ii: 1,
-				im: $ianmackenzie$elm_3d_scene$Scene3d$noToneMapping,
-				iy: $ianmackenzie$elm_3d_scene$Scene3d$Light$daylight
+				g2: $author$project$View$PondScene$clipDepth,
+				hd: entities,
+				hf: $ianmackenzie$elm_3d_scene$Scene3d$exposureValue(14.75),
+				hG: A3($ianmackenzie$elm_3d_scene$Scene3d$threeLights, sun, sky, bounce),
+				ik: 1,
+				io: $ianmackenzie$elm_3d_scene$Scene3d$noToneMapping,
+				iA: $ianmackenzie$elm_3d_scene$Scene3d$Light$daylight
 			});
 	});
 var $author$project$View$PondScene$seasonClass = function (season) {
@@ -26759,16 +26977,16 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$collectShadowVertices = F3(
 		var faceNormal = $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Vector3d$toVec3(
 			A3($ianmackenzie$elm_3d_scene$Scene3d$Mesh$triangleNormal, p1, p2, p3));
 		var sv1 = {
-			hQ: faceNormal,
-			h4: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(p1)
+			hR: faceNormal,
+			h5: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(p1)
 		};
 		var sv2 = {
-			hQ: faceNormal,
-			h4: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(p2)
+			hR: faceNormal,
+			h5: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(p2)
 		};
 		var sv3 = {
-			hQ: faceNormal,
-			h4: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(p3)
+			hR: faceNormal,
+			h5: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(p3)
 		};
 		return A2(
 			$elm$core$List$cons,
@@ -26848,12 +27066,12 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$joinEdge = F6(
 				nextShadowVertexIndex);
 		} else {
 			var v2 = {
-				hQ: $ianmackenzie$elm_3d_scene$Scene3d$Mesh$zeroVec3,
-				h4: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(p2)
+				hR: $ianmackenzie$elm_3d_scene$Scene3d$Mesh$zeroVec3,
+				h5: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(p2)
 			};
 			var v1 = {
-				hQ: $ianmackenzie$elm_3d_scene$Scene3d$Mesh$zeroVec3,
-				h4: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(p1)
+				hR: $ianmackenzie$elm_3d_scene$Scene3d$Mesh$zeroVec3,
+				h5: $ianmackenzie$elm_geometry_linear_algebra_interop$Geometry$Interop$LinearAlgebra$Point3d$toVec3(p1)
 			};
 			var b = nextShadowVertexIndex + 1;
 			var a = nextShadowVertexIndex;
@@ -27036,7 +27254,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$shadow = function (mesh) {
 				$ianmackenzie$elm_3d_scene$Scene3d$Mesh$shadowImpl,
 				boundingBox,
 				function ($) {
-					return $.h4;
+					return $.h5;
 				},
 				triangularMesh);
 		case 5:
@@ -27046,7 +27264,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$shadow = function (mesh) {
 				$ianmackenzie$elm_3d_scene$Scene3d$Mesh$shadowImpl,
 				boundingBox,
 				function ($) {
-					return $.h4;
+					return $.h5;
 				},
 				triangularMesh);
 		case 6:
@@ -27056,7 +27274,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$shadow = function (mesh) {
 				$ianmackenzie$elm_3d_scene$Scene3d$Mesh$shadowImpl,
 				boundingBox,
 				function ($) {
-					return $.h4;
+					return $.h5;
 				},
 				triangularMesh);
 		case 7:
@@ -27066,7 +27284,7 @@ var $ianmackenzie$elm_3d_scene$Scene3d$Mesh$shadow = function (mesh) {
 				$ianmackenzie$elm_3d_scene$Scene3d$Mesh$shadowImpl,
 				boundingBox,
 				function ($) {
-					return $.h4;
+					return $.h5;
 				},
 				triangularMesh);
 		case 8:
@@ -27092,7 +27310,7 @@ var $author$project$View$Scene$Models$scenery = {
 				_Utils_ap(
 					$elm$core$List$concat($author$project$View$Scene$Models$bushes),
 					$author$project$View$Scene$Models$alwaysThere)))),
-	ia: $elm$core$Maybe$Just(
+	ic: $elm$core$Maybe$Just(
 		$author$project$View$Scene$Shape$shadow(
 			_Utils_ap(
 				$author$project$View$Scene$Models$buildingShadows,
@@ -27175,7 +27393,7 @@ var $author$project$View$Scene$Models$winterScenery = {
 				},
 				_Utils_ap($author$project$View$Scene$Models$trees, $author$project$View$Scene$Models$woods)),
 			$author$project$View$Scene$Models$alwaysThere)),
-	ia: $elm$core$Maybe$Just(
+	ic: $elm$core$Maybe$Just(
 		$author$project$View$Scene$Shape$shadow(
 			_Utils_ap(
 				$author$project$View$Scene$Models$buildingShadows,
@@ -27232,7 +27450,7 @@ var $elm_explorations$webgl$WebGL$stencil = $elm_explorations$webgl$WebGL$Intern
 var $author$project$View$Scene$Water$surfaceFragment = {
 	src: '\n        precision highp float;\n        uniform vec3 eye;\n        uniform float skin;\n        uniform float murk;\n        uniform float time;\n        uniform vec3 skyLow;\n        uniform vec3 skyHigh;\n        uniform vec3 trees;\n        varying vec3 spot;\n        varying float below;\n\n        float hash(vec2 p) {\n            p = fract(p * vec2(123.34, 345.45));\n            p += dot(p, p + 34.345);\n            return fract(p.x * p.y);\n        }\n\n        float noise(vec2 p) {\n            vec2 i = floor(p);\n            vec2 f = fract(p);\n            f = f * f * (3.0 - 2.0 * f);\n            return mix(\n                mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),\n                mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),\n                f.y);\n        }\n\n        float waves(vec2 p) {\n            return noise(p * 1.6 + vec2(time * 0.22, time * 0.13)) * 0.6\n                + noise(p * 3.7 - vec2(time * 0.31, -time * 0.2)) * 0.3\n                + noise(p * 8.0 + vec2(-time * 0.5, time * 0.6)) * 0.1;\n        }\n\n        void main() {\n            if (below < 0.0) { discard; }\n\n            vec2 p = spot.xy;\n            float e = 0.07;\n            float w = waves(p);\n            vec2 slope = vec2(waves(p + vec2(e, 0.0)) - w, waves(p + vec2(0.0, e)) - w) / e;\n            vec3 n = normalize(vec3(-slope * 0.1, 1.0));\n            vec3 toEye = normalize(eye - spot);\n            vec3 r = reflect(-toEye, n);\n\n            // 水の色：深いほど青緑、濁るほど泥色で底が見えなくなる\n            float deep = 1.0 - exp(-below * 1.3);\n            vec3 clean = mix(vec3(0.30, 0.80, 0.74), vec3(0.02, 0.30, 0.46), deep);\n            vec3 muddy = mix(vec3(0.60, 0.56, 0.28), vec3(0.24, 0.34, 0.20), deep);\n            vec3 body = mix(clean, muddy, murk);\n            float cover = clamp(1.0 - exp(-below * (1.4 + 1.8 * murk)), 0.15, 0.92);\n\n            // 底に揺れる光の網\n            float net = 1.0 - abs(noise(p * 2.6 + slope * 0.15 + time * 0.25) * 2.0 - 1.0);\n            net *= 1.0 - abs(noise(p * 3.1 - time * 0.2 + 7.0) * 2.0 - 1.0);\n            float caustic = pow(net, 4.0) * exp(-below * 1.4) * (1.0 - murk) * 0.55;\n\n            if (skin < 0.5) {\n                gl_FragColor = vec4(min(body * cover + vec3(1.0, 0.97, 0.86) * caustic, vec3(1.0)), cover);\n                return;\n            }\n\n            // 空・雲・奥の林の映り込み\n            float fresnel = 0.1 + 0.9 * pow(1.0 - max(dot(n, toEye), 0.0), 3.0);\n            vec3 sky = mix(skyLow, skyHigh, clamp(r.z * 1.15 - 0.1, 0.0, 1.0));\n            vec2 c = p * 0.17 + r.xy * 1.1 + vec2(time * 0.012, 0.0);\n            float cloud = smoothstep(0.5, 0.78, noise(c) * 0.65 + noise(c * 2.7) * 0.35);\n            sky = mix(sky, vec3(1.0), cloud * 0.8);\n            float shade = smoothstep(4.2, 7.6, p.y + slope.y * 0.5 + (noise(p * 1.1) - 0.5) * 1.6);\n            sky = mix(sky, trees, shade * 0.8);\n            float mirror = clamp(fresnel * 1.0 + cloud * 0.08 + shade * 0.16, 0.0, 0.6);\n\n            // 日の光のきらめき\n            float glint = pow(max(dot(r, normalize(vec3(-0.35, 0.62, 0.72))), 0.0), 220.0);\n            float sparkle = step(0.992, noise(p * 9.0 + slope * 0.6 + time * 0.7)) * (1.0 - shade);\n\n            // 岸の白い波\n            float lap = below + (noise(p * 5.0 + time * 0.35) - 0.5) * 0.07 + sin(time * 1.1 + p.x * 1.7 + p.y) * 0.012;\n            float foam = smoothstep(0.05, 0.015, lap) * 0.5;\n\n            // 泳ぐものにかかる薄い水の色\n            float veil = mix(0.12, 0.3, murk) * smoothstep(0.0, 0.25, below);\n            vec3 color = body * veil;\n            float alpha = veil;\n            color = color * (1.0 - mirror) + sky * mirror;\n            alpha = alpha * (1.0 - mirror) + mirror;\n            color = color * (1.0 - foam) + vec3(foam);\n            alpha = alpha * (1.0 - foam) + foam;\n            color += vec3(1.0, 0.97, 0.86) * (glint * 0.4 + sparkle * 0.35);\n            gl_FragColor = vec4(min(color, vec3(1.0)), clamp(alpha, 0.0, 1.0));\n        }\n    ',
 	attributes: {},
-	uniforms: {eye: 'hf', murk: 'hM', skin: 'gw', skyHigh: 'gx', skyLow: 'gy', time: 'ik', trees: 'gK'}
+	uniforms: {eye: 'hg', murk: 'hN', skin: 'gw', skyHigh: 'gx', skyLow: 'gy', time: 'im', trees: 'gL'}
 };
 var $ianmackenzie$elm_triangular_mesh$TriangularMesh$mapVertices = F2(
 	function (_function, _v0) {
@@ -27329,15 +27547,15 @@ var $ianmackenzie$elm_triangular_mesh$TriangularMesh$grid = F3(
 var $author$project$View$Scene$Ground$step = 0.4;
 var $author$project$View$Scene$Ground$grid = F2(
 	function (vertex, area) {
-		var ny = $elm$core$Basics$round((area.hR - area.ic) / $author$project$View$Scene$Ground$step);
-		var nx = $elm$core$Basics$round((area.ha - area.ix) / $author$project$View$Scene$Ground$step);
+		var ny = $elm$core$Basics$round((area.hS - area.ie) / $author$project$View$Scene$Ground$step);
+		var nx = $elm$core$Basics$round((area.hb - area.iz) / $author$project$View$Scene$Ground$step);
 		return A3(
 			$ianmackenzie$elm_triangular_mesh$TriangularMesh$grid,
 			nx,
 			ny,
 			F2(
 				function (u, v) {
-					return A2(vertex, area.ix + (u * (area.ha - area.ix)), area.ic + (v * (area.hR - area.ic)));
+					return A2(vertex, area.iz + (u * (area.hb - area.iz)), area.ie + (v * (area.hS - area.ie)));
 				}));
 	});
 var $author$project$View$Scene$Ground$waterVertices = A2(
@@ -27345,34 +27563,34 @@ var $author$project$View$Scene$Ground$waterVertices = A2(
 	F2(
 		function (x, y) {
 			return {
-				hp: A2($author$project$View$Scene$Ground$height, x, y),
+				hq: A2($author$project$View$Scene$Ground$height, x, y),
 				ck: x,
 				cl: y
 			};
 		}),
-	{ha: 12.8, hR: 9, ic: -6.6, ix: -12.8});
+	{hb: 12.8, hS: 9, ie: -6.6, iz: -12.8});
 var $author$project$View$Scene$Water$surfaceMesh = $elm_explorations$webgl$WebGL$triangles(
 	$ianmackenzie$elm_triangular_mesh$TriangularMesh$faceVertices(
 		A2(
 			$ianmackenzie$elm_triangular_mesh$TriangularMesh$mapVertices,
 			function (p) {
 				return {
-					h4: A3($elm_explorations$linear_algebra$Math$Vector3$vec3, p.ck, p.cl, p.hp)
+					h5: A3($elm_explorations$linear_algebra$Math$Vector3$vec3, p.ck, p.cl, p.hq)
 				};
 			},
 			$author$project$View$Scene$Ground$waterVertices)));
 var $author$project$View$Scene$Water$surfaceVertex = {
 	src: '\n        precision highp float;\n        attribute vec3 position;\n        uniform mat4 view;\n        uniform float level;\n        varying vec3 spot;\n        varying float below;\n\n        void main() {\n            spot = vec3(position.xy, level);\n            below = level - position.z;\n            gl_Position = view * vec4(spot, 1.0);\n        }\n    ',
-	attributes: {position: 'h4'},
-	uniforms: {level: 'aM', view: 'iw'}
+	attributes: {position: 'h5'},
+	uniforms: {level: 'aM', view: 'iy'}
 };
 var $author$project$View$Scene$Water$surface = F2(
 	function (layer, _v0) {
-		var view = _v0.iw;
-		var eye = _v0.hf;
+		var view = _v0.iy;
+		var eye = _v0.hg;
 		var level = _v0.aM;
-		var murk = _v0.hM;
-		var time = _v0.ik;
+		var murk = _v0.hN;
+		var time = _v0.im;
 		var season = _v0.cP;
 		var _v1 = function () {
 			switch (season) {
@@ -27408,9 +27626,9 @@ var $author$project$View$Scene$Water$surface = F2(
 			$author$project$View$Scene$Water$surfaceFragment,
 			$author$project$View$Scene$Water$surfaceMesh,
 			{
-				hf: eye,
+				hg: eye,
 				aM: level,
-				hM: murk,
+				hN: murk,
 				gw: function () {
 					if (!layer) {
 						return 0;
@@ -27420,9 +27638,9 @@ var $author$project$View$Scene$Water$surface = F2(
 				}(),
 				gx: skyHigh,
 				gy: skyLow,
-				ik: time,
-				gK: trees,
-				iw: view
+				im: time,
+				gL: trees,
+				iy: view
 			});
 	});
 var $author$project$View$Scene$Ground$terrain = $ianmackenzie$elm_3d_scene$Scene3d$Mesh$texturedFaces(
@@ -27432,18 +27650,18 @@ var $author$project$View$Scene$Ground$terrain = $ianmackenzie$elm_3d_scene$Scene
 			function (x, y) {
 				var d = 0.2;
 				return {
-					hQ: $ianmackenzie$elm_geometry$Vector3d$normalize(
+					hR: $ianmackenzie$elm_geometry$Vector3d$normalize(
 						A3(
 							$ianmackenzie$elm_geometry$Vector3d$unitless,
 							(A2($author$project$View$Scene$Ground$height, x - d, y) - A2($author$project$View$Scene$Ground$height, x + d, y)) / (2 * d),
 							(A2($author$project$View$Scene$Ground$height, x, y - d) - A2($author$project$View$Scene$Ground$height, x, y + d)) / (2 * d),
 							1)),
-					h4: A3(
+					h5: A3(
 						$ianmackenzie$elm_geometry$Point3d$meters,
 						x,
 						y,
 						A2($author$project$View$Scene$Ground$height, x, y)),
-					is: _Utils_Tuple2((x - $author$project$View$Scene$Ground$extent.ix) / ($author$project$View$Scene$Ground$extent.ha - $author$project$View$Scene$Ground$extent.ix), (y - $author$project$View$Scene$Ground$extent.ic) / ($author$project$View$Scene$Ground$extent.hR - $author$project$View$Scene$Ground$extent.ic))
+					iu: _Utils_Tuple2((x - $author$project$View$Scene$Ground$extent.iz) / ($author$project$View$Scene$Ground$extent.hb - $author$project$View$Scene$Ground$extent.iz), (y - $author$project$View$Scene$Ground$extent.ie) / ($author$project$View$Scene$Ground$extent.hS - $author$project$View$Scene$Ground$extent.ie))
 				};
 			}),
 		$author$project$View$Scene$Ground$extent));
@@ -27478,7 +27696,7 @@ var $author$project$View$Scene$Models$shaded = F2(
 		return {
 			e8: $author$project$View$Scene$Shape$mesh(
 				$elm$core$List$concat(parts)),
-			ia: $elm$core$Maybe$Just(
+			ic: $elm$core$Maybe$Just(
 				$author$project$View$Scene$Shape$shadow(
 					$elm$core$List$concat(shadowParts)))
 		};
@@ -27648,11 +27866,11 @@ var $author$project$View$PondScene$trap = F3(
 			frame,
 			model,
 			{
-				r: (0.5 * ($author$project$View$Scene$Palette$hash(t.gs * 13) - 0.5)) + (0.05 * $elm$core$Basics$sin((frame.ik * 0.8) + x)),
+				r: (0.5 * ($author$project$View$Scene$Palette$hash(t.gs * 13) - 0.5)) + (0.05 * $elm$core$Basics$sin((frame.im * 0.8) + x)),
 				X: 1.05,
 				ck: x,
 				cl: y,
-				Z: (A4($author$project$View$PondScene$swimZ, frame, 0.3, x, y) + (0.015 * $elm$core$Basics$sin(((frame.ik * 1.4) + (x * 3)) + y))) + (lifted ? 0.5 : 0)
+				Z: (A4($author$project$View$PondScene$swimZ, frame, 0.3, x, y) + (0.015 * $elm$core$Basics$sin(((frame.im * 1.4) + (x * 3)) + y))) + (lifted ? 0.5 : 0)
 			});
 	});
 var $author$project$View$Scene$Models$tub = A2(
@@ -27740,7 +27958,7 @@ var $author$project$View$Scene$Models$tubSpots = _List_fromArray(
 	]);
 var $author$project$View$PondScene$tubs = F2(
 	function (frame, world) {
-		return A2($author$project$Domain$World$knows, 17, world) ? A2(
+		return A2($author$project$Domain$World$knows, 18, world) ? A2(
 			$elm$core$List$map,
 			function (_v0) {
 				var x = _v0.a;
@@ -27761,7 +27979,7 @@ var $author$project$View$PondScene$tubs = F2(
 	});
 var $author$project$Domain$Water$turbidity = function (_v0) {
 	var c = _v0;
-	return c.a6;
+	return c.a8;
 };
 var $author$project$Domain$World$turbidity = function (w) {
 	return $author$project$Domain$Water$turbidity(w.aG);
@@ -27780,7 +27998,7 @@ var $author$project$View$PondScene$units = function (world) {
 		fb: A2(
 			$author$project$View$PondScene$unitFor,
 			60,
-			totals.gY + $author$project$Domain$Crayfish$brooding(
+			totals.gZ + $author$project$Domain$Crayfish$brooding(
 				$author$project$Domain$World$crayfishCensus(world))),
 		cA: A2($author$project$View$PondScene$unitFor, 120, totals.ed)
 	};
@@ -27958,7 +28176,7 @@ var $author$project$View$PondScene$volunteers = F2(
 					frame,
 					$author$project$View$PondScene$someone(k),
 					{
-						r: (-($elm$core$Basics$pi / 2)) + (0.9 * $elm$core$Basics$sin((frame.ik * 0.35) + (k * 1.7))),
+						r: (-($elm$core$Basics$pi / 2)) + (0.9 * $elm$core$Basics$sin((frame.im * 0.35) + (k * 1.7))),
 						X: 1,
 						ck: x,
 						cl: y,
@@ -27967,7 +28185,7 @@ var $author$project$View$PondScene$volunteers = F2(
 							A2(
 								$elm$core$Basics$max,
 								0,
-								$elm$core$Basics$sin((frame.ik * 2.6) + (k * 2.1))),
+								$elm$core$Basics$sin((frame.im * 2.6) + (k * 2.1))),
 							6))
 					});
 			},
@@ -28050,8 +28268,8 @@ var $author$project$View$PondScene$onLoop = function (turn) {
 };
 var $author$project$View$PondScene$walker = F2(
 	function (frame, world) {
-		if (($author$project$Domain$WaterDict$size(world.ip) > 0) && $author$project$Domain$World$trapsWorking(world)) {
-			var turn = frame.ik / 45;
+		if (($author$project$Domain$WaterDict$size(world.ir) > 0) && $author$project$Domain$World$trapsWorking(world)) {
+			var turn = frame.im / 45;
 			var _v0 = $author$project$View$PondScene$onLoop(turn);
 			var x = _v0.a;
 			var y = _v0.b;
@@ -28070,7 +28288,7 @@ var $author$project$View$PondScene$walker = F2(
 						ck: x,
 						cl: y,
 						Z: A4($author$project$View$PondScene$swimZ, frame, 0.36, x, y) + (0.04 * $elm$core$Basics$abs(
-							$elm$core$Basics$sin(frame.ik * 5)))
+							$elm$core$Basics$sin(frame.im * 5)))
 					})
 				]);
 		} else {
@@ -28087,34 +28305,34 @@ var $author$project$View$PondScene$view = F3(
 	function (scene, config, world) {
 		var viewpoint = scene.cb;
 		var unit = $author$project$View$PondScene$units(world);
-		var time = scene.ik;
-		var look = scene.hG;
+		var time = scene.im;
+		var look = scene.hH;
 		var frame = {
 			aM: $author$project$View$Scene$Ground$levelAt(
 				$author$project$Domain$World$drawdownNow(world)),
-			hG: look,
-			dC: $author$project$Domain$Calendar$daysElapsed(world.g3) + config.g4,
-			cP: $author$project$Domain$Calendar$season(world.g3),
+			hH: look,
+			dC: $author$project$Domain$Calendar$daysElapsed(world.g4) + config.g5,
+			cP: $author$project$Domain$Calendar$season(world.g4),
 			cb: viewpoint,
-			ik: time
+			im: time
 		};
 		var water = function (layer) {
 			return A2(
 				$author$project$View$Scene$Water$surface,
 				layer,
 				{
-					hf: $elm_explorations$linear_algebra$Math$Vector3$fromRecord(
+					hg: $elm_explorations$linear_algebra$Math$Vector3$fromRecord(
 						$ianmackenzie$elm_geometry$Point3d$toMeters(
 							$ianmackenzie$elm_3d_camera$Camera3d$eyePoint(viewpoint.cr))),
 					aM: frame.aM,
-					hM: A3(
+					hN: A3(
 						$elm$core$Basics$clamp,
 						0,
 						1,
 						$author$project$Domain$World$turbidity(world)),
 					cP: frame.cP,
-					ik: time,
-					iw: viewpoint.a3
+					im: time,
+					iy: viewpoint.a5
 				});
 		};
 		var entities = $elm$core$List$concat(
@@ -28127,7 +28345,7 @@ var $author$project$View$PondScene$view = F3(
 						$elm$core$List$cons,
 						A2(
 							$ianmackenzie$elm_3d_scene$Scene3d$mesh,
-							$ianmackenzie$elm_3d_scene$Scene3d$Material$texturedMatte(look.hp),
+							$ianmackenzie$elm_3d_scene$Scene3d$Material$texturedMatte(look.hq),
 							$author$project$View$Scene$Ground$terrain),
 						A2(
 							$elm$core$List$map,
@@ -28142,7 +28360,7 @@ var $author$project$View$PondScene$view = F3(
 					$author$project$Domain$World$trapsWorking(world) ? A2(
 					$elm$core$List$map,
 					A2($author$project$View$PondScene$trap, frame, config),
-					$author$project$Domain$WaterDict$toList(world.ip)) : _List_Nil,
+					$author$project$Domain$WaterDict$toList(world.ir)) : _List_Nil,
 					A3($author$project$View$PondScene$fence, frame, config, world),
 					A2($author$project$View$PondScene$tubs, frame, world),
 					A2($author$project$View$PondScene$volunteers, frame, world),
@@ -28154,19 +28372,19 @@ var $author$project$View$PondScene$view = F3(
 				case 0:
 					return _List_fromArray(
 						[
-							A3($author$project$View$Scene$Water$drift, 0, viewpoint.a3, time)
+							A3($author$project$View$Scene$Water$drift, 0, viewpoint.a5, time)
 						]);
 				case 1:
 					return _List_Nil;
 				case 2:
 					return _List_fromArray(
 						[
-							A3($author$project$View$Scene$Water$drift, 1, viewpoint.a3, time)
+							A3($author$project$View$Scene$Water$drift, 1, viewpoint.a5, time)
 						]);
 				default:
 					return _List_fromArray(
 						[
-							A3($author$project$View$Scene$Water$drift, 2, viewpoint.a3, time)
+							A3($author$project$View$Scene$Water$drift, 2, viewpoint.a5, time)
 						]);
 			}
 		}();
@@ -28252,15 +28470,15 @@ var $author$project$View$PondScene$view = F3(
 				]));
 	});
 var $author$project$Main$pond = function (model) {
-	var config = {q: model.q, g4: model.ba, aL: model.aL, hT: $author$project$Main$ClickCell, hU: $author$project$Main$HoverCell, hW: $author$project$Main$PressCell, hX: $author$project$Main$DropOnCell, hZ: $author$project$Main$CancelDrag, h_: $author$project$Main$TouchEndAt, h$: $author$project$Main$TouchMoveTo, h0: $author$project$Main$TouchStartCell, aw: model.aw};
+	var config = {q: model.q, g5: model.bc, aL: model.aL, hU: $author$project$Main$ClickCell, hV: $author$project$Main$HoverCell, hX: $author$project$Main$PressCell, hY: $author$project$Main$DropOnCell, h_: $author$project$Main$CancelDrag, h$: $author$project$Main$TouchEndAt, h0: $author$project$Main$TouchMoveTo, h1: $author$project$Main$TouchStartCell, aw: model.aw};
 	var _v0 = _Utils_Tuple2(
 		$author$project$Main$currentLook(model),
-		model.bk);
+		model.bl);
 	if (!_v0.a.$) {
 		var look = _v0.a.a;
 		return A3(
 			$author$project$View$PondScene$view,
-			{hG: look, cb: model.cb, ik: model.cO},
+			{hH: look, cb: model.cb, im: model.cO},
 			config,
 			model.k);
 	} else {
@@ -28482,7 +28700,7 @@ var $author$project$Main$toastView = function (model) {
 	}
 };
 var $author$project$Main$view = function (model) {
-	var _v0 = model.a5;
+	var _v0 = model.a7;
 	if (!_v0) {
 		return $author$project$Main$titleScreen;
 	} else {
@@ -28536,7 +28754,7 @@ var $author$project$Main$view = function (model) {
 	}
 };
 var $author$project$Main$main = $elm$browser$Browser$element(
-	{hy: $author$project$Main$init, ig: $author$project$Main$subscriptions, ir: $author$project$Main$update, iw: $author$project$Main$view});
+	{hz: $author$project$Main$init, ii: $author$project$Main$subscriptions, it: $author$project$Main$update, iy: $author$project$Main$view});
 _Platform_export({'Main':{'init':$author$project$Main$main(
 	A2(
 		$elm$json$Json$Decode$andThen,
@@ -28557,7 +28775,7 @@ _Platform_export({'Main':{'init':$author$project$Main$main(
 												$elm$json$Json$Decode$andThen,
 												function (calm) {
 													return $elm$json$Json$Decode$succeed(
-														{d6: calm, bh: height, dH: pixelRatio, gs: seed, d_: webgl, aV: width});
+														{d6: calm, bj: height, dH: pixelRatio, gs: seed, d_: webgl, aV: width});
 												},
 												A2($elm$json$Json$Decode$field, 'calm', $elm$json$Json$Decode$bool));
 										},

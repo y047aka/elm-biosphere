@@ -32,6 +32,7 @@ module Domain.World exposing
     , step
     , totalCaught
     , weeklyCatches
+    , estimate
     , trapsPlaced
     , trapsWorking
     , waterTemperature
@@ -83,6 +84,7 @@ type alias Snapshot =
     , natives : Natives
     , carp : Int
     , caught : Catches -- その日までの累計
+    , surveyed : Bool -- 残りの数を推定していたか
     , transparency : Float
     }
 
@@ -147,6 +149,18 @@ totalCaught w =
 weeklyCatches : World -> List Catches
 weeklyCatches w =
     List.map2 (\newer older -> Catches.since older.caught newer.caught) w.history (List.drop 1 w.history)
+
+
+{-| 残っているザリガニの推定（スキル「生息数の推定」）。週に1回の記録ごとに更新する。
+推定の計算や誤差は扱わず、池にいる数をそのまま使う。画面では、おおよその数に丸めて見せる
+-}
+estimate : World -> Maybe Crayfish.Census
+estimate w =
+    if knows PopulationSurvey w then
+        List.head w.history |> Maybe.map .crayfish
+
+    else
+        Nothing
 
 
 {-| 池に置いている罠の数（種類ごと）
@@ -1070,6 +1084,7 @@ recordSnapshot w =
             , natives = w.natives
             , carp = w.carp
             , caught = w.caught
+            , surveyed = knows PopulationSurvey w
             , transparency = transparency w
             }
                 :: w.history
@@ -1175,7 +1190,7 @@ applyStory s w =
 
 emptyMark : Report.Mark
 emptyMark =
-    { date = "", plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0 }
+    { date = "", plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0, remaining = Nothing }
 
 
 markNow : World -> Report.Mark
@@ -1186,6 +1201,7 @@ markNow w =
     , recovery = round (recovery w * 100)
     , volunteers = w.crew.volunteers
     , traps = WaterDict.size w.traps
+    , remaining = estimate w |> Maybe.map (Crayfish.total >> Report.approximate)
     }
 
 

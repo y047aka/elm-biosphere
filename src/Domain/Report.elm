@@ -1,10 +1,10 @@
-module Domain.Report exposing (Report, Mark, title, icon, isFinal, changes)
+module Domain.Report exposing (Report, Mark, title, icon, isFinal, changes, approximate)
 
 {-| 季節のレポート：季節が終わるたびに（年に4回）、はじめと終わりの池を比べ、駆除の記録をまとめる。
 
-現実の池では残っているザリガニを数えられないので、池にいる数は載せない。捕った数と、同じ手間で捕れた数を載せる。
+現実の池では残っているザリガニを数えられないので、池にいる数は、推定するスキルを習得したときだけ載せる。捕った数と、同じ手間で捕れた数を載せる。
 
-@docs Report, Mark, title, icon, isFinal, changes
+@docs Report, Mark, title, icon, isFinal, changes, approximate
 
 -}
 
@@ -22,6 +22,7 @@ type alias Mark =
     , recovery : Int -- 池の回復（%）
     , volunteers : Int
     , traps : Int
+    , remaining : Maybe Int -- 残っているザリガニの推定（推定するスキルがあるときだけ）
     }
 
 
@@ -126,3 +127,18 @@ changes r =
                 []
     in
     (r.yearAgo |> Maybe.map sinceLastYear |> Maybe.withDefault []) ++ plants
+
+
+{-| 推定した数の見せ方：上から2桁だけを残す（1234 → 1200）
+-}
+approximate : Float -> Int
+approximate x =
+    let
+        unit n =
+            if n < 100 then
+                1
+
+            else
+                10 * unit (n / 10)
+    in
+    round (x / unit x) * round (unit x)
