@@ -1,7 +1,7 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
     , all, branch, parent, cost, tier, column, columns, rows
-    , label, icon, description, cages
+    , label, icon, description, cages, isEvent
     , pointsFrom, caughtFor
     )
 
@@ -9,7 +9,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, all, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages
+@docs Skill, Branch, all, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, isEvent
 
 
 # ポイントの入り方
@@ -33,7 +33,7 @@ type Skill
     | CageNetwork -- 4段目：岸をかご罠で囲む
     | BetterCages -- においの強い餌と細かい網目
     | TwinTrap -- 連続捕獲装置
-    | FishingDay -- 釣り大会を開ける
+    | FishingDay -- 釣り大会（習得したその場で1度だけ開く）
     | RemovalClub -- 協力者も毎日探る
     | DrainingTogether -- 池干しに合わせて駆除する
     | WeedFence -- 水草の囲いを作れる
@@ -117,7 +117,7 @@ node skill =
             Node Trapping (Just BetterCages) 5 "⚙️" "連続捕獲装置" ("かご罠のうち、まわりにザリガニが多い" ++ String.fromInt M.conversionSet ++ "個を改造する。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れないので、入口の部屋がいつも空いている。モデル：NPO法人シナイモツゴ郷の会の連続捕獲装置（実物の使用には都道府県の特別採捕許可が必要）。")
 
         FishingDay ->
-            Node Community Nothing 1 "🎣" "釣り大会" "棚に「釣り大会」が並ぶ。岸辺の大きな個体がまとめて釣れ、年に1度、参加者が1人協力者に加わる。"
+            Node Community Nothing 1 "🎣" "釣り大会" "1度だけの催し。習得したその場で開き、岸辺の大きな個体をまとめて釣る。参加者が1人、協力者に加わる。水温が低い11月下旬〜3月は開けない。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。"
 
         RemovalClub ->
             Node Community (Just FishingDay) 2 "👥" "駆除の会" "協力者が3人増え、毎日、2人に1回ぶん浅場を手づかみで探ってくれる。協力者は、池が良くなるほど増える。"
@@ -159,6 +159,13 @@ cages skill =
 
         _ ->
             0
+
+
+{-| 力が続くのではなく、習得したその場で1度だけ起きる催しか
+-}
+isEvent : Skill -> Bool
+isEvent skill =
+    skill == FishingDay
 
 
 branch : Skill -> Branch

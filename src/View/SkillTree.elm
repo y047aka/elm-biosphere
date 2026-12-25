@@ -24,7 +24,7 @@ type alias Config msg =
 type State
     = Learned
     | Ready -- 今すぐ習得できる
-    | Saving -- 順番は来ているが、ポイントが足りない
+    | Saving -- 順番は来ているが、ポイントが足りない（催しは、開ける季節を待っている）
     | Closed -- 先に習得するものがある
 
 
@@ -40,8 +40,12 @@ stateOf w skill =
         Err (M.NotEnoughPoints _) ->
             Saving
 
-        Err _ ->
+        Err (M.NeedsSkill _) ->
             Closed
+
+        Err _ ->
+            -- 季節や池干しのために、いまは開けない催し
+            Saving
 
 
 branches : List Branch
@@ -220,14 +224,27 @@ detail config w =
                 , case World.learnable skill w of
                     Ok () ->
                         button [ class "start", onClick (config.onLearn skill) ]
-                            [ text (String.fromInt (Skill.cost skill) ++ "ポイントで習得") ]
+                            [ text
+                                (String.fromInt (Skill.cost skill)
+                                    ++ (if Skill.isEvent skill then
+                                            "ポイントで開く"
+
+                                        else
+                                            "ポイントで習得"
+                                       )
+                                )
+                            ]
 
                     Err reason ->
                         button [ class "start", disabled True ]
                             [ text
                                 (case reason of
                                     M.AlreadyLearned ->
-                                        "習得ずみ"
+                                        if Skill.isEvent skill then
+                                            "開催ずみ・" ++ String.fromInt (round w.caught.fishing) ++ "匹"
+
+                                        else
+                                            "習得ずみ"
 
                                     _ ->
                                         M.refusalText reason

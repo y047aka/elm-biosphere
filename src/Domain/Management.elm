@@ -155,7 +155,7 @@ methodDescription method =
             "岸の泥や浅場を掘って、巣穴にこもったザリガニを捕まえる。冬ごもりの個体や、巣穴で卵や子を抱えたメスは罠にも網にもほとんど入らないので、最後の数匹を減らすのに役立つ。巣穴（池の絵の黒い点）がある、水深60cm未満の浅い所でしか使えない。手間がかかるので、使うと準備中になる。"
 
         Derby ->
-            "地域の子どもたちとザリガニ釣り。岸辺の大きな個体がよく釣れ、参加者が仲間に加わることも。水温が低い時期は釣れない。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。"
+            "地域の子どもたちとザリガニ釣り。岸辺の大きな個体がよく釣れ、参加者が仲間に加わる。水温が低い時期は釣れない。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。"
 
         SetTrap CageTrap ->
             "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。中身の回収と餌の入れ替えは、協力者が毎日すませてくれる。置いたらドラッグで動かせる。現実の罠は、餌が日ごとに効かなくなり、いっぱいになるとそれ以上入らないので、こまめな引き上げが欠かせない。"
@@ -292,13 +292,13 @@ type Usage
     | Charged Charged -- ためておける回数があり、日数で回復する
     | TrapSlots -- 持っている個数まで置ける
     | OncePerSeason -- 年1回
+    | OnlyOnce -- 1度だけ（スキルを習得したとき）
 
 
 {-| チャージ制のもの
 -}
 type Charged
-    = DerbyDays
-    | DigDays
+    = DigDays
 
 
 usage : Method -> Usage
@@ -314,7 +314,7 @@ usage method =
             Charged DigDays
 
         Derby ->
-            Charged DerbyDays
+            OnlyOnce
 
         SetTrap _ ->
             TrapSlots
@@ -334,9 +334,6 @@ type alias ChargeSpec =
 chargeSpec : Charged -> ChargeSpec
 chargeSpec charged =
     case charged of
-        DerbyDays ->
-            { max = 1, rechargeDays = 21 }
-
         DigDays ->
             { max = 3, rechargeDays = 2 }
 
@@ -353,7 +350,6 @@ type alias Charge =
 -}
 type alias Crew =
     { volunteers : Int
-    , derbyDays : Charge
     , digDays : Charge
     }
 
@@ -365,15 +361,12 @@ full charged =
 
 initialCrew : Crew
 initialCrew =
-    { volunteers = 3, derbyDays = full DerbyDays, digDays = full DigDays }
+    { volunteers = 3, digDays = full DigDays }
 
 
 chargeOf : Charged -> Crew -> Charge
 chargeOf charged crew =
     case charged of
-        DerbyDays ->
-            crew.derbyDays
-
         DigDays ->
             crew.digDays
 
@@ -381,9 +374,6 @@ chargeOf charged crew =
 setCharge : Charged -> Charge -> Crew -> Crew
 setCharge charged c crew =
     case charged of
-        DerbyDays ->
-            { crew | derbyDays = c }
-
         DigDays ->
             { crew | digDays = c }
 
@@ -454,7 +444,7 @@ recharge crew =
                 else
                     setCharge charged { c | progress = p } acc
     in
-    List.foldl step crew [ DerbyDays, DigDays ]
+    List.foldl step crew [ DigDays ]
 
 
 -- UPGRADES

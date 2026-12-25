@@ -145,7 +145,6 @@ type alias World =
     , seasonStart : SeasonStart
     , reports : List Report -- これまでの季節のレポート（新しい順）
     , kaiboriYears : List Int
-    , derbyYears : List Int
     , disturbance : Disturbance
     , clarity : Clarity
     , matedShare : Float
@@ -251,7 +250,6 @@ init seedValue =
             , seasonStart = { day = 0, mark = emptyMark, caught = noCatch, natives = Natives.initial, plantCover = 0 }
             , reports = []
             , kaiboriYears = []
-            , derbyYears = []
             , disturbance = Disturbance.none
             , clarity = Water.initialClarity
             , matedShare = Crayfish.matedShare 1000
@@ -1503,6 +1501,9 @@ learnable s w =
                 if missing > 0 then
                     Err (NotEnoughPoints missing)
 
+                else if s == FishingDay then
+                    derbyReady w
+
                 else
                     Ok ()
 
@@ -1699,8 +1700,7 @@ shelf w =
                 Nothing
     in
     List.filterMap identity
-        [ offer (knows FishingDay w) (Goods FishingDerby)
-        , offer (knows WeedFence w) Fence
+        [ offer (knows WeedFence w) Fence
         , offer (knows RefugeTub w) (Goods Tub)
         , offer True (Goods Carp)
         ]
@@ -1713,9 +1713,6 @@ obstacle ware w =
     let
         ready =
             case ware of
-                Goods FishingDerby ->
-                    derbyReady w |> Result.map (\_ -> ())
-
                 Goods Carp ->
                     requireWaterFull w
 
@@ -1760,9 +1757,6 @@ deliver goods w =
             Ok ( w_, [] )
     in
     case goods of
-        FishingDerby ->
-            derbyReady w |> Result.map fishingDerby
-
         Carp ->
             applyCommand ReleaseCarp w
 
@@ -1936,20 +1930,19 @@ startKaibori w =
             )
 
 
-{-| 釣り大会を開けるか（開けるなら準備の1回分を使った状態を返す）
+{-| 釣り大会を開けるか（開けなければ理由）
 -}
-derbyReady : World -> Result Refusal World
+derbyReady : World -> Result Refusal ()
 derbyReady w =
     requireWaterFull w
         |> Result.andThen
             (\_ ->
                 if Crayfish.activity (waterTemperature w) < 0.3 then
-                    Err (OutOfSeason "水温が低く、ザリガニが釣れない季節です（春〜秋に開催しましょう）")
+                    Err (OutOfSeason "水温が低く、釣れない季節です")
 
                 else
                     Ok ()
             )
-        |> Result.andThen (\_ -> withCharge Derby w)
 
 
 {-| チャージ制の方法なら1回分使う（それ以外はそのまま）
@@ -1988,7 +1981,15 @@ applyCommand cmd w =
                         Err r
 
         Learn s ->
-            learnable s w |> Result.map (\_ -> ( learn s w, [] ))
+            learnable s w
+                |> Result.map
+                    (\_ ->
+                        if s == FishingDay then
+                            fishingDerby (learn s w)
+
+                        else
+                            ( learn s w, [] )
+                    )
 
         Buy goods ->
             pay (Goods goods) w |> Result.andThen (deliver goods)
@@ -2201,24 +2202,13 @@ fishingDerby w =
                         ( p, 0 )
                 )
                 w.patches
-
-        year =
-            Calendar.gameYear w.date
-
-        joined =
-            if got >= 30 && not (List.member year w.derbyYears) then
-                [ VolunteersJoined 1 ("釣り大会で" ++ String.fromInt (round got) ++ "匹釣れました。楽しかった参加者が仲間になってくれました。") ]
-
-            else
-                []
     in
     ( { w
         | patches = patches
         , caught = tally Derby got w.caught
-        , derbyYears = year :: w.derbyYears
       }
-    , joined
-        ++ (if List.member CatchRules w.told then
+    , VolunteersJoined 1 ("釣り大会で" ++ String.fromInt (round got) ++ "匹釣れました。楽しかった参加者が仲間になってくれました。")
+        :: (if List.member CatchRules w.told then
                 []
 
             else

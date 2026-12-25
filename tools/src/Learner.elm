@@ -4,6 +4,7 @@ module Learner exposing (learn, order)
 -}
 
 import Domain.Command exposing (Command(..))
+import Domain.Management exposing (Refusal(..))
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.World as World exposing (World)
 
@@ -26,8 +27,12 @@ learn wanted w =
                 Ok ( w1, _ ) ->
                     learn wanted w1
 
-                Err _ ->
+                Err (NotEnoughPoints _) ->
                     w
+
+                Err _ ->
+                    -- 釣り大会を開けない季節：それだけ後に回す
+                    learn (List.filter ((/=) next) wanted) w
 
         [] ->
             w

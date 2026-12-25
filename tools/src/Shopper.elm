@@ -15,7 +15,7 @@ import Domain.World as World exposing (World)
 shop : (Ware -> Bool) -> World -> World
 shop wants w =
     let
-        -- 季節外れの釣り大会や、置き場所のない囲いは飛ばす（応援が足りないだけなら待つ）
+        -- 置き場所のない囲いは飛ばす（応援が足りないだけなら待つ）
         possible ware =
             order ware { w | support = 1 / 0 } |> Maybe.map (Tuple.pair ware)
     in

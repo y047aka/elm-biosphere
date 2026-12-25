@@ -8,8 +8,8 @@ module Domain.Shop exposing
 
 {-| 応援と、応援で買う品物。
 
-ザリガニを捕ることと、池が回復することで、地域からの「応援」が集まる。
-応援を使って、釣り大会を開いたり、回復を手伝う品をそろえたりする。
+ザリガニを捕ると、地域からの「応援」が集まる。
+応援を使って、回復を手伝う品をそろえる。
 
     type Ware
         = Goods Goods -- 買ったその場で効く品
@@ -35,9 +35,6 @@ module Domain.Shop exposing
 
 -}
 
-import Domain.Management as M exposing (Method(..))
-
-
 type Ware
     = Goods Goods
     | Fence -- 水草の囲い（苗つき）
@@ -46,8 +43,7 @@ type Ware
 {-| 買ったその場で効く品
 -}
 type Goods
-    = FishingDerby -- その場で釣り大会を開く
-    | Carp -- コイを放流する（稚ザリを食べるが、国内外来種）
+    = Carp -- コイを放流する（稚ザリを食べるが、国内外来種）
     | Tub -- 避難ビオトープ
 
 
@@ -66,9 +62,6 @@ kind ware =
 
         Goods goods ->
             case goods of
-                FishingDerby ->
-                    People
-
                 Carp ->
                     People
 
@@ -84,9 +77,6 @@ label ware =
 
         Goods goods ->
             case goods of
-                FishingDerby ->
-                    "釣り大会"
-
                 Carp ->
                     "コイの放流"
 
@@ -102,9 +92,6 @@ icon ware =
 
         Goods goods ->
             case goods of
-                FishingDerby ->
-                    "🎣"
-
                 Carp ->
                     "🐟"
 
@@ -120,9 +107,6 @@ description ware =
 
         Goods goods ->
             case goods of
-                FishingDerby ->
-                    "今すぐ開く。" ++ M.methodDescription Derby ++ "30匹以上釣れると、年に1度、参加者が1人協力者に加わる。開いたあとは、次の準備に日数がかかる。"
-
                 Carp ->
                     "コイを3匹放す。稚ザリを食べるのでザリガニは減るが、コイ自身も国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。安くて手軽だが、在来生物の回復にはかえって遠回りになる。"
 
@@ -159,9 +143,6 @@ price ware count =
 
         Goods goods ->
             case goods of
-                FishingDerby ->
-                    from 40 1.5
-
                 Carp ->
                     from 30 1
 

@@ -560,13 +560,21 @@ command cmd popupCell model =
                             Just { text = "🚰 今年の池干しは見送りました", age = 0 }
 
                         Learn skill ->
-                            Just { text = Skill.icon skill ++ " 「" ++ Skill.label skill ++ "」を習得しました", age = 0 }
+                            Just
+                                { text =
+                                    if Skill.isEvent skill then
+                                        Skill.icon skill ++ " " ++ Skill.label skill ++ "で " ++ String.fromInt (round gained) ++ " 匹釣れました"
+
+                                    else
+                                        Skill.icon skill ++ " 「" ++ Skill.label skill ++ "」を習得しました"
+                                , age = 0
+                                }
 
                         Buy goods ->
-                            Just { text = purchaseToast (Goods goods) gained world, age = 0 }
+                            Just { text = purchaseToast (Goods goods) world, age = 0 }
 
                         LayFence _ ->
-                            Just { text = purchaseToast Fence gained world, age = 0 }
+                            Just { text = purchaseToast Fence world, age = 0 }
 
                         MoveFence _ _ ->
                             Just { text = "囲いを動かしました", age = 0 }
@@ -585,8 +593,8 @@ command cmd popupCell model =
 
 {-| 品物を買ったときの知らせ
 -}
-purchaseToast : Ware -> Float -> World -> String
-purchaseToast ware gained world =
+purchaseToast : Ware -> World -> String
+purchaseToast ware world =
     let
         count =
             World.boughtCount ware world
@@ -598,9 +606,6 @@ purchaseToast ware gained world =
 
                 Goods goods ->
                     case goods of
-                        FishingDerby ->
-                            "釣り大会で " ++ String.fromInt (round gained) ++ " 匹釣れました"
-
                         Carp ->
                             "コイを3匹放流しました（池のコイ " ++ String.fromInt world.carp ++ "匹）"
 
@@ -995,7 +1000,7 @@ titleScreen =
             , div [ class "howto" ]
                 [ div [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
                 , div [] [ text "🌳 スキルツリーで、技・罠・仲間・水辺の力を伸ばす" ]
-                , div [] [ text "💛 「応援」で、水草の囲いを作ったり、釣り大会を開いたりする" ]
+                , div [] [ text "💛 「応援」で、水草の囲いや、水生昆虫の避難先を作る" ]
                 , div [] [ text "⏸ 季節のレポートやグラフは「メニュー」で確認（時間が止まります）" ]
                 , div [] [ text "🏁 生態系の回復、または根絶でクリア" ]
                 ]
@@ -1303,7 +1308,7 @@ belongingsPanel w =
         [ h3 [] [ text "🎒 持ち物と協力者" ]
         , div [ class "tools" ] [ handChip, spadeChip, trapChip ]
         , div [ class "crew" ]
-            [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（多いほど、釣り大会や巣穴掘りの準備が速くなる）") ]
+            [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（多いほど、巣穴掘りの準備が速くなる）") ]
         , PondScene.legend w
         ]
 
@@ -1457,9 +1462,6 @@ buyVerb ware =
     case ware of
         Fence ->
             "場所を選びます"
-
-        Goods FishingDerby ->
-            "開きます"
 
         Goods Carp ->
             "放流します"
