@@ -17,7 +17,6 @@ module Domain.Management exposing
     , toolMaxLevel
     , netAfterLevel
     , toolPower
-    , trapsPerSet
     , maxTraps
     , methodLabel
     , methodDescription
@@ -82,7 +81,7 @@ module Domain.Management exposing
 
 # 探る道具と罠の数
 
-@docs Hand, Gatherer, initialGatherer, handTool, handLabel, handIcon, toolIcon, gatherLevel, toolMaxLevel, netAfterLevel, toolPower, trapsPerSet, maxTraps
+@docs Hand, Gatherer, initialGatherer, handTool, handLabel, handIcon, toolIcon, gatherLevel, toolMaxLevel, netAfterLevel, toolPower, maxTraps
 
 
 # 道具の性質
@@ -762,18 +761,12 @@ toolPower level =
     1 + 0.5 * toFloat (level - 1)
 
 
-{-| 1回の買い物で増えるかご罠の数
--}
-trapsPerSet : Int
-trapsPerSet =
-    3
-
-
-{-| 持てる罠の上限（かご罠と連続捕獲装置の合計）
+{-| 持てる罠の上限（かご罠と連続捕獲装置の合計）。
+池の岸は約175mなので、並べると約9m間隔になる（防除マニュアルの目安は約10m間隔）
 -}
 maxTraps : Int
 maxTraps =
-    30
+    20
 
 
 toolIcon : Tool -> String

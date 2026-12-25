@@ -97,6 +97,7 @@ type alias Model =
     , hover : Maybe Cell -- 動かしている・置こうとしているものの行き先
     , carrying : Maybe Carrying -- ドラッグで動かしている罠・囲いか、これから場所を選ぶ品物
     , peek : Maybe Ware -- 説明を見ている棚の品物
+    , shelfRest : Float -- 棚の品が消えて並びがずれたあと、押しても買わない残り時間（ミリ秒）
     , pondRect : Maybe { x : Float, y : Float, width : Float } -- タッチの座標からマスを求めるための池の位置
     , popups : List PondScene.Popup
     , looks : Looks
@@ -123,6 +124,7 @@ init flags =
       , hover = Nothing
       , carrying = Nothing
       , peek = Nothing
+      , shelfRest = 0
       , pondRect = Nothing
       , popups = []
       , looks =
@@ -375,14 +377,28 @@ update msg model =
                     ( { model | carrying = Nothing }, Cmd.none )
 
         Issue cmd ->
-            ( command cmd Nothing model, Cmd.none )
+            let
+                done =
+                    command cmd Nothing model
+            in
+            ( if cmd == PlaceSpare && World.spareTraps done.world == 0 then
+                { done | shelfRest = shelfPause }
+
+              else
+                done
+            , Cmd.none
+            )
 
         PeekWare ware ->
             ( { model | peek = ware }, Cmd.none )
 
         PressWare ware ->
             -- 説明を見てから、もう一度押すと買う（マウスでは、重ねただけで説明が出る）
-            if model.peek /= Just ware then
+            if model.shelfRest > 0 then
+                -- 続けて押していた品が消え、隣の品が指の下にずれてきた。手が止まるまで買わない
+                ( { model | shelfRest = shelfPause }, Cmd.none )
+
+            else if model.peek /= Just ware then
                 ( { model | peek = Just ware, carrying = Nothing }, Cmd.none )
 
             else
@@ -394,9 +410,22 @@ update msg model =
                         let
                             bought =
                                 command (Buy goods) Nothing { model | carrying = Nothing }
+
+                            next =
+                                World.shelf bought.world |> List.filter (Shop.sameLine ware) |> List.head
                         in
                         -- 段で進む品は、同じ枠に次の段が並ぶので、続けてその説明を見せる
-                        ( { bought | peek = World.shelf bought.world |> List.filter (Shop.sameLine ware) |> List.head }, Cmd.none )
+                        ( { bought
+                            | peek = next
+                            , shelfRest =
+                                if next == Nothing then
+                                    shelfPause
+
+                                else
+                                    0
+                          }
+                        , Cmd.none
+                        )
 
                     ( Fence, Nothing ) ->
                         ( { model | carrying = Just CarryNew, hover = Nothing, peek = Nothing, toast = Nothing }, Cmd.none )
@@ -417,6 +446,13 @@ update msg model =
                     init { flags | seed = flags.seed + 1 }
             in
             ( receive [ Welcome ] { fresh | screen = Playing, looks = model.looks }, Cmd.none )
+
+
+{-| 棚の並びがずれてから、続けて押しても買わない時間（ミリ秒）
+-}
+shelfPause : Float
+shelfPause =
+    700
 
 
 {-| 池を押したとき。場所を選んでいる品物があれば、そこに使う。なければ「探る」。罠のあるマスなら引き上げる
@@ -575,7 +611,7 @@ purchaseToast ware gained world =
                         Tool M.TakeSpade ->
                             "シャベルを手に入れました。巣穴のあるマスをクリックすると、先に掘ります"
 
-                        MoreTraps ->
+                        OneTrap ->
                             "かご罠が増えました（置いた罠 "
                                 ++ String.fromInt (WaterDict.size world.traps)
                                 ++ "個"
@@ -623,7 +659,8 @@ receive stories model =
 age : Float -> Model -> Model
 age dt model =
     { model
-        | popups =
+        | shelfRest = max 0 (model.shelfRest - dt)
+        , popups =
             model.popups
                 |> List.map (\p -> { p | age = p.age + dt })
                 |> List.filter (\p -> p.age < 1500)
@@ -1187,7 +1224,7 @@ wareCard model =
                         ( Goods (Tool _), _ ) ->
                             "いま " ++ M.handLabel w.gatherer.hand ++ " Lv." ++ String.fromInt w.gatherer.level
 
-                        ( Goods MoreTraps, _ ) ->
+                        ( Goods OneTrap, _ ) ->
                             "いま " ++ String.fromInt (w.owned.cage + w.owned.continuous) ++ "個"
 
                         ( Goods Carp, _ ) ->

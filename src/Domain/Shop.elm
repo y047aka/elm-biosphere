@@ -47,7 +47,7 @@ type Ware
 -}
 type Goods
     = Tool ToolStep -- 探る道具の、次の段
-    | MoreTraps -- かご罠が増える
+    | OneTrap -- かご罠が1個増える
     | Refit Refit -- 罠の改良の、次の段
     | FishingDerby -- その場で釣り大会を開く
     | Carp -- コイを放流する（稚ザリを食べるが、国内外来種）
@@ -74,7 +74,7 @@ kind ware =
                 Tool _ ->
                     Hunting
 
-                MoreTraps ->
+                OneTrap ->
                     Trapping
 
                 Refit _ ->
@@ -122,8 +122,8 @@ label ware =
                 Tool TakeSpade ->
                     "シャベル"
 
-                MoreTraps ->
-                    "かご罠 ＋" ++ String.fromInt M.trapsPerSet ++ "個"
+                OneTrap ->
+                    "かご罠"
 
                 Refit r ->
                     M.refitLabel r
@@ -155,7 +155,7 @@ icon ware =
                 Tool TakeSpade ->
                     "⛏️"
 
-                MoreTraps ->
+                OneTrap ->
                     "🪤"
 
                 Refit r ->
@@ -194,8 +194,8 @@ description ware =
                 Tool TakeSpade ->
                     "池をクリックしたマスに巣穴の個体がいれば、いっしょに掘る（準備ができているときだけ）。" ++ M.methodDescription (Catch Spade)
 
-                MoreTraps ->
-                    "かご罠が" ++ String.fromInt M.trapsPerSet ++ "個増え、協力者が岸辺の空いている所に置く（" ++ String.fromInt M.maxTraps ++ "個まで）。餌で誘って捕り、大きな個体ほどよく入る。中身は罠をクリックするか、協力者の巡回で回収する。罠が多いほど巡回の1周が長くなる。協力者は、釣り大会や池干し、池の回復で増える。"
+                OneTrap ->
+                    "かご罠が1個増え、協力者が岸辺の空いている所に置く（" ++ String.fromInt M.maxTraps ++ "個まで）。餌で誘って捕り、大きな個体ほどよく入る。中身は罠をクリックするか、協力者の巡回で回収する。罠が多いほど巡回の1周が長くなる。協力者は、釣り大会や池干し、池の回復で増える。"
 
                 Refit r ->
                     M.refitDescription r
@@ -251,8 +251,8 @@ price ware count =
                 Tool TakeSpade ->
                     120
 
-                MoreTraps ->
-                    from 60 1.24
+                OneTrap ->
+                    from 30 1.11
 
                 Refit ChangeBait ->
                     100
