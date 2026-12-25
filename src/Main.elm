@@ -21,8 +21,9 @@ import Domain.Shop as Shop exposing (Goods(..), Ware(..))
 import Domain.Story as Story exposing (Story(..))
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
-import Html.Attributes exposing (class, classList, style, title)
+import Html.Attributes exposing (attribute, class, classList, style, title)
 import Html.Events exposing (on, onClick)
+import Html.Keyed
 import Json.Decode
 import Task
 import View.Charts as Charts
@@ -219,6 +220,7 @@ type Msg
     | PressWare Ware
     | CancelPlacing
     | CloseDialog
+    | ReadStory Story -- 知らせや履歴を押して、解説を開く
     | ShowDetails Bool
     | Resized Int Int
     | Restart
@@ -426,6 +428,9 @@ update msg model =
         CancelPlacing ->
             ( { model | carrying = Nothing }, Cmd.none )
 
+        ReadStory story ->
+            ( { model | dialog = model.dialog ++ [ story ] }, Cmd.none )
+
         CloseDialog ->
             ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
 
@@ -594,7 +599,7 @@ receive stories model =
             Calendar.format model.world.date
     in
     { model
-        | dialog = model.dialog ++ List.filter Story.isImportant stories
+        | dialog = model.dialog ++ List.filter Story.stopsTime stories
         , log = List.take 40 (List.map (LogEntry (Calendar.daysElapsed model.world.date) date) (List.reverse stories) ++ model.log)
     }
 
@@ -709,8 +714,7 @@ view model =
                     ]
                     [ pond model, placingView model, toastView model ]
                 , div [ class "top" ]
-                    [ dateView model.world
-                    , newsView model
+                    [ div [ class "top-left" ] [ dateView model.world, newsView model ]
                     , crayfishCount model.world
                     ]
                 , toolbar model
@@ -892,21 +896,28 @@ adultsWeekAgo w =
         |> Maybe.map (.crayfish >> Crayfish.adultsTotal)
 
 
-{-| 時間を止めずに知らせるできごと（協力者が増えた、生きものが戻った、など）を、数日のあいだ1行で出す。
-解説の出るできごとは、解説で読んでいるのでここには出さない
+{-| 時間を止めずに知らせるできごとを、8日（約8秒）のあいだ1行ずつ、3つまで出す。押すと解説が開く。
+消えたあとも、「くわしい情報」の履歴から読める
 -}
 newsView : Model -> Html Msg
 newsView model =
     let
         recent e =
-            Calendar.daysElapsed model.world.date - e.day < 5 && not (Story.isImportant e.story)
-    in
-    case List.filter recent model.log of
-        e :: _ ->
-            div [ class "pill news" ] [ text (Story.icon e.story ++ " " ++ Story.title e.story) ]
+            Calendar.daysElapsed model.world.date - e.day < 8 && not (Story.stopsTime e.story)
 
-        [] ->
-            text ""
+        ( minor, main_ ) =
+            List.filter recent model.log |> List.partition (.story >> Story.isMinor)
+
+        item e =
+            ( String.fromInt e.day ++ Story.title e.story
+            , button [ class "pill news", title "押すと解説を読めます（読んでいる間は時間が止まります）", onClick (ReadStory e.story) ]
+                [ span [] [ text (Story.icon e.story) ]
+                , span [ class "news-text" ] [ text (Story.headline e.story) ]
+                , span [ class "news-more" ] [ text "›" ]
+                ]
+            )
+    in
+    Html.Keyed.node "div" [ class "news-list", attribute "role" "status" ] (List.map item (List.take 3 (main_ ++ minor)))
 
 
 {-| 池のようす：水温・水位・透明度・駆除段階
@@ -1610,25 +1621,18 @@ sitingText s =
         "× ほとんど入らない（沖の深場）"
 
 
-logEntries : List LogEntry -> Html Msg
-logEntries entries =
-    div [ class "log-entries" ]
-        (List.map
-            (\e ->
-                div [ class "log-entry" ]
-                    [ span [ class "log-date" ] [ text e.date ]
-                    , text (Story.icon e.story ++ " " ++ Story.title e.story)
-                    ]
-            )
-            entries
-        )
-
-
 logView : Model -> Html Msg
 logView model =
+    let
+        entry e =
+            button [ class "log-entry", onClick (ReadStory e.story) ]
+                [ span [ class "log-date" ] [ text e.date ]
+                , text (Story.icon e.story ++ " " ++ Story.title e.story)
+                ]
+    in
     div [ class "panel log" ]
-        [ h3 [] [ text "📜 できごと（すべて）" ]
-        , logEntries model.log
+        [ h3 [] [ text "📜 できごと（押すと解説を読めます）" ]
+        , div [ class "log-entries" ] (List.map entry model.log)
         ]
 
 
