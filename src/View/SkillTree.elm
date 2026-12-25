@@ -5,6 +5,8 @@ module View.SkillTree exposing (Config, view)
 -}
 
 import Domain.Management as M
+import Domain.Catches as Catches
+import Domain.Crayfish as Crayfish
 import Domain.Skill as Skill exposing (Branch(..), Deed(..), Skill)
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, p, span, text)
@@ -260,7 +262,7 @@ detail config w =
                                     M.AlreadyLearned ->
                                         case Skill.deed skill of
                                             Just Hold ->
-                                                "開催ずみ・" ++ String.fromInt (round w.caught.fishing) ++ "匹"
+                                                "開催ずみ・" ++ String.fromInt (round (Crayfish.total (Catches.got Catches.ByDerby w.caught))) ++ "匹"
 
                                             Just Build ->
                                                 "作りました"

@@ -1418,22 +1418,19 @@ touchDragEvents config =
             []
 
 
-{-| 凡例：模型1つが何匹を表すか
+{-| 凡例：模型の色が何を表すか。模型の数はおおよその多さで、何匹かは示さない
 -}
-legend : World -> Html msg
-legend world =
+legend : Html msg
+legend =
     let
-        unit =
-            units world
-
-        item color name n =
+        item color name =
             Html.span [ H.class "unit" ]
                 [ Html.span [ H.class "swatch", H.style "background" color ] []
-                , Html.text (name ++ " = " ++ String.fromInt n ++ "匹")
+                , Html.text name
                 ]
     in
-    Html.div [ H.class "units", H.title "池の中の模型1つが、およそ何匹を表しているか" ]
-        [ item "#c62828" "成体（M・L）" unit.adult
-        , item "#ff9a78" "稚ザリ・S" unit.juvenile
-        , item "#2e1f12" "巣穴" unit.burrow
+    Html.div [ H.class "units", H.title "池の中の模型の数は、おおよその多さを表します" ]
+        [ item "#c62828" "成体（M・L）"
+        , item "#ff9a78" "稚ザリ・S"
+        , item "#2e1f12" "巣穴"
         ]

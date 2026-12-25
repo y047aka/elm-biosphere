@@ -48,11 +48,6 @@
     .stage { position: relative; height: 100%; }
     .stat { white-space: nowrap; }
     .date { font-weight: bold; }
-    .phase { padding: 2px 10px; border-radius: 999px; font-weight: bold; white-space: nowrap; }
-    .phase-high { background: #fde3e0; color: #9b1c1c; }
-    .phase-declining { background: #fff1cc; color: #7a5200; }
-    .phase-low { background: #dff3e4; color: #1d6b3a; }
-    .phase-eradicated { background: #d8ecff; color: #114f8a; }
     /* 上端：日付・池の回復・ザリガニの数・ボタン。その下に、新しいできごと（数日だけ） */
     .top { position: absolute; left: 10px; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
     .top-bar { display: flex; align-items: center; gap: 8px; }
@@ -80,8 +75,8 @@
     .tall .panel-buttons { justify-self: end; }
     .tall .pill { padding: 4px 10px; font-size: 11.5px; gap: 6px; }
     .tall .pill .num { font-size: 14px; }
-    .tall .pill-note, .tall .trend { font-size: 11px; }
-    .tall .trend-word { display: none; }
+    .tall .pill-note { font-size: 11px; }
+    .tall .caught-word { display: none; }
     .tall .date { flex-direction: column; gap: 0; border-radius: 14px; }
     .tall .news { font-size: 12px; padding: 6px 11px; border-radius: 14px; }
 
@@ -150,9 +145,9 @@
     .low .details-button, .low .tree-button { padding: 7px 11px; }
     .low .details-word, .tall .details-word { display: none; }
     .tall .pond-recovery .bar { width: 46px; }
-    @media (max-width: 960px) { .wide .trend-word, .wide .details-word, .wide .recovery-word { display: none; } .wide .pond-recovery .bar { width: 60px; } }
+    @media (max-width: 960px) { .wide .caught-word, .wide .details-word, .wide .recovery-word { display: none; } .wide .pond-recovery .bar { width: 60px; } }
     @media (max-width: 370px) { .tall .pond-recovery .bar { display: none; } }
-    @media (max-width: 780px) { .wide .pond-recovery .bar, .low .trend-word { display: none; } }
+    @media (max-width: 780px) { .wide .pond-recovery .bar { display: none; } }
     @media (max-width: 350px) { .tall .pill { padding: 4px 7px; font-size: 10px; gap: 4px; } .tall .pill .num { font-size: 12px; } }
 
     /* panels */
@@ -162,19 +157,15 @@
     .row > span:last-child { text-align: right; }
     .num { font-variant-numeric: tabular-nums; font-weight: bold; }
     .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
-    .trend { font-size: 12px; color: var(--muted); font-weight: bold; white-space: nowrap; }
-    .trend.up { color: #c62828; }
-    .trend.down { color: #2e7d32; }
     .crayfish-chart { margin-top: 4px; }
     .crayfish-chart .stacked { width: 100%; height: 100%; }
     .section-label { font-size: 11px; color: var(--muted); font-weight: bold; }
     .chart-legend { display: flex; flex-direction: column; gap: 1px; font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .legend-group { display: grid; grid-template-columns: 5.5em 3.5em 1fr; align-items: baseline; }
+    .legend-group { display: grid; grid-template-columns: 7em 5em 3.5em; align-items: baseline; }
     .legend-name { color: var(--ink); }
     .legend-total { text-align: right; padding-right: 8px; }
     .legend-items { display: flex; flex-wrap: wrap; gap: 0 8px; }
     .legend-item { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-    .legend-item .num { color: var(--ink); }
     .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
     .catch-breakdown { font-size: 11px; color: var(--muted); line-height: 1.3; }
     .goal { margin-bottom: 6px; }
@@ -309,6 +300,15 @@
     .season-report th, .season-report td { white-space: nowrap; padding: 2px 10px; text-align: right; }
     .season-report thead th { font-size: 12px; color: var(--muted); font-weight: normal; }
     .season-report tbody th { text-align: left; }
+    .catch-table table { border-collapse: collapse; margin: 0 auto; font-size: 13px; }
+    .season-report .catch-table th, .season-report .catch-table td { padding: 1px 6px; }
+    .season-report .catch-table thead th { font-size: 11px; }
+    .menu .season-report .catch-table th, .menu .season-report .catch-table td { padding: 1px 3px; font-size: 12px; }
+    .menu .season-report .catch-table thead th { font-size: 10px; }
+    .menu .season-report .catch-table thead th:last-child { white-space: normal; width: 3.2em; line-height: 1.2; }
+    .season-report .catch-table .catch-total { font-weight: bold; }
+    .season-report .catch-table tbody tr:last-child:not(:first-child) { border-top: 1px solid var(--line, #d9d4c7); }
+    .season-report .catch-table .hint { text-align: center; margin: 2px 0 8px; }
     .dialog p.report-caught { font-size: 13px; text-align: center; margin: 2px 0 10px; }
     .report-troubles { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
     .report-troubles h3 { margin: 0; font-size: 14px; }

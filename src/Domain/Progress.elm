@@ -2,8 +2,6 @@ module Domain.Progress exposing
     ( Goal
     , Phase(..)
     , phase
-    , phaseDescription
-    , phaseLabel
     , recovered
     , recoveryGoals
     )
@@ -40,38 +38,6 @@ phase { initialAdults, adults, total } =
 
     else
         HighDensity
-
-
-phaseLabel : Phase -> String
-phaseLabel p =
-    case p of
-        HighDensity ->
-            "高密度"
-
-        Declining ->
-            "減少中"
-
-        LowDensity ->
-            "低密度"
-
-        Eradicated ->
-            "根絶"
-
-
-phaseDescription : Phase -> String
-phaseDescription p =
-    case p of
-        HighDensity ->
-            "ザリガニが池を支配している"
-
-        Declining ->
-            "成体が当初の半分以下"
-
-        LowDensity ->
-            "成体が当初の1割以下"
-
-        Eradicated ->
-            "ザリガニがいなくなった"
 
 
 type alias Goal =

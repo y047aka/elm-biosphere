@@ -1,6 +1,5 @@
 module Domain.World exposing
-    ( Catches
-    , Patch
+    ( Patch
     , Snapshot
     , World
     , apply
@@ -29,10 +28,10 @@ module Domain.World exposing
     , transparency
     , turbidity
     , footprint
-    , tally
     , plantCover
     , step
     , totalCaught
+    , weeklyCatches
     , trapsPlaced
     , trapsWorking
     , waterTemperature
@@ -51,6 +50,7 @@ module Domain.World exposing
 
 import Dict exposing (Dict)
 import Domain.Calendar as Calendar exposing (Date)
+import Domain.Catches as Catches exposing (Catches, Means(..))
 import Domain.Command exposing (Command(..))
 import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), Crayfish, State(..))
 import Domain.Disturbance as Disturbance exposing (Disturbance)
@@ -76,50 +76,13 @@ type alias Patch =
     }
 
 
-{-| 方法ごとの累計捕獲数（表示用に、罠は種類をまとめる）
--}
-type alias Catches =
-    { hands : Float
-    , net : Float
-    , fishing : Float
-    , traps : Float
-    , kaibori : Float
-    , dig : Float
-    }
-
-
-{-| 捕獲数を記録する。方法の型に対して漏れなく場合分けするので、
-新しい方法を増やしたときに記録先を決め忘れるとコンパイルエラーになる
--}
-tally : Method -> Float -> Catches -> Catches
-tally method n c =
-    case method of
-        Catch Hands ->
-            { c | hands = c.hands + n }
-
-        Catch DipNet ->
-            { c | net = c.net + n }
-
-        Catch Spade ->
-            { c | dig = c.dig + n }
-
-        Derby ->
-            { c | fishing = c.fishing + n }
-
-        SetTrap _ ->
-            { c | traps = c.traps + n }
-
-        Kaibori ->
-            { c | kaibori = c.kaibori + n }
-
-
 type alias Snapshot =
     { day : Int
     , crayfish : Crayfish.Census -- 池全体の区分ごとの数
     , plantCover : Float
     , natives : Natives
     , carp : Int
-    , cpue : Maybe Float
+    , caught : Catches -- その日までの累計
     , transparency : Float
     }
 
@@ -133,8 +96,6 @@ type alias World =
     , traps : WaterDict Trap
     , crew : Crew
     , caught : Catches
-    , trapWeek : { catch : Float, trapDays : Float }
-    , cpue : Maybe Float
     , history : List Snapshot
     , told : List Story
     , seed : Random.Seed
@@ -165,6 +126,7 @@ type Plan
 -}
 type alias SeasonStart =
     { day : Int
+    , adults : Float
     , mark : Report.Mark
     , caught : Catches
     , natives : Natives
@@ -175,18 +137,16 @@ type alias SeasonStart =
 -- INIT
 
 
-noCatch : Catches
-noCatch =
-    { hands = 0, net = 0, fishing = 0, traps = 0, kaibori = 0, dig = 0 }
-
-
 totalCaught : World -> Float
 totalCaught w =
-    let
-        c =
-            w.caught
-    in
-    c.hands + c.net + c.fishing + c.traps + c.kaibori + c.dig
+    Catches.total w.caught
+
+
+{-| 週ごとの駆除の記録（新しい順。いまの週は、終わるまで入れない）
+-}
+weeklyCatches : World -> List Catches
+weeklyCatches w =
+    List.map2 (\newer older -> Catches.since older.caught newer.caught) w.history (List.drop 1 w.history)
 
 
 {-| 池に置いている罠の数（種類ごと）
@@ -234,14 +194,12 @@ init seedValue =
             , water = Full
             , traps = WaterDict.empty
             , crew = M.initialCrew
-            , caught = noCatch
-            , trapWeek = { catch = 0, trapDays = 0 }
-            , cpue = Nothing
+            , caught = Catches.empty
             , history = []
             , told = []
             , seed = Random.initialSeed seedValue
             , initialAdults = 1
-            , seasonStart = { day = 0, mark = emptyMark, caught = noCatch, natives = Natives.initial, plantCover = 0 }
+            , seasonStart = { day = 0, adults = 1, mark = emptyMark, caught = Catches.empty, natives = Natives.initial, plantCover = 0 }
             , reports = []
             , kaiboriYears = []
             , disturbance = Disturbance.none
@@ -435,17 +393,14 @@ stepEcology world =
         ( trapped, landed ) =
             runTraps act dd sunk moved
 
-        trapCatch =
-            landed |> List.map (\( _, _, n ) -> n) |> List.sum
-
         -- 4. 池干しの一斉捕獲など
         w0 =
             { world
                 | date = date
                 , water = water
                 , patches = trapped
-                , caught = List.foldl (\( _, kind, n ) -> tally (SetTrap kind) n) world.caught landed
-                , landed = landed |> List.map (\( c, _, n ) -> ( c, n )) |> List.sortBy (Tuple.first >> Pond.bearing)
+                , caught = List.foldl (Tuple.second >> Catches.record ByTrap) world.caught landed
+                , landed = landed |> List.map (Tuple.mapSecond Crayfish.total) |> List.sortBy (Tuple.first >> Pond.bearing)
             }
 
         ( afterEvent, eventStories ) =
@@ -542,7 +497,7 @@ stepEcology world =
 
         broodStories =
             if pondAdults < 20 && not (List.isEmpty broods) then
-                [ BroodReleased { juveniles = round (List.sum broods), mothers = List.length broods } ]
+                [ BroodReleased ]
 
             else
                 []
@@ -585,10 +540,6 @@ stepEcology world =
         | natives = shelter doy { w3 | natives = grown }
         , seed = seed
         , patches = patches
-        , trapWeek =
-            { catch = w3.trapWeek.catch + trapCatch
-            , trapDays = w3.trapWeek.trapDays + toFloat (WaterDict.size sunk)
-            }
       }
     , eventStories ++ broodStories ++ List.map NativeReturned arrived
     )
@@ -722,7 +673,7 @@ kaiboriHarvest w =
                             Crayfish.map (\cl v -> v * Crayfish.catchRate Crayfish.Unbiased { adult = eff, juvenile = eff } cl) c
                     in
                     ( { p | crayfish = Crayfish.sub c caughtHere }
-                    , Crayfish.total caughtHere
+                    , caughtHere
                     )
                 )
                 w.patches
@@ -761,27 +712,24 @@ kaiboriHarvest w =
                 | patches = patches
                 , natives = natives
                 , carp = 0
-                , caught = tally Kaibori harvested w.caught
+                , caught = Catches.record ByDraining harvested w.caught
             }
-
-        hidden =
-            (crayfishTotals w_).total
     in
     ( w_
-    , [ KaiboriHarvest { caught = round harvested, stranded = round w.kaiboriStranded, hidden = round hidden, carp = w.carp, traps = WaterDict.size w.traps } ]
+    , [ KaiboriHarvest { caught = round (Crayfish.total harvested), stranded = round w.kaiboriStranded, hidden = (crayfishTotals w_).total >= 1, carp = w.carp, traps = WaterDict.size w.traps } ]
     )
 
 
 {-| 池の中のマスごとに捕獲し、更新後の記録と捕獲数の合計を返す
 -}
-mapWaterWithCatch : (Tile -> Patch -> ( Patch, Float )) -> WaterMap Patch -> ( WaterMap Patch, Float )
+mapWaterWithCatch : (Tile -> Patch -> ( Patch, Crayfish.Census )) -> WaterMap Patch -> ( WaterMap Patch, Crayfish.Census )
 mapWaterWithCatch f patches =
     let
         pairs =
             WaterMap.indexedMap (\c p -> f (Pond.waterTile c) p) patches
     in
     ( WaterMap.map Tuple.first pairs
-    , WaterMap.sum Tuple.second pairs
+    , WaterMap.foldl (\_ ( _, caught ) acc -> Crayfish.add caught acc) Crayfish.empty pairs
     )
 
 
@@ -1054,7 +1002,7 @@ move act dd fenced traps patches =
 {-| 1日分の罠。沈んでいる罠に周りのザリガニが入り、協力者がその日のうちに回収する。
 戻り値は、残ったザリガニと、罠ごとに捕れた数
 -}
-runTraps : Float -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, List ( WaterCell, TrapKind, Float ) )
+runTraps : Float -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, List ( WaterCell, Crayfish.Census ) )
 runTraps act dd traps patches =
     WaterDict.foldl
         (\wc trap ( ps, landed ) ->
@@ -1089,7 +1037,7 @@ runTraps act dd traps patches =
                                 |> List.filterMap (\d -> Pond.offset d (Pond.cellOf wc) |> Maybe.andThen Pond.water)
                                 |> List.foldl fishAt ( ps, Crayfish.empty )
                     in
-                    ( ps_, ( wc, Trap.kind trap, Crayfish.total got ) :: landed )
+                    ( ps_, ( wc, got ) :: landed )
         )
         ( patches, [] )
         traps
@@ -1102,19 +1050,7 @@ runTraps act dd traps patches =
 weekly : World -> World
 weekly w =
     if Calendar.isWeekStart w.date then
-        let
-            cpue =
-                if w.trapWeek.trapDays > 0 then
-                    Just (w.trapWeek.catch / w.trapWeek.trapDays)
-
-                else
-                    Nothing
-        in
-        { w
-            | cpue = cpue
-            , trapWeek = { catch = 0, trapDays = 0 }
-        }
-            |> recordSnapshot
+        recordSnapshot w
 
     else
         w
@@ -1133,7 +1069,7 @@ recordSnapshot w =
             , plantCover = plantCover w
             , natives = w.natives
             , carp = w.carp
-            , cpue = w.cpue
+            , caught = w.caught
             , transparency = transparency w
             }
                 :: w.history
@@ -1239,18 +1175,12 @@ applyStory s w =
 
 emptyMark : Report.Mark
 emptyMark =
-    { date = "", adults = 0, immature = 0, plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0 }
+    { date = "", plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0 }
 
 
 markNow : World -> Report.Mark
 markNow w =
-    let
-        t =
-            crayfishTotals w
-    in
     { date = Calendar.formatDay w.date
-    , adults = round t.adults
-    , immature = round t.immature
     , plantCover = round (plantCover w * 100)
     , transparency = round (transparency w)
     , recovery = round (recovery w * 100)
@@ -1261,7 +1191,7 @@ markNow w =
 
 seasonStartOf : World -> SeasonStart
 seasonStartOf w =
-    { day = Calendar.daysElapsed w.date, mark = markNow w, caught = w.caught, natives = w.natives, plantCover = plantCover w }
+    { day = Calendar.daysElapsed w.date, adults = (crayfishTotals w).adults, mark = markNow w, caught = w.caught, natives = w.natives, plantCover = plantCover w }
 
 
 {-| 季節が変わった日に、終わった季節のレポートを出す
@@ -1279,21 +1209,17 @@ seasonReport w =
                     w.reports
                         |> List.drop 3
                         |> List.head
-                        |> Maybe.map
+                        |> Maybe.andThen
                             (\r ->
-                                { adults = r.end.adults
-                                , immature = r.end.immature
-                                , caught =
-                                    if r.days == report.days then
-                                        Just r.caught
+                                if r.days == report.days then
+                                    Just r.caught
 
-                                    else
-                                        Nothing
-                                }
+                                else
+                                    Nothing
                             )
                 , troubles =
                     Trouble.choose (List.take 3 w.reports |> List.concatMap .troubles)
-                        (signs report.season report.days (totalCaught w - totalCaught { w | caught = w.seasonStart.caught }) w)
+                        (signs report.season report.days (Catches.total report.caught) w)
             }
         ]
 
@@ -1312,19 +1238,12 @@ reportSoFar w =
 -}
 reportFor : Date -> World -> Report
 reportFor day w =
-    let
-        diff f =
-            round (f w.caught - f w.seasonStart.caught)
-    in
     { year = Calendar.gameYear day
     , season = Calendar.season day
     , days = Calendar.daysElapsed w.date - w.seasonStart.day
     , start = w.seasonStart.mark
     , end = markNow w
-    , caught = round (totalCaught w - totalCaught { w | caught = w.seasonStart.caught })
-    , byMethod =
-        [ ( "手づかみ", diff .hands ), ( "たも網", diff .net ), ( "釣り大会", diff .fishing ), ( "罠", diff .traps ), ( "巣穴掘り", diff .dig ), ( "池干し", diff .kaibori ) ]
-            |> List.filter (\( _, n ) -> n > 0)
+    , caught = Catches.since w.seasonStart.caught w.caught
     , yearAgo = Nothing
     , troubles = []
     }
@@ -1357,7 +1276,7 @@ signs season days caught w =
     , days = days
     , caught = caught
     , adultsShare = ratio adults w.initialAdults
-    , adultsTrend = ratio adults (toFloat w.seasonStart.mark.adults)
+    , adultsTrend = ratio adults w.seasonStart.adults
     , shallows = crowd 0 0.4
     , deeper = crowd 0.4 1
     , largeShare = ratio (Crayfish.adultsOf Large census) adults
@@ -1588,7 +1507,7 @@ clubSearch w =
         in
         List.range 1 (w.crew.volunteers // 2)
             |> List.filterMap at
-            |> List.foldl (\c acc -> catchAround Hands c acc |> Result.withDefault acc) w
+            |> List.foldl (\c acc -> catchAround ByClub Hands c acc |> Result.withDefault acc) w
 
     else
         w
@@ -1927,6 +1846,18 @@ withCharge method w =
         |> Result.map (\crew -> { w | crew = crew })
 
 
+{-| 手で探って捕った分を、どの手段として記録するか
+-}
+handMeans : M.Hand -> Means
+handMeans h =
+    case h of
+        M.Bare ->
+            ByHand
+
+        M.Net ->
+            ByNet
+
+
 applyCommand : Command -> World -> Result Refusal ( World, List Story )
 applyCommand cmd w =
     case cmd of
@@ -1936,14 +1867,14 @@ applyCommand cmd w =
                 ( dug, didDig ) =
                     if knows BurrowDigging w && burrowedAt i w >= digSign then
                         withCharge (Catch Spade) w
-                            |> Result.andThen (catchAround Spade i)
+                            |> Result.andThen (catchAround ByDigging Spade i)
                             |> Result.map (\w_ -> ( w_, True ))
                             |> Result.withDefault ( w, False )
 
                     else
                         ( w, False )
             in
-            case catchAround (M.handTool (hand w)) i dug of
+            case catchAround (handMeans (hand w)) (M.handTool (hand w)) i dug of
                 Ok w_ ->
                     Ok ( w_, [] )
 
@@ -2027,8 +1958,8 @@ footprint tool center =
 
 {-| クリックしたマスの周囲（道具ごとの範囲）で捕獲する
 -}
-catchAround : Tool -> WaterCell -> World -> Result Refusal World
-catchAround tool center w =
+catchAround : Means -> Tool -> WaterCell -> World -> Result Refusal World
+catchAround means tool center w =
     let
         dd =
             drawdownNow w
@@ -2075,7 +2006,7 @@ catchAround tool center w =
                     pick (M.pickCap tool * handiness tool w) (Disturbance.catchability wc w.disturbance) found
             in
             ( WaterMap.set wc { p | crayfish = Crayfish.sub c caught } ps
-            , total + Crayfish.total caught
+            , Crayfish.add total caught
             )
     in
     if List.isEmpty reachable then
@@ -2084,12 +2015,12 @@ catchAround tool center w =
     else
         let
             ( patches, got ) =
-                List.foldl takeFrom ( w.patches, 0 ) reachable
+                List.foldl takeFrom ( w.patches, Crayfish.empty ) reachable
         in
         Ok
             { w
                 | patches = patches
-                , caught = tally (Catch tool) got w.caught
+                , caught = Catches.record means got w.caught
                 , disturbance = Disturbance.disturb (List.map Tuple.first reachable) w.disturbance
             }
 
@@ -2129,31 +2060,30 @@ fishingDerby w =
                                 p.crayfish
 
                             -- 釣りも餌で誘うので、釣れるのはおもにL
-                            caught build =
-                                Crayfish.get (Adult build Active) c * 0.3 * act * Crayfish.catchRate Crayfish.Baited { adult = 1, juvenile = 0 } (Adult build Active)
+                            caught =
+                                Crayfish.map
+                                    (\cl v ->
+                                        case cl of
+                                            Adult _ Active ->
+                                                v * 0.3 * act * Crayfish.catchRate Crayfish.Baited { adult = 1, juvenile = 0 } cl
 
-                            ca =
-                                caught Medium + caught Large
+                                            _ ->
+                                                0
+                                    )
+                                    c
                         in
-                        ( { p
-                            | crayfish =
-                                c
-                                    |> Crayfish.update (Adult Medium Active) (\v -> v - caught Medium)
-                                    |> Crayfish.update (Adult Large Active) (\v -> v - caught Large)
-                          }
-                        , ca
-                        )
+                        ( { p | crayfish = Crayfish.sub c caught }, caught )
 
                     else
-                        ( p, 0 )
+                        ( p, Crayfish.empty )
                 )
                 w.patches
     in
     ( { w
         | patches = patches
-        , caught = tally Derby got w.caught
+        , caught = Catches.record ByDerby got w.caught
       }
-    , FishingDayHeld { caught = round got, joined = Skill.people FishingDay }
+    , FishingDayHeld { caught = round (Crayfish.total got), joined = Skill.people FishingDay }
         :: (if List.member CatchRules w.told then
                 []
 

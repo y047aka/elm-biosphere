@@ -1,12 +1,15 @@
-module Domain.Report exposing (Report, Mark, YearAgo, title, icon, isFinal, changes)
+module Domain.Report exposing (Report, Mark, title, icon, isFinal, changes)
 
-{-| 季節のレポート：季節が終わるたびに（年に4回）、はじめと終わりの池を比べる。
+{-| 季節のレポート：季節が終わるたびに（年に4回）、はじめと終わりの池を比べ、駆除の記録をまとめる。
 
-@docs Report, Mark, YearAgo, title, icon, isFinal, changes
+現実の池では残っているザリガニを数えられないので、池にいる数は載せない。捕った数と、同じ手間で捕れた数を載せる。
+
+@docs Report, Mark, title, icon, isFinal, changes
 
 -}
 
 import Domain.Calendar as Calendar exposing (Season(..))
+import Domain.Catches as Catches exposing (Catches, Means(..))
 import Domain.Trouble exposing (Trouble)
 
 
@@ -14,8 +17,6 @@ import Domain.Trouble exposing (Trouble)
 -}
 type alias Mark =
     { date : String -- 「6月1日」
-    , adults : Int
-    , immature : Int
     , plantCover : Int -- 水草の被度（%）
     , transparency : Int -- 透明度（cm）
     , recovery : Int -- 池の回復（%）
@@ -24,22 +25,14 @@ type alias Mark =
     }
 
 
-{-| 前の年の、同じ季節の終わりの様子。捕獲数は、季節の長さが同じときだけ比べる
-（1年目の春は5月だけなので比べない）
--}
-type alias YearAgo =
-    { adults : Int, immature : Int, caught : Maybe Int }
-
-
 type alias Report =
     { year : Int
     , season : Season
     , days : Int
     , start : Mark
     , end : Mark
-    , caught : Int
-    , byMethod : List ( String, Int )
-    , yearAgo : Maybe YearAgo
+    , caught : Catches -- この季節に駆除した分
+    , yearAgo : Maybe Catches -- 前の年の同じ季節の分。季節の長さが同じときだけ比べる（1年目の春は5月だけなので比べない）
     , troubles : List Trouble
     }
 
@@ -72,45 +65,55 @@ isFinal r =
     r.year == 6 && r.season == Spring
 
 
-{-| 前の年の同じころと比べて分かること。
-季節で数が大きく変わる（稚ザリは秋に増える）ので、季節のはじめと終わりだけでは判断しない
+{-| 前の年の同じ季節と比べて分かること。
+捕れる数は季節で大きく変わるので、となりの季節とは比べない
 -}
 changes : Report -> List String
 changes r =
     let
-        n =
-            String.fromInt
+        sinceLastYear before =
+            let
+                -- 両方の年に続けて使った手段の、同じ手間で捕れた数（数回だけでは、たまたまの揺れが大きい）
+                steady means =
+                    Catches.effort means before >= 20 && Catches.effort means r.caught >= 20
 
-        sinceLastYear ago =
+                rates =
+                    [ ByHand, ByNet, ByClub, ByTrap ]
+                        |> List.filter steady
+                        |> List.filterMap
+                            (\means ->
+                                Maybe.map3 (\unit a b -> { name = Catches.label means ++ unit ++ "あたり", before = a, now = b })
+                                    (Catches.effortLabel means)
+                                    (Catches.perEffort means before)
+                                    (Catches.perEffort means r.caught)
+                            )
+
+                rateText x =
+                    x.name ++ Catches.decimal x.before ++ "匹 → " ++ Catches.decimal x.now ++ "匹"
+            in
             [ Just
-                ("前の年の同じころ、成体は約"
-                    ++ n ago.adults
-                    ++ "匹でした。いまは約"
-                    ++ n r.end.adults
-                    ++ "匹です"
-                    ++ (if r.end.adults * 20 > ago.adults * 21 then
-                            "（増えています）。"
-
-                        else if r.end.adults * 2 <= ago.adults then
-                            "（半分以下に減りました）。"
-
-                        else
-                            "。"
-                       )
+                ("前の年の"
+                    ++ Calendar.seasonLabel r.season
+                    ++ "は"
+                    ++ String.fromInt (round (Catches.total before))
+                    ++ "匹、今年は"
+                    ++ String.fromInt (round (Catches.total r.caught))
+                    ++ "匹を駆除しました。"
                 )
-            , if r.end.adults < ago.adults && r.end.immature * 2 > ago.immature * 3 && r.end.immature > 200 then
-                Just "成体は減りましたが、稚ザリやSは増えています。大きな個体が減ると、共食いや餌の取り合いが減って、稚ザリが生き残りやすくなるためです。"
+            , if List.isEmpty rates then
+                Nothing
 
               else
-                Nothing
-            , ago.caught
-                |> Maybe.andThen
-                    (\last ->
-                        if r.caught < last && r.end.adults < ago.adults then
-                            Just ("捕獲数は前の年の" ++ Calendar.seasonLabel r.season ++ "（" ++ n last ++ "匹）より少なくなりました。池のザリガニが減ってきたためと考えられます。")
+                Just
+                    ("同じ手間で捕れた数："
+                        ++ String.join "、" (List.map rateText rates)
+                        ++ "。"
+                        ++ (if List.all (\x -> x.now <= 0.7 * x.before) rates then
+                                "どれも減っていて、池のザリガニが減ってきた手がかりです。"
 
-                        else
-                            Nothing
+                            else
+                                ""
+                           )
                     )
             ]
                 |> List.filterMap identity
