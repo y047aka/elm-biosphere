@@ -13,7 +13,6 @@ import Domain.Crayfish as Crayfish
 import Domain.Management as M exposing (Method(..), Tool(..), TrapKind(..), Usage(..))
 import Domain.Water as Water
 import Domain.Trap as Trap
-import Domain.Trouble as Trouble
 import Domain.WaterDict as WaterDict
 import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), WaterCell)
@@ -442,14 +441,6 @@ update msg model =
 
         CancelPlacing ->
             ( { model | carrying = Nothing }, Cmd.none )
-
-        ReadStory (Story.Noticed trouble) ->
-            -- 池の困りごとは、手だてを選んだ状態のスキルツリーを開いて説明する
-            let
-                remedy =
-                    World.remediesLeft trouble model.world ++ Trouble.remedies trouble |> List.head
-            in
-            ( { model | panel = Tree remedy, carrying = Nothing, peek = Nothing }, Cmd.none )
 
         ReadStory story ->
             ( { model | dialog = model.dialog ++ [ story ] }, Cmd.none )
@@ -957,20 +948,12 @@ newsView model =
         recent e =
             Calendar.daysElapsed model.world.date - e.day < 8 && not (Story.stopsTime e.story)
 
-        isTrouble story =
-            case story of
-                Story.Noticed _ ->
-                    True
-
-                _ ->
-                    False
-
         ( minor, main_ ) =
             List.filter recent model.log |> List.partition (.story >> Story.isMinor)
 
         item e =
             ( String.fromInt e.day ++ Story.title e.story
-            , button [ class "pill news", classList [ ( "trouble-news", isTrouble e.story ) ], title "押すと解説を読めます（読んでいる間は時間が止まります）", onClick (ReadStory e.story) ]
+            , button [ class "pill news", title "押すと解説を読めます（読んでいる間は時間が止まります）", onClick (ReadStory e.story) ]
                 [ span [] [ text (Story.icon e.story) ]
                 , span [ class "news-text" ] [ text (Story.headline e.story) ]
                 , span [ class "news-more" ] [ text "›" ]

@@ -12,7 +12,6 @@ module Domain.World exposing
     , knows
     , learnable
     , pointsEarned
-    , remediesLeft
     , pointsLeft
     , hand
     , gear
@@ -65,7 +64,6 @@ import Domain.Shop as Shop exposing (Goods(..), Ware(..))
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Recurrence(..), Story(..))
 import Domain.Trap as Trap exposing (Trap)
-import Domain.Trouble as Trouble exposing (Trouble)
 import Domain.Water as Water exposing (Clarity, Regime(..))
 import Domain.WaterDict as WaterDict exposing (WaterDict)
 import Domain.WaterMap as WaterMap exposing (WaterMap)
@@ -118,7 +116,6 @@ tally method n c =
 type alias Snapshot =
     { day : Int
     , crayfish : Crayfish.Census -- 池全体の区分ごとの数
-    , caught : Float -- この日までの累計捕獲数
     , plantCover : Float
     , natives : Natives
     , carp : Int
@@ -140,8 +137,6 @@ type alias World =
     , cpue : Maybe Float
     , history : List Snapshot
     , told : List Story
-    , troubles : List Trouble -- いま池で起きている困りごと（週に1度、見て回って更新する）
-    , noticed : List ( Trouble, Int ) -- 知らせた困りごとと、最後に知らせた日
     , seed : Random.Seed
     , initialAdults : Float
     , yearStart : YearStart
@@ -245,8 +240,6 @@ init seedValue =
             , cpue = Nothing
             , history = []
             , told = []
-            , troubles = []
-            , noticed = []
             , seed = Random.initialSeed seedValue
             , initialAdults = 1
             , yearStart = { mark = { adults = 0, juveniles = 0, plantCover = 0, transparency = 0, volunteers = 0, traps = 0 }, caught = noCatch, lastYearCaught = Nothing }
@@ -1142,7 +1135,6 @@ recordSnapshot w =
         | history =
             { day = Calendar.daysElapsed w.date
             , crayfish = census
-            , caught = totalCaught w
             , plantCover = plantCover w
             , natives = w.natives
             , carp = w.carp
@@ -1222,11 +1214,8 @@ narrate before w extra =
         repeatable s =
             Story.recurrence s == EveryTime
 
-        ( watched, trouble ) =
-            lookAround w
-
         fresh =
-            (extra ++ candidates ++ List.map Noticed trouble)
+            (extra ++ candidates)
                 |> List.filter (\s -> repeatable s || not (List.member s w.told))
 
         bonus =
@@ -1235,86 +1224,9 @@ narrate before w extra =
         stories =
             fresh ++ bonus
     in
-    ( List.foldl applyStory { watched | told = w.told ++ List.filter (not << repeatable) fresh } stories
+    ( List.foldl applyStory { w | told = w.told ++ List.filter (not << repeatable) fresh } stories
     , stories
     )
-
-
-{-| 週に1度、池を見て回り、起きている困りごとを確かめる。
-新しく気づいたものは1度に1つだけ知らせ、残りは次の週に回す。
-手だてをすべて習得しているものと、1年以内に知らせたものは、知らせない
--}
-lookAround : World -> ( World, List Trouble )
-lookAround w =
-    case ( Calendar.isWeekStart w.date && w.water == Full, List.drop 4 w.history |> List.head ) of
-        ( True, Just monthAgo ) ->
-            let
-                today =
-                    Calendar.daysElapsed w.date
-
-                going =
-                    List.filter (Trouble.arising (signs monthAgo w)) Trouble.all
-
-                isNews t =
-                    List.any (\s -> not (knows s w)) (Trouble.remedies t)
-                        && not (List.any (\( told, day ) -> told == t && today - day < 330) w.noticed)
-
-                news =
-                    List.filter isNews going |> List.take 1
-            in
-            ( { w
-                | troubles = List.filter (\t -> List.member t news || List.any (Tuple.first >> (==) t) w.noticed) going
-                , noticed = List.map (\t -> ( t, today )) news ++ List.filter (\( t, _ ) -> not (List.member t news)) w.noticed
-              }
-            , news
-            )
-
-        _ ->
-            ( w, [] )
-
-
-signs : Snapshot -> World -> Trouble.Signs
-signs monthAgo w =
-    let
-        census =
-            crayfishCensus w
-
-        adults =
-            Crayfish.adultsTotal census
-
-        ratio a b =
-            a / max 1 b
-
-        crowd from to =
-            let
-                cells =
-                    List.filter (\c -> (Pond.waterTile c).baseDepth >= from && (Pond.waterTile c).baseDepth < to) Pond.waterCells
-
-                count c =
-                    Crayfish.active (patchAt c w).crayfish + 0.3 * Crayfish.juveniles (patchAt c w).crayfish
-            in
-            ratio (List.sum (List.map count cells)) (toFloat (List.length cells))
-    in
-    { dayOfYear = Calendar.dayOfYear w.date
-    , adultsShare = ratio adults w.initialAdults
-    , adultsTrend = ratio adults (Crayfish.adultsTotal monthAgo.crayfish)
-    , caughtLately = totalCaught w - monthAgo.caught
-    , shallows = crowd 0 0.4
-    , deeper = crowd 0.4 1
-    , largeShare = ratio (Crayfish.adultsOf Crayfish.Larger census) adults
-    , brooding = Crayfish.brooding census
-    , broodingShare = ratio (Crayfish.brooding census) adults
-    , plantCover = plantCover w
-    , plantGrowth = plantCover w - monthAgo.plantCover
-    , waterScorpions = Natives.get WaterScorpion w.natives
-    }
-
-
-{-| その困りごとに向けて、これから習得できる手だて（多くても2つ）
--}
-remediesLeft : Trouble -> World -> List Skill
-remediesLeft trouble w =
-    Trouble.remedies trouble |> List.filter (\s -> not (knows s w)) |> List.take 2
 
 
 when : Bool -> Story -> List Story

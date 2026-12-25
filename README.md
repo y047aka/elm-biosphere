@@ -50,8 +50,6 @@ elm make src/Main.elm --optimize --output=docs/elm.js
     | 水辺 | 🥬 水草の囲い（1）棚に並ぶ | 🪣 避難ビオトープ（2）棚に並ぶ | |
 
     （ ）は必要なポイント。罠は応援では買えず、スキルで5個ずつ、20個まで増やします。枝分かれした先は、どちらも習得できます。設計と計測は [docs/design/skill-tree.md](docs/design/skill-tree.md)。
-- **❗ 池の困りごと**：「芽が食べられ、水草が増えない」「メスが巣穴にこもり、捕れない」など、池で起きた問題を、時間を止めずに画面の端で知らせます（8種類）。押すと、効くスキルを選んだ状態でツリーが開きます。ツリーでは、いまの困りごとの手だてに「!」が付きます。
-  - 知らせるだけで、習得の条件やポイントは変わりません。起きる種類と順番は、遊び方で変わります。条件と計測は [docs/design/troubles.md](docs/design/troubles.md)。
 - **💛 応援と棚**：活動の成果が地域に伝わると「応援」が集まり、画面の下の棚から品物を選んで買えます。くじ引きはなく、いつ・何に使うかを自分で決めます。
   - 応援は、ザリガニを1匹捕まえるごとに1つ集まります。罠・釣り大会・池干しで捕れた分や、池干しで干上がった分も数えます。**時間がたつだけでは増えません**。ザリガニが減るほど集まりにくくなるので、終盤ほど使い道の選択が重くなります。
   - 品物は、マウスを重ねると説明と根拠が出て、押すと買えます。指では、1回目で説明が出て、もう一度押すと買えます。足りないときは、下の線が値段までの進み具合を示します。
@@ -175,7 +173,6 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | `Natives` | `Native`（7種）, `Group`, `Mobility = Swimmer \| Flier \| Crawler`, `CrayfishThreat = Eaten Float \| BroodOnly Float`（成体まで食べられるか、卵・稚魚だけか） |
 | `Management` | `Method = Catch Tool \| SetTrap TrapKind \| Derby \| Kaibori`, `Tool = Hands \| DipNet \| Spade`, `Hand = Bare \| Net`, `Usage = Unlimited \| Charged Charged \| TrapSlots \| OncePerSeason`, `Crew`, `Refusal` |
 | `Skill` | `Skill`（16個の列挙）, `Branch`, `parent`・`cost`・`cages`・`description`, `pointsFrom : Float -> Int` |
-| `Trouble` | `Trouble`（8個の列挙）, `Signs`（週に1度見て分かること）, `arising : Signs -> Trouble -> Bool`, `remedies : Trouble -> List Skill` |
 | `Shop` | `Ware = Goods Goods \| Fence`（買ったその場で効く品／池の場所を選んで使う囲い）, `Kind`, 値段・説明・根拠・応援の入り方 |
 | `Command` | プレイヤーの操作：`Gather`・`Buy Goods`・`LayFence WaterCell`・`MoveFence` など |
 | `Water` | `Regime = Full \| Draining Int \| Dry Int \| Refilling Int`, `Event = DryReached \| RefillComplete`, `Clarity`（不透明型：濁りと底泥の締まり） |
@@ -246,7 +243,7 @@ tools/sim.sh 0 3      # 「何もしない」と「総合」だけ
 SEED=2 tools/sim.sh 3 # 乱数の種を変える
 ```
 
-応援の収入と買い物のテンポは `tools/src/Tempo.elm` で測れます（ゲームと同じ棚と値段で、自動プレイヤーが安い物から買います）。`order` でスキルの伸ばし方（`mixed`・`search`・`tools`・`traps`・`people`・`restore`）、`skip` で習得しないスキルを選べます。`order` の終わりに `+follow` を付けると、池の困りごとの知らせに従います。
+応援の収入と買い物のテンポは `tools/src/Tempo.elm` で測れます（ゲームと同じ棚と値段で、自動プレイヤーが安い物から買います）。`order` でスキルの伸ばし方（`mixed`・`search`・`tools`・`traps`・`people`・`restore`）、`skip` で習得しないスキルを選べます。
 
 ```bash
 tools/build-tempo.sh && node tools/run-tempo.js '{}' 3      # 乱数の種3通り

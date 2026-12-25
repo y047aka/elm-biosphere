@@ -62,8 +62,6 @@
     .news-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
     .news { border: 0; gap: 7px; max-width: 100%; background: rgba(47,125,91,.92); color: #fff; font-size: 12px; text-align: left; animation: arrive .35s ease-out; }
     .news:hover, .news:focus-visible { background: #256a4c; }
-    .news.trouble-news { background: rgba(156,74,20,.94); }
-    .news.trouble-news:hover, .news.trouble-news:focus-visible { background: #7f3b0f; }
     .news-text { white-space: normal; }
     .news-more { opacity: .8; }
     @keyframes arrive { from { opacity: 0; transform: translateX(-16px); } }
@@ -270,12 +268,6 @@
     .node .node-icon { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #cfc6b2; background: #fff; font-size: 23px; }
     .node .node-name { max-width: 100%; font-size: 11px; font-weight: bold; line-height: 1.2; text-align: center; background: var(--bg); border-radius: 4px; padding: 0 2px; }
     .node .node-cost { position: absolute; left: calc(50% + 12px); top: calc(.4 * var(--step) - 28px); min-width: 19px; padding: 0 5px; border-radius: 999px; background: #8f8571; color: #fff; font-size: 12px; font-weight: bold; line-height: 19px; }
-    .node .node-mark { position: absolute; left: calc(50% - 30px); top: calc(.4 * var(--step) - 28px); width: 19px; border-radius: 50%; background: #b3261e; color: #fff; font-size: 13px; font-weight: bold; line-height: 19px; }
-    .node.suggested .node-name { color: #8f1d16; }
-    .troubles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-    .trouble { border: 1px solid #c98a5c; border-radius: 999px; padding: 6px 12px; background: #fff3e6; color: #7f3b0f; font-size: 12px; font-weight: bold; text-align: left; }
-    .trouble:hover { background: #ffe4c7; }
-    .tree-detail .trouble-note { margin-bottom: 4px; padding: 4px 8px; border-radius: 6px; background: #fff3e6; color: #7f3b0f; font-size: 12px; line-height: 1.5; }
     .node.closed .node-icon { background: #ece6d6; filter: grayscale(1); opacity: .6; }
     .node.closed .node-name { color: var(--muted); }
     .node.saving .node-icon { border-color: #a89c83; }
@@ -285,34 +277,27 @@
     .node.learned .node-cost { padding: 0; background: var(--branch); }
     .node.selected .node-icon, .node:focus-visible .node-icon { outline: 3px solid var(--ink); outline-offset: 2px; }
     .node:focus-visible { outline: none; }
-    .tree-detail { position: sticky; bottom: -14px; z-index: 2; display: flex; align-items: center; gap: 14px; min-height: 92px; margin-top: 8px; padding: 8px 14px; border-radius: 10px; border-left: 5px solid var(--branch, #cfc6b2); background: var(--panel); }
+    .tree-detail { display: flex; align-items: center; gap: 14px; min-height: 92px; margin-top: 8px; padding: 8px 14px; border-radius: 10px; border-left: 5px solid var(--branch, #cfc6b2); background: var(--panel); }
     .tree-detail-text { flex: 1; min-width: 0; }
     .tree-detail-name { font-weight: bold; font-size: 15px; }
     .tree-detail p { margin: 2px 0 0; font-size: 13px; line-height: 1.6; }
     .tree-detail .start { flex: none; padding: 10px 18px; font-size: 13px; }
     .tree-detail .start:disabled { background: #b9b09c; filter: none; }
-    @media (max-height: 800px) {
-      .dialog.tree { --step: 82px; max-height: 94vh; }
-    }
     @media (max-width: 560px) {
-      .dialog.tree { padding: 12px 8px; --step: 78px; max-height: 96vh; }
+      .dialog.tree { padding: 12px 8px; --step: 90px; }
       .tree-map { margin-top: 12px; }
       .dialog.tree .details-head { margin: -12px -8px 4px; padding: 10px 10px 6px; }
       .dialog.tree .details-head .hint { order: 1; flex: 1 1 100%; }
       .dialog.tree .details-head .start { margin-left: auto; }
       .node .node-name { font-size: 10px; }
-      .node .node-mark { left: calc(50% - 22px); width: 15px; font-size: 11px; line-height: 16px; }
       .tree-detail { flex-direction: column; align-items: stretch; gap: 8px; min-height: 176px; justify-content: space-between; }
     }
     @media (max-width: 560px) and (max-height: 760px) {
-      .dialog.tree { --step: 65px; max-height: 97vh; }
+      .dialog.tree { --step: 69px; max-height: 96vh; }
       .node { padding-top: calc(.4 * var(--step) - 20px); }
       .node .node-icon { width: 40px; height: 40px; font-size: 19px; }
       .tree-detail { min-height: 150px; padding: 6px 12px; }
-      .tree-detail p { font-size: 11.5px; line-height: 1.45; }
-      .tree-detail .trouble-note { padding: 3px 7px; font-size: 11px; }
-      .tree-detail { gap: 6px; }
-      .tree-detail .start { padding: 8px 18px; }
+      .tree-detail p { font-size: 12px; line-height: 1.5; }
     }
     @media (max-height: 600px) {
       .dialog.tree { --step: 55px; max-height: 96vh; padding: 8px 14px; max-width: 800px; }
@@ -322,7 +307,6 @@
       .tree-root { font-size: 20px; }
       .branch-name { font-size: 11px; }
       .node .node-cost { top: 0; }
-      .node .node-mark { top: 0; left: calc(50% - 27px); }
       .tree-detail { position: sticky; bottom: -8px; min-height: 60px; margin-top: 4px; padding: 5px 12px; }
       .tree-detail p { font-size: 12px; line-height: 1.45; }
     }
