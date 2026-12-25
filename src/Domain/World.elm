@@ -12,6 +12,7 @@ module Domain.World exposing
     , knows
     , learnable
     , pointsEarned
+    , reportSoFar
     , pointsLeft
     , hand
     , gear
@@ -1313,52 +1314,64 @@ seasonReport : World -> List Story
 seasonReport w =
     if Calendar.isSeasonStart w.date then
         let
-            ended =
-                Calendar.yesterday w.date
-
-            diff f =
-                round (f w.caught - f w.seasonStart.caught)
-
-            days =
-                Calendar.daysElapsed w.date - w.seasonStart.day
-
-            caught =
-                totalCaught w - totalCaught { w | caught = w.seasonStart.caught }
+            report =
+                reportFor (Calendar.yesterday w.date) w
         in
         [ SeasonEnded
-            { year = Calendar.gameYear ended
-            , season = Calendar.season ended
-            , days = days
-            , start = w.seasonStart.mark
-            , end = markNow w
-            , caught = round caught
-            , byMethod =
-                [ ( "手づかみ", diff .hands ), ( "たも網", diff .net ), ( "釣り大会", diff .fishing ), ( "罠", diff .traps ), ( "巣穴掘り", diff .dig ), ( "池干し", diff .kaibori ) ]
-                    |> List.filter (\( _, n ) -> n > 0)
-            , yearAgo =
-                w.reports
-                    |> List.drop 3
-                    |> List.head
-                    |> Maybe.map
-                        (\r ->
-                            { adults = r.end.adults
-                            , juveniles = r.end.juveniles
-                            , caught =
-                                if r.days == days then
-                                    Just r.caught
+            { report
+                | yearAgo =
+                    w.reports
+                        |> List.drop 3
+                        |> List.head
+                        |> Maybe.map
+                            (\r ->
+                                { adults = r.end.adults
+                                , juveniles = r.end.juveniles
+                                , caught =
+                                    if r.days == report.days then
+                                        Just r.caught
 
-                                else
-                                    Nothing
-                            }
-                        )
-            , troubles =
-                Trouble.choose (List.take 3 w.reports |> List.concatMap .troubles)
-                    (signs (Calendar.season ended) days caught w)
+                                    else
+                                        Nothing
+                                }
+                            )
+                , troubles =
+                    Trouble.choose (List.take 3 w.reports |> List.concatMap .troubles)
+                        (signs report.season report.days (totalCaught w - totalCaught { w | caught = w.seasonStart.caught }) w)
             }
         ]
 
     else
         []
+
+
+{-| いまの季節の、きょうまでの様子。困りごとと前の年との比較は、季節が終わってからまとめる
+-}
+reportSoFar : World -> Report
+reportSoFar w =
+    reportFor w.date w
+
+
+{-| 季節のはじめから今までの数字。`day` は、年と季節の名前を決める日
+-}
+reportFor : Date -> World -> Report
+reportFor day w =
+    let
+        diff f =
+            round (f w.caught - f w.seasonStart.caught)
+    in
+    { year = Calendar.gameYear day
+    , season = Calendar.season day
+    , days = Calendar.daysElapsed w.date - w.seasonStart.day
+    , start = w.seasonStart.mark
+    , end = markNow w
+    , caught = round (totalCaught w - totalCaught { w | caught = w.seasonStart.caught })
+    , byMethod =
+        [ ( "手づかみ", diff .hands ), ( "たも網", diff .net ), ( "釣り大会", diff .fishing ), ( "罠", diff .traps ), ( "巣穴掘り", diff .dig ), ( "池干し", diff .kaibori ) ]
+            |> List.filter (\( _, n ) -> n > 0)
+    , yearAgo = Nothing
+    , troubles = []
+    }
 
 
 signs : Calendar.Season -> Int -> Float -> World -> Trouble.Signs

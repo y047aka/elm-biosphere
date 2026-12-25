@@ -1,13 +1,13 @@
 module View.SkillTree exposing (Config, view)
 
-{-| スキルツリーの絵：上の根から4本の枝が下へ伸び、技と罠の枝は途中で2つに分かれる。押すと下に説明が出て、そこで習得する
+{-| スキルツリーの絵（ポーズメニューのタブの中身）：上の根から4本の枝が下へ伸び、技と罠の枝は途中で2つに分かれる。押すと下に説明が出て、そこで習得する
 （押しただけでは習得しないので、指で押しまちがえてもポイントは減らない）
 -}
 
 import Domain.Management as M
 import Domain.Skill as Skill exposing (Branch(..), Skill)
 import Domain.World as World exposing (World)
-import Html exposing (Html, button, div, h2, p, span, text)
+import Html exposing (Html, button, div, p, span, text)
 import Html.Attributes exposing (attribute, class, classList, disabled, style)
 import Html.Events exposing (onClick)
 import Svg exposing (Svg)
@@ -17,7 +17,6 @@ import Svg.Attributes as A
 type alias Config msg =
     { onSelect : Skill -> msg
     , onLearn : Skill -> msg
-    , onClose : msg
     , selected : Maybe Skill
     }
 
@@ -91,22 +90,18 @@ view config w =
         next =
             Skill.caughtFor (World.pointsEarned w + 1)
     in
-    div [ class "overlay" ]
-        [ div [ class "dialog tree" ]
-            [ div [ class "details-head" ]
-                [ h2 [] [ text "🌳 スキル" ]
-                , span [ class "tree-points" ] [ text "のこり ", span [ class "num" ] [ text (String.fromInt left) ], text " ポイント" ]
-                , span [ class "hint" ] [ text ("次の1ポイントまで、あと" ++ String.fromInt (max 1 (ceiling (toFloat next - World.totalCaught w))) ++ "匹") ]
-                , button [ class "start", onClick config.onClose ] [ text "池にもどる" ]
-                ]
-            , div [ class "tree-map" ]
-                (edges w
-                    :: div [ class "tree-root" ] [ span [ class "node-icon" ] [ text "🏞️" ] ]
-                    :: List.map branchName branches
-                    ++ List.map (nodeView config w) Skill.all
-                )
-            , detail config w
+    div [ class "tree" ]
+        [ div [ class "tree-head" ]
+            [ span [ class "tree-points" ] [ text "のこり ", span [ class "num" ] [ text (String.fromInt left) ], text " ポイント" ]
+            , span [ class "hint" ] [ text ("次の1ポイントまで、あと" ++ String.fromInt (max 1 (ceiling (toFloat next - World.totalCaught w))) ++ "匹") ]
             ]
+        , div [ class "tree-map" ]
+            (edges w
+                :: div [ class "tree-root" ] [ span [ class "node-icon" ] [ text "🏞️" ] ]
+                :: List.map branchName branches
+                ++ List.map (nodeView config w) Skill.all
+            )
+        , detail config w
         ]
 
 

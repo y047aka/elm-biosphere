@@ -72,8 +72,16 @@ type Screen
 -}
 type Panel
     = NoPanel
-    | Details -- くわしい情報
-    | Tree (Maybe Skill) -- スキルツリーと、説明を見ているスキル
+    | Menu Tab
+
+
+{-| ポーズメニューのタブ
+-}
+type Tab
+    = ReportTab Int -- 季節のレポート。0がいまの季節の途中経過、1からは前の季節へさかのぼる
+    | SkillTab (Maybe Skill) -- スキルツリーと、説明を見ているスキル
+    | ChartTab
+    | EventTab
 
 
 {-| 池の見た目の準備。色と地面の画像を季節ごとに作る
@@ -234,6 +242,7 @@ type Msg
     | CloseDialog
     | ReadStory Story -- 知らせや履歴を押して、解説を開く
     | Open Panel
+    | PressPause -- Esc・Pキー：メニューを開け閉めする
     | LearnSkill Skill
     | Resized Int Int
     | Restart
@@ -257,6 +266,19 @@ update msg model =
                     arrange resized
             in
             ( { model | flags = resized, layout = layout, stage = stage, carrying = Nothing }, Cmd.none )
+
+        PressPause ->
+            if not (List.isEmpty model.dialog) || model.world.plan /= Nothing then
+                ( model, Cmd.none )
+
+            else if model.panel /= NoPanel then
+                ( { model | panel = NoPanel }, Cmd.none )
+
+            else if model.carrying /= Nothing then
+                ( { model | carrying = Nothing }, Cmd.none )
+
+            else
+                ( { model | panel = Menu (ReportTab 0), peek = Nothing }, Cmd.none )
 
         Open panel ->
             ( { model | panel = panel, carrying = Nothing, peek = Nothing }, Cmd.none )
@@ -665,6 +687,11 @@ subscriptions model =
           else
             Sub.none
         , Browser.Events.onResize Resized
+        , if model.screen == Playing then
+            Browser.Events.onKeyDown pauseKey
+
+          else
+            Sub.none
         , case model.carrying of
             Nothing ->
                 Sub.none
@@ -677,6 +704,23 @@ subscriptions model =
                 Browser.Events.onMouseUp (Json.Decode.succeed DropOutside)
         ]
 
+
+
+{-| 押しっぱなしでは、開け閉めを繰り返さない
+-}
+pauseKey : Json.Decode.Decoder Msg
+pauseKey =
+    Json.Decode.map2 Tuple.pair
+        (Json.Decode.field "key" Json.Decode.string)
+        (Json.Decode.field "repeat" Json.Decode.bool)
+        |> Json.Decode.andThen
+            (\( key, held ) ->
+                if not held && List.member key [ "Escape", "p", "P" ] then
+                    Json.Decode.succeed PressPause
+
+                else
+                    Json.Decode.fail "ほかのキー"
+            )
 
 
 {-| 知らせを読んでいる間も水面を揺らす。「視差効果を減らす」設定のときは揺らさない
@@ -714,8 +758,7 @@ view model =
                     , crayfishCount model.world
                     ]
                 , toolbar model
-                , detailsView model
-                , treeView model
+                , menuView model
                 , planView model
                 , dialogView model
                 ]
@@ -734,44 +777,119 @@ layoutClass layout =
             "tall"
 
 
-{-| くわしい情報：いつもは出さない数字をここにまとめる（池のようす・ザリガニの内訳・持ち物・回復の目標・グラフ・履歴）。読んでいる間は時間が止まる
+{-| ポーズメニュー：季節のレポート・スキル・グラフ・できごとを、タブで切り替える。開いている間は時間が止まる
 -}
-detailsView : Model -> Html Msg
-detailsView model =
-    if model.panel == Details then
-        div [ class "overlay" ]
-            [ div [ class "dialog details" ]
-                [ div [ class "details-head" ]
-                    [ h2 [] [ text "📊 くわしい情報" ]
-                    , span [ class "hint" ] [ text "開いている間は時間が止まります" ]
-                    , button [ class "start", onClick (Open NoPanel) ] [ text "池にもどる" ]
-                    ]
-                , div [ class "more" ]
-                    [ goalsPanel model.world
-                    , conditionPanel model.world
-                    , crayfishPanel model.world
-                    , belongingsPanel model.world
-                    , chartsPanel model.world
-                    , logView model
+menuView : Model -> Html Msg
+menuView model =
+    case model.panel of
+        NoPanel ->
+            text ""
+
+        Menu tab ->
+            let
+                tabButton icon label current target =
+                    button
+                        [ classList [ ( "tab", True ), ( "current", current ) ]
+                        , attribute "aria-current"
+                            (if current then
+                                "page"
+
+                             else
+                                "false"
+                            )
+                        , onClick (Open (Menu target))
+                        ]
+                        [ span [ class "tab-icon" ] [ text icon ], span [] [ text label ] ]
+
+                ( isReport, isSkill ) =
+                    case tab of
+                        ReportTab _ ->
+                            ( True, False )
+
+                        SkillTab _ ->
+                            ( False, True )
+
+                        _ ->
+                            ( False, False )
+            in
+            div [ class "overlay" ]
+                [ div [ class "dialog menu", attribute "role" "dialog", attribute "aria-label" "ポーズメニュー" ]
+                    [ div [ class "menu-head" ]
+                        [ Html.nav [ class "tabs" ]
+                            [ tabButton "📋" "レポート" isReport (ReportTab 0)
+                            , tabButton "🌳" "スキル" isSkill (SkillTab Nothing)
+                            , tabButton "📈" "グラフ" (tab == ChartTab) ChartTab
+                            , tabButton "📜" "できごと" (tab == EventTab) EventTab
+                            ]
+                        , button [ class "start menu-close", attribute "aria-label" "池にもどる", onClick (Open NoPanel) ]
+                            [ text "▶", span [ class "menu-close-word" ] [ text " 池にもどる" ] ]
+                        ]
+                    , case tab of
+                        ReportTab ago ->
+                            reportTab ago model.world
+
+                        SkillTab selected ->
+                            SkillTree.view
+                                { onSelect = Just >> SkillTab >> Menu >> Open
+                                , onLearn = LearnSkill
+                                , selected = selected
+                                }
+                                model.world
+
+                        ChartTab ->
+                            chartsPanel model.world
+
+                        EventTab ->
+                            logView model
                     ]
                 ]
-            ]
-
-    else
-        text ""
 
 
-treeView : Model -> Html Msg
-treeView model =
-    case model.panel of
-        Tree selected ->
-            SkillTree.view
-                { onSelect = Just >> Tree >> Open
-                , onLearn = LearnSkill
-                , onClose = Open NoPanel
-                , selected = selected
-                }
-                model.world
+{-| いまの季節の途中経過（といまの池の数字）か、前の季節のレポート
+-}
+reportTab : Int -> World -> Html Msg
+reportTab ago w =
+    let
+        past =
+            w.reports |> List.drop (ago - 1) |> List.head
+
+        turn label symbol target =
+            button
+                [ class "season-turn"
+                , attribute "aria-label" label
+                , Html.Attributes.disabled (target < 0 || target > List.length w.reports)
+                , onClick (Open (Menu (ReportTab target)))
+                ]
+                [ text symbol ]
+
+        heading title =
+            div [ class "season-pick" ]
+                [ turn "前の季節" "◀" (ago + 1)
+                , h2 [] [ text title ]
+                , turn "次の季節" "▶" (ago - 1)
+                ]
+    in
+    case ( ago, past ) of
+        ( 0, _ ) ->
+            let
+                r =
+                    World.reportSoFar w
+            in
+            div []
+                [ heading (Report.icon r ++ " " ++ String.fromInt r.year ++ "年目 " ++ Calendar.seasonLabel r.season ++ "（途中）")
+                , div [ class "more" ]
+                    [ div [ class "panel" ] [ reportTable r ]
+                    , goalsPanel w
+                    , div [ class "stack" ] [ conditionPanel w, belongingsPanel w ]
+                    ]
+                ]
+
+        ( _, Just r ) ->
+            div []
+                [ heading (Report.icon r ++ " " ++ Report.title r)
+                , div [ class "panel past-report" ]
+                    (reportTable r :: List.map (\t -> p [] [ text t ]) (Report.changes r) ++ reportTroubles r)
+                ]
 
         _ ->
             text ""
@@ -796,8 +914,8 @@ treeButton w =
     in
     button
         [ classList [ ( "tree-button", True ), ( "ready", ready ) ]
-        , title "スキルツリーを開く。ザリガニを捕まえるとポイントが貯まります"
-        , onClick (Open (Tree Nothing))
+        , title "メニューのスキルを開く。ザリガニを捕まえるとポイントが貯まります"
+        , onClick (Open (Menu (SkillTab Nothing)))
         ]
         [ text "🌳 スキル"
         , if left > 0 then
@@ -878,7 +996,7 @@ titleScreen =
                 [ div [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
                 , div [] [ text "🌳 スキルツリーで、技・罠・仲間・水辺の力を伸ばす" ]
                 , div [] [ text "💛 「応援」で、水草の囲いを作ったり、釣り大会を開いたりする" ]
-                , div [] [ text "📈 くわしい数字やグラフは「くわしい情報」で確認" ]
+                , div [] [ text "⏸ 季節のレポートやグラフは「メニュー」で確認（時間が止まります）" ]
                 , div [] [ text "🏁 生態系の回復、または根絶でクリア" ]
                 ]
             , button [ class "start", onClick StartGame ] [ text "はじめる" ]
@@ -912,7 +1030,7 @@ crayfishCount w =
         change =
             adultsWeekAgo w |> Maybe.map (\before -> ( t.adults - before, 0.02 * before )) |> Maybe.withDefault ( 0, 0 )
     in
-    div [ class "pill crayfish-count", title "池にいるアメリカザリガニの成体の数。内訳や推移は「くわしい情報」で見られます" ]
+    div [ class "pill crayfish-count", title "池にいるアメリカザリガニの成体の数。内訳や推移は「メニュー」のグラフで見られます" ]
         [ span [] [ text "🦞 ザリガニの成体 ", span [ class "num" ] [ text (int t.adults) ], text "匹" ]
         , if round t.adults == 0 && round t.juveniles > 0 then
             span [ class "pill-note" ] [ text ("稚ザリ " ++ int t.juveniles ++ "匹") ]
@@ -942,7 +1060,7 @@ adultsWeekAgo w =
 
 
 {-| 時間を止めずに知らせるできごとを、8日（約8秒）のあいだ1行ずつ、3つまで出す。押すと解説が開く。
-消えたあとも、「くわしい情報」の履歴から読める
+消えたあとも、メニューの「できごと」から読める
 -}
 newsView : Model -> Html Msg
 newsView model =
@@ -965,7 +1083,7 @@ newsView model =
     Html.Keyed.node "div" [ class "news-list", attribute "role" "status" ] (List.map item (List.take 3 (main_ ++ minor)))
 
 
-{-| 池のようす：水温・水位・透明度・駆除段階
+{-| いまの池：季節のレポートの表にない数字（水温・水位・駆除段階・密度・これまでの捕獲）
 -}
 conditionPanel : World -> Html Msg
 conditionPanel w =
@@ -988,16 +1106,51 @@ conditionPanel w =
 
         phase =
             World.currentPhase w
+
+        adults =
+            (World.crayfishTotals w).adults
+
+        density =
+            adults / (toFloat Pond.waterTileCount * Pond.cellArea)
+
+        -- 小数点以下 digits 桁
+        rounded digits x =
+            String.fromFloat (toFloat (round (x * 10 ^ digits)) / 10 ^ digits)
+
+        c =
+            w.caught
+
+        -- 捕ったことのある手段だけ並べる
+        byMethod =
+            [ ( "手づかみ", c.hands ), ( "たも網", c.net ), ( "釣り大会", c.fishing ), ( "罠", c.traps ), ( "巣穴掘り", c.dig ), ( "池干し", c.kaibori ) ]
+                |> List.filter (\( _, n ) -> n >= 0.5)
+                |> List.map (\( name, n ) -> name ++ " " ++ int n)
     in
     div [ class "panel status" ]
-        [ h3 [] [ text "💧 池のようす" ]
+        [ h3 [] [ text "💧 いまの池" ]
         , div [ class "stat", title "表層水温。ザリガニの活性を左右します" ]
             [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃（ザリガニは" ++ activityText ++ "）") ]
-        , div [ class "stat" ] [ text ("💧 " ++ Water.label w.water) ]
         , div [ class "stat", title "水の透明度。ザリガニやコイが泥をかき回すと濁り、水草が戻ると澄みます。濁ると光が届かず水草が育ちにくくなります" ]
-            [ text ("🔍 透明度 " ++ String.fromInt (round (World.transparency w)) ++ "cm（" ++ clarityText (World.transparency w) ++ "）") ]
+            [ text ("🌊 " ++ Water.label w.water ++ "・水は" ++ clarityText (World.transparency w)) ]
+        , div [ class "stat" ]
+            [ text ("🦞 成体は1m²に" ++ rounded 2 density ++ "匹（始めの" ++ String.fromInt (round (100 * adults / max 1 w.initialAdults)) ++ "%）") ]
         , div [ class ("phase phase-" ++ phaseClass phase), title (Progress.phaseDescription phase) ]
             [ text ("駆除段階: " ++ Progress.phaseLabel phase) ]
+        , div [ class "stat" ]
+            [ text ("これまでの捕獲 " ++ int (World.totalCaught w) ++ "匹")
+            , if List.isEmpty byMethod then
+                text ""
+
+              else
+                span [ class "catch-breakdown" ] [ text ("（" ++ String.join "・" byMethod ++ "）") ]
+            ]
+        , case w.cpue of
+            Just v ->
+                div [ class "stat", title "罠1個1日あたりの捕獲数（CPUE）。実際の駆除でも、密度の目安に使われます" ]
+                    [ text ("罠1個1日あたり " ++ rounded 1 v ++ "匹") ]
+
+            Nothing ->
+                text ""
         ]
 
 
@@ -1059,8 +1212,8 @@ toolbar model =
         [ supportView model.world
         , div [ class "panel-buttons" ]
             [ treeButton model.world
-            , button [ class "details-button", attribute "aria-label" "くわしい情報", onClick (Open Details) ]
-                [ text "📊", span [ class "details-word" ] [ text " くわしい情報" ] ]
+            , button [ class "details-button", attribute "aria-label" "メニュー", title "時間を止めて、レポート・スキル・グラフ・できごとを見る（Esc）", onClick (Open (Menu (ReportTab 0))) ]
+                [ span [ class "pause-mark" ] [], span [ class "details-word" ] [ text "メニュー" ] ]
             ]
         , shelfView model
         , wareCard model
@@ -1338,96 +1491,6 @@ pct ratio =
 -- PANELS
 
 
-{-| ザリガニの状況。
-
-1.  いまの数：成体（と密度）・稚ザリ・当初比、見出しの横に先週からの増減
-2.  駆除の実績：累計捕獲数、罠1個1日あたりの捕獲（罠を使ったとき）、手段ごとの内訳
-
-大きさごとの内訳と推移は、下の `chartsPanel` で見る
--}
-crayfishPanel : World -> Html Msg
-crayfishPanel w =
-    let
-        t =
-            World.crayfishTotals w
-
-        trend =
-            case adultsWeekAgo w of
-                Just before ->
-                    let
-                        diff =
-                            round t.adults - round before
-                    in
-                    if diff > 0 then
-                        span [ class "trend up" ] [ text ("先週から ▲" ++ String.fromInt diff) ]
-
-                    else if diff < 0 then
-                        span [ class "trend down" ] [ text ("先週から ▼" ++ String.fromInt -diff) ]
-
-                    else
-                        span [ class "trend" ] [ text "先週から ±0" ]
-
-                Nothing ->
-                    text ""
-
-        kpi label value =
-            div [ class "kpi" ] [ span [ class "kpi-label" ] [ text label ], span [ class "num" ] [ text value ] ]
-
-        c =
-            w.caught
-
-        area =
-            toFloat Pond.waterTileCount * Pond.cellArea
-
-        density =
-            String.fromFloat (toFloat (round (t.adults / area * 100)) / 100) ++ "匹/m²"
-
-        kpiWithNote label value note =
-            div [ class "kpi" ]
-                [ span [ class "kpi-label" ] [ text label ]
-                , span [ class "num" ] [ text value ]
-                , span [ class "kpi-note" ] [ text note ]
-                ]
-
-        -- 罠を使ったことがあるときだけ出す
-        cpue =
-            w.cpue |> Maybe.map (\v -> String.fromFloat (toFloat (round (v * 10)) / 10) ++ "匹")
-
-        -- 捕ったことのある手段だけ並べる
-        byMethod =
-            [ ( "手", c.hands ), ( "網", c.net ), ( "釣り", c.fishing ), ( "罠", c.traps ), ( "掘り", c.dig ), ( "池干し", c.kaibori ) ]
-                |> List.filter (\( _, n ) -> n >= 0.5)
-                |> List.map (\( name, n ) -> name ++ " " ++ int n)
-    in
-    div [ class "panel crayfish" ]
-        [ div [ class "panel-head" ] [ h3 [] [ text "🦞 ザリガニの状況" ], trend ]
-
-        -- 1. いまの数
-        , div [ class "summary" ]
-            [ kpiWithNote "成体" (int t.adults) density
-            , kpi "稚ザリ" (int t.juveniles)
-            , kpi "当初比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
-            ]
-
-        -- 2. 駆除の実績
-        , div [ class "panel-foot" ]
-            [ span [ class "section-label" ] [ text "駆除の実績" ]
-            , span [] [ text "累計 ", span [ class "num" ] [ text (int (World.totalCaught w) ++ "匹") ] ]
-            , if List.isEmpty byMethod then
-                text ""
-
-              else
-                span [ class "catch-breakdown" ] [ text ("（" ++ String.join "・" byMethod ++ "）") ]
-            , case cpue of
-                Just v ->
-                    span [] [ text "罠1個1日 ", span [ class "num" ] [ text v ] ]
-
-                Nothing ->
-                    text ""
-            ]
-        ]
-
-
 {-| 区分の色（稚ザリは大きいほど濃い）
 -}
 classColor : Crayfish.Class -> String
@@ -1589,22 +1652,27 @@ chartsPanel w =
         native n color =
             series (Natives.label n) color (\s -> Natives.get n s.natives) (int (Natives.get n w.natives))
     in
-    div [ class "panel" ]
-        [ h3 [] [ text "📈 生きものの推移（週ごと）" ]
-        , div [ class "series" ]
-            [ div [ class "series-label" ] [ span [] [ text "ザリガニ（積み上げ）" ], span [ class "num" ] [ text (int t.total) ] ]
-            , crayfishChart "これまでの全期間" 60 w.history w
+    div [ class "more" ]
+        [ div [ class "panel" ]
+            [ div [ class "panel-head" ] [ h3 [] [ text "🦞 ザリガニ（積み上げ）" ], span [ class "num" ] [ text (int t.total ++ "匹") ] ]
+            , crayfishChart "週ごと・これまでの全期間" 120 w.history w
             ]
-        , series "水草の被度" "#3f8f3a" (\s -> s.plantCover * 100) (int (World.plantCover w * 100) ++ "%")
-        , series "透明度" "#4a90b8" .transparency (int (World.transparency w) ++ "cm")
-        , native Medaka "#2a6f97"
-        , native Funa "#2a6f97"
-        , native Loach "#2a6f97"
-        , native DivingBeetle "#2a6f97"
-        , native WaterScorpion "#2a6f97"
-        , native Dragonfly "#2a6f97"
-        , native Snail "#2a6f97"
-        , series "コイ" "#b26a1e" (\s -> toFloat s.carp) (String.fromInt w.carp)
+        , div [ class "panel" ]
+            [ h3 [] [ text "🐟 在来の生きもの" ]
+            , native Medaka "#2a6f97"
+            , native Funa "#2a6f97"
+            , native Loach "#2a6f97"
+            , native DivingBeetle "#2a6f97"
+            , native WaterScorpion "#2a6f97"
+            , native Dragonfly "#2a6f97"
+            , native Snail "#2a6f97"
+            ]
+        , div [ class "panel" ]
+            [ h3 [] [ text "🌿 水辺" ]
+            , series "水草の被度" "#3f8f3a" (\s -> s.plantCover * 100) (int (World.plantCover w * 100) ++ "%")
+            , series "透明度" "#4a90b8" .transparency (int (World.transparency w) ++ "cm")
+            , series "コイ" "#b26a1e" (\s -> toFloat s.carp) (String.fromInt w.carp)
+            ]
         ]
 
 
