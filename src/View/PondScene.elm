@@ -19,7 +19,7 @@ import Camera3d exposing (Camera3d)
 import Color
 import Direction3d
 import Domain.Calendar as Calendar exposing (Season(..))
-import Domain.Crayfish as Crayfish exposing (Class(..), Place(..), Stature(..))
+import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), State(..))
 import Domain.Management exposing (TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), Tile, WaterCell)
@@ -421,7 +421,7 @@ units world =
             World.crayfishTotals world
     in
     { adult = unitFor 150 totals.active
-    , juvenile = unitFor 120 totals.juveniles
+    , juvenile = unitFor 120 totals.immature
     , burrow = unitFor 60 (totals.burrowed + Crayfish.brooding (World.crayfishCensus world))
     }
 
@@ -764,9 +764,10 @@ crayfish frame unit world =
                         (World.patchAt c world).crayfish
                 in
                 List.concat
-                    [ some Models.crayfish 0.78 11 (Crayfish.get (Adult Larger Active) p) unit.adult t
-                    , some Models.crayfish 0.56 23 (Crayfish.get (Adult Smaller Active) p) unit.adult t
-                    , some Models.juvenile 0.55 37 (Crayfish.juveniles p) unit.juvenile t
+                    [ some Models.crayfish 0.78 11 (Crayfish.get (Adult Large Active) p) unit.adult t
+                    , some Models.crayfish 0.56 23 (Crayfish.get (Adult Medium Active) p) unit.adult t
+                    , some Models.juvenile 0.75 41 (Crayfish.get Subadult p) unit.juvenile t
+                    , some Models.juvenile 0.5 37 (Crayfish.get Juvenile p) unit.juvenile t
                     , List.range 1 (dotCount (t.seed * 7) (Crayfish.burrowed p + Crayfish.brooding p) unit.burrow)
                         |> List.map
                             (\k ->
@@ -1432,7 +1433,7 @@ legend world =
                 ]
     in
     Html.div [ H.class "units", H.title "池の中の模型1つが、およそ何匹を表しているか" ]
-        [ item "#c62828" "成体" unit.adult
-        , item "#ff9a78" "稚ザリ" unit.juvenile
+        [ item "#c62828" "成体（M・L）" unit.adult
+        , item "#ff9a78" "稚ザリ・S" unit.juvenile
         , item "#2e1f12" "巣穴" unit.burrow
         ]

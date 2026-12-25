@@ -18,7 +18,7 @@ type Trouble
     | ShootsEaten -- 水草の芽が食べられる
     | StillMany -- 捕っても減らない
     | DeepOnesLeft -- 浅場より深い所に残る
-    | SmallOnesLeft -- 小さな成体ばかり残る
+    | SmallOnesLeft -- Mばかり残る
     | InsectsFading -- 水生昆虫が減る
     | HardToFind -- 数が減って見つけにくい
 
@@ -40,8 +40,8 @@ type alias Signs =
     , adultsTrend : Float -- 季節のはじめの成体の数を1としたときの、終わりの数
     , shallows : Float -- 浅場（40cm未満）の、1マスあたりのザリガニ
     , deeper : Float -- 中深（40cm〜1m）の、1マスあたりのザリガニ
-    , largeShare : Float -- 成体のうち、大きな成体の割合
-    , broodingPeak : Float -- 巣穴で卵や子を抱えていたメス（この季節でいちばん多かった週）
+    , largeShare : Float -- 成体のうち、Lの割合
+    , broodingPeak : Float -- 抱卵メス（この季節でいちばん多かった週）
     , plantCover : Float
     , plantGrowth : Float -- この季節に増えた水草の被度
     , waterScorpions : Float
@@ -119,7 +119,7 @@ headline : Trouble -> String
 headline trouble =
     case trouble of
         MothersHidden ->
-            "メスが巣穴にこもり、卵や子を抱えていた"
+            "抱卵メスが巣穴にこもっていた"
 
         BareAutumn ->
             "水草が戻らないまま、冬を迎えた"
@@ -134,7 +134,7 @@ headline trouble =
             "浅場より深い所にも、多く残っている"
 
         SmallOnesLeft ->
-            "残っているのは、小さな成体が多い"
+            "残っている成体は、Mサイズが多い"
 
         InsectsFading ->
             "ミズカマキリが減った"
@@ -149,7 +149,7 @@ explanation : Trouble -> String
 explanation trouble =
     case trouble of
         MothersHidden ->
-            "卵や子を抱えたメスは、巣穴からほとんど出てきません。"
+            "抱卵メスは、巣穴からほとんど出てきません。"
 
         BareAutumn ->
             "芽生えても、ザリガニに食べられてしまいます。池底の泥には、水草のタネが眠っています。"
@@ -164,7 +164,7 @@ explanation trouble =
             "浅場と、水深40cm〜1mの所の混みぐあいが、同じくらいになりました。"
 
         SmallOnesLeft ->
-            "餌に寄ってきて捕まるのは、おもに大きな個体です。小さな成体も卵を産みます。"
+            "餌に寄ってきて捕まるのは、おもにLサイズです。Mサイズも卵を産みます。"
 
         InsectsFading ->
             "ザリガニに食べられるうえ、つかまる水草も足りません。"

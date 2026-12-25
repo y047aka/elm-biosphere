@@ -9,7 +9,7 @@ import Browser.Events
 import Dict
 import Domain.Calendar as Calendar exposing (Season(..))
 import Domain.Command exposing (Command(..))
-import Domain.Crayfish as Crayfish
+import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), State(..))
 import Domain.Management as M exposing (Method(..), Tool(..), TrapKind(..), Usage(..))
 import Domain.Water as Water
 import Domain.Trap as Trap
@@ -905,7 +905,7 @@ dateView w =
 
 
 {-| ザリガニの成体の数と、先週から増えたか減ったか（2%未満の揺れは出さない）。
-成体がいなくなっても稚ザリが残っていれば、根絶ではないことが分かるように稚ザリの数を添える
+成体がいなくなっても稚ザリやSが残っていれば、根絶ではないことが分かるようにその数を添える
 -}
 crayfishCount : World -> Html Msg
 crayfishCount w =
@@ -916,10 +916,10 @@ crayfishCount w =
         change =
             adultsWeekAgo w |> Maybe.map (\before -> ( t.adults - before, 0.02 * before )) |> Maybe.withDefault ( 0, 0 )
     in
-    div [ class "pill crayfish-count", title "池にいるアメリカザリガニの成体の数。内訳や推移は「メニュー」のグラフで見られます" ]
+    div [ class "pill crayfish-count", title "池にいるアメリカザリガニの成体（M・L）の数。内訳や推移は「メニュー」のグラフで見られます" ]
         [ span [] [ text "🦞 ザリガニの成体 ", span [ class "num" ] [ text (int t.adults) ], text "匹" ]
-        , if round t.adults == 0 && round t.juveniles > 0 then
-            span [ class "pill-note" ] [ text ("稚ザリ " ++ int t.juveniles ++ "匹") ]
+        , if round t.adults == 0 && round t.immature > 0 then
+            span [ class "pill-note" ] [ text ("稚ザリ・S " ++ int t.immature ++ "匹") ]
 
           else
             case change of
@@ -1212,40 +1212,37 @@ pct ratio =
 -- PANELS
 
 
-{-| 区分の色（稚ザリは大きいほど濃い）
+{-| 区分の色（大きいほど濃い。巣穴は茶、抱卵メスは紫）
 -}
 classColor : Crayfish.Class -> String
 classColor cl =
     case cl of
-        Crayfish.Young Crayfish.Small ->
+        Juvenile ->
             "#f7c6bd"
 
-        Crayfish.Young Crayfish.Medium ->
-            "#f0a093"
+        Subadult ->
+            "#eda092"
 
-        Crayfish.Young Crayfish.Large ->
-            "#e07a6b"
-
-        Crayfish.Adult Crayfish.Smaller Crayfish.InBurrow ->
+        Adult Medium InBurrow ->
             "#bca89e"
 
-        Crayfish.Adult Crayfish.Smaller Crayfish.Active ->
+        Adult Medium Active ->
             "#d9604f"
 
-        Crayfish.Adult Crayfish.Larger Crayfish.InBurrow ->
+        Adult Medium Brooding ->
+            "#ab7fc9"
+
+        Adult Large InBurrow ->
             "#8d6e63"
 
-        Crayfish.Adult Crayfish.Larger Crayfish.Active ->
-            "#c62828"
+        Adult Large Active ->
+            "#b71c1c"
 
-        Crayfish.Brooding Crayfish.Eggs ->
-            "#9c6bc0"
-
-        Crayfish.Brooding Crayfish.Hatchlings ->
+        Adult Large Brooding ->
             "#6a2c91"
 
 
-{-| ザリガニの内訳の積み上げ折れ線グラフ（下から稚ザリ小・中・大、小さな成体（巣穴・活動中）、大きな成体（巣穴・活動中）、抱卵メス（卵・子））と凡例
+{-| ザリガニの内訳の積み上げ折れ線グラフ（下から稚ザリ・S・M・L。MとLは巣穴・活動中・抱卵メスに分ける）と凡例
 -}
 crayfishChart : String -> Float -> List World.Snapshot -> World -> Html Msg
 crayfishChart caption height history w =
@@ -1261,19 +1258,18 @@ crayfishChart caption height history w =
                 (\cl -> { color = classColor cl, values = List.map (Crayfish.get cl) snaps })
                 Crayfish.allClasses
 
-        -- 凡例は「抱卵メス・成体・稚ザリ」の3つにまとめ、グラフの積み上げと同じく上から並べる
+        -- 凡例は大きさの4段階にまとめ、グラフの積み上げと同じく上から並べる
         groups =
-            [ ( "抱卵メス", [ Crayfish.Brooding Crayfish.Hatchlings, Crayfish.Brooding Crayfish.Eggs ] )
-            , ( "大きな成体", [ Crayfish.Adult Crayfish.Larger Crayfish.Active, Crayfish.Adult Crayfish.Larger Crayfish.InBurrow ] )
-            , ( "小さな成体", [ Crayfish.Adult Crayfish.Smaller Crayfish.Active, Crayfish.Adult Crayfish.Smaller Crayfish.InBurrow ] )
-            , ( "稚ザリ", [ Crayfish.Young Crayfish.Large, Crayfish.Young Crayfish.Medium, Crayfish.Young Crayfish.Small ] )
+            [ ( "L", List.map (Adult Large) [ Brooding, Active, InBurrow ] )
+            , ( "M", List.map (Adult Medium) [ Brooding, Active, InBurrow ] )
+            , ( "S", [ Subadult ] )
+            , ( "稚ザリ", [ Juvenile ] )
             ]
 
         legendItem cl =
             span [ class "legend-item" ]
                 [ span [ class "swatch", style "background" (classColor cl) ] []
-                , text (shortLabel cl ++ " ")
-                , span [ class "num" ] [ text (int (Crayfish.get cl now)) ]
+                , text (stateLabel cl (Crayfish.get cl now))
                 ]
 
         legendGroup ( name, classes ) =
@@ -1291,31 +1287,25 @@ crayfishChart caption height history w =
         ]
 
 
-{-| 凡例の中の短い名前（まとまりの名前と組み合わせて読む）
+{-| 凡例の中の名前（大きさの名前と組み合わせて読む）と数。状態の区別がない区分は、大きさの合計だけで足りる
 -}
-shortLabel : Crayfish.Class -> String
-shortLabel cl =
+stateLabel : Crayfish.Class -> Float -> String
+stateLabel cl n =
     case cl of
-        Crayfish.Young Crayfish.Small ->
-            "小"
+        Juvenile ->
+            ""
 
-        Crayfish.Young Crayfish.Medium ->
-            "中"
+        Subadult ->
+            ""
 
-        Crayfish.Young Crayfish.Large ->
-            "大"
+        Adult _ Active ->
+            "活動中 " ++ int n
 
-        Crayfish.Adult _ Crayfish.Active ->
-            "活動中"
+        Adult _ InBurrow ->
+            "巣穴 " ++ int n
 
-        Crayfish.Adult _ Crayfish.InBurrow ->
-            "巣穴"
-
-        Crayfish.Brooding Crayfish.Eggs ->
-            "卵"
-
-        Crayfish.Brooding Crayfish.Hatchlings ->
-            "子"
+        Adult _ Brooding ->
+            "抱卵 " ++ int n
 
 
 int : Float -> String
@@ -1500,8 +1490,8 @@ reportTable r =
             [ Html.thead [] [ Html.tr [] [ Html.th [] [], Html.th [] [ text r.start.date ], Html.th [] [], Html.th [] [ text r.end.date ] ] ]
             , Html.tbody []
                 [ row "池の回復" "%" .recovery
-                , row "成体" "匹" .adults
-                , row "稚ザリ" "匹" .juveniles
+                , row "成体（M・L）" "匹" .adults
+                , row "稚ザリ・S" "匹" .immature
                 , row "水草" "%" .plantCover
                 , row "透明度" "cm" .transparency
                 , row "協力者" "人" .volunteers

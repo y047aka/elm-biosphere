@@ -15,7 +15,7 @@ import Domain.Trouble exposing (Trouble)
 type alias Mark =
     { date : String -- 「6月1日」
     , adults : Int
-    , juveniles : Int
+    , immature : Int
     , plantCover : Int -- 水草の被度（%）
     , transparency : Int -- 透明度（cm）
     , recovery : Int -- 池の回復（%）
@@ -28,7 +28,7 @@ type alias Mark =
 （1年目の春は5月だけなので比べない）
 -}
 type alias YearAgo =
-    { adults : Int, juveniles : Int, caught : Maybe Int }
+    { adults : Int, immature : Int, caught : Maybe Int }
 
 
 type alias Report =
@@ -98,8 +98,8 @@ changes r =
                             "。"
                        )
                 )
-            , if r.end.adults < ago.adults && r.end.juveniles * 2 > ago.juveniles * 3 && r.end.juveniles > 200 then
-                Just "成体は減りましたが、稚ザリは増えています。大きな個体が減ると、共食いや餌の取り合いが減って、稚ザリが生き残りやすくなるためです。"
+            , if r.end.adults < ago.adults && r.end.immature * 2 > ago.immature * 3 && r.end.immature > 200 then
+                Just "成体は減りましたが、稚ザリやSは増えています。大きな個体が減ると、共食いや餌の取り合いが減って、稚ザリが生き残りやすくなるためです。"
 
               else
                 Nothing

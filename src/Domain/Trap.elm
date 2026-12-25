@@ -38,9 +38,9 @@ type Crowding
 type alias Spec =
     { adultQ : Float
     , juvenileQ : Float
-    , adultCap : Float -- 1日に入る成体の上限
-    , juvenileCap : Float -- 1日に入る稚ザリの上限
-    , capacity : Float -- 1日に入りきる数（成体換算。稚ザリは0.3匹分）
+    , adultCap : Float -- 1日に入る成体（M・L）の上限
+    , juvenileCap : Float -- 1日に入る稚ザリガニ・Sの上限
+    , capacity : Float -- 1日に入りきる数（成体換算。稚ザリガニ・Sは0.3匹分）
     , crowding : Crowding
     , pull : Float -- 周りから呼び寄せる強さ（活発なとき）
     , reach : Int -- 何マス先の個体まで呼び込んで捕るか（0なら置いたマスだけ）
@@ -91,17 +91,20 @@ upgrade (Trap t) =
 
 
 {-| 細かい網目による、区分ごとの捕れやすさの倍率。
-網目から逃げていた小さな成体（2.5倍）と稚ザリ（1.9倍）が罠に残る。
+網目から逃げていたM（2.5倍）と、稚ザリガニ・S（1.9倍）が罠に残る。
 5mm目の網を足すと、罠で捕れる大きさの個体が全体の2.3%から10.1%に増えたが、それでも罠では駆除できない
 とされた（Chadwick ほか 2021）。倍率は仮定で、罠だけでは根絶しにくい強さにしてある
 -}
 meshFactor : Trap -> Crayfish.Class -> Float
 meshFactor (Trap t) cl =
     case ( t.gear, cl ) of
-        ( StrongBaitFineMesh, Crayfish.Adult Crayfish.Smaller _ ) ->
+        ( StrongBaitFineMesh, Crayfish.Adult Crayfish.Medium _ ) ->
             2.5
 
-        ( StrongBaitFineMesh, Crayfish.Young _ ) ->
+        ( StrongBaitFineMesh, Crayfish.Juvenile ) ->
+            1.9
+
+        ( StrongBaitFineMesh, Crayfish.Subadult ) ->
             1.9
 
         _ ->
@@ -149,7 +152,7 @@ catchment k =
 -}
 room : Census -> Trap -> Float
 room inside (Trap t) =
-    clamp 0 1 (1 - (Crayfish.adultsTotal inside + 0.3 * Crayfish.juveniles inside) / (spec t.kind).capacity)
+    clamp 0 1 (1 - (Crayfish.adultsTotal inside + 0.3 * Crayfish.immature inside) / (spec t.kind).capacity)
 
 
 {-| 周囲からザリガニを引き寄せる強さ（移動の重み）。
@@ -193,7 +196,7 @@ siting { shore, depth } =
             1
 
 
-{-| 1日分の捕獲。マスにいる成体・稚ザリから、罠に入る数。
+{-| 1日分の捕獲。マスにいる個体から、罠に入る数。
 `inside` は、その日にほかのマスからもう入った数（呼び込む範囲が広い罠は、何マスかから順に捕る）
 -}
 fish : Float -> Siting -> { inside : Census, here : Census } -> Trap -> Census
@@ -227,12 +230,12 @@ fish activity place { inside, here } ((Trap t) as trap) =
                     1
 
         willingYoung =
-            Crayfish.juveniles willing * deterrence
+            Crayfish.immature willing * deterrence
 
         cj =
             min (s.juvenileCap * room inside trap) willingYoung
 
-        -- 入れる数に上限があるので、成体・稚ザリそれぞれの中で区分の比に配分する
+        -- 入れる数に上限があるので、成体（M・L）と成熟前（稚ザリガニ・S）それぞれの中で区分の比に配分する
         share part whole =
             if whole > 0 then
                 part / whole

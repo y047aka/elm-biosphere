@@ -52,7 +52,7 @@ module Domain.World exposing
 import Dict exposing (Dict)
 import Domain.Calendar as Calendar exposing (Date)
 import Domain.Command exposing (Command(..))
-import Domain.Crayfish as Crayfish exposing (Class(..), Crayfish, Place(..))
+import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), Crayfish, State(..))
 import Domain.Disturbance as Disturbance exposing (Disturbance)
 import Domain.Management as M exposing (Crew, Method(..), Refusal(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..), Natives)
@@ -226,7 +226,7 @@ init seedValue =
                 WaterMap.initialize
                     (\c ->
                         { plant = 0.05 * Pond.plantCeiling (Pond.waterTile c)
-                        , crayfish = Crayfish.fromList [ ( Young Crayfish.Small, 4 ), ( Adult Crayfish.Larger Active, 6 ) ]
+                        , crayfish = Crayfish.fromList [ ( Juvenile, 4 ), ( Adult Large Active, 6 ) ]
                         }
                     )
             , natives = Natives.initial
@@ -293,13 +293,13 @@ waterTemperature w =
     Calendar.waterTemperature w.date
 
 
-crayfishTotals : World -> { juveniles : Float, adults : Float, active : Float, burrowed : Float, total : Float }
+crayfishTotals : World -> { immature : Float, adults : Float, active : Float, burrowed : Float, total : Float }
 crayfishTotals w =
     let
         sum =
             crayfishCensus w
     in
-    { juveniles = Crayfish.juveniles sum
+    { immature = Crayfish.immature sum
     , adults = Crayfish.adultsTotal sum
     , active = Crayfish.active sum
     , burrowed = Crayfish.burrowed sum
@@ -322,7 +322,7 @@ crayfishDensity w =
         t =
             crayfishTotals w
     in
-    (t.active + 0.3 * t.juveniles) / toFloat Pond.waterTileCount
+    (t.active + 0.3 * t.immature) / toFloat Pond.waterTileCount
 
 
 plantCover : World -> Float
@@ -655,7 +655,7 @@ releaseBroods dd mothers patches =
                     Random.constant Nothing
 
         addJuveniles n c ps =
-            WaterMap.update c (\p -> { p | crayfish = Crayfish.update (Young Crayfish.Small) ((+) n) p.crayfish }) ps
+            WaterMap.update c (\p -> { p | crayfish = Crayfish.update Juvenile ((+) n) p.crayfish }) ps
 
         place ( nest, size ) ps =
             let
@@ -827,7 +827,7 @@ growPlant temperature act seeds fenced carp clarity t foot p =
                 0
 
             else
-                0.006 * act * (Crayfish.active c + 0.25 * Crayfish.juveniles c) * v / (v + 0.05)
+                0.006 * act * (Crayfish.active c + 0.25 * Crayfish.immature c) * v / (v + 0.05)
 
         carpDamage =
             0.0012 * carp * act * v
@@ -1012,7 +1012,10 @@ move act dd fenced traps patches =
         -- 区分ごとの動きやすさ（巣穴の中の個体は動かない）
         mobility cl =
             case cl of
-                Young _ ->
+                Juvenile ->
+                    Just 0.2
+
+                Subadult ->
                     Just 0.2
 
                 Adult _ Active ->
@@ -1021,17 +1024,13 @@ move act dd fenced traps patches =
                 Adult _ InBurrow ->
                     Nothing
 
-                -- 卵を抱えたメスは巣穴から動かない。子を抱えたメスは水中に出てくるが動きは鈍い
-                Brooding Crayfish.Eggs ->
+                Adult _ Brooding ->
                     Nothing
 
-                Brooding Crayfish.Hatchlings ->
-                    Just 0.2
-
-        -- 小さな成体は罠の餌にほとんど寄ってこない（`Crayfish.Stature`）
+        -- Mは罠の餌にほとんど寄ってこない（`Crayfish.Build`）
         pulledBy cl =
             case cl of
-                Adult Crayfish.Smaller _ ->
+                Adult Medium _ ->
                     plainField
 
                 _ ->
@@ -1190,7 +1189,7 @@ narrate before w extra =
                 , when (doy == 276) JuvenileRelease
                 , when
                     (totals.adults < 0.5 * w.initialAdults
-                        && totals.juveniles > 2.5 * totals.adults
+                        && totals.immature > 2.5 * totals.adults
                         && not (Crayfish.isBreedingRelease doy)
                     )
                     Compensation
@@ -1240,7 +1239,7 @@ applyStory s w =
 
 emptyMark : Report.Mark
 emptyMark =
-    { date = "", adults = 0, juveniles = 0, plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0 }
+    { date = "", adults = 0, immature = 0, plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0 }
 
 
 markNow : World -> Report.Mark
@@ -1251,7 +1250,7 @@ markNow w =
     in
     { date = Calendar.formatDay w.date
     , adults = round t.adults
-    , juveniles = round t.juveniles
+    , immature = round t.immature
     , plantCover = round (plantCover w * 100)
     , transparency = round (transparency w)
     , recovery = round (recovery w * 100)
@@ -1283,7 +1282,7 @@ seasonReport w =
                         |> Maybe.map
                             (\r ->
                                 { adults = r.end.adults
-                                , juveniles = r.end.juveniles
+                                , immature = r.end.immature
                                 , caught =
                                     if r.days == report.days then
                                         Just r.caught
@@ -1350,7 +1349,7 @@ signs season days caught w =
                     List.filter (\c -> (Pond.waterTile c).baseDepth >= from && (Pond.waterTile c).baseDepth < to) Pond.waterCells
 
                 count c =
-                    Crayfish.active (patchAt c w).crayfish + 0.3 * Crayfish.juveniles (patchAt c w).crayfish
+                    Crayfish.active (patchAt c w).crayfish + 0.3 * Crayfish.immature (patchAt c w).crayfish
             in
             ratio (List.sum (List.map count cells)) (toFloat (List.length cells))
     in
@@ -1361,7 +1360,7 @@ signs season days caught w =
     , adultsTrend = ratio adults (toFloat w.seasonStart.mark.adults)
     , shallows = crowd 0 0.4
     , deeper = crowd 0.4 1
-    , largeShare = ratio (Crayfish.adultsOf Crayfish.Larger census) adults
+    , largeShare = ratio (Crayfish.adultsOf Large census) adults
     , broodingPeak =
         w.history
             |> List.filter (\h -> h.day >= w.seasonStart.day)
@@ -2129,18 +2128,18 @@ fishingDerby w =
                             c =
                                 p.crayfish
 
-                            -- 釣りも餌で誘うので、釣れるのはおもに大きな成体
-                            caught st =
-                                Crayfish.get (Adult st Active) c * 0.3 * act * Crayfish.catchRate Crayfish.Baited { adult = 1, juvenile = 0 } (Adult st Active)
+                            -- 釣りも餌で誘うので、釣れるのはおもにL
+                            caught build =
+                                Crayfish.get (Adult build Active) c * 0.3 * act * Crayfish.catchRate Crayfish.Baited { adult = 1, juvenile = 0 } (Adult build Active)
 
                             ca =
-                                caught Crayfish.Smaller + caught Crayfish.Larger
+                                caught Medium + caught Large
                         in
                         ( { p
                             | crayfish =
                                 c
-                                    |> Crayfish.update (Adult Crayfish.Smaller Active) (\v -> v - caught Crayfish.Smaller)
-                                    |> Crayfish.update (Adult Crayfish.Larger Active) (\v -> v - caught Crayfish.Larger)
+                                    |> Crayfish.update (Adult Medium Active) (\v -> v - caught Medium)
+                                    |> Crayfish.update (Adult Large Active) (\v -> v - caught Large)
                           }
                         , ca
                         )

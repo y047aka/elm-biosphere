@@ -251,7 +251,7 @@ report w =
             Natives.all |> List.map (\n -> Natives.label n ++ ":" ++ r (Natives.get n w.natives)) |> String.join " "
     in
     Calendar.format w.date
-        ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ " 小" ++ r (Crayfish.adultsOf Crayfish.Smaller (World.crayfishCensus w)) ++ ") 稚" ++ r t.juveniles
+        ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ " M" ++ r (Crayfish.adultsOf Crayfish.Medium (World.crayfishCensus w)) ++ ") 稚" ++ r t.immature
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
         ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w) ++ ") 改" ++ gear (World.gear w) ++ " 掘" ++ String.fromInt (round w.caught.dig) ++ " 囲" ++ String.fromInt (List.length w.fence) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon (World.hand w) ++ " 習得" ++ String.fromInt (List.length w.learned) ++ "/" ++ String.fromInt (List.length Skill.all)
         ++ " コイ" ++ String.fromInt w.carp

@@ -1,12 +1,8 @@
 module Domain.Crayfish exposing
     ( Class(..)
-    , Size(..)
-    , Stature(..)
-    , Place(..)
-    , Clutch(..)
+    , Build(..)
+    , State(..)
     , allClasses
-    , sizes
-    , isYoung
     , isAdult
     , Census
     , Crayfish
@@ -22,7 +18,7 @@ module Domain.Crayfish exposing
     , sub
     , scale
     , total
-    , juveniles
+    , immature
     , adultsTotal
     , active
     , burrowed
@@ -79,84 +75,65 @@ import Domain.Pond exposing (Footing(..), Shore(..))
 -- CLASSES
 
 
-{-| 個体の区分。1マスにはすべての区分が同時にいるので、マスの中身はこの型ではなく
+{-| 個体の区分。画面では「稚ザリ・S・M・L」の4段階で見せる。
+型では、まず成長段階（稚ザリガニ → 亜成体 → 成体）で分け、成体だけが大きさ（`Build`）をもつ。
+繁殖できるのは成体（MとL）だけ。
+
+抱卵は区分として並べず、成体がとりうる状態（`State`）のひとつにする。
+こうすると「抱卵中の稚ザリガニ」や「抱卵中のS」は型として書けず、抱卵メスの大きさも失われない。
+
+1マスにはすべての区分が同時にいるので、マスの中身はこの型ではなく
 区分ごとの数を持つ `Census` で表す。
 -}
 type Class
-    = Young Size -- 稚ザリ（未成熟個体）
-    | Adult Stature Place -- 成体
-    | Brooding Clutch -- 巣穴で抱卵・保育しているメス
+    = Juvenile -- 稚ザリガニ（独り立ち直後〜約4cm）
+    | Subadult -- S：亜成体（約4cm〜成熟前の若い個体）
+    | Adult Build State -- M・L：成体
 
 
-{-| 稚ザリの大きさ（体長の目安。区切りはゲーム用の仮定）
--}
-type Size
-    = Small -- 独り立ち直後〜約2cm
-    | Medium -- 約2〜4cm
-    | Large -- 約4cm〜成熟前
-
-
-{-| 稚ザリの大きさ（小さい順）
--}
-sizes : List Size
-sizes =
-    [ Small, Medium, Large ]
-
-
-{-| 成体の大きさ。
+{-| 成熟した個体の大きさ。
 
 餌の罠に入るのは、おもに大きな成体である。英国の川のシグナルザリガニの調査では、
 ふつうの罠に入る大きさ（甲長35mm以上）の個体は全体の2.3%しかおらず、
 抱卵メスの最小は甲長26mmだった。甲長26〜34mmの個体は繁殖できるのに罠にほとんど入らない
 （Chadwick ほか 2021）。餌の罠は大きなオスに偏る（Green ほか 2018）。
-ここでは成体を「成熟したての小さな成体」と「大きな成体」の2つに分ける。
-どちらも繁殖する。小さな成体は、暖かい日を積み重ねると大きな成体に育つ。
+どちらも繁殖する。Mは、暖かい日を積み重ねるとLに育つ。
 
 -}
-type Stature
-    = Smaller -- 成熟したての小さな成体（繁殖できるが、餌の罠にはほとんど入らない）
-    | Larger -- 大きな成体（餌の罠によく入る）
+type Build
+    = Medium -- M：成熟したての小さな成体（繁殖できるが、餌の罠にはほとんど入らない）
+    | Large -- L：大きな成体（餌の罠によく入る）
 
 
-{-| 成体がいる場所
+{-| 成熟した個体の状態
 -}
-type Place
+type State
     = Active -- 水中で活動している（罠や網で捕れる）
-    | InBurrow -- 巣穴にこもっている（捕れない）
-
-
-{-| 抱卵メスが腹に抱えているもの
--}
-type Clutch
-    = Eggs -- 卵
-    | Hatchlings -- 孵化した子（独り立ち前の稚ザリが腹肢につかまっている）
+    | InBurrow -- 巣穴にこもっている（掘らないと捕れない）
+    | Brooding -- 抱卵メス。巣穴で卵や、孵化して腹につかまった子を抱えている
 
 
 {-| すべての区分。グラフや一覧はこの順に並べる
 -}
 allClasses : List Class
 allClasses =
-    [ Young Small, Young Medium, Young Large, Adult Smaller InBurrow, Adult Smaller Active, Adult Larger InBurrow, Adult Larger Active, Brooding Eggs, Brooding Hatchlings ]
-
-
-isYoung : Class -> Bool
-isYoung cl =
-    case cl of
-        Young _ ->
-            True
-
-        Adult _ _ ->
-            False
-
-        Brooding _ ->
-            False
+    [ Juvenile, Subadult ]
+        ++ List.concatMap (\build -> List.map (Adult build) [ InBurrow, Active, Brooding ]) [ Medium, Large ]
 
 
 {-| 成熟した個体（抱卵メスを含む）
 -}
 isAdult : Class -> Bool
-isAdult =
-    not << isYoung
+isAdult cl =
+    case cl of
+        Juvenile ->
+            False
+
+        Subadult ->
+            False
+
+        Adult _ _ ->
+            True
 
 
 
@@ -170,15 +147,19 @@ type Census
 
 
 type alias Counts =
-    { small : Float
-    , medium : Float
-    , large : Float
-    , smallActive : Float
-    , smallBurrowed : Float
-    , largeActive : Float
-    , largeBurrowed : Float
-    , eggs : Float
-    , hatchlings : Float
+    { juvenile : Float
+    , subadult : Float
+    , medium : States
+    , large : States
+    }
+
+
+{-| 成熟した個体の、状態ごとの数
+-}
+type alias States =
+    { active : Float
+    , inBurrow : Float
+    , brooding : Float
     }
 
 
@@ -190,71 +171,71 @@ type alias Crayfish =
 
 empty : Census
 empty =
-    Census { small = 0, medium = 0, large = 0, smallActive = 0, smallBurrowed = 0, largeActive = 0, largeBurrowed = 0, eggs = 0, hatchlings = 0 }
+    let
+        none =
+            { active = 0, inBurrow = 0, brooding = 0 }
+    in
+    Census { juvenile = 0, subadult = 0, medium = none, large = none }
 
 
 get : Class -> Census -> Float
 get cl (Census c) =
     case cl of
-        Young Small ->
-            c.small
+        Juvenile ->
+            c.juvenile
 
-        Young Medium ->
-            c.medium
+        Subadult ->
+            c.subadult
 
-        Young Large ->
-            c.large
+        Adult Medium state ->
+            getState state c.medium
 
-        Adult Smaller Active ->
-            c.smallActive
+        Adult Large state ->
+            getState state c.large
 
-        Adult Smaller InBurrow ->
-            c.smallBurrowed
 
-        Adult Larger Active ->
-            c.largeActive
+getState : State -> States -> Float
+getState state s =
+    case state of
+        Active ->
+            s.active
 
-        Adult Larger InBurrow ->
-            c.largeBurrowed
+        InBurrow ->
+            s.inBurrow
 
-        Brooding Eggs ->
-            c.eggs
-
-        Brooding Hatchlings ->
-            c.hatchlings
+        Brooding ->
+            s.brooding
 
 
 set : Class -> Float -> Census -> Census
 set cl v (Census c) =
     Census
         (case cl of
-            Young Small ->
-                { c | small = v }
+            Juvenile ->
+                { c | juvenile = v }
 
-            Young Medium ->
-                { c | medium = v }
+            Subadult ->
+                { c | subadult = v }
 
-            Young Large ->
-                { c | large = v }
+            Adult Medium state ->
+                { c | medium = setState state v c.medium }
 
-            Adult Smaller Active ->
-                { c | smallActive = v }
-
-            Adult Smaller InBurrow ->
-                { c | smallBurrowed = v }
-
-            Adult Larger Active ->
-                { c | largeActive = v }
-
-            Adult Larger InBurrow ->
-                { c | largeBurrowed = v }
-
-            Brooding Eggs ->
-                { c | eggs = v }
-
-            Brooding Hatchlings ->
-                { c | hatchlings = v }
+            Adult Large state ->
+                { c | large = setState state v c.large }
         )
+
+
+setState : State -> Float -> States -> States
+setState state v s =
+    case state of
+        Active ->
+            { s | active = v }
+
+        InBurrow ->
+            { s | inBurrow = v }
+
+        Brooding ->
+            { s | brooding = v }
 
 
 update : Class -> (Float -> Float) -> Census -> Census
@@ -269,46 +250,51 @@ fromList =
 
 map : (Class -> Float -> Float) -> Census -> Census
 map f (Census c) =
+    let
+        states build s =
+            { active = f (Adult build Active) s.active
+            , inBurrow = f (Adult build InBurrow) s.inBurrow
+            , brooding = f (Adult build Brooding) s.brooding
+            }
+    in
     Census
-        { small = f (Young Small) c.small
-        , medium = f (Young Medium) c.medium
-        , large = f (Young Large) c.large
-        , smallActive = f (Adult Smaller Active) c.smallActive
-        , smallBurrowed = f (Adult Smaller InBurrow) c.smallBurrowed
-        , largeActive = f (Adult Larger Active) c.largeActive
-        , largeBurrowed = f (Adult Larger InBurrow) c.largeBurrowed
-        , eggs = f (Brooding Eggs) c.eggs
-        , hatchlings = f (Brooding Hatchlings) c.hatchlings
+        { juvenile = f Juvenile c.juvenile
+        , subadult = f Subadult c.subadult
+        , medium = states Medium c.medium
+        , large = states Large c.large
         }
 
 
 map2 : (Class -> Float -> Float -> Float) -> Census -> Census -> Census
 map2 f (Census a) (Census b) =
+    let
+        states build x y =
+            { active = f (Adult build Active) x.active y.active
+            , inBurrow = f (Adult build InBurrow) x.inBurrow y.inBurrow
+            , brooding = f (Adult build Brooding) x.brooding y.brooding
+            }
+    in
     Census
-        { small = f (Young Small) a.small b.small
-        , medium = f (Young Medium) a.medium b.medium
-        , large = f (Young Large) a.large b.large
-        , smallActive = f (Adult Smaller Active) a.smallActive b.smallActive
-        , smallBurrowed = f (Adult Smaller InBurrow) a.smallBurrowed b.smallBurrowed
-        , largeActive = f (Adult Larger Active) a.largeActive b.largeActive
-        , largeBurrowed = f (Adult Larger InBurrow) a.largeBurrowed b.largeBurrowed
-        , eggs = f (Brooding Eggs) a.eggs b.eggs
-        , hatchlings = f (Brooding Hatchlings) a.hatchlings b.hatchlings
+        { juvenile = f Juvenile a.juvenile b.juvenile
+        , subadult = f Subadult a.subadult b.subadult
+        , medium = states Medium a.medium b.medium
+        , large = states Large a.large b.large
         }
 
 
 foldl : (Class -> Float -> b -> b) -> b -> Census -> b
 foldl f acc (Census c) =
+    let
+        states build s =
+            f (Adult build Active) s.active
+                >> f (Adult build InBurrow) s.inBurrow
+                >> f (Adult build Brooding) s.brooding
+    in
     acc
-        |> f (Young Small) c.small
-        |> f (Young Medium) c.medium
-        |> f (Young Large) c.large
-        |> f (Adult Smaller InBurrow) c.smallBurrowed
-        |> f (Adult Larger InBurrow) c.largeBurrowed
-        |> f (Adult Smaller Active) c.smallActive
-        |> f (Adult Larger Active) c.largeActive
-        |> f (Brooding Eggs) c.eggs
-        |> f (Brooding Hatchlings) c.hatchlings
+        |> f Juvenile c.juvenile
+        |> f Subadult c.subadult
+        |> states Medium c.medium
+        |> states Large c.large
 
 
 add : Census -> Census -> Census
@@ -348,125 +334,132 @@ total =
     sumWhere (always True)
 
 
-juveniles : Census -> Float
-juveniles =
-    sumWhere isYoung
+{-| 成熟前の合計（稚ザリガニ＋S）
+-}
+immature : Census -> Float
+immature =
+    sumWhere (not << isAdult)
 
 
-{-| 成体の合計（活動中＋巣穴＋抱卵メス）
+{-| 成体（M＋L）の合計（活動中＋巣穴＋抱卵メス）
 -}
 adultsTotal : Census -> Float
 adultsTotal =
     sumWhere isAdult
 
 
-{-| 水中で活動している成体（大きさによらない）
+{-| その状態の成体（M＋L）
+-}
+inState : State -> Census -> Float
+inState state (Census c) =
+    getState state c.medium + getState state c.large
+
+
+{-| 水中で活動している成体
 -}
 active : Census -> Float
-active c =
-    get (Adult Smaller Active) c + get (Adult Larger Active) c
+active =
+    inState Active
 
 
-{-| 巣穴にこもっている成体（大きさによらない）
+{-| 巣穴にこもっている成体（抱卵メスは含まない）
 -}
 burrowed : Census -> Float
-burrowed c =
-    get (Adult Smaller InBurrow) c + get (Adult Larger InBurrow) c
+burrowed =
+    inState InBurrow
 
 
-{-| 大きさごとの成体（活動中＋巣穴。抱卵メスは含まない）
--}
-adultsOf : Stature -> Census -> Float
-adultsOf st c =
-    get (Adult st Active) c + get (Adult st InBurrow) c
-
-
-{-| 抱卵メス（卵を抱えている＋子を抱えている）
+{-| 抱卵メス
 -}
 brooding : Census -> Float
-brooding c =
-    get (Brooding Eggs) c + get (Brooding Hatchlings) c
+brooding =
+    inState Brooding
 
 
-{-| 稚ザリの大きさによる捕れやすさの偏り
+{-| 大きさごとの成体（活動中＋巣穴＋抱卵メス）
+-}
+adultsOf : Build -> Census -> Float
+adultsOf build c =
+    [ Active, InBurrow, Brooding ]
+        |> List.map (\state -> get (Adult build state) c)
+        |> List.sum
+
+
+{-| 大きさによる捕れやすさの偏り
 -}
 type Bias
     = Unbiased -- 大きさによらない（網・かいぼり）
     | Grasping -- 大きいほどつかみやすい（手づかみ）
-    | Baited -- 餌に寄ってくるのは大きい稚ザリ（罠）
+    | Baited -- 餌に寄ってくるのは大きい個体（罠・釣り）
 
 
-sizeFactor : Bias -> Size -> Float
-sizeFactor bias size =
-    case ( bias, size ) of
-        ( Unbiased, _ ) ->
-            1
-
-        ( Grasping, Small ) ->
-            0.5
-
-        ( Grasping, Medium ) ->
-            1
-
-        ( Grasping, Large ) ->
-            1.5
-
-        ( Baited, Small ) ->
-            0.2
-
-        ( Baited, Medium ) ->
-            1
-
-        ( Baited, Large ) ->
-            2.5
-
-
-{-| 道具の捕れやすさ（成体・稚ザリ）を区分ごとの割合にする。
-稚ザリは大きさの偏り（`Bias`）をかける。巣穴の中の個体は捕れない。
-抱卵メスは捕れにくい（`broodingCatch`）
+{-| 道具の捕れやすさを区分ごとの割合にする。`juvenile` は成熟前（稚ザリガニとS）の、`adult` は
+成体（MとL）の基準の値で、それぞれの中の大きさの偏り（`Bias`）をかける（倍率は仮定）。
+巣穴の中の個体は捕れない。抱卵メスは捕れにくい（`broodingCatch`）
 -}
 catchRate : Bias -> { adult : Float, juvenile : Float } -> Class -> Float
 catchRate bias eff cl =
     case cl of
-        Young size ->
-            eff.juvenile * sizeFactor bias size
+        Juvenile ->
+            eff.juvenile
+                * (case bias of
+                    Unbiased ->
+                        1
 
-        Adult st Active ->
-            eff.adult * statureFactor bias st
+                    Grasping ->
+                        0.6
+
+                    Baited ->
+                        0.25
+                  )
+
+        Subadult ->
+            eff.juvenile
+                * (case bias of
+                    Unbiased ->
+                        1
+
+                    Grasping ->
+                        1.5
+
+                    Baited ->
+                        2.5
+                  )
+
+        Adult build Active ->
+            eff.adult * buildFactor bias build
 
         Adult _ InBurrow ->
             0
 
-        Brooding clutch ->
-            eff.adult * broodingCatch clutch
+        Adult build Brooding ->
+            eff.adult * buildFactor bias build * broodingCatch
 
 
-{-| 成体の大きさによる捕れやすさ（大きな成体を1として）。
-餌の罠や釣りに寄ってくるのは、おもに大きな成体（`Stature`）。小さな成体は0.03倍（仮定）。
+{-| 成体の大きさによる捕れやすさ（Lを1として）。
+餌の罠や釣りに寄ってくるのは、おもにL（`Build`）。Mは0.03倍（仮定）。
 網と手づかみは大きさによらない
 -}
-statureFactor : Bias -> Stature -> Float
-statureFactor bias st =
-    case ( bias, st ) of
-        ( Baited, Smaller ) ->
-            smallAdultBaited
+buildFactor : Bias -> Build -> Float
+buildFactor bias build =
+    case ( bias, build ) of
+        ( Baited, Medium ) ->
+            0.03
 
         _ ->
             1
 
 
-smallAdultBaited : Float
-smallAdultBaited =
-    0.03
-
-
-{-| 巣穴を掘ったときの見つけやすさ。巣穴にこもった成体と、巣穴で卵や子を抱えたメスが
-ねらい。巣穴の外を歩いている成体はたまたま捕れる程度で、稚ザリは泥と一緒に逃げてしまう（仮定）
+{-| 巣穴を掘ったときの見つけやすさ。巣穴にこもった成体と抱卵メスがねらい。
+巣穴の外を歩いている成体はたまたま捕れる程度で、稚ザリガニとSは泥と一緒に逃げてしまう（仮定）
 -}
 digRate : Class -> Float
 digRate cl =
     case cl of
-        Young _ ->
+        Juvenile ->
+            0
+
+        Subadult ->
             0
 
         Adult _ Active ->
@@ -475,22 +468,17 @@ digRate cl =
         Adult _ InBurrow ->
             0.8
 
-        Brooding _ ->
+        Adult _ Brooding ->
             0.8
 
 
-{-| 抱卵メスの捕れやすさ（活動中の成体を1として）。
-卵を抱えたメスは巣穴にこもりがちで動きも鈍く、罠に入りにくい。子を抱えたメスは
-子を付けたまま巣穴から出てくることが多いが、逃げ足は鈍いぶん慎重になる（仮定）。
+{-| 抱卵メスの捕れやすさ（活動中の成体を1として、仮定）。
+巣穴にこもりがちで動きも鈍く、罠に入りにくい。それでも、子を付けたまま巣穴から
+出てくることがあるので、捕れないわけではない
 -}
-broodingCatch : Clutch -> Float
-broodingCatch clutch =
-    case clutch of
-        Eggs ->
-            0.25
-
-        Hatchlings ->
-            0.5
+broodingCatch : Float
+broodingCatch =
+    0.3
 
 
 
@@ -664,49 +652,35 @@ burrow h c =
                     else
                         0
 
-        move st c_ =
+        move build c_ =
             let
                 goingIn =
-                    get (Adult st Active) c_ * rateIn
+                    get (Adult build Active) c_ * rateIn
 
                 comingOut =
-                    get (Adult st InBurrow) c_ * rateOut
+                    get (Adult build InBurrow) c_ * rateOut
             in
             c_
-                |> update (Adult st Active) (\v -> v - goingIn + comingOut)
-                |> update (Adult st InBurrow) (\v -> v + goingIn - comingOut)
+                |> update (Adult build Active) (\v -> v - goingIn + comingOut)
+                |> update (Adult build InBurrow) (\v -> v + goingIn - comingOut)
     in
-    c |> move Smaller |> move Larger
+    c |> move Medium |> move Large
 
 
-{-| 独り立ちから成熟までにかかる「暖かい日」（水温25℃以上で1日、15℃で0日と数える）の日数
+{-| 育つのにかかる「暖かい日」（水温25℃以上で1日、15℃で0日と数える）の日数（仮定）。
+独り立ちから成熟（M）までは、合わせて45日。MからLまでは180日で、1年の暖かい日は100日ほどなので
+2夏ほどかかり、そのあいだにMのまま産卵する
 -}
-maturationDays : Float
-maturationDays =
-    45
+growthDays : { toSubadult : Float, toAdult : Float, toLarge : Float }
+growthDays =
+    { toSubadult = 30, toAdult = 15, toLarge = 180 }
 
 
-{-| 成熟したての小さな成体が、大きな成体に育つまでの「暖かい日」の日数（稚ザリと同じ数え方、仮定）。
-1年の暖かい日は100日ほどなので、大きくなるまでに2夏ほどかかり、そのあいだに小さな成体のまま産卵する
+{-| 狙われやすさ（共食い・コイによる捕食）。小さいほど食べられやすい（仮定）
 -}
-adultGrowthDays : Float
-adultGrowthDays =
-    180
-
-
-{-| 大きさごとの狙われやすさ（共食い・コイによる捕食）
--}
-preyFactor : Size -> Float
-preyFactor size =
-    case size of
-        Small ->
-            1
-
-        Medium ->
-            0.7
-
-        Large ->
-            0.4
+preyFactor : { juvenile : Float, subadult : Float }
+preyFactor =
+    { juvenile = 0.9, subadult = 0.4 }
 
 
 {-| 成長・死亡（1日分）。産卵と稚ザリの放出は `brood`。
@@ -721,7 +695,7 @@ demography h c =
             adultsTotal c
 
         youngHere =
-            juveniles c
+            immature c
 
         submerged =
             case h.footing of
@@ -731,25 +705,21 @@ demography h c =
                 Submerged _ ->
                     True
 
-        -- 成長：15℃以上の水温で進む。小→中→大→成体と1段ずつ育ち、
-        -- 夏の暖かい日を合わせて約90日積算すると成熟する
+        -- 成長：15℃以上の水温で進む。稚ザリガニ→S→M→Lと1段ずつ育つ
         warmth =
             clamp 0 1 ((h.temperature - 15) / 10)
-
-        growth =
-            toFloat (List.length sizes) * warmth / maturationDays
 
         refuge =
             1 + 4 * h.plant
 
-        -- 稚ザリの死亡：基礎死亡 + 成体による共食い + 稚ザリ同士の競合 + コイによる捕食。
-        -- 共食いとコイに狙われるのは小さい稚ザリ
-        juvenileMortality size =
+        -- 成熟前の死亡：基礎死亡 + 成体による共食い + 成熟前どうしの競合 + コイによる捕食。
+        -- 共食いとコイに狙われるのは、おもに稚ザリガニ
+        immatureMortality prey =
             0.003
                 + 0.008 * act
-                + 0.006 * act * adultsHere / refuge * preyFactor size
+                + 0.006 * act * adultsHere / refuge * prey
                 + 0.0006 * act * youngHere / refuge
-                + 0.004 * act * h.carp * preyFactor size
+                + 0.004 * act * h.carp * prey
                 + (if submerged then
                     0
 
@@ -757,27 +727,14 @@ demography h c =
                     0.25
                   )
 
-        -- 1つ小さい段から育ってくる数
-        grownFrom size =
-            case size of
-                Small ->
-                    0
+        toSubadult =
+            get Juvenile c * warmth / growthDays.toSubadult
 
-                Medium ->
-                    get (Young Small) c * growth
+        toAdult =
+            get Subadult c * warmth / growthDays.toAdult
 
-                Large ->
-                    get (Young Medium) c * growth
-
-        young_ size =
-            let
-                n =
-                    get (Young size) c
-            in
-            n + grownFrom size - n * growth - n * min 1 (juvenileMortality size)
-
-        maturation =
-            get (Young Large) c * growth
+        toLarge =
+            get (Adult Medium Active) c * warmth / growthDays.toLarge
 
         -- 餌不足：水草が少ないほど死亡が増えるが、共食いで飢えをしのげる
         foodShortage =
@@ -814,60 +771,89 @@ demography h c =
         broodingMortality =
             burrowMortality + 0.0004 * act * adultsHere
 
-        -- 小さな成体は、活動しているあいだに大きな成体へ育つ
-        upsizing =
-            get (Adult Smaller Active) c * warmth / adultGrowthDays
+        dying cl =
+            get cl c
+                * min 1
+                    (case cl of
+                        Juvenile ->
+                            immatureMortality preyFactor.juvenile
 
-        smallActive_ =
-            get (Adult Smaller Active) c + maturation - upsizing - get (Adult Smaller Active) c * min 1 adultMortality
+                        Subadult ->
+                            immatureMortality preyFactor.subadult
 
-        largeActive_ =
-            get (Adult Larger Active) c + upsizing - get (Adult Larger Active) c * min 1 adultMortality
+                        Adult _ Active ->
+                            adultMortality
+
+                        Adult _ InBurrow ->
+                            burrowMortality
+
+                        Adult _ Brooding ->
+                            broodingMortality
+                    )
+
+        -- 育って入ってくる数 − 育って出ていく数
+        growing cl =
+            case cl of
+                Juvenile ->
+                    -toSubadult
+
+                Subadult ->
+                    toSubadult - toAdult
+
+                Adult Medium Active ->
+                    toAdult - toLarge
+
+                Adult Large Active ->
+                    toLarge
+
+                Adult _ _ ->
+                    0
     in
-    fromList
-        [ ( Young Small, max 0 (young_ Small) )
-        , ( Young Medium, max 0 (young_ Medium) )
-        , ( Young Large, max 0 (young_ Large) )
-        , ( Adult Smaller Active, max 0 smallActive_ )
-        , ( Adult Larger Active, max 0 largeActive_ )
-        , ( Adult Smaller InBurrow, max 0 (get (Adult Smaller InBurrow) c * (1 - burrowMortality)) )
-        , ( Adult Larger InBurrow, max 0 (get (Adult Larger InBurrow) c * (1 - burrowMortality)) )
-        , ( Brooding Eggs, max 0 (get (Brooding Eggs) c * (1 - min 1 broodingMortality)) )
-        , ( Brooding Hatchlings, max 0 (get (Brooding Hatchlings) c * (1 - min 1 broodingMortality)) )
-        ]
+    map (\cl v -> max 0 (v + growing cl - dying cl)) c
 
 
-{-| 産卵から子が独り立ちするまでの積算温度（℃・日、毎日の平均水温を足したもの）。
-そのうち孵化までが約4割（約23℃で約3週間）。
+{-| 抱卵が終わり始める日（通日、9月10日ごろ）。
+
+産卵から子の独り立ちまでの積算温度は1,222℃・日（毎日の平均水温を足したもの）。
+産卵の時期の始まり（7月下旬）から数えると、いちばん早いひと腹がこの頃に独り立ちする。
+卵か子かは区別せず、この日までは誰も抱卵を終えないことで、産卵してすぐに子が出てくるのを防ぐ。
+
 -}
-broodDegreeDays : { eggs : Float, hatchlings : Float }
+firstRelease : Int
+firstRelease =
+    253
+
+
+{-| 抱卵メスが抱卵を終える速さ（1日あたり）。`firstRelease` からあとは水温に応じて進む。
+低水温でも遅いながら進むので、秋遅くまで抱えていた卵は冬を越して春に孵る
+-}
+broodingEnds : Int -> Float -> Float
+broodingEnds doy temperature =
+    if List.any (\w -> doy >= w.from && doy < firstRelease) spawnWindows then
+        0
+
+    else
+        clamp 0 0.4 (max 0 temperature / broodDegreeDays)
+
+
+broodDegreeDays : Float
 broodDegreeDays =
-    { eggs = 480, hatchlings = 742 }
+    1000
 
 
-{-| 卵を抱えたメスのうち、孵化までこぎつける割合（残りは卵を落とす）
+{-| 抱卵を終えたメスのうち、子が独り立ちまでこぎつける割合（残りは途中で卵や子を失う）
 -}
-hatchSuccess : Float
-hatchSuccess =
-    0.3
+broodSuccess : Float
+broodSuccess =
+    0.4
 
 
-{-| 卵や子が育つ速さ（1日あたり）。低水温でも遅いながら進む
--}
-development : Float -> Float -> Float
-development degreeDays temperature =
-    clamp 0 0.4 (max 0 temperature / degreeDays)
+{-| 産卵と稚ザリの放出（1日分）。
 
-
-{-| 産卵・孵化・稚ザリの放出（1日分）。
-
-  - 産卵: 産卵の時期に、交尾済みのメス（成体 × `mated`）が水際の巣穴にこもって卵を抱える。
+  - 産卵: 産卵の時期に、交尾済みのメス（成体 × `mated`）が水際の巣穴にこもって抱卵メスになる。
     繁殖の巣穴は岸のマスにしか掘らない。
-  - 孵化: 卵は積算温度（`broodDegreeDays`）に応じて育つ。低水温では遅く、遅く産んだ卵は
-    冬を越して春に孵る。抱卵中に卵を落とす（ひと腹ごと失敗する）ことも多く、
-    孵化までこぎつけるのは `hatchSuccess`。失敗したメスは巣穴の成体に戻る。
-  - 放出: 孵化した子は母親の腹肢につかまってしばらく過ごしたあと独り立ちする。
-    母親は巣穴の成体に戻る。
+  - 放出: 水温に応じて抱卵が終わる（`broodingEnds`）。子が独り立ちするのは `broodSuccess` で、
+    残りはひと腹ごと失敗する。どちらの場合も、母親は同じ大きさのまま巣穴の成体に戻る。
 
 戻り値の2番目は、その日に子を放った母親の数（期待値）。稚ザリそのものは
 `World` がこの数からくじでひと腹ずつ決めて加える。
@@ -876,61 +862,33 @@ development degreeDays temperature =
 brood : Habitat -> { mated : Float, gathering : Float } -> Crayfish -> ( Crayfish, Float )
 brood h { mated, gathering } c =
     let
-        free =
-            active c + burrowed c
-
         -- 繁殖の巣穴は水際（岸のマス）にだけ掘る。沖にいる交尾済みのメスも岸に集まって
         -- 産卵するとみなし、岸のマスでは池全体の分をまとめて産む（`gathering` 倍）
         spawning =
-            case ( h.footing, h.shore ) of
-                ( Submerged _, DamShore ) ->
-                    min (0.5 * free) (free * mated * gathering * spawnRate h.dayOfYear)
-
-                ( Submerged _, NaturalShore ) ->
-                    min (0.5 * free) (free * mated * gathering * spawnRate h.dayOfYear)
-
-                _ ->
-                    0
-
-        -- 産卵するメスは、4つの成体の区分から数に比例して出る
-        taken cl =
-            if free > 0 then
-                spawning * get cl c / free
-
-            else
+            if h.shore == Offshore || h.footing == Exposed then
                 0
 
-        eggs =
-            get (Brooding Eggs) c
-
-        smallShare =
-            if free > 0 then
-                adultsOf Smaller c / free
-
             else
-                0.5
+                min 0.5 (mated * gathering * spawnRate h.dayOfYear)
 
-        -- 卵を抱えている期間の平均が積算温度に合うように、孵化と脱落を分ける
-        eggsOut =
-            eggs * development broodDegreeDays.eggs h.temperature
+        ending =
+            broodingEnds h.dayOfYear h.temperature
 
-        hatched =
-            eggsOut * hatchSuccess
+        turn build =
+            let
+                roaming =
+                    get (Adult build Active) c
 
-        dropped =
-            eggsOut - hatched
+                hiding =
+                    get (Adult build InBurrow) c
 
-        released =
-            get (Brooding Hatchlings) c * development broodDegreeDays.hatchlings h.temperature
+                carrying =
+                    get (Adult build Brooding) c
+            in
+            set (Adult build Active) (roaming * (1 - spawning))
+                >> set (Adult build InBurrow) (hiding * (1 - spawning) + carrying * ending)
+                >> set (Adult build Brooding) (carrying * (1 - ending) + (roaming + hiding) * spawning)
     in
-    ( c
-        |> update (Adult Smaller Active) (\v -> v - taken (Adult Smaller Active))
-        |> update (Adult Larger Active) (\v -> v - taken (Adult Larger Active))
-        -- 抱卵を終えた（または卵を落とした）メスは巣穴の成体に戻る。大きさは記録していないので、
-        -- そのマスの成体の大きさの比で分ける
-        |> update (Adult Smaller InBurrow) (\v -> v - taken (Adult Smaller InBurrow) + (dropped + released) * smallShare)
-        |> update (Adult Larger InBurrow) (\v -> v - taken (Adult Larger InBurrow) + (dropped + released) * (1 - smallShare))
-        |> update (Brooding Eggs) (\v -> v + spawning - hatched - dropped)
-        |> update (Brooding Hatchlings) (\v -> v + hatched - released)
-    , released
+    ( c |> turn Medium |> turn Large
+    , brooding c * ending * broodSuccess
     )
