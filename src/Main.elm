@@ -83,7 +83,7 @@ daysPerSecond =
 
 
 type alias LogEntry =
-    { date : String, story : Story }
+    { day : Int, date : String, story : Story }
 
 
 type alias Model =
@@ -149,9 +149,9 @@ init flags =
 {-| 画面の形に合わせたパネルの置き方
 -}
 type Layout
-    = Wide -- 池を画面いっぱいに描き、上端と下端にパネルを重ねる
-    | Low -- 高さの足りない横長（横向きのスマホなど）。パネルを1行ずつに絞る
-    | Tall -- 縦長（スマホなど）。上に池、下にパネル
+    = Wide -- 池を画面いっぱいに描き、上端と下端に帯を重ねる
+    | Low -- 高さの足りない横長（横向きのスマホなど）。下端を1行に絞る
+    | Tall -- 縦長（スマホなど）。上に池、下に応援と棚
 
 
 {-| 画面の大きさから、パネルの置き方と池の写し方を決める。
@@ -166,18 +166,25 @@ arrange screen =
             )
     in
     if screen.width < 0.95 * screen.height || screen.width < 700 then
-        on Tall (tallPondHeight screen) 62 8
+        on Tall (tallPondHeight screen) 44 8
 
     else if screen.height < 600 then
         on Low screen.height 44 52
 
     else
-        on Wide screen.height 150 122
+        on Wide screen.height 50 112
 
 
 tallPondHeight : Flags -> Float
 tallPondHeight screen =
-    min (0.56 * screen.height) screen.width
+    max (0.5 * screen.height) (screen.height - tallToolbar)
+
+
+{-| 縦長の画面で、池の下に置く応援と棚の高さ。CSS の .tall と揃えること
+-}
+tallToolbar : Float
+tallToolbar =
+    246
 
 
 loadLooks : Cmd Msg
@@ -588,7 +595,7 @@ receive stories model =
     in
     { model
         | dialog = model.dialog ++ List.filter Story.isImportant stories
-        , log = List.take 40 (List.map (LogEntry date) (List.reverse stories) ++ model.log)
+        , log = List.take 40 (List.map (LogEntry (Calendar.daysElapsed model.world.date) date) (List.reverse stories) ++ model.log)
     }
 
 
@@ -702,9 +709,9 @@ view model =
                     ]
                     [ pond model, placingView model, toastView model ]
                 , div [ class "top" ]
-                    [ statusPanel model.world
-                    , crayfishPanel model.world
-                    , latestLog model
+                    [ dateView model.world
+                    , newsView model
+                    , crayfishCount model.world
                     ]
                 , toolbar model
                 , detailsView model
@@ -726,7 +733,7 @@ layoutClass layout =
             "tall"
 
 
-{-| くわしい情報：回復の目標、全期間のグラフ、できごとの履歴。読んでいる間は時間が止まる
+{-| くわしい情報：いつもは出さない数字をここにまとめる（池のようす・ザリガニの内訳・持ち物・回復の目標・グラフ・履歴）。読んでいる間は時間が止まる
 -}
 detailsView : Model -> Html Msg
 detailsView model =
@@ -740,6 +747,9 @@ detailsView model =
                     ]
                 , div [ class "more" ]
                     [ goalsPanel model.world
+                    , conditionPanel model.world
+                    , crayfishPanel model.world
+                    , belongingsPanel model.world
                     , chartsPanel model.world
                     , logView model
                     ]
@@ -819,7 +829,7 @@ titleScreen =
                 [ div [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
                 , div [] [ text "💛 集まった「応援」で、画面の下の棚から品物を選ぶ" ]
                 , div [] [ text "🌿 池が回復するほど、毎日集まる応援が増える" ]
-                , div [] [ text "📈 画面の上のパネルと「くわしい情報」で生きものの増減を確認" ]
+                , div [] [ text "📈 くわしい数字やグラフは「くわしい情報」で確認" ]
                 , div [] [ text "🏁 生態系の回復、または根絶でクリア" ]
                 ]
             , button [ class "start", onClick StartGame ] [ text "はじめる" ]
@@ -827,10 +837,82 @@ titleScreen =
         ]
 
 
-{-| 日付・水温・水位・透明度・駆除段階
+{-| 日付。池干しの間は、水抜き・干し上げ・注水の進み具合も添える
 -}
-statusPanel : World -> Html Msg
-statusPanel w =
+dateView : World -> Html Msg
+dateView w =
+    div [ class "pill date" ]
+        [ text ("📅 " ++ Calendar.format w.date ++ "（" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "）")
+        , if Water.isLowered w.water then
+            span [ class "pill-note" ] [ text ("🚰 " ++ Water.label w.water) ]
+
+          else
+            text ""
+        ]
+
+
+{-| ザリガニの成体の数と、先週から増えたか減ったか（2%未満の揺れは出さない）。
+成体がいなくなっても稚ザリが残っていれば、根絶ではないことが分かるように稚ザリの数を添える
+-}
+crayfishCount : World -> Html Msg
+crayfishCount w =
+    let
+        t =
+            World.crayfishTotals w
+
+        change =
+            adultsWeekAgo w |> Maybe.map (\before -> ( t.adults - before, 0.02 * before )) |> Maybe.withDefault ( 0, 0 )
+    in
+    div [ class "pill crayfish-count", title "池にいるアメリカザリガニの成体の数。内訳や推移は「くわしい情報」で見られます" ]
+        [ span [] [ text "🦞 ザリガニの成体 ", span [ class "num" ] [ text (int t.adults) ], text "匹" ]
+        , if round t.adults == 0 && round t.juveniles > 0 then
+            span [ class "pill-note" ] [ text ("稚ザリ " ++ int t.juveniles ++ "匹") ]
+
+          else
+            case change of
+                ( diff, slight ) ->
+                    if diff >= 0.5 && diff > slight then
+                        span [ class "trend up" ] [ text "▲", span [ class "trend-word" ] [ text " 増えている" ] ]
+
+                    else if diff <= -0.5 && diff < -slight then
+                        span [ class "trend down" ] [ text "▼", span [ class "trend-word" ] [ text " 減っている" ] ]
+
+                    else
+                        text ""
+        ]
+
+
+{-| 1週間以上前の記録のうち、いちばん新しいものの成体の数
+-}
+adultsWeekAgo : World -> Maybe Float
+adultsWeekAgo w =
+    w.history
+        |> List.filter (\s -> s.day <= Calendar.daysElapsed w.date - 7)
+        |> List.head
+        |> Maybe.map (.crayfish >> Crayfish.adultsTotal)
+
+
+{-| 時間を止めずに知らせるできごと（協力者が増えた、生きものが戻った、など）を、数日のあいだ1行で出す。
+解説の出るできごとは、解説で読んでいるのでここには出さない
+-}
+newsView : Model -> Html Msg
+newsView model =
+    let
+        recent e =
+            Calendar.daysElapsed model.world.date - e.day < 5 && not (Story.isImportant e.story)
+    in
+    case List.filter recent model.log of
+        e :: _ ->
+            div [ class "pill news" ] [ text (Story.icon e.story ++ " " ++ Story.title e.story) ]
+
+        [] ->
+            text ""
+
+
+{-| 池のようす：水温・水位・透明度・駆除段階
+-}
+conditionPanel : World -> Html Msg
+conditionPanel w =
     let
         temperature =
             World.waterTemperature w
@@ -852,7 +934,7 @@ statusPanel w =
             World.currentPhase w
     in
     div [ class "panel status" ]
-        [ div [ class "stat date" ] [ text ("📅 " ++ Calendar.format w.date ++ "（" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "）") ]
+        [ h3 [] [ text "💧 池のようす" ]
         , div [ class "stat", title "表層水温。ザリガニの活性を左右します" ]
             [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃（ザリガニは" ++ activityText ++ "）") ]
         , div [ class "stat" ] [ text ("💧 " ++ Water.label w.water) ]
@@ -913,15 +995,23 @@ toastView model =
 -- TOOLBAR
 
 
+{-| 画面の下：応援と池の回復、品物の棚
+-}
 toolbar : Model -> Html Msg
 toolbar model =
+    div [ class "toolbar" ]
+        [ supportView model.world
+        , button [ class "details-button", onClick (ShowDetails True) ] [ text "📊 くわしい情報" ]
+        , shelfView model
+        , wareCard model
+        ]
+
+
+{-| いまの持ち物と、協力者の人数、池の中の模型1つが何匹を表すか
+-}
+belongingsPanel : World -> Html Msg
+belongingsPanel w =
     let
-        w =
-            model.world
-
-        caught =
-            World.totalCaught w
-
         crew =
             w.crew
 
@@ -996,21 +1086,12 @@ toolbar model =
                         "ドラッグで動かす"
                     )
     in
-    div [ class "toolbar" ]
-        [ supportView w
-        , div [ class "tools" ]
-            [ handChip
-            , spadeChip
-            , trapChip
-            ]
+    div [ class "panel belongings" ]
+        [ h3 [] [ text "🎒 持ち物と協力者" ]
+        , div [ class "tools" ] [ handChip, spadeChip, trapChip ]
         , div [ class "crew" ]
-            [ span [ title "協力者が多いほど、釣り大会や巣穴掘りの準備が速くなります。罠の中身は、協力者が毎日回収します" ]
-                [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人") ]
-            ]
+            [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（多いほど、釣り大会や巣穴掘りの準備が速くなる）") ]
         , PondScene.legend w
-        , button [ class "details-button", onClick (ShowDetails True) ] [ text "📊 くわしい情報" ]
-        , shelfView model
-        , wareCard model
         ]
 
 
@@ -1019,19 +1100,21 @@ toolbar model =
 supportView : World -> Html Msg
 supportView w =
     div [ class "support", title "ザリガニを1匹捕まえると応援が1つ集まります。水草・在来の生きもの・水の澄み具合が戻るほど、毎日集まる応援も増えます" ]
-        [ div [ class "support-row" ]
-            [ span [ class "support-total" ] [ text "💛 応援 ", span [ class "num" ] [ text (String.fromInt (floor w.support)) ] ]
-            , span [ class "support-daily" ] [ text ("毎日 ＋" ++ oneDecimal (World.dailySupport w)) ]
+        [ div [ class "support-total" ]
+            [ text "💛 応援 "
+            , span [ class "num" ] [ text (String.fromInt (floor w.support)) ]
+            , if World.dailySupport w >= 1 then
+                span [ class "support-daily" ] [ text ("毎日 ＋" ++ int (World.dailySupport w)) ]
+
+              else
+                text ""
             ]
         , div [ class "support-recovery" ]
-            [ text ("🌿 池の回復 " ++ int (100 * World.recovery w) ++ "%") ]
-        , div [ class "bar" ] [ div [ class "fill", style "width" (pct (World.recovery w)) ] [] ]
+            [ text "🌿 池の回復 "
+            , div [ class "bar" ] [ div [ class "fill", style "width" (pct (World.recovery w)) ] [] ]
+            , span [ class "num" ] [ text (int (100 * World.recovery w) ++ "%") ]
+            ]
         ]
-
-
-oneDecimal : Float -> String
-oneDecimal x =
-    String.fromFloat (toFloat (round (x * 10)) / 10)
 
 
 {-| 棚：いま買える品物。時間は止まらない。まだ使えない次の方法も、いちばん右に予告する
@@ -1224,12 +1307,12 @@ pct ratio =
 -- PANELS
 
 
-{-| 常に見えるところに置く、最新のザリガニの状況。上から次の3つのまとまり。
+{-| ザリガニの状況。
 
 1.  いまの数：成体（と密度）・稚ザリ・当初比、見出しの横に先週からの増減
-2.  推移と内訳：最近半年の積み上げグラフと、抱卵メス・成体・稚ザリごとの凡例
-3.  駆除の実績：累計捕獲数、罠1個1日あたりの捕獲（罠を使ったとき）、手段ごとの内訳
+2.  駆除の実績：累計捕獲数、罠1個1日あたりの捕獲（罠を使ったとき）、手段ごとの内訳
 
+大きさごとの内訳と推移は、下の `chartsPanel` で見る
 -}
 crayfishPanel : World -> Html Msg
 crayfishPanel w =
@@ -1237,19 +1320,12 @@ crayfishPanel w =
         t =
             World.crayfishTotals w
 
-        today =
-            Calendar.daysElapsed w.date
-
-        -- 1週間以上前の記録のうち、いちばん新しいもの
-        weekAgo =
-            w.history |> List.filter (\s -> s.day <= today - 7) |> List.head
-
         trend =
-            case weekAgo of
-                Just s ->
+            case adultsWeekAgo w of
+                Just before ->
                     let
                         diff =
-                            round t.adults - round (Crayfish.adultsTotal s.crayfish)
+                            round t.adults - round before
                     in
                     if diff > 0 then
                         span [ class "trend up" ] [ text ("先週から ▲" ++ String.fromInt diff) ]
@@ -1302,10 +1378,7 @@ crayfishPanel w =
             , kpi "当初比" (String.fromInt (round (100 * t.adults / max 1 w.initialAdults)) ++ "%")
             ]
 
-        -- 2. 推移と内訳
-        , crayfishChart "最近半年の推移" 36 (List.take 26 w.history) w
-
-        -- 3. 駆除の実績
+        -- 2. 駆除の実績
         , div [ class "panel-foot" ]
             [ span [ class "section-label" ] [ text "駆除の実績" ]
             , span [] [ text "累計 ", span [ class "num" ] [ text (int (World.totalCaught w) ++ "匹") ] ]
@@ -1535,16 +1608,6 @@ sitingText s =
 
     else
         "× ほとんど入らない（沖の深場）"
-
-
-{-| 最近のできごと（全履歴は「くわしい情報」の `logView`）
--}
-latestLog : Model -> Html Msg
-latestLog model =
-    div [ class "panel latest" ]
-        [ h3 [] [ text "📜 さいきんのできごと" ]
-        , logEntries (List.take 3 model.log)
-        ]
 
 
 logEntries : List LogEntry -> Html Msg

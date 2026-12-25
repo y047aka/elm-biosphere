@@ -115,7 +115,13 @@ stage area =
     let
         -- 縦長の画面ほど上から見下ろし、池を縦に大きく見せる
         pitch =
-            clamp 39 60 (39 + (1.45 - area.width / area.height) * 32)
+            max roomy (clamp 39 64 (39 + (1.45 - area.width / area.height) * 32))
+
+        -- 横長でも上下に余裕があれば、少し見下ろして池を大きく見せる（48度まで）
+        roomy =
+            asin (clamp 0 1 ((area.height - area.top - area.bottom) * 752 / area.width / 262 * sin (degrees 39)))
+                * (180 / pi)
+                |> clamp 39 48
 
         -- 収めたい範囲の大きさ（SVG の座標）
         ( pondWidth, pondHeight ) =
