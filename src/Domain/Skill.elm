@@ -1,7 +1,7 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
     , all, branch, parent, cost, tier, column, columns, rows
-    , label, icon, description, cages, people
+    , label, icon, description, cages, people, carp
     , Deed(..), deed, evidence
     , pointsFrom, caughtFor
     )
@@ -10,7 +10,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, all, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people
+@docs Skill, Branch, all, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people, carp
 
 
 # 1度だけのこと
@@ -31,21 +31,26 @@ import Domain.Restoring as Restoring
 type Skill
     = QuickHands -- 1回に多く捕れる（1段目）
     | SureHands -- 2段目
-    | DipNetting -- たも網に持ちかえる
+    | DipNetting -- たも網に持ちかえる（手づかみの技を磨いた先）
     | ReadingCover -- 隠れ場所を読む
+    | Wading -- 胴付長靴：水に入って、探れる範囲を広げる
     | BurrowDigging -- シャベル
     | CageTrapping -- 最初のかご罠
     | MoreCages -- かご罠を増やす（2段目）
     | ManyCages -- 3段目
     | CageNetwork -- 4段目：岸をかご罠で囲む
-    | BetterCages -- においの強い餌と細かい網目
-    | TwinTrap -- 連続捕獲装置
+    | StrongerBait -- 罠の改良1段目：においの強い餌
+    | FinerMesh -- 2段目：細かい網目
+    | TwinRooms -- 3段目：明るい部屋と暗い部屋をつないだ罠に作り変える
     | FishingDay -- 釣り大会（習得したその場で1度だけ開く）
     | RemovalClub -- 協力者も毎日探る
     | DrainingTogether -- 池干しに合わせて駆除する
     | WeedFence -- 水草の囲いを1か所に作る
     | RefugeTub -- 避難ビオトープの容器を置く
-    | CarpRelease -- コイを放す（取り消せない）
+    | CarpRelease -- コイを放す（取り消せない）。段ごとに同じ数ずつ
+    | MoreCarp -- 2段目
+    | ManyCarp -- 3段目
+    | CrowdedCarp -- 4段目
 
 
 type Branch
@@ -63,19 +68,24 @@ all =
     , SureHands
     , DipNetting
     , ReadingCover
+    , Wading
     , BurrowDigging
     , CageTrapping
     , MoreCages
-    , BetterCages
+    , StrongerBait
     , ManyCages
-    , TwinTrap
+    , FinerMesh
     , CageNetwork
+    , TwinRooms
     , FishingDay
     , RemovalClub
     , DrainingTogether
     , WeedFence
     , RefugeTub
     , CarpRelease
+    , MoreCarp
+    , ManyCarp
+    , CrowdedCarp
     ]
 
 
@@ -93,37 +103,43 @@ node : Skill -> Node
 node skill =
     case skill of
         QuickHands ->
-            Node Searching Nothing 1 "✋" "手際よく" "探って捕るときの手際がよくなり、1回に捕れる数の上限が、始めの1.5倍になる。ザリガニが多いほど効く。"
+            Node Searching Nothing 1 "✋" "手際よく I" "探って捕るときの手際がよくなり、1回に捕れる数の上限が、始めの1.5倍になる。ザリガニが多いほど効く。"
 
         SureHands ->
             Node Searching (Just QuickHands) 2 "💪" "手際よく II" "1回に捕れる数の上限が、始めの3倍になる。"
 
         DipNetting ->
-            Node Searching (Just QuickHands) 2 "🥅" "たも網" "手づかみの代わりに、たも網で探る。手の届かない中深の水草ぎわまですくえ、稚ザリもまとめて捕れる。"
+            Node Searching (Just SureHands) 2 "🥅" "たも網" "手づかみの技を磨いた先の道具。手づかみの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。"
 
         ReadingCover ->
-            Node Searching (Just SureHands) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。"
+            Node Searching (Just DipNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。"
+
+        Wading ->
+            Node Searching Nothing 2 "👢" "胴付長靴" "胸まである長靴（ウェーダー）をはき、水に入って探る。手づかみは水深60cmまで届くようになり、たも網は水深1mまで、浅場に近い効率ですくえる。胸より深い所は危ないので入らない。"
 
         BurrowDigging ->
-            Node Searching (Just DipNetting) 5 "⛏️" "巣穴掘り" "シャベルで巣穴を掘る。冬ごもりの個体や、巣穴で卵や子を抱えたメスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
+            Node Searching (Just Wading) 5 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴で卵や子を抱えたメスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
 
         CageTrapping ->
             Node Trapping Nothing 4 "🪤" "かご罠" ("かご罠" ++ String.fromInt M.cagesPerStep ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
 
         MoreCages ->
-            Node Trapping (Just CageTrapping) 2 "➕" "罠を増やす" (moreCages 2 ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
+            Node Trapping (Just CageTrapping) 2 "➕" "罠を増やす I" (moreCages 2 ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
 
         ManyCages ->
             Node Trapping (Just MoreCages) 3 "➕" "罠を増やす II" (moreCages 3 ++ "岸のすき間が、さらに埋まる。")
 
         CageNetwork ->
-            Node Trapping (Just ManyCages) 4 "🕸️" "罠を増やす III" (moreCages 4 ++ "約9mおきに並び、岸のどこにいても近くに罠がある。")
+            Node Trapping (Just ManyCages) 4 "➕" "罠を増やす III" (moreCages 4 ++ "約9mおきに並び、岸のどこにいても近くに罠がある。")
 
-        BetterCages ->
-            Node Trapping (Just CageTrapping) 3 "🐟" "餌と網目の改良" "すべての罠に効く。においの強い魚のあらで、誘う力が1.6倍になる。さらに罠の内側に目の細かい網（5mm目）を張る。逃げていた小さな成体（2.5倍）や稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
+        StrongerBait ->
+            Node Trapping (Just CageTrapping) 2 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。"
 
-        TwinTrap ->
-            Node Trapping (Just BetterCages) 5 "⚙️" "連続捕獲装置" ("かご罠のうち、まわりにザリガニが多い" ++ String.fromInt M.conversionSet ++ "個を改造する。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れないので、入口の部屋がいつも空いている。モデル：NPO法人シナイモツゴ郷の会の連続捕獲装置（実物の使用には都道府県の特別採捕許可が必要）。")
+        FinerMesh ->
+            Node Trapping (Just StrongerBait) 2 "🔧" "罠の改良 II" "すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていた小さな成体（2.5倍）や稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
+
+        TwinRooms ->
+            Node Trapping (Just FinerMesh) 4 "🔧" "罠の改良 III" ("まわりにザリガニが多い罠" ++ String.fromInt M.conversionSet ++ "個を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）")
 
         FishingDay ->
             Node Community Nothing 1 "🎣" "釣り大会" ("1度だけの催し。習得したその場で開き、岸辺の大きな個体をまとめて釣る。" ++ joining FishingDay ++ "水温が低い11月下旬〜3月は開けない。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
@@ -141,7 +157,23 @@ node skill =
             Node Restoring (Just WeedFence) 2 "🪣" "避難ビオトープ" ("池のそばに、水草を植えた容器を" ++ String.fromInt Restoring.tubs ++ "つ置き、ザリガニを抑えきれない間の避難先にする。春〜夏に、ヤゴとミズカマキリが少しずつ増える。")
 
         CarpRelease ->
-            Node Restoring Nothing 1 "🐟" "コイの放流" ("コイを" ++ String.fromInt Restoring.carpReleased ++ "匹放す。稚ザリを食べるのでザリガニは減るが、コイも国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
+            Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ String.fromInt Restoring.carpReleased ++ "匹放す。稚ザリを食べるのでザリガニは減るが、コイも国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
+
+        MoreCarp ->
+            Node Restoring (Just CarpRelease) 1 "🐟" "コイの放流 II" (moreCarp 2)
+
+        ManyCarp ->
+            Node Restoring (Just MoreCarp) 1 "🐟" "コイの放流 III" (moreCarp 3)
+
+        CrowdedCarp ->
+            Node Restoring (Just ManyCarp) 1 "🐟" "コイの放流 IV" (moreCarp 4)
+
+
+{-| コイを追加で放すスキルの説明：`step` 段目で、放した数が合わせて何匹になるか
+-}
+moreCarp : Int -> String
+moreCarp step =
+    "コイをさらに" ++ String.fromInt Restoring.carpReleased ++ "匹放す（放した数は合わせて" ++ String.fromInt (step * Restoring.carpReleased) ++ "匹）。食べられる稚ザリが増えるぶん、水の濁りと、水草・水生昆虫・貝への害も大きくなる。取り除けるのは、池干しのときだけ。"
 
 
 metres : Int -> String
@@ -202,6 +234,17 @@ people skill =
             0
 
 
+{-| 習得したときに放すコイの数
+-}
+carp : Skill -> Int
+carp skill =
+    if List.member skill [ CarpRelease, MoreCarp, ManyCarp, CrowdedCarp ] then
+        Restoring.carpReleased
+
+    else
+        0
+
+
 {-| 力が続くのではなく、習得したその場で1度だけ行うこと
 -}
 type Deed
@@ -222,11 +265,12 @@ deed skill =
         RefugeTub ->
             Just Build
 
-        CarpRelease ->
-            Just Release
-
         _ ->
-            Nothing
+            if carp skill > 0 then
+                Just Release
+
+            else
+                Nothing
 
 
 {-| 実際の保全での根拠。どこまで確かめられているかを正しく伝える
@@ -262,18 +306,9 @@ column : Skill -> Float
 column skill =
     case skill of
         QuickHands ->
-            0.5
-
-        SureHands ->
             0
 
-        ReadingCover ->
-            0
-
-        DipNetting ->
-            1
-
-        BurrowDigging ->
+        Wading ->
             1
 
         CageTrapping ->
@@ -282,35 +317,21 @@ column skill =
         MoreCages ->
             2
 
-        ManyCages ->
-            2
-
-        CageNetwork ->
-            2
-
-        BetterCages ->
-            3
-
-        TwinTrap ->
+        StrongerBait ->
             3
 
         FishingDay ->
             4
 
-        RemovalClub ->
-            4
-
-        DrainingTogether ->
-            4
-
         WeedFence ->
-            5
-
-        RefugeTub ->
             5
 
         CarpRelease ->
             6
+
+        _ ->
+            -- 残りは、先に習得するスキルの真下
+            parent skill |> Maybe.map column |> Maybe.withDefault 0
 
 
 columns : Int

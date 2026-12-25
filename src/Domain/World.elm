@@ -12,6 +12,7 @@ module Domain.World exposing
     , pointsLeft
     , hand
     , gear
+    , footwear
     , plotCells
     , movedFence
     , insideFence
@@ -1444,11 +1445,12 @@ learnable s w =
                         WeedFence ->
                             requireWaterFull w
 
-                        CarpRelease ->
-                            requireWaterFull w
-
                         _ ->
-                            Ok ()
+                            if Skill.carp s > 0 then
+                                requireWaterFull w
+
+                            else
+                                Ok ()
 
 
 {-| 習得する。多くのスキルは「習得しているか」が計算に効くだけで、罠・協力者・水辺の手入れはここでその場で変わる
@@ -1457,7 +1459,7 @@ learn : Skill -> World -> World
 learn s w =
     let
         known =
-            { w | learned = s :: w.learned, crew = { crew | volunteers = crew.volunteers + Skill.people s } }
+            { w | learned = s :: w.learned, carp = w.carp + Skill.carp s, crew = { crew | volunteers = crew.volunteers + Skill.people s } }
 
         crew =
             w.crew
@@ -1475,17 +1477,17 @@ learn s w =
         CageNetwork ->
             readyTraps known
 
-        BetterCages ->
+        StrongerBait ->
             readyTraps known
 
-        TwinTrap ->
+        FinerMesh ->
+            readyTraps known
+
+        TwinRooms ->
             readyTraps known
 
         WeedFence ->
             buildFence known
-
-        CarpRelease ->
-            { known | carp = known.carp + Restoring.carpReleased }
 
         _ ->
             known
@@ -1502,12 +1504,26 @@ hand w =
         M.Bare
 
 
+{-| 水に入って探れるか
+-}
+footwear : World -> M.Footwear
+footwear w =
+    if knows Wading w then
+        M.Waders
+
+    else
+        M.FromBank
+
+
 {-| 罠の改良の段階
 -}
 gear : World -> M.Gear
 gear w =
-    if knows BetterCages w then
+    if knows FinerMesh w then
         M.StrongBaitFineMesh
+
+    else if knows StrongerBait w then
+        M.StrongBait
 
     else
         M.PlainGear
@@ -1793,14 +1809,14 @@ burrowedAt i w =
     Crayfish.burrowed c + Crayfish.brooding c
 
 
-{-| 改造するかご罠：置いてあるかご罠のうち、そのマスの成体が多い順に、連続捕獲装置が `conversionSet` 個になるまで
+{-| 改造するかご罠：置いてあるかご罠のうち、そのマスの成体が多い順に、2部屋の罠が `conversionSet` 個になるまで
 -}
 conversionTargets : World -> List ( WaterCell, Trap )
 conversionTargets w =
     WaterDict.toList w.traps
         |> List.filter (\( _, t ) -> Trap.kind t == CageTrap)
         |> List.sortBy (\( c, _ ) -> negate (Crayfish.adultsTotal (patchAt c w).crayfish))
-        |> List.take (M.conversionSet * (if knows TwinTrap w then 1 else 0) - trapsPlaced ContinuousTrap w)
+        |> List.take (M.conversionSet * (if knows TwinRooms w then 1 else 0) - trapsPlaced ContinuousTrap w)
 
 
 {-| 罠を置く場所：水があって罠のない岸辺のマスのうち、置いてある罠からいちばん離れた所。
@@ -1947,11 +1963,8 @@ applyCommand cmd w =
                             FishingDay ->
                                 fishingDerby (learn s w)
 
-                            CarpRelease ->
-                                ( learn s w, [ CarpReleased ] )
-
                             _ ->
-                                ( learn s w, [] )
+                                ( learn s w, when (Skill.carp s > 0 && not (List.member CarpReleased w.told)) CarpReleased )
                     )
 
         MoveFence from to ->
@@ -2035,7 +2048,7 @@ catchAround tool center w =
         -- 道具が届くマスだけ（届かないマスは `reach` が `Nothing` を返して除かれる）
         reachable =
             footprint tool center
-                |> List.filterMap (\c -> M.reach tool (Pond.footing dd (Pond.waterTile c)) |> Maybe.map (Tuple.pair c))
+                |> List.filterMap (\c -> M.reach (footwear w) tool (Pond.footing dd (Pond.waterTile c)) |> Maybe.map (Tuple.pair c))
 
         takeFrom ( wc, eff ) ( ps, total ) =
             let

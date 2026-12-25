@@ -73,10 +73,10 @@ skills strategy =
             [ CarpRelease ]
 
         HandsOnly ->
-            [ QuickHands, DipNetting, SureHands, ReadingCover, BurrowDigging ]
+            [ QuickHands, SureHands, DipNetting, ReadingCover, Wading, BurrowDigging ]
 
         TrapsOnly ->
-            [ CageTrapping, MoreCages, BetterCages, ManyCages, CageNetwork, TwinTrap ]
+            [ CageTrapping, MoreCages, StrongerBait, FinerMesh, ManyCages, CageNetwork, TwinRooms ]
 
         _ ->
             Learner.order "mixed"

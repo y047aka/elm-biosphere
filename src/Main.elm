@@ -18,7 +18,6 @@ import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), WaterCell)
 import Domain.Progress as Progress exposing (Phase(..))
 import Domain.Report as Report exposing (Report)
-import Domain.Restoring as Restoring
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Story(..))
 import Domain.Trouble as Trouble
@@ -504,11 +503,12 @@ learnedToast gained skill =
         RefugeTub ->
             "池のそばに、水草を植えた容器を置きました"
 
-        CarpRelease ->
-            "コイを" ++ String.fromInt Restoring.carpReleased ++ "匹放しました"
-
         _ ->
-            "「" ++ Skill.label skill ++ "」を習得しました"
+            if Skill.carp skill > 0 then
+                "コイを" ++ String.fromInt (Skill.carp skill) ++ "匹放しました"
+
+            else
+                "「" ++ Skill.label skill ++ "」を習得しました"
 
 
 receive : List Story -> Model -> Model
@@ -1153,7 +1153,13 @@ belongingsPanel w =
 
         -- 探る道具：手に持っているもの（素手 → たも網）
         handChip =
-            chip (M.handIcon hand) (M.handLabel hand) (Catch (M.handTool hand)) "クリックで探る"
+            chip (M.handIcon hand) (M.handLabel hand) (Catch (M.handTool hand))
+                (if World.knows Wading w then
+                    "👢 水に入って探る"
+
+                 else
+                    "クリックで探る"
+                )
 
         spadeChip =
             if World.knows BurrowDigging w then
@@ -1171,7 +1177,7 @@ belongingsPanel w =
                     ("罠 " ++ String.fromInt (WaterDict.size w.traps) ++ "個")
                     (SetTrap CageTrap)
                     (if World.trapsPlaced M.ContinuousTrap w > 0 then
-                        "うち連続 " ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w)
+                        "うち2部屋 " ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w)
 
                      else
                         "ドラッグで動かす"

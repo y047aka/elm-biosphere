@@ -38,40 +38,43 @@ learn wanted w =
             w
 
 
-{-| 伸ばし方。名前の枝を先に進め、残りはどれも同じ順番で習得する（コイの放流は、`+carp` をつけたときだけ、最初に習得する）。
-罠は数を先に増やす。名前の後ろに `+gear` をつけると、改良と連続捕獲装置を先にする
+{-| 伸ばし方。名前の枝を先に進め、残りはどれも同じ順番で習得する（コイの放流は、`+carp` `+carp4` をつけたときだけ、最初に1段・4段まで習得する）。
+罠は数を先に増やす。名前の後ろに `+gear` をつけると、改良を先にする
 -}
 order : String -> List Skill
 order name =
     let
         traps =
             if String.endsWith "+gear" name then
-                [ BetterCages, TwinTrap, MoreCages, ManyCages, CageNetwork ]
+                [ StrongerBait, FinerMesh, TwinRooms, MoreCages, ManyCages, CageNetwork ]
 
             else
-                [ MoreCages, ManyCages, CageNetwork, BetterCages, TwinTrap ]
+                [ MoreCages, ManyCages, CageNetwork, StrongerBait, FinerMesh, TwinRooms ]
 
         -- 罠の1つ目・2つ目…の間に、ほかの枝を1つずつはさむ
         mixed =
-            [ QuickHands, WeedFence, DipNetting, FishingDay, CageTrapping, RefugeTub ]
-                ++ interleave traps [ SureHands, RemovalClub, ReadingCover, DrainingTogether, BurrowDigging ]
+            [ QuickHands, WeedFence, SureHands, FishingDay, CageTrapping, DipNetting, RefugeTub ]
+                ++ interleave traps [ RemovalClub, Wading, ReadingCover, DrainingTogether, BurrowDigging ]
 
         first some =
             some ++ List.filter (\s -> not (List.member s some)) mixed
 
         release =
-            if String.contains "+carp" name then
+            if String.contains "+carp4" name then
+                [ CarpRelease, MoreCarp, ManyCarp, CrowdedCarp ]
+
+            else if String.contains "+carp" name then
                 [ CarpRelease ]
 
             else
                 []
     in
-    release ++ (case name |> String.replace "+gear" "" |> String.replace "+carp" "" of
+    release ++ (case name |> String.replace "+gear" "" |> String.replace "+carp4" "" |> String.replace "+carp" "" of
         "search" ->
-            first [ QuickHands, SureHands, ReadingCover ]
+            first [ QuickHands, SureHands, DipNetting, ReadingCover ]
 
-        "net" ->
-            first [ QuickHands, DipNetting, BurrowDigging ]
+        "waders" ->
+            first [ Wading, BurrowDigging ]
 
         "traps" ->
             first (CageTrapping :: traps)

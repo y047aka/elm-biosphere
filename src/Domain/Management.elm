@@ -16,6 +16,7 @@ module Domain.Management exposing
     , pickCap
     , bias
     , footprint
+    , Footwear(..)
     , reach
     , Usage(..)
     , Charged(..)
@@ -65,7 +66,7 @@ module Domain.Management exposing
 
 # 道具の性質
 
-@docs Efficiency, pickCap, bias, footprint, reach
+@docs Efficiency, pickCap, bias, footprint, Footwear, reach
 
 
 # 使用の制限
@@ -77,8 +78,8 @@ module Domain.Management exposing
 
 # 改良と協力者
 
-罠の改良（餌・網目・連続捕獲装置）は1段ずつ進む。協力者は、仲間の枝のスキルで増える。
-連続捕獲装置は、置いてあるかご罠を改造して作る。
+罠の改良（餌・網目・2部屋の罠）は1段ずつ進む。協力者は、仲間の枝のスキルで増える。
+2部屋の罠は、置いてあるかご罠を改造して作る。
 
 @docs Gear, conversionSet, initialVolunteers
 
@@ -107,7 +108,7 @@ type Tool
 
 type TrapKind
     = CageTrap
-    | ContinuousTrap -- 明るい部屋と暗い部屋をつないだ連続捕獲装置
+    | ContinuousTrap -- 明るい部屋と暗い部屋をつないだ2部屋の罠（実物は連続捕獲装置。NPO法人シナイモツゴ郷の会が開発）
 
 
 type Method
@@ -136,7 +137,7 @@ methodLabel method =
             "かご罠"
 
         SetTrap ContinuousTrap ->
-            "連続捕獲装置"
+            "2部屋の罠"
 
         Kaibori ->
             "池干し(かいぼり)"
@@ -161,7 +162,7 @@ methodDescription method =
             "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。中身の回収と餌の入れ替えは、協力者が毎日すませてくれる。置いたらドラッグで動かせる。現実の罠は、餌が日ごとに効かなくなり、いっぱいになるとそれ以上入らないので、こまめな引き上げが欠かせない。"
 
         SetTrap ContinuousTrap ->
-            "罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、大量に捕れる。現実には、週1回の引き上げで済むのも長所。成体がよく入り、成体が減ると小さな個体も入るようになる。モデル：NPO法人シナイモツゴ郷の会が開発した連続捕獲装置（自動給餌器を使わない小型の型。特許取得。実物の使用には都道府県の特別採捕許可が必要）。"
+            "罠を2つつなぎ、餌の入った明るい部屋と、網で覆った暗い部屋にする。餌は穴を開けた容器から少しずつ出るので約1週間もつ。餌を食べたザリガニは暗い部屋へ移って戻れないので、入口の部屋はいつも空いている。周りから広く呼び寄せ、大量に捕れる。現実には、週1回の引き上げで済むのも長所。成体がよく入り、成体が減ると小さな個体も入るようになる。実物の使用には都道府県の特別採捕許可が必要。"
 
         Kaibori ->
             "秋〜冬の農閑期に池の水を抜いて干す、ため池の管理作業。もともとは底にたまった泥を出して、貯められる水の量を保つために行い、ふだんより多くの人手が要る。浅場のザリガニは干上がり、残った水たまりで一網打尽にできる。ただし巣穴に潜った個体は生き残る。コイも回収される。"
@@ -174,7 +175,7 @@ trapLabel kind =
             "かご罠"
 
         ContinuousTrap ->
-            "連続捕獲装置"
+            "2部屋の罠"
 
 
 
@@ -235,10 +236,18 @@ footprint tool =
             [ ( 0, 0 ) ]
 
 
-{-| その足場で道具が届くか。届かなければ `Nothing`。
+{-| 岸から探るか、胴付長靴で水に入って探るか
 -}
-reach : Tool -> Footing -> Maybe Efficiency
-reach tool foot =
+type Footwear
+    = FromBank
+    | Waders
+
+
+{-| その足場で道具が届くか。届かなければ `Nothing`。
+胴付長靴で広がるのは、立って探れる水深1mまで。それより深い所は変わらない（数値は仮定）
+-}
+reach : Footwear -> Tool -> Footing -> Maybe Efficiency
+reach footwear tool foot =
     let
         both x =
             Just { adult = x, juvenile = x }
@@ -249,6 +258,9 @@ reach tool foot =
 
         ( Hands, Submerged d ) ->
             if d < 0.4 then
+                Just { adult = 0.35, juvenile = 0.2 }
+
+            else if footwear == Waders && d < 0.6 then
                 Just { adult = 0.35, juvenile = 0.2 }
 
             else
@@ -262,7 +274,13 @@ reach tool foot =
                 both 0.5
 
             else if d < 1.0 then
-                both 0.25
+                both
+                    (if footwear == Waders then
+                        0.45
+
+                     else
+                        0.25
+                    )
 
             else
                 both 0.06
@@ -458,7 +476,7 @@ type Gear
     | StrongBaitFineMesh -- 2段目：さらに細かい網目で、小さな個体も逃がさない
 
 
-{-| 「連続捕獲装置」を習得したときに改造するかご罠の数
+{-| 「罠の改良 III」を習得したときに改造するかご罠の数
 -}
 conversionSet : Int
 conversionSet =
@@ -511,7 +529,7 @@ cagesPerStep =
     5
 
 
-{-| 持てる罠の上限（かご罠と連続捕獲装置の合計）。
+{-| 持てる罠の上限（かご罠と2部屋の罠の合計）。
 池の岸は約175mなので、並べると約9m間隔になる（防除マニュアルの目安は約10m間隔）
 -}
 maxTraps : Int
