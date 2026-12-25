@@ -16,7 +16,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 - 池を **俯瞰（神視点）** し、**クリックで池を探ります**（そのとき手に持っている道具で捕る）。道具を選ぶボタンはありません。1日=1ステップで、1秒に1日ずつ時間が流れます。解説を読んでいる間、罠や囲いを動かしている間は、時間が止まります。
 - **探るのは回数制限なし** です。時間は流れ続けるので、その間にどれだけ池を探せるかが勝負です。
 - **画面の構成**：池を画面いっぱいに描き、表示は上端にだけ重ねます。カメラは画面の大きさに合わせて決まり、池は上端の表示の下に収まります。
-  - 上端：**日付**、**🌿 池の回復**（％）、**🦞 これまでに駆除したザリガニの数** と先週の分、**🌳 スキル** のボタン（使えるポイントの数つき）、**⏸ メニュー** のボタン。残っているザリガニの数は、現実の池では数えられないので、画面のどこにも出しません。
+  - 上端：**日付**、**🌿 池の回復**（％）、**🦞 これまでに駆除したザリガニの数** と先週の分、**🌳 スキル** のボタン（使えるポイントの数つき）、**⏸ メニュー** のボタン。残っているザリガニの数は、現実の池では数えられないので、はじめは出しません。スキル「生息数の推定」を習得すると、先週の分の代わりに、残りの推定が出ます。
   - 必要なときだけ出るもの：池干しの進み具合（日付の横）、新しいできごとの知らせ（下記）。
   - **⏸ メニュー**（Escキー・Pキーでも開け閉めできます）は、いつでも開けるポーズメニューです。開いている間は時間が止まります。4つのタブがあります。
     - **📋 レポート**：いまの季節の途中経過と、回復の目標、いまの池（水温・水位・これまでの駆除・先週の手間あたりの捕獲）、持ち物と協力者。◀ ▶ で、終わった季節のレポートを始めまでさかのぼれます。
@@ -48,7 +48,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
     | 技（水に入る） | 👢 胴付長靴（2）探れる深さが広がる | ⛏️ 巣穴掘り（5） |  |  |
     | 罠（数） | 🪤 かご罠（4）5個 | ➕ 罠を増やす I（2）合わせて10個 | ➕ 同 II（3）合わせて15個 | ➕ 同 III（4）合わせて20個 |
     | 罠（質） | （かご罠から枝分かれ） | 🔧 罠の改良 I（2） | 🔧 同 II（2） | 🔧 同 III（4） |
-    | 仲間 | 🎣 釣り大会（1）習得したその場で1度だけ開く。協力者＋2人 | 👥 駆除の会（2）協力者＋4人。毎日、2人に1回ぶん浅場を探る | 🚰 池干しと駆除（5）協力者＋5人。10月に行うかを選べる |  |
+    | 仲間 | 🎣 釣り大会（1）習得したその場で1度だけ開く。協力者＋2人 | 👥 駆除の会（2）協力者＋4人。毎日、2人に1回ぶん浅場を探る | 🚰 池干しと駆除（5）協力者＋5人。10月に行うかを選べる ／ 📊 生息数の推定（2）残っている数が分かる |  |
     | 水辺（手入れ） | 🥬 水草の囲い（3）浅場の1か所に作る | 🪣 避難ビオトープ（2）容器を3つ置く |  |  |
     | 水辺（コイ） | 🐟 コイの放流 I（1）3匹放す | 🐟 同 II（1）合わせて6匹 | 🐟 同 III（1）合わせて9匹 | 🐟 同 IV（1）合わせて12匹 |
 
@@ -166,7 +166,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | `Crayfish` | `Class = Juvenile \| Subadult \| Adult Build State`（成長段階。画面では稚ザリ・S・M・L）, `Build = Medium \| Large`, `State = Active \| InBurrow \| Brooding`（抱卵は成体の状態なので、抱卵中の稚ザリやSは型として書けない）, `Census`（不透明型：全区分の数を必ず持つ入れ物。`get`/`update`/`map`/`foldl` と、`immature`・`adultsTotal` などの合計）, `Habitat` |
 | `Natives` | `Native`（7種）, `Group`, `Mobility = Swimmer \| Flier \| Crawler`, `CrayfishThreat = Eaten Float \| BroodOnly Float`（成体まで食べられるか、卵・稚魚だけか） |
 | `Management` | `Method = Catch Tool \| SetTrap TrapKind \| Derby \| Kaibori`, `Tool = Hands \| DipNet \| Spade`, `Hand = Bare \| Net`, `Usage = Unlimited \| Charged Charged \| TrapSlots \| OncePerSeason`, `Crew`, `Refusal` |
-| `Skill` | `Skill`（22個の列挙）, `Branch`, `parent`・`cost`・`cages`・`people`・`carp`・`description`, `Deed = Hold \| Build \| Release`（1度だけ行うこと）, `pointsFrom : Float -> Int` |
+| `Skill` | `Skill`（23個の列挙）, `Branch`, `parent`・`cost`・`cages`・`people`・`carp`・`description`, `Deed = Hold \| Build \| Release`（1度だけ行うこと）, `pointsFrom : Float -> Int` |
 | `Restoring` | 水辺の手入れの大きさと効き目（囲いの広さ・苗の量・容器の数・コイの数） |
 | `Command` | プレイヤーの操作：`Gather WaterCell`・`Learn Skill`・`MoveTrap`・`MoveFence`・`DecideKaibori Bool` |
 | `Water` | `Regime = Full \| Draining Int \| Dry Int \| Refilling Int`, `Event = DryReached \| RefillComplete`, `Clarity`（不透明型：濁りと底泥の締まり） |

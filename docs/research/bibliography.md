@@ -110,6 +110,8 @@
 | R57 | 角道弘文「ため池の浅場における水生昆虫の多様性確保を目標とした貯水管理計画の検討」科学研究費補助金 研究成果報告書 (2013). <br> https://kaken.nii.ac.jp/file/KAKENHI-PROJECT-22580275/22580275seika.pdf | 研究報告 | 概要と主な成果 | 設計案のみ |
 | R58 | 山内啓治ほか「室内飼育によるコガタノゲンゴロウの生態調査（事前調査）」平成26年度 愛媛衛環研年報 17 (2014). <br> https://www.pref.ehime.jp/uploaded/attachment/32480.pdf | 研究報告 | 蛹化の部分 | 設計案のみ |
 | R59 | 環境省「生息域外保全の取り組み事例：メダカ」. <br> https://www.env.go.jp/nature/yasei/ex-situ/instance10.html | 行政資料 | 全文 | 設計案のみ |
+| R60 | R パッケージ FSA の文書「depletion: Computes the Leslie or DeLury population estimate」. <br> https://search.r-project.org/CRAN/refmans/FSA/html/depletion.html | 技術文書 | 検索結果の要約のみ | スキル「生息数の推定」（捕獲数と手間から個体数を推定する方法） |
+| R61 | 米国地質調査所「Depletion sampling in stream ecosystems: assumptions and techniques」. <br> https://www.usgs.gov/publications/depletion-sampling-stream-ecosystems-assumptions-and-techniques | 論文 | 要旨のみ | 同上（除去法の前提は満たされないことが多い） |
 
 ## H. 今後確認したい文献（ゲームには未反映）
 
