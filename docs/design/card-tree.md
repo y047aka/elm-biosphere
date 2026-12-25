@@ -1,5 +1,7 @@
 # 設計案：カードのツリーと、画面下部の選択肢を減らす
 
+**この設計は過去のもの**：レベルアップのカードは、応援と棚に置き換えた（[recovery-incremental.md](recovery-incremental.md)、[recovery-aids.md](recovery-aids.md)）。
+
 状態：**実装済み**（提案から変えた点は「7. 実装で変えたこと」）。続きの設計は [progression.md](progression.md)
 
 ## 1. いまの画面下部

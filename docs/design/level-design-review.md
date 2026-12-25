@@ -1,5 +1,7 @@
 # 検討：レベルデザインは難易度調整で直せるか、ヴァンパイアサバイバー風をやめるべきか
 
+**この設計は過去のもの**：レベルアップのカードは、応援と棚に置き換えた（[recovery-incremental.md](recovery-incremental.md)、[recovery-aids.md](recovery-aids.md)）。カードの価値を測る `CardValue` も削除した。
+
 状態：**検討・一部実装**（5.1 を実装。結果は「9. 5.1 のやり直し：大きさの偏り」）
 
 ## 1. 問い
