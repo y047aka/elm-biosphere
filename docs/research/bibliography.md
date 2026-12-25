@@ -101,6 +101,16 @@
 | R40 | 宮城県大崎市のため池における住民主体の低密度管理（令和5年度 生物多様性保全推進支援事業）. <br> https://www.biodic.go.jp/biodiversity/activity/local_gov/hozen/r5images/268_r5_shinaimotsugo_amerikazarigani.pdf <br>（令和6年度 https://www.biodic.go.jp/biodiversity/activity/local_gov/hozen/r6images/268_r6_kyushinainuma.pdf ） | 行政資料（事業報告） | 要旨 | 06, 07 |
 | R41 | 水田ビオトープでの駆除区・対照区比較によるトンボ類の回復. 日本応用動物昆虫学会 講演要旨 PS02-89. <br> https://pub-files.atlas.jp/fs/public/odokon68/ver_2/abstract/ja/PS02-89.pdf | 学会要旨 | 要旨 | 05, 07 |
 
+### 回復を手伝う方法（[設計案](../design/recovery-aids.md)で参照。ゲームには未反映）
+
+| 番号 | 文献 | 種別 | 確認範囲 | 章 |
+|---|---|---|---|---|
+| R55 | 環境省 自然環境局「アメリカザリガニ対策の手引き」(2022). <br> https://www.env.go.jp/content/900503465.pdf | 行政資料 | 「アメリカザリガニがいない水域の創出」（92〜94ページ）を読んだ | — |
+| R56 | 東京都「井の頭池における水草生息環境保全の取組みについて」. <br> https://www.kensetsu.metro.tokyo.lg.jp/content/000054515.pdf | 行政資料 | 全文 | — |
+| R57 | 角道弘文「ため池の浅場における水生昆虫の多様性確保を目標とした貯水管理計画の検討」科学研究費補助金 研究成果報告書 (2013). <br> https://kaken.nii.ac.jp/file/KAKENHI-PROJECT-22580275/22580275seika.pdf | 研究報告 | 概要と主な成果 | — |
+| R58 | 山内啓治ほか「室内飼育によるコガタノゲンゴロウの生態調査（事前調査）」平成26年度 愛媛衛環研年報 17 (2014). <br> https://www.pref.ehime.jp/uploaded/attachment/32480.pdf | 研究報告 | 蛹化の部分 | — |
+| R59 | 環境省「生息域外保全の取り組み事例：メダカ」. <br> https://www.env.go.jp/nature/yasei/ex-situ/instance10.html | 行政資料 | 全文 | — |
+
 ## H. 今後確認したい文献（ゲームには未反映）
 
 検索で見つかったが、数値を確認できていないため使っていない文献です。
