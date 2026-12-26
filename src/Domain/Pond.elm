@@ -1,6 +1,8 @@
 module Domain.Pond exposing
     ( Site(..)
     , sites
+    , firstSite
+    , nextSite
     , siteName
     , roominess
     , squareMeters
@@ -93,9 +95,28 @@ type Site
     | TerracePond
 
 
+{-| ステージの順。最後の1匹まで追える小さな池から、根絶のむずかしい広い池へ進む
+-}
 sites : List Site
 sites =
-    [ ValleyPond, TerracePond ]
+    [ TerracePond, ValleyPond ]
+
+
+firstSite : Site
+firstSite =
+    TerracePond
+
+
+{-| 次のステージの池
+-}
+nextSite : Site -> Maybe Site
+nextSite site =
+    case site of
+        TerracePond ->
+            Just ValleyPond
+
+        ValleyPond ->
+            Nothing
 
 
 siteName : Site -> String

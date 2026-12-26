@@ -131,7 +131,7 @@ type alias Model =
 
 init : Flags -> ( Model, Cmd Msg )
 init flags =
-    titled (PondScene.prepare Pond.ValleyPond) flags
+    titled (PondScene.prepare Pond.firstSite) flags
 
 
 {-| 始めの画面。`place` は、先に準備しておく池
@@ -173,10 +173,10 @@ titled place flags =
     )
 
 
-{-| 選んだ池で始める。風景の準備ができていれば、そのまま使う
+{-| 選んだ池で始める。`greeting` は始めの説明。風景の準備ができていれば、そのまま使う
 -}
-enter : Site -> Model -> ( Model, Cmd Msg )
-enter site model =
+enter : Story -> Site -> Model -> ( Model, Cmd Msg )
+enter greeting site model =
     let
         flags =
             model.flags
@@ -200,7 +200,7 @@ enter site model =
         ready =
             same && model.looks /= Preparing
     in
-    ( receive [ Welcome site ]
+    ( receive [ greeting ]
         { fresh
             | screen = Playing
             , looks =
@@ -282,6 +282,7 @@ type Msg
     | LearnSkill Skill
     | Resized Int Int
     | Restart
+    | MoveOn Site -- 次のステージの池へ
     | ChooseAgain -- 始めの画面に戻って、池を選ぶ
 
 
@@ -293,7 +294,7 @@ update msg model =
                 ( receive [ Welcome site ] { model | screen = Playing }, Cmd.none )
 
             else
-                enter site model
+                enter (Welcome site) site model
 
         Resized width height ->
             let
@@ -470,7 +471,10 @@ update msg model =
             ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
 
         Restart ->
-            enter model.place.site model
+            enter (Welcome model.place.site) model.place.site model
+
+        MoveOn site ->
+            enter (MovedOn { eradicated = World.eradicated model.world }) site model
 
         ChooseAgain ->
             ( { model | screen = TitleScreen, panel = NoPanel, dialog = [], carrying = Nothing }, Cmd.none )
@@ -960,15 +964,15 @@ titleScreen =
                 , div [] [ text "🏁 目標は池ごとに違います" ]
                 ]
             , p [ class "subtitle" ] [ text "池を選んではじめる" ]
-            , div [ class "ponds" ] (List.map pondChoice Pond.sites)
+            , div [ class "ponds" ] (List.indexedMap pondChoice Pond.sites)
             ]
         ]
 
 
 {-| 池を1つ選ぶボタン。広さ・深さ・目標だけを見せる
 -}
-pondChoice : Site -> Html Msg
-pondChoice site =
+pondChoice : Int -> Site -> Html Msg
+pondChoice index site =
     let
         size =
             String.fromInt (10 * round (Pond.squareMeters site / 10))
@@ -985,7 +989,7 @@ pondChoice site =
                     "根絶"
     in
     button [ class "pond-choice", onClick (StartGame site) ]
-        [ Html.strong [] [ text (Pond.siteName site) ]
+        [ Html.strong [] [ span [ class "stage-number" ] [ text (String.fromInt (index + 1)) ], text (Pond.siteName site) ]
         , span [] [ text ("広さ 約" ++ size ++ "m²・深さ 最大" ++ depth ++ "m") ]
         , span [] [ text ("🏁 " ++ goal) ]
         , span [] [ text ("📅 " ++ String.fromInt (Progress.years site) ++ "年") ]
@@ -1789,6 +1793,27 @@ dialogView model =
 
                         _ ->
                             False
+
+                again =
+                    button [ class "secondary-button", onClick Restart ] [ text "最初からやり直す" ]
+
+                -- 区切りになる知らせでは、次の池へ進める。根絶できたかどうかは問わない
+                buttons =
+                    case ( restart, Pond.nextSite model.world.site ) of
+                        ( False, _ ) ->
+                            [ button [ class "start", onClick CloseDialog ] [ text "続ける" ] ]
+
+                        ( True, Just next ) ->
+                            [ button [ class "start", onClick (MoveOn next) ] [ text ("次の池へ：" ++ Pond.siteName next) ]
+                            , button [ class "secondary-button", onClick CloseDialog ] [ text "この池を続ける" ]
+                            , again
+                            ]
+
+                        ( True, Nothing ) ->
+                            [ button [ class "start", onClick CloseDialog ] [ text "続ける" ]
+                            , again
+                            , button [ class "secondary-button", onClick ChooseAgain ] [ text "池を選ぶ" ]
+                            ]
             in
             div [ class "overlay" ]
                 [ div [ class "dialog", classList [ ( "report", isReport ) ] ]
@@ -1811,18 +1836,7 @@ dialogView model =
                                     []
                            )
                         ++ final
-                        ++ [ div [ class "dialog-buttons" ]
-                                ([ button [ class "start", onClick CloseDialog ] [ text "続ける" ] ]
-                                    ++ (if restart then
-                                            [ button [ class "secondary-button", onClick Restart ] [ text "最初からやり直す" ]
-                                            , button [ class "secondary-button", onClick ChooseAgain ] [ text "池を選ぶ" ]
-                                            ]
-
-                                        else
-                                            []
-                                       )
-                                )
-                           ]
+                        ++ [ div [ class "dialog-buttons" ] buttons ]
                     )
                 ]
 
@@ -1897,5 +1911,13 @@ finalEvaluation w =
                        )
                 )
             ]
-        , p [ class "hint" ] [ text "「続ける」でこのまま遊び続けることもできます。" ]
+        , p [ class "hint" ]
+            [ text
+                (if Pond.nextSite w.site == Nothing then
+                    "「続ける」でこのまま遊び続けることもできます。"
+
+                 else
+                    "次の池へは、いまの結果のままで進めます。スキルは、次の池でいちから選びます。"
+                )
+            ]
         ]
