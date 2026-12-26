@@ -45,7 +45,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
     | 枝 | 1段目 | 2段目 | 3段目 | 4段目 |
     | --- | --- | --- | --- | --- |
     | 技（手と網） | ✋ 手際よく I（1）1回に捕れる上限が1.5倍 | 💪 手際よく II（2）同3倍 | 🥅 たも網（2）上限が手づかみの4倍、稚ザリもすくえる | 👀 隠れ場所を読む（2）1.5倍見つけやすい |
-    | 技（水に入る） | 👢 胴付長靴（2）探れる深さが広がる | ⛏️ 巣穴掘り（5） |  |  |
+    | 技（巣穴） | ⛏️ 巣穴掘り（5） |  |  |  |
     | 罠（数） | 🪤 かご罠（4）5個 | ➕ 罠を増やす I（2）合わせて10個 | ➕ 同 II（3）合わせて15個 | ➕ 同 III（4）合わせて20個 |
     | 罠（質） | （かご罠から枝分かれ） | 🔧 罠の改良 I（2） | 🔧 同 II（2） | 🔧 同 III（4） |
     | 仲間 | 🎣 釣り大会（1）習得したその場で1度だけ開く。協力者＋2人 | 👥 駆除の会（2）協力者＋4人。毎日、2人に1回ぶん浅場を探る | 🚰 池干しと駆除（5）協力者＋5人。10月に行うかを選べる ／ 📊 生息数の推定（2）残っている数が分かる |  |
@@ -97,8 +97,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | 技の3段目 | 🥅 たも網 | 手づかみの技を磨いた先で持ちかえる。クリックした1マスだけ。手づかみより深い所（中深）にも、効率は落ちるが届く。稚ザリも捕れる。1回に最大4匹 |
 | 仲間の1段目 | 🎣 ザリガニ釣り大会 | 1度だけの催し。習得したその場で開き、岸辺の成体をまとめて捕獲（5月で約35匹、夏で約60匹）。協力者が2人増える。水温の低い11月下旬〜3月は開けない |
 | 罠の1段目 | 🪤 かご罠 | 餌で周囲から誘引し、協力者が毎日回収する。大型個体に偏り、中に大きな個体がいると小さな個体は入らない |
-| 技の1段目 | 👢 胴付長靴 | 道具ではなく、探れる範囲が広がる。手づかみは水深60cmまで届き、たも網は水深1mまでの効率が25%から45%に上がる。胸より深い所は危ないので入らない |
-| 技の2段目（胴付長靴の先） | ⛏️ シャベル（巣穴掘り） | 手の道具と別に持つ。巣穴の個体がいるマスを探ると先に掘る。岸の泥や浅場（水深60cm未満）を掘って、巣穴にこもった成体と、巣穴にいる抱卵メスを捕る。1回に最大3匹。チャージ制（3回分、2日で1回分回復）。冬ごもりや抱卵で罠に入らない最後の数匹を減らす |
+| 技の1段目 | ⛏️ シャベル（巣穴掘り） | 手の道具と別に持つ。巣穴の個体がいるマスを探ると先に掘る。岸の泥や浅場（水深60cm未満）を掘って、巣穴にこもった成体と、巣穴にいる抱卵メスを捕る。1回に最大3匹。チャージ制（3回分、2日で1回分回復）。冬ごもりや抱卵で罠に入らない最後の数匹を減らす |
 | 仲間の3段目 | 🚰 池干し（かいぼり） | 10月中旬の節目に「するか・見送るか」を決める（年1回）。干上がった個体を一斉捕獲、コイも回収、埋土種子から水草が復活。ただし巣穴の個体は残る。池干しの間、罠は協力者が引き上げておく |
 | 罠の4段目 | 🔧 2部屋の罠（罠の改良 III） | 習得すると、かご罠のうち、まわりにザリガニが多い5個を改造する。罠を2つつないで明るい部屋（餌）と暗い部屋にする。餌を食べた個体は暗い部屋へ移って戻れず、入口の部屋はいつも空いている。餌は穴を開けた容器から少しずつ出て約1週間もつ。周りのマスからも呼び込み、週1回の引き上げで1台数十〜100匹以上捕れる。NPO法人シナイモツゴ郷の会が開発した装置（電源のいらない小型の型）がモデル |
 
@@ -166,7 +165,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | `Crayfish` | `Class = Juvenile \| Subadult \| Adult Build State`（成長段階。画面では稚ザリ・S・M・L）, `Build = Medium \| Large`, `State = Active \| InBurrow \| Brooding`（抱卵は成体の状態なので、抱卵中の稚ザリやSは型として書けない）, `Census`（不透明型：全区分の数を必ず持つ入れ物。`get`/`update`/`map`/`foldl` と、`immature`・`adultsTotal` などの合計）, `Habitat` |
 | `Natives` | `Native`（7種）, `Group`, `Mobility = Swimmer \| Flier \| Crawler`, `CrayfishThreat = Eaten Float \| BroodOnly Float`（成体まで食べられるか、卵・稚魚だけか） |
 | `Management` | `Method = Catch Tool \| SetTrap TrapKind \| Derby \| Kaibori`, `Tool = Hands \| DipNet \| Spade`, `Hand = Bare \| Net`, `Usage = Unlimited \| Charged Charged \| TrapSlots \| OncePerSeason`, `Crew`, `Refusal` |
-| `Skill` | `Skill`（23個の列挙）, `Branch`, `parent`・`cost`・`cages`・`people`・`carp`・`description`, `Deed = Hold \| Build \| Release`（1度だけ行うこと）, `pointsFrom : Float -> Int` |
+| `Skill` | `Skill`（22個の列挙）, `Branch`, `parent`・`cost`・`cages`・`people`・`carp`・`description`, `Deed = Hold \| Build \| Release`（1度だけ行うこと）, `pointsFrom : Float -> Int` |
 | `Restoring` | 水辺の手入れの大きさと効き目（囲いの広さ・苗の量・容器の数・コイの数） |
 | `Command` | プレイヤーの操作：`Gather WaterCell`・`Learn Skill`・`MoveTrap`・`MoveFence`・`DecideKaibori Bool` |
 | `Water` | `Regime = Full \| Draining Int \| Dry Int \| Refilling Int`, `Event = DryReached \| RefillComplete`, `Clarity`（不透明型：濁りと底泥の締まり） |
@@ -201,7 +200,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
   ```
 
 - **段の順番を1か所で決める**：何を先に習得するかは `Skill.parent : Skill -> Maybe Skill`、習得できるかは `World.learnable` だけが決め、画面と自動プレイヤーが同じものを使います。罠の改良は `Gear = PlainGear | StrongBait | StrongBaitFineMesh` で表します。
-- **届かないことを値で表す**：`reach : Footwear -> Tool -> Footing -> Maybe Efficiency` は、道具が届かない足場では `Nothing` を返します（効率0の値で代用しない）。
+- **届かないことを値で表す**：`reach : Tool -> Footing -> Maybe Efficiency` は、道具が届かない足場では `Nothing` を返します（効率0の値で代用しない）。
 - **ワイルドカードに頼らない**：捕獲数の記録（`tally`）や使用制限（`usage`）、スキルの内容は、漏れなく場合分けしています。方法を1つ増やすと、決め忘れた箇所がコンパイルエラーで分かります。
 - **フラグや関数フィールドの代わりに意味のある型を使う**：大型個体がいるときの小型個体の反応は `Crowding = SmallOnesAvoid | NoEffect`で表し、`Bool` や匿名関数を持たせていません。
 - **マスを番号で指さない**：マスは不透明型の `Cell`（盤面）と `WaterCell`（池の中）で指します。陸か池かは `water : Cell -> Maybe WaterCell` で一度だけ判定し、
@@ -239,7 +238,7 @@ tools/sim.sh 0 3      # 「何もしない」と「総合」だけ
 SEED=2 tools/sim.sh 3 # 乱数の種を変える
 ```
 
-習得のテンポと池の戻り方は `tools/src/Tempo.elm` で測れます。`order` でスキルの伸ばし方（`mixed`・`search`・`waders`・`traps`・`people`・`restore`。`+carp`・`+carp4` をつけると最初にコイを1段・4段放す）、`skip` で習得しないスキルを選べます。
+習得のテンポと池の戻り方は `tools/src/Tempo.elm` で測れます。`order` でスキルの伸ばし方（`mixed`・`search`・`burrows`・`traps`・`people`・`restore`。`+carp`・`+carp4` をつけると最初にコイを1段・4段放す）、`skip` で習得しないスキルを選べます。
 
 ```bash
 tools/build-tempo.sh && node tools/run-tempo.js '{}' 3      # 乱数の種3通り
