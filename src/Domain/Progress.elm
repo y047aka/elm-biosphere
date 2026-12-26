@@ -6,13 +6,14 @@ module Domain.Progress exposing
     , recoveryGoals
     , Aim(..)
     , aim
-    , years
+    , term
     , quietDays
     )
 
 {-| 駆除の段階とクリア条件。
 -}
 
+import Domain.Calendar exposing (Season(..))
 import Domain.Natives as Natives exposing (Native(..), Natives)
 import Domain.Pond as Pond exposing (Site(..))
 
@@ -34,23 +35,24 @@ aim site =
             Eradicate
 
 
-{-| 総合評価までの年数
+{-| 総合評価までの長さ。`last` は総合評価を添える季節のレポート（何年目の、どの季節の終わりか）。
+小さな池は、稚ザリが巣穴から出たあとの秋の終わりまでにして、冬を待たせない
 -}
-years : Site -> Int
-years site =
+term : Site -> { label : String, last : ( Int, Season ) }
+term site =
     case site of
         ValleyPond ->
-            5
+            { label = "5年", last = ( 6, Spring ) }
 
         TerracePond ->
-            3
+            { label = "7か月", last = ( 1, Autumn ) }
 
 
 {-| 根絶したかを一斉に調べるまでに要る、1匹も捕れない日の数（ザリガニの動く季節だけ数える。日数は仮定）
 -}
 quietDays : Int
 quietDays =
-    30
+    14
 
 
 {-| 駆除の段階（成体数が当初の何割か）

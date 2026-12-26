@@ -9,6 +9,7 @@ module Domain.World exposing
     , pointsEarned
     , reportSoFar
     , pointsLeft
+    , nextPoint
     , hand
     , gear
     , plotCells
@@ -1208,6 +1209,22 @@ narrate before w extra =
         totals =
             crayfishTotals w
 
+        ended =
+            seasonReport w
+
+        -- 総合評価の日。捕れない日が続いていなくても、最後に一斉に調べる
+        deadline =
+            List.any
+                (\s ->
+                    case s of
+                        SeasonEnded r ->
+                            r.final
+
+                        _ ->
+                            False
+                )
+                ended
+
         candidates =
             List.concat
                 [ when (pointsEarned w > 0) FirstPoint
@@ -1231,18 +1248,22 @@ narrate before w extra =
                         when (after.phase == Progress.Eradicated) EradicationAchieved ++ when after.recovered EcosystemRecovered
 
                     Eradicate ->
-                        if w.quiet.days < Progress.quietDays || eradicated w then
+                        if eradicated w || not (w.quiet.days >= Progress.quietDays || deadline) then
                             []
 
-                        else if totals.total > 0 then
-                            [ StragglersFound ]
+                        else if totals.total <= 0 then
+                            [ EradicationConfirmed ]
+
+                        else if deadline then
+                            -- 残っていたことは、総合評価で伝える
+                            []
 
                         else
-                            [ EradicationConfirmed ]
+                            [ StragglersFound ]
                 , Natives.all
                     |> List.filter (\n -> Natives.get n before.natives > 0 && Natives.get n after.natives <= 0)
                     |> List.map NativeLost
-                , seasonReport w
+                , ended
                 ]
 
         repeatable s =
@@ -1313,7 +1334,7 @@ seasonReport w =
         in
         [ SeasonEnded
             { report
-                | final = report.year == Progress.years w.site + 1 && report.season == Calendar.Spring
+                | final = ( report.year, report.season ) == (Progress.term w.site).last
                 , yearAgo =
                     w.reports
                         |> List.drop 3
@@ -1430,9 +1451,30 @@ knows s w =
     List.member s w.learned
 
 
+{-| 得たスキルポイントの合計。小さな池ではザリガニも少ないので、池の広さあたりの捕獲数で数える
+-}
 pointsEarned : World -> Int
 pointsEarned w =
-    Skill.pointsFrom (totalCaught w)
+    Skill.pointsFrom (totalCaught w / room w)
+
+
+{-| 次のスキルポイントまでの進み具合（0〜1）と、あと何匹か
+-}
+nextPoint : World -> { progress : Float, remaining : Int }
+nextPoint w =
+    let
+        needed n =
+            toFloat (Skill.caughtFor n) * room w
+
+        from =
+            needed (pointsEarned w)
+
+        to =
+            needed (pointsEarned w + 1)
+    in
+    { progress = (totalCaught w - from) / (to - from)
+    , remaining = max 1 (ceiling (to - totalCaught w))
+    }
 
 
 {-| まだ使っていないスキルポイント

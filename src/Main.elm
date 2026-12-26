@@ -870,12 +870,6 @@ treeButton w =
 
         ready =
             List.any (\s -> World.learnable s w == Ok ()) Skill.all
-
-        from =
-            toFloat (Skill.caughtFor (World.pointsEarned w))
-
-        to =
-            toFloat (Skill.caughtFor (World.pointsEarned w + 1))
     in
     button
         [ classList [ ( "tree-button", True ), ( "ready", ready ) ]
@@ -888,7 +882,7 @@ treeButton w =
 
           else
             text ""
-        , div [ class "ware-progress", style "width" (pct ((World.totalCaught w - from) / (to - from))) ] []
+        , div [ class "ware-progress", style "width" (pct (World.nextPoint w).progress) ] []
         ]
 
 
@@ -992,7 +986,7 @@ pondChoice index site =
         [ Html.strong [] [ span [ class "stage-number" ] [ text (String.fromInt (index + 1)) ], text (Pond.siteName site) ]
         , span [] [ text ("広さ 約" ++ size ++ "m²・深さ 最大" ++ depth ++ "m") ]
         , span [] [ text ("🏁 " ++ goal) ]
-        , span [] [ text ("📅 " ++ String.fromInt (Progress.years site) ++ "年") ]
+        , span [] [ text ("📅 " ++ (Progress.term site).label) ]
         ]
 
 
@@ -1460,7 +1454,7 @@ goalsPanel w =
                             , unit = "日"
                             }
                       ]
-                    , "この日数に届いたら、みんなで一斉に調べます。見つからなければ根絶です。ザリガニが動く季節に、探るか罠を置いた日だけを数えます"
+                    , "この日数に届いたら、みんなで一斉に調べます。秋の終わりにも調べます。見つからなければ根絶です。ザリガニが動く季節に、探るか罠を置いた日だけを数えます"
                     )
 
         goalRow g =
@@ -1891,7 +1885,7 @@ finalEvaluation w =
                     "ザリガニを低密度に抑えられています。この調子で続けましょう。"
 
                 ( 2, Eradicate ) ->
-                    "ザリガニはずっと少なくなりましたが、根絶は確かめられていません。最後の数匹まで追いましょう。"
+                    "ザリガニはずっと少なくなりましたが、最後に一斉に調べると、まだ残っていました。ここでやめると、また増えていきます。"
 
                 ( 1, _ ) ->
                     "ザリガニは減ってきましたが、まだ十分ではありません。稚ザリ対策や池干しを組み合わせてみましょう。"
@@ -1901,7 +1895,7 @@ finalEvaluation w =
     in
     div [ class "evaluation" ]
         [ div [ class "stars" ] [ text (String.repeat stars "★" ++ String.repeat (3 - stars) "☆") ]
-        , p [] [ text (String.fromInt (Progress.years w.site) ++ "年間の活動お疲れさまでした。" ++ message) ]
+        , p [] [ text ((Progress.term w.site).label ++ "間の活動お疲れさまでした。" ++ message) ]
         , p [] [ text ("駆除したザリガニ " ++ int (World.totalCaught w) ++ "匹"
                     ++ (if aim == Recover then
                             " ／ 回復目標 " ++ String.fromInt met ++ "/" ++ String.fromInt (List.length goals) ++ " 達成"

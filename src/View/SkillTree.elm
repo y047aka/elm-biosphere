@@ -92,14 +92,11 @@ view config w =
     let
         left =
             World.pointsLeft w
-
-        next =
-            Skill.caughtFor (World.pointsEarned w + 1)
     in
     div [ class "tree" ]
         [ div [ class "tree-head" ]
             [ span [ class "tree-points" ] [ text "のこり ", span [ class "num" ] [ text (String.fromInt left) ], text " ポイント" ]
-            , span [ class "hint" ] [ text ("次の1ポイントまで、あと" ++ String.fromInt (max 1 (ceiling (toFloat next - World.totalCaught w))) ++ "匹") ]
+            , span [ class "hint" ] [ text ("次の1ポイントまで、あと" ++ String.fromInt (World.nextPoint w).remaining ++ "匹") ]
             ]
         , div [ class "tree-map" ]
             (edges w
