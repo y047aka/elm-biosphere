@@ -106,14 +106,24 @@ elm make src/Main.elm --optimize --output=docs/elm.js
   「池の困りごと」（水草の芽が食べられた、メスが巣穴にこもった、など）が起きていれば、2つまで触れます。書くのは起きた事実と理由だけで、どのスキルが効くかは示しません。詳しくは [docs/design/season-report.md](docs/design/season-report.md)。
 - **捕まえたザリガニの扱い**：釣り大会のあとに、アメリカザリガニが2023年6月1日から「条件付特定外来生物」になったことを知らせます（押すと解説が開きます。要点は釣り大会の説明文にもあります）。
   捕まえる・飼う・知り合いに無料でゆずることは許可なしでできますが、野外に放す・売り買いする・たくさんの人に配ることは禁止されています [R52]。
-- **クリア条件**：ザリガニの根絶、または「水草の被度35%・メダカ・ヤゴ・ゲンゴロウ・ミズカマキリ」の回復目標をすべて達成（この池はよみがえり、1つの区切りになります）。
+- **池は2つ**：始めの画面で選びます。どちらも最初から選べます。メニューのレポートの下から、いつでも選びなおせます（進み具合は残りません）。
+
+  | | 谷あいのため池 | 棚田の小さな池 |
+  |---|---|---|
+  | 広さ・深さ | 約1600m²・最大約1.5m | 約430m²・最大約0.65m |
+  | 目標 | 生態系の回復（根絶でも達成） | 根絶 |
+  | 期間 | 5年 | 3年 |
+
+  スキルとポイントの得かたは同じです。小さな池はザリガニが少なく、集まるポイントも少ないので、何を習得するかを選ぶことになります。
+- **クリア条件（谷あいのため池）**：ザリガニの根絶、または「水草の被度35%・メダカ・ヤゴ・ゲンゴロウ・ミズカマキリ」の回復目標をすべて達成（この池はよみがえり、1つの区切りになります）。
   丸5年がたった春のレポート（6年目の6月1日）に、総合評価（★3段階）が付きます（その後も続行可能）。
+- **クリア条件（棚田の小さな池）**：根絶。いなくなっても、すぐには分かりません。1匹も捕れない日が30日続くと（ザリガニの動く季節に、探るか罠を置いた日だけを数えます）、みんなで一斉に調べ、見つからなければ「根絶を確認」です。まだ残っていれば、数えなおします。総合評価は丸3年がたった春のレポートに付きます。
 - メニューの「グラフ」で、駆除数の累計（手段ごと・大きさごと）、週ごとの駆除数、同じ手間で捕れた数の推移と、在来の生きもの・水草・透明度を確認できます。
 - **同じ手間で捕れた数**（CPUE。探る1回あたり、罠1個1日あたり）は、実際の駆除でも、減ったかどうかの目安に使われます。水温や、技・罠の改良でも変わるので、残りの数そのものではありません。
 
 ## シミュレーションの仕組み
 
-池は 24×16 マス（1マス 2.5m 四方、約2000m²）。下流側に土の堤を持つ谷池で、堤の近くが最も深く（約1.5m）、上流側は浅い湿地です。
+盤面は 24×16 マス（1マス 2.5m 四方）。どちらの池も下流側に土の堤を持ち、堤の近くが最も深く、上流側は浅くなっています。在来種の数・環境収容力・目標は、池の広さに比例させます（小さな池は谷池の0.27倍）。以下の仕組みはどちらの池も同じです。
 
 ### アメリカザリガニ（マスごとの段階構造モデル）
 
@@ -160,7 +170,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | モジュール | 主な型 |
 |---|---|
 | `Calendar` | `Date`（不透明型）, `Season` |
-| `Pond` | `Cell`・`WaterCell`（不透明型：盤面のマス・池の中のマス）, `water : Cell -> Maybe WaterCell`, `Terrain = Land \| Embankment \| Water`, `Shore = DamShore \| NaturalShore \| Offshore`, `Zone`, `Footing = Submerged Float \| Exposed` |
+| `Pond` | `Site = ValleyPond \| TerracePond`, `Cell`・`WaterCell`（不透明型：盤面のマス・池の中のマス。どの池のものかを自分で持つ）, `water : Cell -> Maybe WaterCell`, `Terrain = Land \| Embankment \| Water`, `Shore = DamShore \| NaturalShore \| Offshore`, `Zone`, `Footing = Submerged Float \| Exposed` |
 | `WaterMap` / `WaterDict` | 池の中のマスごとの値の入れ物（全マスに必ず値がある／一部のマスだけ） |
 | `Crayfish` | `Class = Juvenile \| Subadult \| Adult Build State`（成長段階。画面では稚ザリ・S・M・L）, `Build = Medium \| Large`, `State = Active \| InBurrow \| Brooding`（抱卵は成体の状態なので、抱卵中の稚ザリやSは型として書けない）, `Census`（不透明型：全区分の数を必ず持つ入れ物。`get`/`update`/`map`/`foldl` と、`immature`・`adultsTotal` などの合計）, `Habitat` |
 | `Natives` | `Native`（7種）, `Group`, `Mobility = Swimmer \| Flier \| Crawler`, `CrayfishThreat = Eaten Float \| BroodOnly Float`（成体まで食べられるか、卵・稚魚だけか） |
@@ -171,7 +181,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | `Water` | `Regime = Full \| Draining Int \| Dry Int \| Refilling Int`, `Event = DryReached \| RefillComplete`, `Clarity`（不透明型：濁りと底泥の締まり） |
 | `Disturbance` | `Disturbance`（不透明型：マスごとの警戒） |
 | `Catches` | `Catches`（不透明型：駆除の記録）, `Means`（手段。駆除の会の分は手づかみと分ける）, `record`・`since`・`perEffort`・`table`。手段ごとに、大きさの内訳（`Census`）とかけた手間を持つ |
-| `Progress` | `Phase = HighDensity \| Declining \| LowDensity \| Eradicated`（内部の判定だけに使い、画面には出さない）, `Goal` |
+| `Progress` | `Phase = HighDensity \| Declining \| LowDensity \| Eradicated`（内部の判定だけに使い、画面には出さない）, `Goal`, `Aim = Recover \| Eradicate`（池ごとの目標） |
 | `Report` | `Report`（季節のレポート）, `Mark`（ある日の池の様子）, `changes : Report -> List String` |
 | `Trouble` | `Trouble`（困りごと）, `Signs`（ひと季節で分かること）, `choose : List Trouble -> Signs -> List Trouble` |
 | `Story` | `Story`（出来事と解説文）, `Recurrence = Once \| EveryTime` |
@@ -243,6 +253,7 @@ SEED=2 tools/sim.sh 3 # 乱数の種を変える
 ```bash
 tools/build-tempo.sh && node tools/run-tempo.js '{}' 3      # 乱数の種3通り
 node tools/run-tempo.js '{"clicks":3}' 1                    # 1日3回だけ探る
+node tools/run-tempo.js '{"terrace":true,"days":1125}' 3    # 棚田の小さな池（3年）
 ```
 
 探るのは回数制限がないため、結果は1日に何回探すかで変わります（下表は1日10回、そのとき持っている道具で）。
