@@ -33,11 +33,12 @@ type Means
     | ByTrap
     | ByDerby
     | ByDraining
+    | ByWaterway -- 里の池：水路の入口と集水ます
 
 
 allMeans : List Means
 allMeans =
-    [ ByHand, ByNet, ByClub, ByDigging, ByTrap, ByDerby, ByDraining ]
+    [ ByHand, ByNet, ByClub, ByDigging, ByTrap, ByDerby, ByDraining, ByWaterway ]
 
 
 label : Means -> String
@@ -50,7 +51,7 @@ label means =
             "たも網"
 
         ByClub ->
-            "駆除の会"
+            "仲間の手づかみ"
 
         ByDigging ->
             "巣穴掘り"
@@ -63,6 +64,9 @@ label means =
 
         ByDraining ->
             "池干し"
+
+        ByWaterway ->
+            "水路"
 
 
 icon : Means -> String
@@ -89,6 +93,9 @@ icon means =
         ByDraining ->
             "🚰"
 
+        ByWaterway ->
+            "🕸️"
+
 
 {-| 手段ごとの累計
 -}
@@ -101,6 +108,7 @@ type Catches
         , trap : Entry
         , derby : Entry
         , draining : Entry
+        , waterway : Entry
         }
 
 
@@ -116,7 +124,7 @@ empty =
         none =
             { got = Crayfish.empty, effort = 0 }
     in
-    Catches { hand = none, net = none, club = none, digging = none, trap = none, derby = none, draining = none }
+    Catches { hand = none, net = none, club = none, digging = none, trap = none, derby = none, draining = none, waterway = none }
 
 
 entry : Means -> Catches -> Entry
@@ -142,6 +150,9 @@ entry means (Catches c) =
 
         ByDraining ->
             c.draining
+
+        ByWaterway ->
+            c.waterway
 
 
 {-| 手間1回分（罠なら1個1日分）の捕獲を書き足す。捕れなかったときも、手間は数える
@@ -174,6 +185,9 @@ record means caught (Catches c) =
 
             ByDraining ->
                 { c | draining = more c.draining }
+
+            ByWaterway ->
+                { c | waterway = more c.waterway }
         )
 
 
@@ -193,6 +207,7 @@ since (Catches before) (Catches now) =
         , trap = diff .trap
         , derby = diff .derby
         , draining = diff .draining
+        , waterway = diff .waterway
         }
 
 
@@ -262,6 +277,9 @@ effortLabel means =
             Nothing
 
         ByDraining ->
+            Nothing
+
+        ByWaterway ->
             Nothing
 
 

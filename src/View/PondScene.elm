@@ -26,9 +26,11 @@ import Domain.Restoring as Restoring
 import Domain.Skill exposing (Skill(..))
 import Domain.Trap as Trap exposing (Trap)
 import Domain.WaterDict as WaterDict
+import Domain.Waterway as Waterway exposing (Post(..))
 import Domain.World as World exposing (World)
 import Html exposing (Html)
 import Html.Attributes as H
+import Html.Events
 import Json.Decode as Decode
 import Length exposing (Meters)
 import Math.Matrix4 as Mat4 exposing (Mat4)
@@ -75,6 +77,7 @@ type alias Config msg =
     , onTouchMove : Float -> Float -> msg -- ドラッグ中に指が動いた（ページ上の座標）
     , onTouchEnd : Float -> Float -> msg -- 指を離した（ページ上の座標）
     , onTouchCancel : msg
+    , onSend : Post -> msg -- 里の池：持ち場の札を押した
     , hover : Maybe Cell -- 動かしている間、移動先の候補になっているマス
     , popups : List Popup
     , dayProgress : Float -- 1日のうちどこまで進んだか（0〜1）。捕れた数の表示に使う
@@ -121,6 +124,14 @@ stage site area =
                     else
                         -- 横長の画面では、奥の棚田まで入れる
                         ( 1.6, 2.4, -8.2 )
+
+                VillagePond ->
+                    if area.width < area.height then
+                        ( 1.28, 11.5, -8.2 )
+
+                    else
+                        -- 奥の集水ますまで入れる
+                        ( 0.92, 11.5, -8.2 )
 
         -- 縦長の画面ほど上から見下ろし、池を縦に大きく見せる
         pitch =
@@ -312,6 +323,7 @@ view scene config world =
                 , fence frame config world
                 , tubs frame world
                 , volunteers frame world
+                , posted frame world
                 , walker frame world
                 ]
 
@@ -362,6 +374,7 @@ view scene config world =
             , Html.div [ H.class "lens-light" ] []
             ]
         , overlay frame config world
+        , signs frame config world
         ]
 
 
@@ -905,7 +918,8 @@ volunteers : Frame -> World -> List (Entity Space)
 volunteers frame world =
     let
         n =
-            world.crew.volunteers
+            -- 里の池では、3人が持ち場に出ている
+            world.crew.volunteers - (if world.waterway == Nothing then 0 else Waterway.crew)
 
         -- 並び始めの位置と、並べる幅。小さな池では、堤のまんなかに寄せる
         ( west, breadth ) =
@@ -915,6 +929,9 @@ volunteers frame world =
 
                 TerracePond ->
                     ( -3.9, 7.8 )
+
+                VillagePond ->
+                    ( -8, 16 )
 
         gap =
             min 1.5 (breadth / toFloat (max 1 (n - 1)))
@@ -938,6 +955,101 @@ volunteers frame world =
                     , size = 1
                     }
             )
+
+
+{-| 里の池の持ち場：立つ所の中心
+-}
+postAt : Post -> { x : Float, y : Float }
+postAt post =
+    case post of
+        Inlet ->
+            { x = Ground.canal.x, y = Ground.canal.mouth + 0.5 }
+
+        Basin ->
+            Models.sump
+
+        InPond ->
+            { x = 3.6, y = Ground.shoreAt VillagePond 3.6 - 0.7 }
+
+
+{-| 里の池：持ち場にいる仲間。水路の両岸か、池の浅場に立つ
+-}
+posted : Frame -> World -> List (Entity Space)
+posted frame world =
+    let
+        group post =
+            List.range 0 (Waterway.count post world.posts - 1) |> List.map (Tuple.pair post)
+
+        place who ( post, i ) =
+            let
+                spot =
+                    postAt post
+
+                ( dx, dy ) =
+                    case ( post, i ) of
+                        ( InPond, _ ) ->
+                            ( 1.4 * toFloat i - 1.2, 0.25 * toFloat (modBy 2 i) )
+
+                        ( _, 0 ) ->
+                            ( 1.25, 0 )
+
+                        ( _, 1 ) ->
+                            ( -1.25, 0 )
+
+                        _ ->
+                            ( 1.35, -0.9 )
+
+                ( x, y ) =
+                    ( spot.x + dx, spot.y + dy )
+            in
+            put frame
+                (someone who)
+                { x = x
+                , y = y
+                , z = max (frame.level - 0.45) (Ground.height world.site x y) + 0.04 * max 0 (sin (frame.time * 2.3 + toFloat who * 2.1)) ^ 6
+                , heading = (if post == InPond then -(pi / 2) else if dx > 0 then pi else 0) + 0.5 * sin (frame.time * 0.5 + toFloat who * 1.7)
+                , size = 1
+                }
+    in
+    if world.waterway == Nothing then
+        []
+
+    else
+        List.concatMap group Waterway.posts |> List.indexedMap place
+
+
+{-| 里の池：持ち場の札。押すと、仲間が1人そこへ移る
+-}
+signs : Frame -> Config msg -> World -> Html msg
+signs frame config world =
+    let
+        sign post =
+            let
+                spot =
+                    postAt post
+
+                ( sx, sy ) =
+                    project frame.stage spot.x spot.y 1.9
+
+                n =
+                    Waterway.count post world.posts
+            in
+            Html.button
+                [ H.class "post-sign"
+                , H.style "left" (f (100 * sx / frame.stage.width) ++ "%")
+                , H.style "top" (f (100 * sy / frame.stage.height) ++ "%")
+                , H.title (Waterway.hint post ++ "。押すと、仲間が1人ここへ移ります")
+                , Html.Events.onClick (config.onSend post)
+                ]
+                [ Html.text (Waterway.label post)
+                , Html.span [ H.class "post-crew" ] [ Html.text (String.repeat n "●" ++ String.repeat (Waterway.crew - n) "○") ]
+                ]
+    in
+    if world.waterway == Nothing then
+        Html.text ""
+
+    else
+        Html.div [ H.class "post-signs" ] (List.map sign Waterway.posts)
 
 
 {-| 罠を見て回る協力者の通り道：池の中心から見た向き（48方向）ごとの、岸際までの距離。

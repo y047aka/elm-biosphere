@@ -22,7 +22,7 @@ import Domain.Report as Report exposing (Report)
 
 type Story
     = Welcome Site
-    | MovedOn { eradicated : Bool } -- 小さな池から谷あいの池へ来た。小さな池で根絶を確かめたか
+    | MovedOn { to : Site, done : Bool } -- 次の池へ来た。前の池で目標（根絶の確認・回復）に届いたか
     | FirstPoint -- 始めてのスキルポイント
     | WinterDormancy
     | SpringAwakening
@@ -47,6 +47,7 @@ type Story
     | StragglersFound -- 一斉に調べたら、まだ残っていた
     | EradicationConfirmed -- 一斉に調べても、見つからなかった
     | EcosystemRecovered
+    | FieldsDrained -- 里の池：田んぼの落水が始まり、水路にザリガニが集まる
     | SeasonEnded Report -- 季節のレポート（年に4回）
 
 
@@ -130,6 +131,9 @@ headline story =
 
         BroodingInBurrows ->
             "繁殖期：メスが巣穴で卵を抱えている"
+
+        FieldsDrained ->
+            "田んぼの水を落とした。水路にザリガニが集まっている"
 
         _ ->
             title story
@@ -216,6 +220,9 @@ icon story =
         EcosystemRecovered ->
             "🎉"
 
+        FieldsDrained ->
+            "🌾"
+
         SeasonEnded r ->
             Report.icon r
 
@@ -226,8 +233,14 @@ title story =
         Welcome ValleyPond ->
             "ため池にアメリカザリガニが大繁殖！"
 
-        MovedOn _ ->
-            "次は、谷あいのため池へ"
+        MovedOn { to } ->
+            "次は、" ++ Pond.siteName to ++ "へ"
+
+        Welcome VillagePond ->
+            "里の池に、ザリガニが入り始めた"
+
+        FieldsDrained ->
+            "田んぼの水を落とした"
 
         Welcome TerracePond ->
             "棚田の小さな池にもアメリカザリガニが！"
@@ -314,14 +327,31 @@ body story =
         Welcome ValleyPond ->
             "このため池では、特定外来生物アメリカザリガニが増えすぎて、水草が食べ尽くされ、メダカやゲンゴロウなどの在来の生きものが姿を消しつつあります。\n\n最初は「手づかみ」しかできませんが、スキルポイントを" ++ String.fromInt (Skill.starter ValleyPond).points ++ "持って始めます。浅瀬をクリックしてザリガニを捕まえましょう。捕まえた数が「スキルポイント」になります。スキルのツリーで、技・罠・仲間・水辺の回復のうち、できることを選んで増やしましょう。\n\nポイントが集まるのは、ザリガニを捕ったときだけです。\n\n目標は、ザリガニを根絶するか、低密度に抑えて水草と在来生物を回復させることです。"
 
-        MovedOn { eradicated } ->
-            (if eradicated then
+        MovedOn { to, done } ->
+            if to == VillagePond then
+                (if done then
+                    "谷あいのため池には、水草とトンボが戻ってきました。"
+
+                 else
+                    "谷あいのため池の回復は、まだ途中です。ここからは地域の人たちが続けてくれます。"
+                )
+                    ++ "次の春、下流の里の池から相談が来ました。\n\n"
+                    ++ village
+
+            else
+                (if done then
                 "棚田の小さな池では、最後の1匹まで捕りきりました。その話を聞いて、谷あいのため池から相談が来ました。"
 
              else
                 "棚田の小さな池では、根絶を確かめるところまでは届きませんでした。そこで学んだことを持って、谷あいのため池へ向かいます。"
             )
                 ++ "\n\n季節がめぐり、次の春が来ました。ここでもアメリカザリガニが増えすぎて、水草が食べ尽くされ、在来の生きものが姿を消しつつあります。広さは小さな池の7倍以上、深さは倍以上。最後の1匹まで追うのは、ずっとむずかしくなります。\n\n根絶できなくても、できることがあります。目標は、ザリガニを低密度に抑えて、水草と在来の生きものを取り戻すことです（根絶でも達成です）。\n\n小さな池で磨いた技と、残ったポイントはそのまま使えます。ここからは、罠を増やす、仲間を集める、水辺を手入れする、も選べます。捕れる数が多いので、1ポイントに要る数も増えます。"
+
+        Welcome VillagePond ->
+            village
+
+        FieldsDrained ->
+            "稲刈りの前に、田んぼの水を落としました。田んぼにいたザリガニは水路へ移り、集水ますなどに集まります。この時期は、卵や子を抱えたメスも多く動きます。\n\n集まったザリガニは、まとまって池へ入ってきます（このゲームでは、9月11日から2週間です）。一方で、集まっている所は捕りやすい所でもあります。"
 
         Welcome TerracePond ->
             "棚田に水を送る、約" ++ String.fromInt (10 * round (Pond.squareMeters TerracePond / 10)) ++ "m²の小さな池です。ここでもアメリカザリガニが増え、水草がすっかりなくなりました。\n\nこの池の目標は根絶です。最後の1匹まで捕りきりましょう。捕まえた数が「スキルポイント」になります。まずは自分の腕を磨く池です。ここで習得したスキルは、次の池でも使えます。\n\nいなくなったことは、目では分かりません。1匹も捕れない日が" ++ String.fromInt Progress.quietDays ++ "日続いたら、みんなで一斉に調べます。\n\n環境省の手引きによると、根絶に至った例はほとんどありません。その数少ない例の1つは、約230m²のため池です。罠を置き続けて見回り、翌年の春から夏には見つからなくなりました。"
@@ -434,6 +464,13 @@ body story =
             Report.changes r |> String.join "\n\n"
 
 
+{-| 里の池の始めの説明
+-}
+village : String
+village =
+    "田んぼの中にあるこの池には、まだ水草が茂り、メダカやヤゴがいます。ところが、アメリカザリガニが見つかりました。上の池から、田んぼと水路を通って入ってきたようです。\n\nこの池の目標は、いまいる生きものを3年間守ることです。ザリガニは毎年入ってくるので、池の中だけを片付けても終わりません。\n\n仲間3人に、持ち場を頼めます。「水路の入口」は池に入るのを止め、「集水ます」は水路に集まったところを捕り、「池の中」は浅場を探します。持ち場の札を押すと、1人がそこへ移ります。いつでも変えられます。\n\n上の2つの池に残っているザリガニが少ないほど、流れてくる数も減ります。"
+
+
 {-| 同じ出来事が何度も起こりうるか。`Once` の出来事は一度伝えたら繰り返さない
 -}
 type Recurrence
@@ -466,6 +503,9 @@ recurrence story =
             EveryTime
 
         SeasonEnded _ ->
+            EveryTime
+
+        FieldsDrained ->
             EveryTime
 
         _ ->

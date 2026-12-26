@@ -14,7 +14,7 @@ import BoundingBox3d
 import Camera3d exposing (Camera3d)
 import Direction3d
 import Domain.Calendar exposing (Season(..))
-import Domain.Pond exposing (Site(..))
+import Domain.Pond as Pond exposing (Site(..))
 import Html exposing (Html)
 import Html.Attributes as H
 import Length exposing (Meters)
@@ -41,9 +41,8 @@ import WebGL.Texture
 type alias Atlas =
     { terrain : Mesh.Textured Space
     , scenery : Model
-    , terracePool : WebGL.Mesh Water.Ground
-    , valleyPool : WebGL.Mesh Water.Ground
-    , trail : Array ( Float, Float )
+    , pools : List ( Site, WebGL.Mesh Water.Ground )
+    , trails : List ( Site, Array ( Float, Float ) ) -- その池まで、1つ上の池から歩く道
     }
 
 
@@ -51,9 +50,8 @@ prepare : () -> Atlas
 prepare () =
     { terrain = Region.terrain
     , scenery = Region.scenery
-    , terracePool = Water.meshOf (Region.poolVertices TerracePond)
-    , valleyPool = Water.meshOf (Region.poolVertices ValleyPond)
-    , trail = Array.fromList Region.trail
+    , pools = List.map (\site -> ( site, Water.meshOf (Region.poolVertices site) )) Pond.sites
+    , trails = List.map (\site -> ( site, Array.fromList (Region.trail site) )) Pond.sites
     }
 
 
@@ -72,9 +70,15 @@ type alias Condition =
     }
 
 
-untouched : Condition
-untouched =
-    { murk = 0.95, plants = 0, crayfish = 1, life = 0 }
+untouched : Site -> Condition
+untouched site =
+    case site of
+        VillagePond ->
+            -- まだ水草と生きもののいる池に、ザリガニが入り始めたところ
+            { murk = 0.15, plants = 0.55, crayfish = 0.05, life = 1 }
+
+        _ ->
+            { murk = 0.95, plants = 0, crayfish = 1, life = 0 }
 
 
 {-| カメラが寄っていく池と、どこまで寄ったか（0〜1）
@@ -85,7 +89,7 @@ type alias Focus =
 
 type Walkers
     = At Site
-    | OnTheWay Float -- 上の池から下の池へ（0〜1）
+    | OnTheWay Site Float -- その池へ、1つ上の池から（0〜1）
 
 
 
@@ -108,7 +112,7 @@ bounds =
         (Point3d.meters (Region.extent.east + 1) (Region.extent.north + 1) 14)
 
 
-{-| 2つの池と道が、上下に重ねる文字と説明（`left`・`top`・`bottom`）を除いた所に収まるように、カメラを決める
+{-| 3つの池と道が、上下に重ねる文字と説明（`left`・`top`・`bottom`）を除いた所に収まるように、カメラを決める
 -}
 stage : { width : Float, height : Float, left : Float, top : Float, bottom : Float, pixelRatio : Float } -> Focus -> Stage
 stage area focus =
@@ -122,9 +126,9 @@ stage area focus =
         lens =
             tan (degrees 13)
 
-        -- 収めたい範囲：横は池と道、縦は上の池から堤の下の道まで
+        -- 収めたい範囲：横は池と道、縦は上の池から里の池の堤まで
         far =
-            max (6.9 / (lens * (area.width - area.left) / area.height)) (5.6 / (lens * clear / area.height))
+            max (6.9 / (lens * (area.width - area.left) / area.height)) (7.5 / (lens * clear / area.height))
 
         ( near, ( x, y, z ) ) =
             case focus of
@@ -146,7 +150,7 @@ stage area focus =
 
         -- 空いている帯のまんなかに谷の中心が来るように、見る点をずらす
         home =
-            { x = -0.4 - area.left / area.height * far * lens, y = 1.7 + (area.top - area.bottom) / area.height * far * lens / sin (degrees pitch), z = 1.3 }
+            { x = -0.4 - area.left / area.height * far * lens, y = -1.2 + (area.top - area.bottom) / area.height * far * lens / sin (degrees pitch), z = 1.3 }
 
         camera =
             Camera3d.lookAt
@@ -217,7 +221,7 @@ view scene =
 
         creatures =
             Lens.backdrop bounds
-                :: List.concatMap (\site -> pondLife scene.time site (scene.condition site) put) [ TerracePond, ValleyPond ]
+                :: List.concatMap (\site -> pondLife scene.time site (scene.condition site) put) Pond.sites
 
         eye =
             Vec3.fromRecord (Point3d.toMeters (Camera3d.eyePoint st.camera))
@@ -241,7 +245,7 @@ view scene =
                 }
 
         pools =
-            [ ( TerracePond, scene.atlas.terracePool ), ( ValleyPond, scene.atlas.valleyPool ) ]
+            scene.atlas.pools
     in
     Html.div [ H.class "map-3d" ]
         [ WebGL.toHtmlWith
@@ -277,6 +281,9 @@ pondLife time site c put =
 
                 ValleyPond ->
                     ( 14, 26, 4 )
+
+                VillagePond ->
+                    ( 10, 18, 3 )
 
         some most share =
             List.range 1 (round (toFloat most * clamp 0 1 share))
@@ -340,16 +347,16 @@ people =
 walkers : { scene | atlas : Atlas, time : Float, walkers : Walkers } -> (Model -> Pose -> Entity Space) -> List (Entity Space)
 walkers scene put =
     let
-        length =
-            toFloat (Array.length scene.atlas.trail - 1)
-
-        at k =
+        at trail k =
             let
+                length =
+                    toFloat (Array.length trail - 1)
+
                 t =
                     clamp 0 (length - 0.001) (k * length)
 
                 spot i =
-                    Array.get i scene.atlas.trail |> Maybe.withDefault ( 0, 0 )
+                    Array.get i trail |> Maybe.withDefault ( 0, 0 )
 
                 ( ( ax, ay ), ( bx, by ) ) =
                     ( spot (floor t), spot (floor t + 1) )
@@ -372,6 +379,9 @@ walkers scene put =
 
                         ValleyPond ->
                             { x = 1.9, y = -2.75 }
+
+                        VillagePond ->
+                            { x = 2.2, y = -9.45 }
             in
             List.indexedMap
                 (\i person ->
@@ -382,12 +392,16 @@ walkers scene put =
                 )
                 people
 
-        OnTheWay k ->
+        OnTheWay to k ->
+            let
+                trail =
+                    List.filter (Tuple.first >> (==) to) scene.atlas.trails |> List.head |> Maybe.map Tuple.second |> Maybe.withDefault Array.empty
+            in
             List.indexedMap
                 (\i person ->
                     let
                         spot =
-                            at (k - 0.055 * toFloat i * rampUp k)
+                            at trail (k - 0.055 * toFloat i * rampUp k)
                     in
                     stand { x = spot.x + 0.5 * toFloat i * (1 - rampUp k), y = spot.y } spot.heading (0.07 * abs (sin (scene.time * 7 + toFloat i * 1.3))) person
                 )

@@ -59,11 +59,12 @@ type Paint
     | PadFlower
     | RoadsideFlower
     | Mud
+    | Stream
 
 
 paints : List Paint
 paints =
-    [ Leaf, LeafWarm, Pine, Blossom, Bark, Blade, Reed, ReedHead, Stone, Wood, WoodDark, Thatch, Wall, Skin, Straw, ShirtBlue, ShirtYellow, ShirtGreen, ShirtPink, Wader, Black, White, Red, RedDark, RedPale, Funa, Medaka, Carp, Loach, Dragonfly, Beetle, Shell, Cage, Metal, MetalDark, Buoy, Weed, Pad, PadFlower, RoadsideFlower, Mud ]
+    [ Leaf, LeafWarm, Pine, Blossom, Bark, Blade, Reed, ReedHead, Stone, Wood, WoodDark, Thatch, Wall, Skin, Straw, ShirtBlue, ShirtYellow, ShirtGreen, ShirtPink, Wader, Black, White, Red, RedDark, RedPale, Funa, Medaka, Carp, Loach, Dragonfly, Beetle, Shell, Cage, Metal, MetalDark, Buoy, Weed, Pad, PadFlower, RoadsideFlower, Mud, Stream ]
 
 
 columns : Int
@@ -209,6 +210,9 @@ shades season paint =
 
         Cage ->
             ( "#a87414", "#ffd560" )
+
+        Stream ->
+            ( "#5fa9c4", "#a6dbe8" )
 
         Metal ->
             ( "#8b989f", "#f4f8fa" )

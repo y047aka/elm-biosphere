@@ -8,6 +8,7 @@ module Domain.Natives exposing
     , get
     , group
     , initial
+    , thriving
     , label
     , mobility
     , note
@@ -80,6 +81,13 @@ initial room =
     , dragonfly = 80 * room
     , snail = 150 * room
     }
+
+
+{-| 生きものがそろっている池の数。回復の目安の1.3倍（倍率は仮定）
+-}
+thriving : Float -> Natives
+thriving room =
+    List.foldl (\n -> set n (1.3 * target room n)) (initial room) all
 
 
 get : Native -> Natives -> Float

@@ -1,9 +1,9 @@
 module View.Scene.Region exposing (Spot, extent, height, image, poolScale, poolVertices, scenery, spotOf, streamside, terrain, trail)
 
-{-| 地域の地図の地形と風景：ひとつの谷に、2つのため池と棚田・田んぼ・集落がある。
+{-| 地域の地図の地形と風景：ひとつの谷に、3つのため池と棚田・田んぼ・集落がある。
 
-水は奥の山から手前の田んぼへ流れる。棚田の小さな池は上の段々の中、谷あいのため池はその下にある。
-池の大きさの比は、実際の広さ（約210m²と約1600m²）におよそ合わせた。木・家・人は、見やすいように大きく描く。
+水は奥の山から手前の田んぼへ流れる。棚田の小さな池は上の段々の中、谷あいのため池はその下、里の池は田んぼの中にある。
+池の大きさの比は、実際の広さにおよそ合わせた。木・家・人は、見やすいように大きく描く。
 この地形は地図のための絵で、池の中の計算には使わない。
 
 -}
@@ -45,10 +45,13 @@ spotOf site =
         ValleyPond ->
             { x = 2.5, y = 0.4, rx = 2.9, ry = 2.3, level = 1.05 }
 
+        VillagePond ->
+            { x = 3.1, y = -7.3, rx = 2.1, ry = 1.5, level = 0.18 }
+
 
 spots : List Spot
 spots =
-    [ spotOf TerracePond, spotOf ValleyPond ]
+    List.map spotOf Domain.Pond.sites
 
 
 {-| 池の中心から見た位置（0が中心、1が岸）
@@ -76,10 +79,30 @@ within s x y =
     sqrt (dx * dx + dy * dy) * wobble * dam
 
 
-{-| 池の間を人が歩く道（上の池から下の池へ）
+{-| その池まで、1つ上の池から人が歩く道
 -}
-trail : List ( Float, Float )
-trail =
+trail : Site -> List ( Float, Float )
+trail site =
+    case site of
+        VillagePond ->
+            villageTrail
+
+        _ ->
+            valleyTrail
+
+
+villageTrail : List ( Float, Float )
+villageTrail =
+    smoothed [ ( 1.9, -2.75 ), ( 0.7, -3.0 ), ( 0.3, -4.4 ), ( 0.2, -7 ), ( 0.6, -9 ), ( 2.2, -9.45 ) ]
+
+
+toTrail : Float -> Float -> Float
+toTrail x y =
+    min (distanceTo valleyTrail x y) (distanceTo villageTrail x y)
+
+
+valleyTrail : List ( Float, Float )
+valleyTrail =
     smoothed [ ( -4.6, 3.95 ), ( -6.2, 3.2 ), ( -6.3, 1.7 ), ( -4.6, 0.6 ), ( -3.1, -0.5 ), ( -1.9, -2.0 ), ( 0.2, -2.75 ), ( 1.9, -2.75 ) ]
 
 
@@ -95,7 +118,8 @@ streams =
     [ smoothed [ ( -5.8, 21 ), ( -4.6, 15 ), ( -5.6, 11 ), ( -4.4, 8.4 ), ( -4.1, 6.1 ) ]
     , smoothed [ ( -3.1, 4.7 ), ( -1.9, 3.9 ), ( -1.2, 2.6 ), ( -0.2, 1.7 ), ( 0.4, 1.4 ) ]
     , smoothed [ ( 7.5, 20 ), ( 5.4, 12 ), ( 6, 7.5 ), ( 4.4, 4.6 ), ( 3.8, 2.4 ) ]
-    , smoothed [ ( 3.3, -1.7 ), ( 3.6, -3.2 ), ( 2.6, -5.2 ), ( 3, -8 ), ( 2.2, -12 ), ( 1.4, -18 ) ]
+    , smoothed [ ( 3.3, -1.7 ), ( 3.6, -3.2 ), ( 2.6, -4.8 ), ( 2.9, -6.2 ) ]
+    , smoothed [ ( 3.6, -8.7 ), ( 3.7, -10 ), ( 2.8, -12.5 ), ( 1.4, -18 ) ]
     ]
 
 
@@ -372,7 +396,13 @@ fields =
             (\( ( x, y ), ( w, h ) ) ->
                 (List.range 0 4 |> List.all (\i -> toStream (x + w * toFloat i / 4) (y + h / 2) > 0.75))
                     && not (inVillage (x + w / 2) (y + h / 2))
+                    && (corners ( ( x, y ), ( w, h ) ) |> List.all (\( cx, cy ) -> within (spotOf VillagePond) cx cy > 1.32 && distanceTo villageTrail cx cy > 0.3))
             )
+
+
+corners : ( ( Float, Float ), ( Float, Float ) ) -> List ( Float, Float )
+corners ( ( x, y ), ( w, h ) ) =
+    List.range 0 8 |> List.map (\i -> ( x + w * toFloat (modBy 3 i) / 2, y + h * toFloat (i // 3) / 2 ))
 
 
 inVillage : Float -> Float -> Bool
@@ -394,7 +424,7 @@ terraceFields =
                     ( cx, cy ) =
                         ( x + w / 2, y + h / 2 )
                 in
-                within (spotOf TerracePond) cx cy > 1.5 && distanceTo trail cx cy > 0.6 && toStream cx cy > 0.6 && cy < 9
+                within (spotOf TerracePond) cx cy > 1.5 && toTrail cx cy > 0.6 && toStream cx cy > 0.6 && cy < 9
             )
 
 
@@ -475,7 +505,7 @@ trees =
                     && open
                     && terraced x y < 0.05
                     && toStream x y > 0.45
-                    && distanceTo trail x y > 0.6
+                    && toTrail x y > 0.6
                     && distanceTo road x y > 0.6
                     && not (abs (x - 7.6) < 1.3 && abs (y + 2) < 1.2)
             )
@@ -491,7 +521,7 @@ scenery =
             Models.hut |> grow 0.5 |> turn h.facing |> planted h.x h.y
 
         ricePlants =
-            (fields |> List.filter (\( ( x, y ), _ ) -> y > -9 && abs x < 13))
+            (fields |> List.filter (\( ( x, y ), _ ) -> y > -11 && abs x < 13))
                 ++ terraceFields
                 |> List.indexedMap
                     (\n ( ( x, y ), ( w, h ) ) ->
@@ -518,7 +548,7 @@ scenery =
                             ( x, y ) =
                                 ( -9 + 18 * hash (k * 7 + 1), -3 + 12 * hash (k * 11 + 2) )
                         in
-                        if List.all (\s -> within s x y > 1.35) spots && terraced x y < 0.05 && toStream x y > 0.35 && distanceTo trail x y > 0.4 && distanceTo road x y > 0.4 then
+                        if List.all (\s -> within s x y > 1.35) spots && terraced x y < 0.05 && toStream x y > 0.35 && toTrail x y > 0.4 && distanceTo road x y > 0.4 then
                             planted x y (Models.bush (if modBy 2 k == 0 then Leaf else LeafWarm) (0.4 + 0.25 * hash (k * 3)))
 
                         else
@@ -542,7 +572,7 @@ scenery =
                                     []
                             )
                 )
-                [ TerracePond, ValleyPond ]
+                Domain.Pond.sites
     in
     Models.shaded
         [ List.concatMap (\( seed, x, y ) -> planted x y (tree seed)) trees
@@ -641,7 +671,7 @@ image season =
             ++ List.map (rect c.ridge) (List.map (\( ( x, y ), ( w, h ) ) -> ( ( x - 0.15, y - 0.13 ), ( w + 0.3, h + 0.26 ) )) fields)
             ++ List.map (rect c.paddy) (fields ++ terraceFields)
             ++ [ "<g filter='url(#soft)'>" ]
-            ++ [ line c.path 0.4 road, line c.path 0.3 trail ]
+            ++ [ line c.path 0.4 road, line c.path 0.3 valleyTrail, line c.path 0.3 villageTrail ]
             ++ List.map (line "#8a7a58" 0.5) streams
             ++ [ "</g>" ]
             ++ List.map (line c.water 0.22) streams

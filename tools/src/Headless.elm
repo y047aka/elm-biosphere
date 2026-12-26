@@ -234,7 +234,7 @@ runStrategy seed ( name, strategy ) =
                 loop (day + 1) ( w1, log ++ line ++ storyLog )
 
         ( _, lines ) =
-            loop 1 ( World.init Pond.ValleyPond Calendar.start (Skill.starter Pond.ValleyPond) seed, [] )
+            loop 1 ( World.init Pond.ValleyPond Calendar.start 1 (Skill.starter Pond.ValleyPond) seed, [] )
     in
     "=== " ++ name ++ " ===\n" ++ String.join "\n" lines
 

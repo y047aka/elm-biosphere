@@ -41,10 +41,11 @@ module Domain.Pond exposing
 
 {-| ため池の地形。
 
-池は2つあり、`Site` で選ぶ。
+池は3つあり、`Site` で選ぶ。
 
   - `ValleyPond`：谷をせき止めて造られた「谷池」。約1600m²、いちばん深い所で約1.5m。
   - `TerracePond`：棚田に水を送る小さな池。約210m²、いちばん深い所で約0.65m。
+  - `VillagePond`：里の田んぼの中にある浅い池。上の2つの池と、水路でつながっている。約900m²、いちばん深い所で約1m。
 
 どちらも、下流側（画面下）に土の堤（堤体）、上流側（画面上）に浅い所があり、堤の近くがいちばん深い。
 1マス = 2.5m × 2.5m。
@@ -64,7 +65,7 @@ module Domain.Pond exposing
 `Domain.WaterMap` などの入れ物は、この番号を `ordinal` で読んで配列の位置に使う。
 
 どちらのマスも、どの池のものかを自分で持っている。マスから地形や近傍を引くときに池を渡す必要がなく、
-2つの池のマスを取り違えることもない。
+別の池のマスを取り違えることもない。
 
 -}
 
@@ -93,13 +94,14 @@ cellArea =
 type Site
     = ValleyPond
     | TerracePond
+    | VillagePond
 
 
-{-| ステージの順。最後の1匹まで追える小さな池から、根絶のむずかしい広い池へ進む
+{-| ステージの順。最後の1匹まで追える小さな池から、根絶のむずかしい広い池へ、さらに水路でつながる池へ進む
 -}
 sites : List Site
 sites =
-    [ TerracePond, ValleyPond ]
+    [ TerracePond, ValleyPond, VillagePond ]
 
 
 firstSite : Site
@@ -116,6 +118,9 @@ nextSite site =
             Just ValleyPond
 
         ValleyPond ->
+            Just VillagePond
+
+        VillagePond ->
             Nothing
 
 
@@ -127,6 +132,9 @@ siteName site =
 
         TerracePond ->
             "棚田の小さな池"
+
+        VillagePond ->
+            "里の池"
 
 
 type Terrain
@@ -206,6 +214,9 @@ chartOf site =
         TerracePond ->
             terrace
 
+        VillagePond ->
+            village
+
 
 valley : Chart
 valley =
@@ -215,6 +226,11 @@ valley =
 terrace : Chart
 terrace =
     survey TerracePond
+
+
+village : Chart
+village =
+    survey VillagePond
 
 
 survey : Site -> Chart
@@ -407,6 +423,9 @@ maxDrawdown site =
         TerracePond ->
             0.6
 
+        VillagePond ->
+            1
+
 
 
 -- GEOMETRY
@@ -422,6 +441,9 @@ basin site =
 
         TerracePond ->
             { halfWidth = 4.4, length = 5, shoal = 0.1, slope = 0.62 }
+
+        VillagePond ->
+            { halfWidth = 9.2, length = 9.2, shoal = 0.12, slope = 1.0 }
 
 
 normalizedRadius : Site -> Int -> Int -> Float

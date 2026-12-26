@@ -1,4 +1,4 @@
-module View.Scene.Ground exposing (Look, bedOf, centerOf, extent, height, image, inPaddy, levelAt, riceRow, terraceRows, terrain, waterVertices)
+module View.Scene.Ground exposing (Look, canal, bedOf, centerOf, extent, height, image, inPaddy, levelAt, riceRow, shoreAt, terraceRows, terrain, waterVertices)
 
 {-| 立体の池の地形。
 
@@ -74,6 +74,9 @@ cellHeights site =
         TerracePond ->
             terraceHeights
 
+        VillagePond ->
+            villageHeights
+
 
 valleyHeights : Array Float
 valleyHeights =
@@ -83,6 +86,11 @@ valleyHeights =
 terraceHeights : Array Float
 terraceHeights =
     survey TerracePond
+
+
+villageHeights : Array Float
+villageHeights =
+    survey VillagePond
 
 
 {-| 棚田の段の高さ。`y` は奥行き方向の位置（マスの中心）。石垣は段の手前の1マスに立つ
@@ -106,6 +114,9 @@ lift site y =
             else
                 1.8
 
+        VillagePond ->
+            0
+
 
 {-| 棚田の田んぼがある帯（奥行き方向の範囲）
 -}
@@ -118,8 +129,33 @@ bands site =
         TerracePond ->
             [ ( 3.6, 5.45 ), ( 6.6, 8.45 ) ]
 
+        VillagePond ->
+            [ ( 5.2, 7.05 ), ( 7.7, 9.55 ), ( 10.2, 12.05 ) ]
 
-{-| 棚田の田んぼの中か
+
+{-| 里の池：田んぼの間を通って池に入る水路（横の位置と、奥行き方向の範囲）
+-}
+canal : { x : Float, mouth : Float, back : Float }
+canal =
+    { x = -3.5, mouth = shoreAt VillagePond -3.5, back = 15 }
+
+
+{-| 横の位置 `x` での、奥の岸の奥行き方向の位置
+-}
+shoreAt : Site -> Float -> Float
+shoreAt site x =
+    let
+        down y =
+            if y < -5 || height site x y < 0 then
+                y
+
+            else
+                down (y - 0.1)
+    in
+    down 8
+
+
+{-| 田んぼの中か
 -}
 inPaddy : Site -> Float -> Float -> Bool
 inPaddy site x y =
@@ -177,7 +213,7 @@ outside site x y =
         -0.35
 
     else
-        0.44 + lift site y + 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
+        0.44 + lift site y + (if site == VillagePond then 2.6 * rise 15 27 y + 0.5 * rise 16 26 (abs x) else 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x)) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
 
 
 height : Site -> Float -> Float -> Float
@@ -382,7 +418,12 @@ image site season =
             bands site
                 |> List.concatMap
                     (\( from, to ) ->
-                        rect "#8f8877" ( -34, from - 1.0 ) ( 34, from - 0.25 )
+                        (if site == VillagePond then
+                            -- 平地の田んぼ：石垣はなく、あぜで区切る
+                            [ rect c.ridge ( -13.3, from - 0.3 ) ( 13.3, to + 0.3 ) ]
+
+                         else
+                         rect "#8f8877" ( -34, from - 1.0 ) ( 34, from - 0.25 )
                             :: (List.range 0 259
                                     |> List.map
                                         (\k ->
@@ -400,7 +441,7 @@ image site season =
                                                 ( -33.8 + 0.26 * toFloat k + 0.1 * hash (k * 7), from - 0.9 + 0.5 * hash (k * 11 + round from) )
                                                 (0.12 + 0.06 * hash (k * 13))
                                         )
-                               )
+                               ))
                             ++ (List.range -2 2
                                     |> List.map
                                         (\k ->

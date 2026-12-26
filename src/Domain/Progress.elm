@@ -21,6 +21,7 @@ import Domain.Pond as Pond exposing (Site(..))
 -}
 type Aim
     = Recover -- 低密度に抑えて、生態系を回復させる（根絶でも達成）
+    | Protect -- 入ってくるザリガニから、いまいる生きものを守る
     | Eradicate -- 根絶し、いなくなったことを確かめる
 
 
@@ -33,6 +34,9 @@ aim site =
         TerracePond ->
             Eradicate
 
+        VillagePond ->
+            Protect
+
 
 {-| 総合評価までの年数
 -}
@@ -43,6 +47,9 @@ years site =
             5
 
         TerracePond ->
+            3
+
+        VillagePond ->
             3
 
 

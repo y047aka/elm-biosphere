@@ -22,6 +22,7 @@ import Domain.Report as Report exposing (Report)
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Story(..))
 import Domain.Trouble as Trouble
+import Domain.Waterway as Waterway
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
 import Html.Attributes exposing (attribute, class, classList, style, title)
@@ -209,7 +210,7 @@ titled map opening place site kit flags =
         ( layout, stage ) =
             arrange site flags
     in
-    { world = World.init site opening kit flags.seed
+    { world = World.init site opening (upstream map) kit flags.seed
     , flags = flags
     , screen = MapScreen
     , accumulator = 0
@@ -313,6 +314,20 @@ arrive journey model =
         enter journey.greeting journey.opening journey.kit journey.to there
 
 
+{-| 里の池に流れてくるザリガニのもと：上の2つの池に残っている割合（池の広さで重みを付ける。活動していない池は手つかずのまま）
+-}
+upstream : Map -> Float
+upstream map =
+    let
+        left site =
+            recordOf site map |> Maybe.map (.condition >> .crayfish) |> Maybe.withDefault 1 |> clamp 0 1
+
+        above =
+            List.filter ((/=) Pond.VillagePond) Pond.sites
+    in
+    List.sum (List.map (\site -> Pond.squareMeters site * left site) above) / List.sum (List.map Pond.squareMeters above)
+
+
 {-| 離れる池の様子を、地図に残す
 -}
 recorded : Model -> Map
@@ -329,9 +344,15 @@ recorded model =
             , condition =
                 { murk =
                     -- 手つかずの池の濁りは約0.7。地図では、それを始めの色に揃える
-                    MapScene.untouched.murk * min 1 (World.turbidity w / 0.7)
+                    0.95 * min 1 (World.turbidity w / 0.7)
                 , plants = World.plantCover w
-                , crayfish = (World.crayfishTotals w).adults / max 1 w.initialAdults
+                , crayfish = (if w.site == Pond.VillagePond then
+                        -- 始めはほとんどいないので、この広さの池が増えきったときと比べる
+                        (World.crayfishTotals w).adults / 800
+
+                     else
+                        (World.crayfishTotals w).adults / max 1 w.initialAdults
+                    )
                 , life = World.recovery w
                 }
             , summary =
@@ -340,6 +361,9 @@ recorded model =
 
                 else if Progress.aim w.site == Recover && Progress.recovered (World.goals w) then
                     "回復の目標を達成しました"
+
+                else if Progress.aim w.site == Protect && World.kept w >= 5 then
+                    "水草と生きものを守りました"
 
                 else
                     "ザリガニを" ++ int (World.totalCaught w) ++ "匹駆除しました"
@@ -690,7 +714,7 @@ update msg model =
         MoveOn site ->
             depart
                 { to = site
-                , greeting = MovedOn { eradicated = World.eradicated model.world }
+                , greeting = MovedOn { to = site, done = World.eradicated model.world || (Progress.aim model.world.site == Recover && Progress.recovered (World.goals model.world)) }
                 , kit = World.kit model.world
                 , leaving = model.world.date
                 , opening = Calendar.nextSpring model.world.date
@@ -771,6 +795,17 @@ command cmd popupCell model =
 
                         MoveTrap _ c ->
                             Just { text = "罠を動かしました：" ++ sitingAt c model.world, age = 0 }
+
+                        Send post ->
+                            Just
+                                { text =
+                                    if world.posts == model.world.posts then
+                                        "3人とも、もう「" ++ Waterway.label post ++ "」にいます"
+
+                                    else
+                                        "仲間が1人、「" ++ Waterway.label post ++ "」へ移りました"
+                                , age = 0
+                                }
 
                         _ ->
                             model.toast
@@ -1081,7 +1116,7 @@ reportTab ago w =
             div []
                 [ heading (Report.icon r ++ " " ++ String.fromInt r.year ++ "年目 " ++ Calendar.seasonLabel r.season ++ "（途中）")
                 , div [ class "more" ]
-                    [ div [ class "panel" ] [ reportTable r ]
+                    [ div [ class "panel" ] [ reportTable w r ]
                     , goalsPanel w
                     , div [ class "stack" ] [ conditionPanel w, belongingsPanel w ]
                     ]
@@ -1092,7 +1127,7 @@ reportTab ago w =
             div []
                 [ heading (Report.icon r ++ " " ++ Report.title r)
                 , div [ class "panel past-report" ]
-                    (reportTable r :: List.map (\t -> p [] [ text t ]) (Report.changes r) ++ reportTroubles r)
+                    (reportTable w r :: List.map (\t -> p [] [ text t ]) (Report.changes r) ++ reportTroubles r)
                 ]
 
         _ ->
@@ -1138,6 +1173,7 @@ pond model =
             , onTouchMove = TouchMoveTo
             , onTouchEnd = TouchEndAt
             , onTouchCancel = CancelDrag
+            , onSend = Send >> Issue
             , hover = model.hover
             , popups = model.popups
             , dayProgress = model.accumulator
@@ -1182,7 +1218,7 @@ currentLook model =
             Nothing
 
 
-{-| 地域の地図：立体の谷に2つの池の名札を立て、選んだ池の説明を添える。
+{-| 地域の地図：立体の谷に3つの池の名札を立て、選んだ池の説明を添える。
 余白（`left`・`top`・`bottom`）は、docs/index.html の CSS（.map-screen）と揃えること
 -}
 mapView : Model -> Html Msg
@@ -1245,14 +1281,14 @@ mapView model =
                             case map.journey of
                                 Just j ->
                                     if j.walk > 0 then
-                                        MapScene.OnTheWay walked
+                                        MapScene.OnTheWay j.to walked
 
                                     else
                                         MapScene.At j.to
 
                                 Nothing ->
                                     MapScene.At map.selected
-                        , condition = \site -> recordOf site map |> Maybe.map .condition |> Maybe.withDefault MapScene.untouched
+                        , condition = \site -> recordOf site map |> Maybe.map .condition |> Maybe.withDefault (MapScene.untouched site)
                         }
 
                 Drawing ->
@@ -1335,6 +1371,9 @@ mapCard map =
                 Recover ->
                     "生態系の回復（根絶でも達成）"
 
+                Protect ->
+                    "水草と生きものを守る"
+
                 Eradicate ->
                     "根絶"
 
@@ -1345,6 +1384,9 @@ mapCard map =
 
                 Pond.ValleyPond ->
                     "谷をせき止めた、大きなため池です。仲間を集め、罠を増やし、水辺を育てます。ここから始めるときは、スキルポイントを" ++ String.fromInt (Skill.starter site).points ++ "持って始めます。"
+
+                Pond.VillagePond ->
+                    "田んぼの中の、水草と生きものが残る池です。上の池から水路を通って、毎年ザリガニが入ってきます。仲間3人の持ち場を決めて、入ってくるザリガニを減らします。上の池を片付けてから来ると、流れてくる数も減ります。（試作中の池です）"
     in
     div [ class "map-card" ]
         [ p [ class "map-intro" ] [ text "里山のため池でアメリカザリガニが大繁殖し、水草も、メダカやトンボのヤゴも姿を消しつつあります。地域の仲間と、池の生きものを取り戻しましょう。" ]
@@ -1661,11 +1703,22 @@ belongingsPanel w =
 -}
 recoveryView : World -> Html Msg
 recoveryView w =
-    div [ class "pill pond-recovery", title "水草・在来の生きもの・水の澄み具合が戻った度合いです" ]
-        [ span [] [ text "🌿 ", span [ class "recovery-word" ] [ text "池の回復" ] ]
+    div [ class "pill pond-recovery", title "水草・在来の生きもの・水の澄み具合が戻った（残っている）度合いです" ]
+        [ span [] [ text "🌿 ", span [ class "recovery-word" ] [ text (recoveryLabel w) ] ]
         , div [ class "bar" ] [ div [ class "fill", style "width" (pct (World.recovery w)) ] [] ]
         , span [ class "num" ] [ text (int (100 * World.recovery w) ++ "%") ]
         ]
+
+
+{-| 守る池では、始めから豊かなので「回復」とは呼ばない
+-}
+recoveryLabel : World -> String
+recoveryLabel w =
+    if Progress.aim w.site == Protect then
+        "池の豊かさ"
+
+    else
+        "池の回復"
 
 
 pct : Float -> String
@@ -1708,6 +1761,9 @@ meansLayers =
 
                 ByDraining ->
                     "#66788a"
+
+                ByWaterway ->
+                    "#c2a02c"
     in
     List.map (\means -> { name = Catches.label means, color = color means, pick = Catches.got means >> Crayfish.total }) Catches.allMeans
 
@@ -1819,6 +1875,9 @@ goalsPanel w =
                 Recover ->
                     "生態系回復の目標"
 
+                Protect ->
+                    "守りたい生きもの"
+
                 Eradicate ->
                     "根絶の目標"
 
@@ -1826,6 +1885,9 @@ goalsPanel w =
             case Progress.aim w.site of
                 Recover ->
                     ( List.map goalRow goals, "すべて達成すると、この池はよみがえります。ザリガニの根絶でもクリア" )
+
+                Protect ->
+                    ( List.map goalRow goals, "3年目の終わりに、いくつ残っているかで評価します。ザリガニは毎年入ってくるので、根絶は目標にしません" )
 
                 Eradicate ->
                     ( [ goalRow
@@ -2055,8 +2117,8 @@ planView model =
 
 {-| 季節のレポートの表：季節のはじめと終わりを並べる
 -}
-reportTable : Report -> Html Msg
-reportTable r =
+reportTable : World -> Report -> Html Msg
+reportTable w r =
     let
         row label unit f =
             Html.tr []
@@ -2074,7 +2136,7 @@ reportTable r =
         [ Html.table []
             [ Html.thead [] [ Html.tr [] [ Html.th [] [], Html.th [] [ text r.start.date ], Html.th [] [], Html.th [] [ text r.end.date ] ] ]
             , Html.tbody []
-                [ row "池の回復" "%" .recovery
+                [ row (recoveryLabel w) "%" .recovery
                 , row "水草" "%" .plantCover
                 , row "透明度" "cm" .transparency
                 , row "協力者" "人" .volunteers
@@ -2202,7 +2264,7 @@ dialogView model =
                      ]
                         ++ (case story of
                                 SeasonEnded r ->
-                                    [ reportTable r ]
+                                    [ reportTable model.world r ]
 
                                 _ ->
                                     []
@@ -2244,11 +2306,24 @@ finalEvaluation w =
                 3
 
             else
-                case phase of
-                    Declining ->
+                case ( aim, phase ) of
+                    ( Protect, _ ) ->
+                        if met >= 5 then
+                            3
+
+                        else if met >= 3 then
+                            2
+
+                        else if met >= 1 then
+                            1
+
+                        else
+                            0
+
+                    ( _, Declining ) ->
                         1
 
-                    HighDensity ->
+                    ( _, HighDensity ) ->
                         0
 
                     _ ->
@@ -2266,6 +2341,18 @@ finalEvaluation w =
 
                 ( 3, Eradicate ) ->
                     "すばらしい！この池のザリガニを根絶しました。"
+
+                ( 3, Protect ) ->
+                    "すばらしい！ザリガニが入ってきても、水草と生きものが残りました。"
+
+                ( 2, Protect ) ->
+                    "減った生きものもいますが、多くは残りました。ザリガニはこれからも入ってきます。"
+
+                ( 1, Protect ) ->
+                    "多くの生きものが減ってしまいました。田んぼの水を落とす9月と、池の中で増える夏が分かれ目です。"
+
+                ( _, Protect ) ->
+                    "水草と生きものが、ほとんど姿を消してしまいました。上の池に残るザリガニが少ないほど、流れてくる数は減ります。"
 
                 ( 2, Recover ) ->
                     "ザリガニを低密度に抑えられています。この調子で続けましょう。"
@@ -2285,6 +2372,9 @@ finalEvaluation w =
         , p [] [ text ("駆除したザリガニ " ++ int (World.totalCaught w) ++ "匹"
                     ++ (if aim == Recover then
                             " ／ 回復目標 " ++ String.fromInt met ++ "/" ++ String.fromInt (List.length goals) ++ " 達成"
+
+                        else if aim == Protect then
+                            " ／ 守れた目標 " ++ String.fromInt met ++ "/" ++ String.fromInt (List.length goals)
 
                         else
                             ""

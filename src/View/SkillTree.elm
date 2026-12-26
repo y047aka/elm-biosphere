@@ -7,7 +7,7 @@ module View.SkillTree exposing (Config, view)
 import Domain.Management as M
 import Domain.Catches as Catches
 import Domain.Crayfish as Crayfish
-import Domain.Pond exposing (Site)
+import Domain.Pond exposing (Site(..))
 import Domain.Skill as Skill exposing (Branch(..), Deed(..), Skill)
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, p, span, text)
@@ -217,7 +217,7 @@ detail config w =
             div [ class "tree-detail" ]
                 [ p [] [ text
                         ("気になるスキルを押すと、説明が出ます。どの枝から伸ばしてもかまいません。"
-                            ++ (if List.length (Skill.branches w.site) < 4 then
+                            ++ (if w.site == TerracePond then
                                     "罠の増設や改良、仲間と水辺の枝は、次の池で選べるようになります。"
 
                                 else

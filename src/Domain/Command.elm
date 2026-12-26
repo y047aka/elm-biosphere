@@ -6,6 +6,7 @@ module Domain.Command exposing (Command(..))
 
 import Domain.Pond exposing (WaterCell)
 import Domain.Skill exposing (Skill)
+import Domain.Waterway exposing (Post)
 
 
 type Command
@@ -14,3 +15,4 @@ type Command
     | MoveFence WaterCell WaterCell -- 囲いを、つかんだマスが別のマスに来るように動かす
     | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす
     | DecideKaibori Bool -- 10月の節目で、この冬に池干しをするか決める
+    | Send Post -- 里の池：仲間を1人、その持ち場へ送る
