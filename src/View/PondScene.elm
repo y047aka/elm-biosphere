@@ -1,4 +1,4 @@
-module View.PondScene exposing (Carrying(..), Config, Popup, Stage, cellAtPoint, legend, stage, view)
+module View.PondScene exposing (Carrying(..), Config, Place, Popup, Stage, cellAtPoint, legend, prepare, stage, view)
 
 {-| ため池の立体図。
 
@@ -22,7 +22,7 @@ import Domain.Calendar as Calendar exposing (Season(..))
 import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), State(..))
 import Domain.Management exposing (TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..))
-import Domain.Pond as Pond exposing (Cell, Footing(..), Tile, WaterCell)
+import Domain.Pond as Pond exposing (Cell, Footing(..), Site(..), Tile, WaterCell)
 import Domain.Restoring as Restoring
 import Domain.Skill exposing (Skill(..))
 import Domain.Trap as Trap exposing (Trap)
@@ -104,15 +104,30 @@ type alias Stage =
     , pixels : ( Int, Int )
     , camera : Camera3d Meters Space
     , projection : Mat4
+    , zoom : Float -- 谷池を1としたときの、池の写る大きさ
     }
 
 
 {-| 画面いっぱいに風景を描き、上下に重ねるパネル（`top`・`bottom`）の間に池と堤の人が収まるように、
 カメラの画角・角度・位置を決める。大きさは CSS のピクセル
 -}
-stage : { width : Float, height : Float, top : Float, bottom : Float, pixelRatio : Float } -> Stage
-stage area =
+stage : Site -> { width : Float, height : Float, top : Float, bottom : Float, pixelRatio : Float } -> Stage
+stage site area =
     let
+        -- 小さな池は、画面いっぱいになるまで大きく写す。`far`〜`near` は収めたい奥行きの範囲（堤の下の人まで）
+        ( zoom, far, near ) =
+            case site of
+                ValleyPond ->
+                    ( 1, 8.2, -8.2 )
+
+                TerracePond ->
+                    if area.width < area.height then
+                        ( 1.6, 1.9, -8.2 )
+
+                    else
+                        -- 横長の画面では、奥の棚田まで入れる
+                        ( 1.3, 4.6, -8.2 )
+
         -- 縦長の画面ほど上から見下ろし、池を縦に大きく見せる
         pitch =
             max roomy (clamp 39 64 (39 + (1.45 - area.width / area.height) * 32))
@@ -148,7 +163,7 @@ stage area =
                         , focalPoint = Point3d.meters 0 y 0
                         , upDirection = Direction3d.positiveZ
                         , projection = Camera3d.Perspective
-                        , fov = Camera3d.angle (Angle.radians (2 * atan (tan (degrees 11.75) * h / 480)))
+                        , fov = Camera3d.angle (Angle.radians (2 * atan (tan (degrees 11.75) * h / 480 / zoom)))
                         }
             in
             { width = w
@@ -157,13 +172,14 @@ stage area =
             , pixels = ( round (area.width * density), round (area.height * density) )
             , camera = cam
             , projection = viewProjection cam (w / h)
+            , zoom = zoom
             }
 
         target =
             (area.top + (area.height - area.top - area.bottom) / 2) / scale
 
         middle st =
-            (Tuple.second (project st 0 8.2 0) + Tuple.second (project st 0 -8.2 0)) / 2
+            (Tuple.second (project st 0 far 0) + Tuple.second (project st 0 near 0)) / 2
 
         -- カメラを奥へ動かすほど、池は画面の下へ動く
         search n low high =
@@ -279,17 +295,17 @@ cellAtPoint st world rect ( px, py ) =
                     Ground.centerOf t
 
                 ( cx, cy ) =
-                    project st x y (max level (Ground.height x y))
+                    project st x y (max level (Ground.height world.site x y))
             in
             -- 奥行き方向は縮んで見えるので、その分だけ縦の差を大きく数える
             (sx - cx) ^ 2 + ((sy - cy) * 1.45) ^ 2
     in
-    Pond.allTiles
+    Pond.allTiles world.site
         |> List.map (\t -> ( distance t, t.cell ))
         |> nearest
         |> Maybe.andThen
             (\( d, cell ) ->
-                if d < 24 ^ 2 then
+                if d < (24 * st.zoom) ^ 2 then
                     Just cell
 
                 else
@@ -321,7 +337,7 @@ nearest =
 
 {-| `time` は眺めの時計（秒）。水面の揺れや人の動きに使い、池の中の日付とは別に進む
 -}
-view : { look : Palette.Look, time : Float, stage : Stage } -> Config msg -> World -> Html msg
+view : { look : Palette.Look, time : Float, stage : Stage, place : Place } -> Config msg -> World -> Html msg
 view scene config world =
     let
         look =
@@ -337,7 +353,8 @@ view scene config world =
             units world
 
         frame =
-            { look = look
+            { place = scene.place
+            , look = look
             , stage = viewpoint
             , time = time
             , level = Ground.levelAt (World.drawdownNow world)
@@ -348,8 +365,8 @@ view scene config world =
         entities =
             List.concat
                 [ backdrop
-                    :: Scene3d.mesh (Material.texturedMatte look.ground) Ground.terrain
-                    :: List.map (\m -> place frame m { x = 0, y = 0, z = 0, heading = 0, size = 1 }) (seasonal frame.season)
+                    :: Scene3d.mesh (Material.texturedMatte look.ground) scene.place.terrain
+                    :: List.map (\m -> put frame m { x = 0, y = 0, z = 0, heading = 0, size = 1 }) (seasonal scene.place frame.season)
                 , if World.trapsWorking world then
                     List.map (trap frame config) (WaterDict.toList world.traps)
 
@@ -369,7 +386,7 @@ view scene config world =
                 ++ natives frame world
 
         water layer =
-            Water.surface layer
+            Water.surface scene.place.water layer
                 { view = viewpoint.projection
                 , eye = Vec3.fromRecord (Point3d.toMeters (Camera3d.eyePoint viewpoint.camera))
                 , level = frame.level
@@ -444,35 +461,61 @@ seasonClass season =
 
 {-| 季節で入れ替わる風景
 -}
-seasonal : Season -> List Model
-seasonal season =
+seasonal : Place -> Season -> List Model
+seasonal p season =
     case season of
         Spring ->
-            [ Models.scenery, Models.damFlowers, seedlings ]
+            [ p.scenery, p.damFlowers, p.seedlings ]
 
         Summer ->
-            [ Models.scenery, Models.damFlowers, tallRice ]
+            [ p.scenery, p.damFlowers, p.tallRice ]
 
         Autumn ->
-            [ Models.scenery, Models.damFlowers, tallRice ]
+            [ p.scenery, p.damFlowers, p.tallRice ]
 
         Winter ->
-            [ Models.winterScenery, stubble ]
+            [ p.winterScenery, p.stubble ]
 
 
-seedlings : Model
-seedlings =
-    Models.rice 0.2
+{-| 池ごとに1度だけ作り、描くたびに使い回すもの：動かない風景の模型と、池の中心・見回りの通り道。
+作るのに少し時間がかかるので、選んだ池の分だけを作って `Main` のモデルに持っておく
+-}
+type alias Place =
+    { site : Site
+    , terrain : Mesh.Textured Space
+    , water : WebGL.Mesh Water.Ground
+    , scenery : Model
+    , winterScenery : Model
+    , damFlowers : Model
+    , seedlings : Model
+    , tallRice : Model
+    , stubble : Model
+    , heart : { x : Float, y : Float }
+    , loop : Array Float
+    }
 
 
-tallRice : Model
-tallRice =
-    Models.rice 0.5
+prepare : Site -> Place
+prepare site =
+    let
+        heart =
+            heartOf site
 
-
-stubble : Model
-stubble =
-    Models.rice 0.1
+        { leafy, leafless } =
+            Models.landscape site
+    in
+    { site = site
+    , terrain = Ground.terrain site
+    , water = Water.surfaceMesh site
+    , scenery = leafy
+    , winterScenery = leafless
+    , damFlowers = Models.damFlowers site
+    , seedlings = Models.rice site 0.2
+    , tallRice = Models.rice site 0.5
+    , stubble = Models.rice site 0.1
+    , heart = heart
+    , loop = loopAround site heart
+    }
 
 
 {-| 季節ごとの日差しで描く。水の中のものは影を落とさない
@@ -533,7 +576,8 @@ render st season shadows entities =
 
 
 type alias Frame =
-    { look : Palette.Look
+    { place : Place
+    , look : Palette.Look
     , stage : Stage
     , time : Float
     , level : Float -- 水面の高さ
@@ -546,8 +590,8 @@ type alias Pose =
     { x : Float, y : Float, z : Float, heading : Float, size : Float }
 
 
-place : Frame -> Model -> Pose -> Entity Space
-place frame model pose =
+put : Frame -> Model -> Pose -> Entity Space
+put frame model pose =
     let
         material =
             Material.texturedMatte frame.look.props
@@ -568,7 +612,7 @@ place frame model pose =
 -}
 swimZ : Frame -> Float -> Float -> Float -> Float
 swimZ frame depthShown x y =
-    max (Ground.height x y + 0.01) (frame.level - depthShown)
+    max (Ground.height frame.place.site x y + 0.01) (frame.level - depthShown)
 
 
 {-| 決まった間隔で行き先を変えながら、なめらかに動き回る。返り値は位置（-0.5〜0.5 のずれ）と向き
@@ -667,7 +711,7 @@ floweringPads =
 
 plants : Frame -> World -> List (Entity Space)
 plants frame world =
-    Pond.waterCells
+    Pond.waterCells world.site
         |> List.concatMap
             (\c ->
                 let
@@ -684,11 +728,11 @@ plants frame world =
                         toFloat (floor (4 * hash (t.seed * 7))) * pi / 2 + 0.12 * sin (frame.time * 0.5 + x)
 
                     bed =
-                        Ground.height x y
+                        Ground.height world.site x y
 
                     draw models z size =
                         Array.get (min 4 amount - 1) models
-                            |> Maybe.map (\m -> place frame m { x = x, y = y, z = z, heading = heading, size = size })
+                            |> Maybe.map (\m -> put frame m { x = x, y = y, z = z, heading = heading, size = size })
                 in
                 if amount < 1 then
                     []
@@ -743,7 +787,7 @@ crayfish frame unit world =
                             ( x, y ) =
                                 ( cx + at.dx * 0.95, cy + at.dy * 0.95 )
                         in
-                        place frame
+                        put frame
                             model
                             { x = x
                             , y = y
@@ -753,7 +797,7 @@ crayfish frame unit world =
                             }
                     )
     in
-    Pond.waterCells
+    Pond.waterCells world.site
         |> List.concatMap
             (\c ->
                 let
@@ -781,7 +825,7 @@ crayfish frame unit world =
                                     ( x, y ) =
                                         ( cx + at.dx * 0.8, cy + at.dy * 0.8 )
                                 in
-                                place frame Models.burrow { x = x, y = y, z = swimZ frame 0.16 x y, heading = at.heading, size = 1 }
+                                put frame Models.burrow { x = x, y = y, z = swimZ frame 0.16 x y, heading = at.heading, size = 1 }
                             )
                     ]
             )
@@ -791,7 +835,7 @@ natives : Frame -> World -> List (Entity Space)
 natives frame world =
     let
         wet =
-            Pond.waterCells
+            Pond.waterCells world.site
                 |> List.map Pond.waterTile
                 |> List.filter (\t -> t.baseDepth - World.drawdownNow world > 0.15)
                 |> Array.fromList
@@ -834,7 +878,7 @@ natives frame world =
 
         swimmer model salt period size depthShown k =
             roam period (salt + k)
-                |> Maybe.map (\p -> place frame model { x = p.x, y = p.y, z = swimZ frame depthShown p.x p.y, heading = p.heading, size = size })
+                |> Maybe.map (\p -> put frame model { x = p.x, y = p.y, z = swimZ frame depthShown p.x p.y, heading = p.heading, size = size })
     in
     List.concat
         [ some Snail 40 12 (swimmer Models.snail 1700 60 1 0.2)
@@ -850,7 +894,7 @@ natives frame world =
                 roam 5 (1600 + k)
                     |> Maybe.map
                         (\p ->
-                            place frame
+                            put frame
                                 Models.dragonfly
                                 { x = p.x + 0.4 * sin (frame.time * 0.9 + toFloat k)
                                 , y = p.y + 0.3 * cos (frame.time * 0.7 + toFloat k)
@@ -894,7 +938,7 @@ trap frame config ( c, tr ) =
                 ContinuousTrap ->
                     Models.continuous
     in
-    place frame
+    put frame
         model
         { x = x
         , y = y
@@ -938,7 +982,7 @@ fence frame config world =
         []
 
     else
-        [ place frame Models.fence { x = middle (List.map Tuple.first centers), y = middle (List.map Tuple.second centers), z = z, heading = 0, size = 1 } ]
+        [ put frame Models.fence { x = middle (List.map Tuple.first centers), y = middle (List.map Tuple.second centers), z = z, heading = 0, size = 1 } ]
 
 
 {-| 囲いを指の下へ動かせるなら、そのマス
@@ -955,8 +999,8 @@ movedTo config world from =
 tubs : Frame -> World -> List (Entity Space)
 tubs frame world =
     if World.knows RefugeTub world then
-        List.take Restoring.tubs Models.tubSpots
-            |> List.map (\( x, y ) -> place frame Models.tub { x = x, y = y, z = Ground.height x y, heading = 0, size = 1 })
+        List.take Restoring.tubs (Models.tubSpots world.site)
+            |> List.map (\( x, y ) -> put frame Models.tub { x = x, y = y, z = Ground.height world.site x y, heading = 0, size = 1 })
 
     else
         []
@@ -980,24 +1024,33 @@ volunteers frame world =
         n =
             world.crew.volunteers
 
+        -- 並び始めの位置と、並べる幅。小さな池では、堤のまんなかに寄せる
+        ( west, breadth ) =
+            case world.site of
+                ValleyPond ->
+                    ( -10.4, 20 )
+
+                TerracePond ->
+                    ( -5.6, 11.2 )
+
         gap =
-            min 1.5 (20 / toFloat (max 1 (n - 1)))
+            min 1.5 (breadth / toFloat (max 1 (n - 1)))
     in
     List.range 0 (n - 1)
         |> List.map
             (\k ->
                 let
                     x =
-                        -10.4 + gap * toFloat k + 0.25 * (hash (k * 5) - 0.5)
+                        west + gap * toFloat k + 0.25 * (hash (k * 5) - 0.5)
 
                     y =
                         -7.75 + 0.3 * (hash (k * 7) - 0.5)
                 in
-                place frame
+                put frame
                     (someone k)
                     { x = x
                     , y = y
-                    , z = Ground.height x y + 0.05 * max 0 (sin (frame.time * 2.6 + toFloat k * 2.1)) ^ 6
+                    , z = Ground.height world.site x y + 0.05 * max 0 (sin (frame.time * 2.6 + toFloat k * 2.1)) ^ 6
                     , heading = -(pi / 2) + 0.9 * sin (frame.time * 0.35 + toFloat k * 1.7)
                     , size = 1
                     }
@@ -1007,8 +1060,8 @@ volunteers frame world =
 {-| 罠を見て回る協力者の通り道：池の中心から見た向き（48方向）ごとの、岸際までの距離。
 でこぼこをならして、なめらかな一周にする
 -}
-loop : Array Float
-loop =
+loopAround : Site -> { x : Float, y : Float } -> Array Float
+loopAround site heart =
     let
         rim k =
             let
@@ -1016,7 +1069,7 @@ loop =
                     2 * pi * toFloat k / toFloat loopSteps
 
                 far r =
-                    if r > 14 || Ground.height (heart.x + r * cos a) (heart.y + r * sin a) > -0.1 then
+                    if r > 14 || Ground.height site (heart.x + r * cos a) (heart.y + r * sin a) > -0.1 then
                         r
 
                     else
@@ -1043,11 +1096,11 @@ loopSteps =
 
 {-| 池の中心
 -}
-heart : { x : Float, y : Float }
-heart =
+heartOf : Site -> { x : Float, y : Float }
+heartOf site =
     let
         centers =
-            List.map (Pond.waterTile >> Ground.centerOf) Pond.waterCells
+            List.map (Pond.waterTile >> Ground.centerOf) (Pond.waterCells site)
 
         n =
             toFloat (List.length centers)
@@ -1057,8 +1110,8 @@ heart =
 
 {-| 通り道の上の1点（`turn` は周回数。時計回り）
 -}
-onLoop : Float -> ( Float, Float )
-onLoop turn =
+onLoop : Place -> Float -> ( Float, Float )
+onLoop { heart, loop } turn =
     let
         t =
             -turn * toFloat loopSteps
@@ -1089,12 +1142,12 @@ walker frame world =
                 frame.time / 45
 
             ( x, y ) =
-                onLoop turn
+                onLoop frame.place turn
 
             ( nextX, nextY ) =
-                onLoop (turn + 0.004)
+                onLoop frame.place (turn + 0.004)
         in
-        [ place frame
+        [ put frame
             (someone 1)
             { x = x
             , y = y
@@ -1121,7 +1174,7 @@ overlay frame config world =
                     Ground.centerOf t
 
                 z =
-                    max frame.level (Ground.height x y)
+                    max frame.level (Ground.height world.site x y)
             in
             [ ( -0.5, -0.5 ), ( 0.5, -0.5 ), ( 0.5, 0.5 ), ( -0.5, 0.5 ) ]
                 |> List.map (\( dx, dy ) -> project frame.stage (x + dx) (y + dy) z)
@@ -1133,7 +1186,7 @@ overlay frame config world =
                 ( x, y ) =
                     Ground.centerOf t
             in
-            project frame.stage x y (max frame.level (Ground.height x y) + up)
+            project frame.stage x y (max frame.level (Ground.height world.site x y) + up)
     in
     Svg.svg
         ([ A.viewBox ("0 0 " ++ f frame.stage.width ++ " " ++ f frame.stage.height)
@@ -1156,10 +1209,10 @@ overlay frame config world =
                 , Svg.stop [ A.offset "100%", A.stopColor "#7d6236", A.stopOpacity "0" ] []
                 ]
             ]
-        , Svg.g [] (List.filterMap (stirred above world) Pond.waterCells)
+        , Svg.g [] (List.filterMap (stirred above world) (Pond.waterCells world.site))
         , Svg.g [] (List.concatMap (ripple above) config.popups)
-        , Svg.g [] (openPlots corners config)
-        , Svg.g [] (List.map (hitArea corners config world) Pond.allTiles)
+        , Svg.g [] (openPlots corners config world)
+        , Svg.g [] (List.map (hitArea corners config world) (Pond.allTiles world.site))
         , Svg.g [] (dropMark corners config world)
         , Svg.g [] (gains above config.dayProgress world)
         , Svg.g [] (List.map (popup above) config.popups)
@@ -1274,11 +1327,11 @@ hitArea corners config world t =
 
 {-| 囲いを動かしている間：囲える浅場を明るくする
 -}
-openPlots : (Tile -> String) -> Config msg -> List (Svg msg)
-openPlots corners config =
+openPlots : (Tile -> String) -> Config msg -> World -> List (Svg msg)
+openPlots corners config world =
     case config.carrying of
         Just (CarryFence _) ->
-            World.plotCells |> List.map (\c -> Svg.polygon [ A.points (corners (Pond.waterTile c)), A.class "plot-open" ] [])
+            World.plotCells world |> List.map (\c -> Svg.polygon [ A.points (corners (Pond.waterTile c)), A.class "plot-open" ] [])
 
         _ ->
             []

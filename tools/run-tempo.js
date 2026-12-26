@@ -3,7 +3,7 @@
 // 引数の JSON で設定を上書きする。種ごとに別プロセスで並べて走らせる。
 const path = require("path");
 const { fork } = require("child_process");
-const base = { seed: 1, days: 640, clicks: 10, aids: true, farm: 0, order: "mixed", skip: "" };
+const base = { seed: 1, terrace: false, days: 640, clicks: 10, aids: true, farm: 0, order: "mixed", skip: "" };
 
 if (process.send) {
   process.on("message", (c) => {

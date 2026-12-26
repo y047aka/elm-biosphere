@@ -1,16 +1,17 @@
-module View.Scene.Ground exposing (Look, bedOf, centerOf, extent, height, image, levelAt, riceRow, terrain, waterVertices)
+module View.Scene.Ground exposing (Look, bedOf, centerOf, extent, height, image, inPaddy, levelAt, riceRow, terraceRows, terrain, waterVertices)
 
 {-| 立体の池の地形。
 
 `Domain.Pond` の深さと地形から、なめらかな高さの面を作る。
 深さは見やすいように、実際の比率より少し深く描く。
 池の外（盤面の外側）は、奥が里山の斜面、手前が堤の下の田んぼ。
+棚田の池では、池の奥にも石垣で区切った田んぼが段々に続く。
 
 -}
 
 import Array exposing (Array)
 import Domain.Calendar exposing (Season(..))
-import Domain.Pond as Pond exposing (Cell, Terrain(..), Tile)
+import Domain.Pond as Pond exposing (Cell, Site(..), Terrain(..), Tile)
 import Length exposing (Meters)
 import Point3d
 import Scene3d.Mesh as Mesh
@@ -64,9 +65,77 @@ levelAt drawdown =
 
 {-| 盤面のマスごとの高さ
 -}
-cellHeights : Array Float
-cellHeights =
-    Pond.allTiles
+cellHeights : Site -> Array Float
+cellHeights site =
+    case site of
+        ValleyPond ->
+            valleyHeights
+
+        TerracePond ->
+            terraceHeights
+
+
+valleyHeights : Array Float
+valleyHeights =
+    survey ValleyPond
+
+
+terraceHeights : Array Float
+terraceHeights =
+    survey TerracePond
+
+
+{-| 棚田の段の高さ。`y` は奥行き方向の位置（マスの中心）。石垣は段の手前の1マスに立つ
+-}
+lift : Site -> Float -> Float
+lift site y =
+    case site of
+        ValleyPond ->
+            0
+
+        TerracePond ->
+            if y < 3 then
+                0
+
+            else if y < 6 then
+                0.6
+
+            else if y < 9 then
+                1.2
+
+            else
+                1.8
+
+
+{-| 棚田の田んぼがある帯（奥行き方向の範囲）
+-}
+bands : Site -> List ( Float, Float )
+bands site =
+    case site of
+        ValleyPond ->
+            []
+
+        TerracePond ->
+            [ ( 3.6, 5.45 ), ( 6.6, 8.45 ) ]
+
+
+{-| 棚田の田んぼの中か
+-}
+inPaddy : Site -> Float -> Float -> Bool
+inPaddy site x y =
+    abs x < 13 && List.any (\( from, to ) -> y > from - 0.9 && y < to + 0.2) (bands site)
+
+
+{-| 棚田の稲の列の、奥行き方向の位置
+-}
+terraceRows : Site -> List Float
+terraceRows site =
+    bands site |> List.concatMap (\( from, _ ) -> List.range 0 3 |> List.map (\k -> from + 0.25 + 0.45 * toFloat k))
+
+
+survey : Site -> Array Float
+survey site =
+    Pond.allTiles site
         |> List.map
             (\t ->
                 case t.terrain of
@@ -81,13 +150,21 @@ cellHeights =
                             -0.1
 
                         else
-                            0.4 + 0.12 * hash (t.seed * 5)
+                            0.4
+                                + lift site (Tuple.second (centerOf t))
+                                + (if t.y < 6 && site == TerracePond then
+                                    -- 棚田は平ら
+                                    0
+
+                                   else
+                                    0.12 * hash (t.seed * 5)
+                                  )
             )
         |> Array.fromList
 
 
-outside : Float -> Float -> Float
-outside x y =
+outside : Site -> Float -> Float -> Float
+outside site x y =
     let
         rise from to v =
             let
@@ -100,11 +177,11 @@ outside x y =
         -0.35
 
     else
-        0.44 + 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
+        0.44 + lift site y + 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
 
 
-height : Float -> Float -> Float
-height x y =
+height : Site -> Float -> Float -> Float
+height site x y =
     let
         ( gx, gy ) =
             ( x + 11.5, 7.5 - y )
@@ -120,10 +197,10 @@ height x y =
 
         at cx cy =
             if cx < 0 || cy < 0 || cx >= Pond.cols || cy >= Pond.rows then
-                outside (toFloat cx - 11.5) (7.5 - toFloat cy)
+                outside site (toFloat cx - 11.5) (7.5 - toFloat cy)
 
             else
-                Array.get (cy * Pond.cols + cx) cellHeights |> Maybe.withDefault 0
+                Array.get (cy * Pond.cols + cx) (cellHeights site) |> Maybe.withDefault 0
 
         mix a b k =
             a + (b - a) * k
@@ -153,19 +230,19 @@ grid vertex area =
         (\u v -> vertex (area.west + u * (area.east - area.west)) (area.south + v * (area.north - area.south)))
 
 
-terrain : Mesh.Textured Space
-terrain =
+terrain : Site -> Mesh.Textured Space
+terrain site =
     grid
         (\x y ->
             let
                 d =
                     0.2
             in
-            { position = Point3d.meters x y (height x y)
+            { position = Point3d.meters x y (height site x y)
             , normal =
                 Vector3d.unitless
-                    ((height (x - d) y - height (x + d) y) / (2 * d))
-                    ((height x (y - d) - height x (y + d)) / (2 * d))
+                    ((height site (x - d) y - height site (x + d) y) / (2 * d))
+                    ((height site x (y - d) - height site x (y + d)) / (2 * d))
                     1
                     |> Vector3d.normalize
             , uv =
@@ -180,9 +257,9 @@ terrain =
 
 {-| 水面の格子（位置と、その下の地面の高さ）
 -}
-waterVertices : TriangularMesh.TriangularMesh { x : Float, y : Float, ground : Float }
-waterVertices =
-    grid (\x y -> { x = x, y = y, ground = height x y }) { west = -12.8, east = 12.8, south = -6.6, north = 9 }
+waterVertices : Site -> TriangularMesh.TriangularMesh { x : Float, y : Float, ground : Float }
+waterVertices site =
+    grid (\x y -> { x = x, y = y, ground = height site x y }) { west = -12.8, east = 12.8, south = -6.6, north = 9 }
 
 
 
@@ -206,8 +283,8 @@ riceRow k =
 
 {-| 地面の絵（SVG）。上から見た草地・岸の砂・池底の泥・堤の道・田んぼを、季節の色で描く
 -}
-image : Season -> String
-image season =
+image : Site -> Season -> String
+image site season =
     let
         ( imageWidth, imageHeight ) =
             ( 2048, 1024 )
@@ -269,13 +346,13 @@ image season =
                 |> List.map (\k -> blob (if modBy 3 k == 0 then c.flower2 else c.flower) 0.95 (spot 20000 k) 0.065)
 
         ofWater fn =
-            Pond.waterCells |> List.map (Pond.waterTile >> fn)
+            Pond.waterCells site |> List.map (Pond.waterTile >> fn)
 
         shore color opacity r =
             ofWater (\t -> blob color opacity (centerOf t) r)
 
         pebbles =
-            Pond.waterCells
+            Pond.waterCells site
                 |> List.map Pond.waterTile
                 |> List.filter (\t -> t.shore /= Pond.Offshore)
                 |> List.concatMap
@@ -298,6 +375,42 @@ image season =
                                         ( x - 0.8 + 1.6 * hash (t.seed * 31 + k), y - 0.8 + 1.6 * hash (t.seed * 37 + k) )
                                         (0.03 + 0.06 * hash (t.seed * 41 + k))
                                 )
+                    )
+
+        -- 棚田：奥の段の田んぼと、手前の石垣
+        terraces =
+            bands site
+                |> List.concatMap
+                    (\( from, to ) ->
+                        rect "#8f8877" ( -34, from - 1.0 ) ( 34, from - 0.25 )
+                            :: (List.range 0 259
+                                    |> List.map
+                                        (\k ->
+                                            blob
+                                                (if modBy 3 k == 0 then
+                                                    "#b3ab98"
+
+                                                 else if modBy 3 k == 1 then
+                                                    "#a0988a"
+
+                                                 else
+                                                    "#6f6959"
+                                                )
+                                                0.9
+                                                ( -33.8 + 0.26 * toFloat k + 0.1 * hash (k * 7), from - 0.9 + 0.5 * hash (k * 11 + round from) )
+                                                (0.12 + 0.06 * hash (k * 13))
+                                        )
+                               )
+                            ++ (List.range -2 2
+                                    |> List.map
+                                        (\k ->
+                                            let
+                                                x0 =
+                                                    -2.9 + 6 * toFloat k + 0.9 * (hash (k * 31 + round to) - 0.5)
+                                            in
+                                            rect c.paddy ( max -13 x0, from ) ( min 13 (x0 + 5.7), to )
+                                        )
+                               )
                     )
 
         paddies =
@@ -336,6 +449,7 @@ image season =
             -- 堤の上の道
             ++ [ "<g filter='url(#soft)'>", rect c.path ( -34, -6.85 ) ( 34, -6.25 ), "</g>" ]
             ++ paddies
+            ++ terraces
             ++ [ "<g filter='url(#soft)'>" ]
             ++ shore c.sand 0.55 1.15
             ++ shore "#6f5638" 1 0.7

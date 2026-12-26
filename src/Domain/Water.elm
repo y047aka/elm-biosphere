@@ -39,7 +39,7 @@ module Domain.Water exposing
 -}
 
 import Domain.Calendar as Calendar exposing (Date)
-import Domain.Pond as Pond exposing (Footing(..))
+import Domain.Pond as Pond exposing (Footing(..), Site)
 
 
 
@@ -109,20 +109,20 @@ advance regime =
 
 {-| 現在の水位低下量（m）
 -}
-drawdown : Regime -> Float
-drawdown regime =
+drawdown : Site -> Regime -> Float
+drawdown site regime =
     case regime of
         Full ->
             0
 
         Draining d ->
-            Pond.maxDrawdown * toFloat d / toFloat drainDays
+            Pond.maxDrawdown site * toFloat d / toFloat drainDays
 
         Dry _ ->
-            Pond.maxDrawdown
+            Pond.maxDrawdown site
 
         Refilling d ->
-            Pond.maxDrawdown * (1 - toFloat d / toFloat refillDays)
+            Pond.maxDrawdown site * (1 - toFloat d / toFloat refillDays)
 
 
 {-| 水を抜いている・干している最中（生きものが干上がる期間）

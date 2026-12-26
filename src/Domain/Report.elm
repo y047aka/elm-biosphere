@@ -1,10 +1,10 @@
-module Domain.Report exposing (Report, Mark, title, icon, isFinal, changes, approximate)
+module Domain.Report exposing (Report, Mark, title, icon, changes, approximate)
 
 {-| 季節のレポート：季節が終わるたびに（年に4回）、はじめと終わりの池を比べ、駆除の記録をまとめる。
 
 現実の池では残っているザリガニを数えられないので、池にいる数は、推定するスキルを習得したときだけ載せる。捕った数と、同じ手間で捕れた数を載せる。
 
-@docs Report, Mark, title, icon, isFinal, changes, approximate
+@docs Report, Mark, title, icon, changes, approximate
 
 -}
 
@@ -35,6 +35,7 @@ type alias Report =
     , caught : Catches -- この季節に駆除した分
     , yearAgo : Maybe Catches -- 前の年の同じ季節の分。季節の長さが同じときだけ比べる（1年目の春は5月だけなので比べない）
     , troubles : List Trouble
+    , final : Bool -- 総合評価を添えるか：決めた年数がたって、最初に季節が終わるとき
     }
 
 
@@ -57,13 +58,6 @@ icon r =
 
         Winter ->
             "⛄"
-
-
-{-| 総合評価を添えるレポート：始めてから丸5年がたって、最初に季節が終わるとき
--}
-isFinal : Report -> Bool
-isFinal r =
-    r.year == 6 && r.season == Spring
 
 
 {-| 前の年の同じ季節と比べて分かること。

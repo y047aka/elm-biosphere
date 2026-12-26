@@ -1,5 +1,11 @@
 module Domain.Pond exposing
-    ( Cell
+    ( Site(..)
+    , sites
+    , siteName
+    , roominess
+    , squareMeters
+    , deepest
+    , Cell
     , WaterCell
     , cellAt
     , offset
@@ -31,13 +37,15 @@ module Domain.Pond exposing
     , zoneLabel
     )
 
-{-| 里山のため池の地形。
+{-| ため池の地形。
 
-谷をせき止めて造られた典型的な「谷池」を想定し、
-下流側（画面下）に土の堤（堤体）、上流側（画面上）に浅い湿地帯を持つ。
-深さは堤の近くが最も深く（約1.5m）、上流へ向かって浅くなる。
+池は2つあり、`Site` で選ぶ。
 
-1マス = 2.5m × 2.5m。池全体で約2000m²の小さなため池。
+  - `ValleyPond`：谷をせき止めて造られた「谷池」。約1600m²、いちばん深い所で約1.5m。
+  - `TerracePond`：棚田に水を送る小さな池。約430m²、いちばん深い所で約0.65m。
+
+どちらも、下流側（画面下）に土の堤（堤体）、上流側（画面上）に浅い所があり、堤の近くがいちばん深い。
+1マス = 2.5m × 2.5m。
 
 
 # マス
@@ -52,6 +60,9 @@ module Domain.Pond exposing
 
 `WaterCell` の中身は、池の中のマスだけに左上から右下の順で振った通し番号。
 `Domain.WaterMap` などの入れ物は、この番号を `ordinal` で読んで配列の位置に使う。
+
+どちらのマスも、どの池のものかを自分で持っている。マスから地形や近傍を引くときに池を渡す必要がなく、
+2つの池のマスを取り違えることもない。
 
 -}
 
@@ -73,6 +84,28 @@ rows =
 cellArea : Float
 cellArea =
     6.25
+
+
+{-| どの池か
+-}
+type Site
+    = ValleyPond
+    | TerracePond
+
+
+sites : List Site
+sites =
+    [ ValleyPond, TerracePond ]
+
+
+siteName : Site -> String
+siteName site =
+    case site of
+        ValleyPond ->
+            "谷あいのため池"
+
+        TerracePond ->
+            "棚田の小さな池"
 
 
 type Terrain
@@ -108,13 +141,13 @@ type Footing
 {-| 盤面のマス
 -}
 type Cell
-    = Cell Int
+    = Cell Site Int
 
 
 {-| 池の中のマス（池の中だけの通し番号）
 -}
 type WaterCell
-    = WaterCell Int
+    = WaterCell Site Int
 
 
 {-| マスの地形情報。`seed` は描画の乱数のたね（見た目を毎回同じにするため）で、
@@ -132,66 +165,106 @@ type alias Tile =
     }
 
 
-terrains : Array Terrain
-terrains =
-    Array.initialize (cols * rows) terrainAt
-
-
-{-| 池の中のマスの盤面番号（池の中の通し番号の順）
+{-| 1つの池の地形の表。遊んでいる間は変わらないので、池ごとに1回だけ作る
 -}
-waterGrid : Array Int
-waterGrid =
-    List.range 0 (cols * rows - 1)
-        |> List.filter (\i -> terrainAt i == Water)
-        |> Array.fromList
+type alias Chart =
+    { tiles : Array Tile
+    , waterGrid : Array Int -- 池の中のマスの盤面番号（池の中の通し番号の順）
+    , waterCells : List WaterCell
+    , neighbors : Array (List WaterCell)
+    , centroid : { x : Float, y : Float }
+    }
 
 
-{-| 盤面番号 → 池の中の通し番号
--}
-ordinalOfGrid : Array (Maybe Int)
-ordinalOfGrid =
-    Array.foldl
-        (\g ( k, acc ) -> ( k + 1, Array.set g (Just k) acc ))
-        ( 0, Array.repeat (cols * rows) Nothing )
-        waterGrid
-        |> Tuple.second
+chartOf : Site -> Chart
+chartOf site =
+    case site of
+        ValleyPond ->
+            valley
+
+        TerracePond ->
+            terrace
 
 
-tiles : Array Tile
-tiles =
-    Array.initialize (cols * rows) (makeTile terrains)
+valley : Chart
+valley =
+    survey ValleyPond
+
+
+terrace : Chart
+terrace =
+    survey TerracePond
+
+
+survey : Site -> Chart
+survey site =
+    let
+        terrains =
+            Array.initialize (cols * rows) (terrainAt site)
+
+        waterGrid =
+            List.range 0 (cols * rows - 1)
+                |> List.filter (\i -> Array.get i terrains == Just Water)
+                |> Array.fromList
+
+        -- 盤面番号 → 池の中の通し番号
+        ordinals =
+            Array.foldl
+                (\g ( k, acc ) -> ( k + 1, Array.set g (Just k) acc ))
+                ( 0, Array.repeat (cols * rows) Nothing )
+                waterGrid
+                |> Tuple.second
+
+        waterAt i =
+            Array.get i ordinals |> Maybe.andThen identity |> Maybe.map (WaterCell site)
+
+        -- 4近傍の水域マス
+        around g =
+            [ ( 0, -1 ), ( 0, 1 ), ( -1, 0 ), ( 1, 0 ) ]
+                |> List.filterMap (\d -> offset d (Cell site g) |> Maybe.andThen (\(Cell _ i) -> waterAt i))
+
+        n =
+            toFloat (max 1 (Array.length waterGrid))
+    in
+    { tiles = Array.initialize (cols * rows) (makeTile site terrains waterAt)
+    , waterGrid = waterGrid
+    , waterCells = List.range 0 (Array.length waterGrid - 1) |> List.map (WaterCell site)
+    , neighbors = Array.map around waterGrid
+    , centroid =
+        Array.foldl (\g acc -> { x = acc.x + toFloat (modBy cols g) / n, y = acc.y + toFloat (g // cols) / n }) { x = 0, y = 0 } waterGrid
+    }
 
 
 {-| 盤面の座標からマスを得る（盤面の外なら `Nothing`）
 -}
-cellAt : Int -> Int -> Maybe Cell
-cellAt x y =
+cellAt : Site -> Int -> Int -> Maybe Cell
+cellAt site x y =
     if x < 0 || y < 0 || x >= cols || y >= rows then
         Nothing
 
     else
-        Just (Cell (y * cols + x))
+        Just (Cell site (y * cols + x))
 
 
 {-| ずらした位置のマス（盤面の外なら `Nothing`）
 -}
 offset : ( Int, Int ) -> Cell -> Maybe Cell
-offset ( dx, dy ) (Cell i) =
-    cellAt (modBy cols i + dx) (i // cols + dy)
+offset ( dx, dy ) (Cell site i) =
+    cellAt site (modBy cols i + dx) (i // cols + dy)
 
 
 {-| マスの情報。`Cell` は盤面の中でしか作れないので必ずある
 -}
 tileAt : Cell -> Tile
-tileAt (Cell i) =
-    Array.get i tiles |> Maybe.withDefault firstTile
+tileAt (Cell site i) =
+    Array.get i (chartOf site).tiles |> Maybe.withDefault firstTile
 
 
 {-| 既定値用。呼ぶたびに作り直さないよう、ここで1回だけ作る
 -}
 firstTile : Tile
 firstTile =
-    makeTile terrains 0
+    makeTile ValleyPond Array.empty (always Nothing) 0
 
 
 {-| 池の中かどうかを判定する
@@ -202,8 +275,8 @@ water cell =
 
 
 cellOf : WaterCell -> Cell
-cellOf (WaterCell k) =
-    Cell (Array.get k waterGrid |> Maybe.withDefault 0)
+cellOf (WaterCell site k) =
+    Cell site (Array.get k (chartOf site).waterGrid |> Maybe.withDefault 0)
 
 
 waterTile : WaterCell -> Tile
@@ -213,22 +286,22 @@ waterTile =
 
 {-| 池の中のすべてのマス（左上から右下の順）
 -}
-waterCells : List WaterCell
+waterCells : Site -> List WaterCell
 waterCells =
-    List.range 0 (Array.length waterGrid - 1) |> List.map WaterCell
+    chartOf >> .waterCells
 
 
 {-| 池の中のマスの1つ（池には必ず水域がある）。入れ物の既定値を作るのに使う
 -}
-anyWaterCell : WaterCell
-anyWaterCell =
-    WaterCell 0
+anyWaterCell : Site -> WaterCell
+anyWaterCell site =
+    WaterCell site 0
 
 
 {-| 池の中の通し番号（入れ物の実装用。番号から `WaterCell` を作り直すには `waterCellAt`）
 -}
 ordinal : WaterCell -> Int
-ordinal (WaterCell k) =
+ordinal (WaterCell _ k) =
     k
 
 
@@ -238,8 +311,11 @@ ordinal (WaterCell k) =
 bearing : WaterCell -> Float
 bearing wc =
     let
-        (Cell i) =
+        (Cell site i) =
             cellOf wc
+
+        centroid =
+            (chartOf site).centroid
 
         a =
             atan2 (toFloat (i // cols) - centroid.y) (toFloat (modBy cols i) - centroid.x)
@@ -251,19 +327,10 @@ bearing wc =
         a
 
 
-centroid : { x : Float, y : Float }
-centroid =
-    let
-        n =
-            toFloat (max 1 (Array.length waterGrid))
-    in
-    Array.foldl (\g acc -> { x = acc.x + toFloat (modBy cols g) / n, y = acc.y + toFloat (g // cols) / n }) { x = 0, y = 0 } waterGrid
-
-
-waterCellAt : Int -> Maybe WaterCell
-waterCellAt k =
-    if k >= 0 && k < Array.length waterGrid then
-        Just (WaterCell k)
+waterCellAt : Site -> Int -> Maybe WaterCell
+waterCellAt site k =
+    if k >= 0 && k < waterTileCount site then
+        Just (WaterCell site k)
 
     else
         Nothing
@@ -271,9 +338,9 @@ waterCellAt k =
 
 {-| 盤面のすべてのマス（描画用。左上から右下の順）
 -}
-allTiles : List Tile
+allTiles : Site -> List Tile
 allTiles =
-    Array.toList tiles
+    chartOf >> .tiles >> Array.toList
 
 
 isWater : Tile -> Bool
@@ -281,31 +348,72 @@ isWater t =
     t.terrain == Water
 
 
-waterTileCount : Int
+waterTileCount : Site -> Int
 waterTileCount =
-    Array.length waterGrid
+    chartOf >> .waterGrid >> Array.length
+
+
+{-| 谷池を1としたときの広さ。在来種の数など、池の広さで決まるものに掛ける
+-}
+roominess : Site -> Float
+roominess site =
+    toFloat (waterTileCount site) / toFloat (waterTileCount ValleyPond)
+
+
+{-| 広さ（m²）
+-}
+squareMeters : Site -> Float
+squareMeters site =
+    toFloat (waterTileCount site) * cellArea
+
+
+{-| いちばん深い所の水深（m）
+-}
+deepest : Site -> Float
+deepest site =
+    waterCells site |> List.map (waterTile >> .baseDepth) |> List.maximum |> Maybe.withDefault 0
 
 
 {-| 池干しで下げられる水位の最大値（m）。
 最深部（釜場）にだけ小さな水たまりが残る。
 -}
-maxDrawdown : Float
-maxDrawdown =
-    1.4
+maxDrawdown : Site -> Float
+maxDrawdown site =
+    case site of
+        ValleyPond ->
+            1.4
+
+        TerracePond ->
+            0.6
 
 
 
 -- GEOMETRY
 
 
-normalizedRadius : Int -> Int -> Float
-normalizedRadius x y =
+{-| 池の形（だ円の半径）と深さ。`shoal` は岸の深さ、`slope` は沖に向かって深くなる度合い（m）
+-}
+basin : Site -> { halfWidth : Float, length : Float, shoal : Float, slope : Float }
+basin site =
+    case site of
+        ValleyPond ->
+            { halfWidth = 11.8, length = 13.6, shoal = 0.1, slope = 1.45 }
+
+        TerracePond ->
+            { halfWidth = 6, length = 7, shoal = 0.1, slope = 0.62 }
+
+
+normalizedRadius : Site -> Int -> Int -> Float
+normalizedRadius site x y =
     let
+        shape =
+            basin site
+
         fx =
-            (toFloat x + 0.5 - 12) / 11.8
+            (toFloat x + 0.5 - 12) / shape.halfWidth
 
         fy =
-            (toFloat y + 0.5 - 14) / 13.6
+            (toFloat y + 0.5 - 14) / shape.length
 
         theta =
             atan2 fy fx
@@ -316,8 +424,8 @@ normalizedRadius x y =
     sqrt (fx * fx + fy * fy) * wobble
 
 
-terrainAt : Int -> Terrain
-terrainAt i =
+terrainAt : Site -> Int -> Terrain
+terrainAt site i =
     let
         x =
             modBy cols i
@@ -328,27 +436,30 @@ terrainAt i =
     if y == 14 && x >= 1 && x <= 22 then
         Embankment
 
-    else if y <= 13 && normalizedRadius x y < 1 then
+    else if y <= 13 && normalizedRadius site x y < 1 then
         Water
 
     else
         Land
 
 
-depthAt : Int -> Int -> Float
-depthAt x y =
+depthAt : Site -> Int -> Int -> Float
+depthAt site x y =
     let
+        { shoal, slope } =
+            basin site
+
         r =
-            min 1 (normalizedRadius x y)
+            min 1 (normalizedRadius site x y)
 
         towardDam =
             0.5 + 0.5 * (toFloat y / 13)
     in
-    0.1 + 1.45 * (1 - r) * towardDam
+    shoal + slope * (1 - r) * towardDam
 
 
-makeTile : Array Terrain -> Int -> Tile
-makeTile terrainArray i =
+makeTile : Site -> Array Terrain -> (Int -> Maybe WaterCell) -> Int -> Tile
+makeTile site terrainArray waterAt i =
     let
         x =
             modBy cols i
@@ -382,14 +493,14 @@ makeTile terrainArray i =
                 Offshore
     in
     { seed = i
-    , cell = Cell i
-    , water = Array.get i ordinalOfGrid |> Maybe.andThen identity |> Maybe.map WaterCell
+    , cell = Cell site i
+    , water = waterAt i
     , x = x
     , y = y
     , terrain = terrain
     , baseDepth =
         if terrain == Water then
-            depthAt x y
+            depthAt site x y
 
         else
             0
@@ -401,23 +512,11 @@ makeTile terrainArray i =
 -- NEIGHBORHOOD
 
 
-{-| 4近傍の水域マス（池の中の通し番号の表）
--}
-neighborTable : Array (List WaterCell)
-neighborTable =
-    waterGrid
-        |> Array.map
-            (\g ->
-                [ ( 0, -1 ), ( 0, 1 ), ( -1, 0 ), ( 1, 0 ) ]
-                    |> List.filterMap (\d -> offset d (Cell g) |> Maybe.andThen water)
-            )
-
-
 {-| 4近傍の水域マス
 -}
 neighbors : WaterCell -> List WaterCell
-neighbors (WaterCell k) =
-    Array.get k neighborTable |> Maybe.withDefault []
+neighbors (WaterCell site k) =
+    Array.get k (chartOf site).neighbors |> Maybe.withDefault []
 
 
 

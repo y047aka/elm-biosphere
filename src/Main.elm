@@ -16,8 +16,8 @@ import Domain.Water as Water
 import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.Natives as Natives exposing (Native(..))
-import Domain.Pond as Pond exposing (Cell, Footing(..), WaterCell)
-import Domain.Progress as Progress exposing (Phase(..))
+import Domain.Pond as Pond exposing (Cell, Footing(..), Site, WaterCell)
+import Domain.Progress as Progress exposing (Aim(..), Phase(..))
 import Domain.Report as Report exposing (Report)
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Story(..))
@@ -73,6 +73,7 @@ type Screen
 type Panel
     = NoPanel
     | Menu Tab
+    | Leaving -- 池を選びなおすか、確かめる
 
 
 {-| ポーズメニューのタブ
@@ -121,6 +122,7 @@ type alias Model =
     , popups : List PondScene.Popup
     , looks : Looks
     , layout : Layout
+    , place : PondScene.Place -- 選んだ池の風景
     , stage : PondScene.Stage
     , panel : Panel -- 開いている画面（開いている間は時間が止まる）
     , scenery : Float -- 眺めの時計（秒）。水面の揺れなどに使う
@@ -129,11 +131,18 @@ type alias Model =
 
 init : Flags -> ( Model, Cmd Msg )
 init flags =
+    titled (PondScene.prepare Pond.ValleyPond) flags
+
+
+{-| 始めの画面。`place` は、先に準備しておく池
+-}
+titled : PondScene.Place -> Flags -> ( Model, Cmd Msg )
+titled place flags =
     let
         ( layout, stage ) =
-            arrange flags
+            arrange place.site flags
     in
-    ( { world = World.init flags.seed
+    ( { world = World.init place.site flags.seed
       , flags = flags
       , screen = TitleScreen
       , accumulator = 0
@@ -151,15 +160,61 @@ init flags =
             else
                 Unavailable
       , layout = layout
+      , place = place
       , stage = stage
       , panel = NoPanel
       , scenery = 0
       }
     , if flags.webgl then
-        loadLooks
+        loadLooks place.site
 
       else
         Cmd.none
+    )
+
+
+{-| 選んだ池で始める。風景の準備ができていれば、そのまま使う
+-}
+enter : Site -> Model -> ( Model, Cmd Msg )
+enter site model =
+    let
+        flags =
+            model.flags
+
+        next =
+            { flags | seed = flags.seed + 1 }
+
+        same =
+            model.place.site == site
+
+        ( fresh, load ) =
+            titled
+                (if same then
+                    model.place
+
+                 else
+                    PondScene.prepare site
+                )
+                next
+
+        ready =
+            same && model.looks /= Preparing
+    in
+    ( receive [ Welcome site ]
+        { fresh
+            | screen = Playing
+            , looks =
+                if ready then
+                    model.looks
+
+                else
+                    fresh.looks
+        }
+    , if ready then
+        Cmd.none
+
+      else
+        load
     )
 
 
@@ -174,12 +229,12 @@ type Layout
 {-| 画面の大きさから、パネルの置き方と池の写し方を決める。
 パネルの高さは docs/index.html の CSS（.wide・.low・.tall）と揃えること
 -}
-arrange : Flags -> ( Layout, PondScene.Stage )
-arrange screen =
+arrange : Site -> Flags -> ( Layout, PondScene.Stage )
+arrange site screen =
     let
         on layout top bottom =
             ( layout
-            , PondScene.stage { width = screen.width, height = screen.height, top = top, bottom = bottom, pixelRatio = screen.pixelRatio }
+            , PondScene.stage site { width = screen.width, height = screen.height, top = top, bottom = bottom, pixelRatio = screen.pixelRatio }
             )
     in
     if screen.width < 0.95 * screen.height || screen.width < 700 then
@@ -192,13 +247,13 @@ arrange screen =
         on Wide 50 14
 
 
-loadLooks : Cmd Msg
-loadLooks =
+loadLooks : Site -> Cmd Msg
+loadLooks site =
     let
         look season =
-            Palette.load (Ground.image season) season
+            Palette.load (Ground.image site season) season
     in
-    Task.attempt GotLooks (Task.map4 SeasonLooks (look Spring) (look Summer) (look Autumn) (look Winter))
+    Task.attempt (GotLooks site) (Task.map4 SeasonLooks (look Spring) (look Summer) (look Autumn) (look Winter))
 
 
 
@@ -206,8 +261,8 @@ loadLooks =
 
 
 type Msg
-    = StartGame
-    | GotLooks (Result WebGL.Texture.Error SeasonLooks)
+    = StartGame Site
+    | GotLooks Site (Result WebGL.Texture.Error SeasonLooks)
     | Frame Float
     | ClickCell Cell
     | HoverCell (Maybe Cell)
@@ -227,13 +282,18 @@ type Msg
     | LearnSkill Skill
     | Resized Int Int
     | Restart
+    | ChooseAgain -- 始めの画面に戻って、池を選ぶ
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
-        StartGame ->
-            ( receive [ Welcome ] { model | screen = Playing }, Cmd.none )
+        StartGame site ->
+            if model.place.site == site && World.untouched model.world then
+                ( receive [ Welcome site ] { model | screen = Playing }, Cmd.none )
+
+            else
+                enter site model
 
         Resized width height ->
             let
@@ -244,7 +304,7 @@ update msg model =
                     { flags | width = toFloat width, height = toFloat height }
 
                 ( layout, stage ) =
-                    arrange resized
+                    arrange model.place.site resized
             in
             ( { model | flags = resized, layout = layout, stage = stage, carrying = Nothing }, Cmd.none )
 
@@ -270,18 +330,23 @@ update msg model =
         Frame dt ->
             ( { model | scenery = model.scenery + min 100 dt / 1000 } |> age dt |> advance dt, Cmd.none )
 
-        GotLooks result ->
-            ( { model
-                | looks =
-                    case result of
-                        Ok looks ->
-                            Ready looks
+        GotLooks site result ->
+            if site == model.place.site then
+                ( { model
+                    | looks =
+                        case result of
+                            Ok looks ->
+                                Ready looks
 
-                        Err _ ->
-                            Unavailable
-              }
-            , Cmd.none
-            )
+                            Err _ ->
+                                Unavailable
+                  }
+                , Cmd.none
+                )
+
+            else
+                -- 別の池に移ったあとに届いた
+                ( model, Cmd.none )
 
         HoverCell cell ->
             ( { model | hover = cell }, Cmd.none )
@@ -405,15 +470,10 @@ update msg model =
             ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
 
         Restart ->
-            let
-                ( fresh, _ ) =
-                    let
-                        flags =
-                            model.flags
-                    in
-                    init { flags | seed = flags.seed + 1 }
-            in
-            ( receive [ Welcome ] { fresh | screen = Playing, looks = model.looks }, Cmd.none )
+            enter model.place.site model
+
+        ChooseAgain ->
+            ( { model | screen = TitleScreen, panel = NoPanel, dialog = [], carrying = Nothing }, Cmd.none )
 
 
 {-| 池を押したとき：そこを探る
@@ -673,6 +733,18 @@ menuView model =
         NoPanel ->
             text ""
 
+        Leaving ->
+            div [ class "overlay" ]
+                [ div [ class "dialog plan" ]
+                    [ h2 [] [ text "🏞️ 池を選びなおしますか？" ]
+                    , p [] [ text "始めの画面に戻ります。この池の進み具合は残りません。" ]
+                    , div [ class "dialog-buttons" ]
+                        [ button [ class "start", onClick (Open NoPanel) ] [ text "この池を続ける" ]
+                        , button [ onClick ChooseAgain ] [ text "池を選びなおす" ]
+                        ]
+                    ]
+                ]
+
         Menu tab ->
             let
                 tabButton icon label current target =
@@ -770,6 +842,7 @@ reportTab ago w =
                     , goalsPanel w
                     , div [ class "stack" ] [ conditionPanel w, belongingsPanel w ]
                     ]
+                , div [ class "dialog-buttons" ] [ button [ class "secondary-button", onClick (Open Leaving) ] [ text "池を選びなおす" ] ]
                 ]
 
         ( _, Just r ) ->
@@ -835,7 +908,7 @@ pond model =
     in
     case ( currentLook model, model.looks ) of
         ( Just look, _ ) ->
-            PondScene.view { look = look, time = model.scenery, stage = model.stage } config model.world
+            PondScene.view { look = look, time = model.scenery, stage = model.stage, place = model.place } config model.world
 
         ( Nothing, Unavailable ) ->
             div [ class "pond-note" ] [ text "この池は WebGL で描いています。お使いの環境では WebGL が使えないため、表示できません。別のブラウザか、ブラウザの「ハードウェア アクセラレーション」を有効にしてお試しください。" ]
@@ -884,10 +957,38 @@ titleScreen =
                 [ div [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
                 , div [] [ text "🌳 スキルツリーで、技・罠・仲間・水辺の力を伸ばす" ]
                 , div [] [ text "⏸ 季節のレポートやグラフは「メニュー」で確認（時間が止まります）" ]
-                , div [] [ text "🏁 生態系の回復、または根絶でクリア" ]
+                , div [] [ text "🏁 目標は池ごとに違います" ]
                 ]
-            , button [ class "start", onClick StartGame ] [ text "はじめる" ]
+            , p [ class "subtitle" ] [ text "池を選んではじめる" ]
+            , div [ class "ponds" ] (List.map pondChoice Pond.sites)
             ]
+        ]
+
+
+{-| 池を1つ選ぶボタン。広さ・深さ・目標だけを見せる
+-}
+pondChoice : Site -> Html Msg
+pondChoice site =
+    let
+        size =
+            String.fromInt (10 * round (Pond.squareMeters site / 10))
+
+        depth =
+            String.fromFloat (toFloat (round (Pond.deepest site * 100)) / 100)
+
+        goal =
+            case Progress.aim site of
+                Recover ->
+                    "生態系の回復（根絶でも達成）"
+
+                Eradicate ->
+                    "根絶"
+    in
+    button [ class "pond-choice", onClick (StartGame site) ]
+        [ Html.strong [] [ text (Pond.siteName site) ]
+        , span [] [ text ("広さ 約" ++ size ++ "m²・深さ 最大" ++ depth ++ "m") ]
+        , span [] [ text ("🏁 " ++ goal) ]
+        , span [] [ text ("📅 " ++ String.fromInt (Progress.years site) ++ "年") ]
         ]
 
 
@@ -912,7 +1013,7 @@ caughtCount : World -> Html Msg
 caughtCount w =
     div [ class "pill crayfish-count", title "これまでに駆除したアメリカザリガニの数。手段や大きさの内訳は「メニュー」で見られます" ]
         [ span [] [ text "🦞 駆除", span [ class "caught-word" ] [ text "したザリガニ" ], text " ", span [ class "num" ] [ text (int (World.totalCaught w)) ], text "匹" ]
-        , if World.currentPhase w == Eradicated then
+        , if World.eradicated w then
             span [ class "pill-note" ] [ text "🎉 根絶" ]
 
           else
@@ -1329,6 +1430,35 @@ goalsPanel w =
         goals =
             World.goals w
 
+        heading =
+            case Progress.aim w.site of
+                Recover ->
+                    "生態系回復の目標"
+
+                Eradicate ->
+                    "根絶の目標"
+
+        ( rows, hint ) =
+            case Progress.aim w.site of
+                Recover ->
+                    ( List.map goalRow goals, "すべて達成すると、この池はよみがえります。ザリガニの根絶でもクリア" )
+
+                Eradicate ->
+                    ( [ goalRow
+                            { label = "1匹も捕れない日が続く"
+                            , current =
+                                if World.eradicated w then
+                                    toFloat Progress.quietDays
+
+                                else
+                                    toFloat w.quiet.days
+                            , target = toFloat Progress.quietDays
+                            , unit = "日"
+                            }
+                      ]
+                    , "この日数に届いたら、みんなで一斉に調べます。見つからなければ根絶です。ザリガニが動く季節に、探るか罠を置いた日だけを数えます"
+                    )
+
         goalRow g =
             div [ classList [ ( "goal", True ), ( "met", g.current >= g.target ) ] ]
                 [ div [ class "row" ]
@@ -1349,9 +1479,9 @@ goalsPanel w =
                 ]
     in
     div [ class "panel" ]
-        [ h3 [] [ text "🏁 生態系回復の目標" ]
-        , div [] (List.map goalRow goals)
-        , p [ class "hint" ] [ text "すべて達成すると、この池はよみがえります。ザリガニの根絶でもクリア" ]
+        [ h3 [] [ text ("🏁 " ++ heading) ]
+        , div [] rows
+        , p [ class "hint" ] [ text hint ]
         ]
 
 
@@ -1626,7 +1756,7 @@ dialogView model =
                 final =
                     case story of
                         SeasonEnded r ->
-                            if Report.isFinal r then
+                            if r.final then
                                 [ finalEvaluation model.world ]
 
                             else
@@ -1646,9 +1776,12 @@ dialogView model =
                 restart =
                     case story of
                         SeasonEnded r ->
-                            Report.isFinal r
+                            r.final
 
                         EradicationAchieved ->
+                            True
+
+                        EradicationConfirmed ->
                             True
 
                         EcosystemRecovered ->
@@ -1681,7 +1814,9 @@ dialogView model =
                         ++ [ div [ class "dialog-buttons" ]
                                 ([ button [ class "start", onClick CloseDialog ] [ text "続ける" ] ]
                                     ++ (if restart then
-                                            [ button [ class "secondary-button", onClick Restart ] [ text "最初からやり直す" ] ]
+                                            [ button [ class "secondary-button", onClick Restart ] [ text "最初からやり直す" ]
+                                            , button [ class "secondary-button", onClick ChooseAgain ] [ text "池を選ぶ" ]
+                                            ]
 
                                         else
                                             []
@@ -1707,41 +1842,60 @@ finalEvaluation w =
         phase =
             World.currentPhase w
 
+        aim =
+            Progress.aim w.site
+
         stars =
-            case phase of
-                Eradicated ->
-                    3
+            if World.eradicated w then
+                3
 
-                LowDensity ->
-                    if met >= 4 then
-                        3
+            else
+                case phase of
+                    Declining ->
+                        1
 
-                    else
-                        2
+                    HighDensity ->
+                        0
 
-                Declining ->
-                    1
+                    _ ->
+                        -- 低密度。根絶が目標の池では、確かめていなければここまで
+                        if aim == Recover && met >= 4 then
+                            3
 
-                HighDensity ->
-                    0
+                        else
+                            2
 
         message =
-            case stars of
-                3 ->
+            case ( stars, aim ) of
+                ( 3, Recover ) ->
                     "すばらしい！ため池はよみがえりました。"
 
-                2 ->
+                ( 3, Eradicate ) ->
+                    "すばらしい！この池のザリガニを根絶しました。"
+
+                ( 2, Recover ) ->
                     "ザリガニを低密度に抑えられています。この調子で続けましょう。"
 
-                1 ->
-                    "ザリガニは減ってきましたが、まだ回復には届きません。稚ザリ対策や池干しを組み合わせてみましょう。"
+                ( 2, Eradicate ) ->
+                    "ザリガニはずっと少なくなりましたが、根絶は確かめられていません。最後の数匹まで追いましょう。"
+
+                ( 1, _ ) ->
+                    "ザリガニは減ってきましたが、まだ十分ではありません。稚ザリ対策や池干しを組み合わせてみましょう。"
 
                 _ ->
                     "ザリガニの勢いは衰えていません。繁殖力の高さを上回る捕獲が必要です。"
     in
     div [ class "evaluation" ]
         [ div [ class "stars" ] [ text (String.repeat stars "★" ++ String.repeat (3 - stars) "☆") ]
-        , p [] [ text ("5年間の活動お疲れさまでした。" ++ message) ]
-        , p [] [ text ("駆除したザリガニ " ++ int (World.totalCaught w) ++ "匹 ／ 回復目標 " ++ String.fromInt met ++ "/" ++ String.fromInt (List.length goals) ++ " 達成") ]
+        , p [] [ text (String.fromInt (Progress.years w.site) ++ "年間の活動お疲れさまでした。" ++ message) ]
+        , p [] [ text ("駆除したザリガニ " ++ int (World.totalCaught w) ++ "匹"
+                    ++ (if aim == Recover then
+                            " ／ 回復目標 " ++ String.fromInt met ++ "/" ++ String.fromInt (List.length goals) ++ " 達成"
+
+                        else
+                            ""
+                       )
+                )
+            ]
         , p [ class "hint" ] [ text "「続ける」でこのまま遊び続けることもできます。" ]
         ]

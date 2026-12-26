@@ -1,4 +1,4 @@
-module View.Scene.Water exposing (Drift(..), Layer(..), drift, surface)
+module View.Scene.Water exposing (Drift(..), Ground, Layer(..), drift, surface, surfaceMesh)
 
 {-| 水面と、舞い落ちるもの（花びら・落ち葉・雪）。
 
@@ -8,6 +8,7 @@ elm-3d-scene の材質では表せない、透け・濁り・さざ波・映り�
 -}
 
 import Domain.Calendar exposing (Season(..))
+import Domain.Pond exposing (Site)
 import Math.Matrix4 exposing (Mat4)
 import Math.Vector3 exposing (Vec3, vec3)
 import TriangularMesh
@@ -55,8 +56,8 @@ type alias Uniforms =
 
 {-| 水面。`murk` は濁り（0〜1）、`level` は水面の高さ、`time` は秒
 -}
-surface : Layer -> { view : Mat4, eye : Vec3, level : Float, murk : Float, time : Float, season : Season } -> WebGL.Entity
-surface layer { view, eye, level, murk, time, season } =
+surface : WebGL.Mesh Ground -> Layer -> { view : Mat4, eye : Vec3, level : Float, murk : Float, time : Float, season : Season } -> WebGL.Entity
+surface mesh layer { view, eye, level, murk, time, season } =
     let
         ( skyLow, skyHigh, trees ) =
             case season of
@@ -75,7 +76,7 @@ surface layer { view, eye, level, murk, time, season } =
     WebGL.entityWith settings
         surfaceVertex
         surfaceFragment
-        surfaceMesh
+        mesh
         { view = view
         , skin =
             case layer of
@@ -88,10 +89,16 @@ surface layer { view, eye, level, murk, time, season } =
         , level = level, murk = murk, time = time, skyLow = skyLow, skyHigh = skyHigh, trees = trees }
 
 
-surfaceMesh : WebGL.Mesh { position : Vec3 }
-surfaceMesh =
+{-| 水面の格子の点。高さは、その下の地面
+-}
+type alias Ground =
+    { position : Vec3 }
+
+
+surfaceMesh : Site -> WebGL.Mesh Ground
+surfaceMesh site =
     WebGL.triangles
-        (TriangularMesh.mapVertices (\p -> { position = vec3 p.x p.y p.ground }) Ground.waterVertices
+        (TriangularMesh.mapVertices (\p -> { position = vec3 p.x p.y p.ground }) (Ground.waterVertices site)
             |> TriangularMesh.faceVertices
         )
 

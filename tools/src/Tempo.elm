@@ -25,6 +25,7 @@ port tempoOut : { runs : List Day } -> Cmd msg
 
 type alias Config =
     { seed : Int
+    , terrace : Bool -- 棚田の小さな池か（でなければ谷池）
     , days : Int
     , clicks : Int -- 1日に池を探る回数
     , aids : Bool -- 水辺の枝（囲い・容器）を習得するか
@@ -47,6 +48,8 @@ type alias Day =
     , total : Float
     , recovery : Float
     , goals : List Float
+    , quiet : Int -- 1匹も捕れない日の数
+    , cleared : Bool -- 根絶したか（根絶を目標にする池では、確かめたか）
     , insects : List Float
     }
 
@@ -68,7 +71,7 @@ run : Config -> { runs : List Day }
 run c =
     let
         end =
-            List.foldl (\_ -> oneDay c) { world = World.init c.seed, days = [] } (List.range 1 c.days)
+            List.foldl (\_ -> oneDay c) { world = World.init (if c.terrace then Pond.TerracePond else Pond.ValleyPond) c.seed, days = [] } (List.range 1 c.days)
     in
     { runs = List.reverse end.days }
 
@@ -106,6 +109,8 @@ oneDay c g =
         , total = totals.total
         , recovery = World.recovery after
         , goals = World.goals after |> List.map (\goal -> goal.current / goal.target)
+        , quiet = after.quiet.days
+        , cleared = World.eradicated after
         , insects = List.map (\n -> Natives.get n after.natives) [ DivingBeetle, WaterScorpion, Dragonfly ]
         }
             :: g.days
@@ -128,11 +133,11 @@ search : Int -> Int -> World -> World
 search n day w0 =
     let
         spots =
-            Pond.waterCells |> List.filter (\i -> (Pond.waterTile i).baseDepth < 0.5 && not (World.insideFence i w0))
+            Pond.waterCells w0.site |> List.filter (\i -> (Pond.waterTile i).baseDepth < 0.5 && not (World.insideFence i w0))
 
         spot k =
             List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots
                 |> List.head
-                |> Maybe.withDefault Pond.anyWaterCell
+                |> Maybe.withDefault (Pond.anyWaterCell w0.site)
     in
     List.foldl (\k -> try (Gather (spot k))) w0 (List.range 0 (n - 1))

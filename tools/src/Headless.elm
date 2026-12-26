@@ -122,7 +122,7 @@ dig w =
 
 shallowSpots : World -> List WaterCell
 shallowSpots w =
-    Pond.waterCells
+    Pond.waterCells w.site
         |> List.filter (\c -> (Pond.waterTile c).baseDepth < 0.5 && not (World.insideFence c w))
 
 
@@ -136,7 +136,7 @@ act strategy w =
             shallowSpots w
 
         spotFor k =
-            List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault Pond.anyWaterCell
+            List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault (Pond.anyWaterCell w.site)
 
         useGears =
             useGearsAt day
@@ -192,7 +192,7 @@ useGearsAt day w0 =
             shallowSpots w0
 
         spotFor k =
-            List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault Pond.anyWaterCell
+            List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault (Pond.anyWaterCell w0.site)
     in
     List.foldl (\k acc -> try (Gather (spotFor k)) acc) w0 (List.range 0 9)
 
@@ -234,7 +234,7 @@ runStrategy seed ( name, strategy ) =
                 loop (day + 1) ( w1, log ++ line ++ storyLog )
 
         ( _, lines ) =
-            loop 1 ( World.init seed, [] )
+            loop 1 ( World.init Pond.ValleyPond seed, [] )
     in
     "=== " ++ name ++ " ===\n" ++ String.join "\n" lines
 

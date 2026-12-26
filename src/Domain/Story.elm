@@ -14,11 +14,13 @@ module Domain.Story exposing
 -}
 
 import Domain.Natives as Natives exposing (Native)
+import Domain.Pond exposing (Site(..))
+import Domain.Progress as Progress
 import Domain.Report as Report exposing (Report)
 
 
 type Story
-    = Welcome
+    = Welcome Site
     | FirstPoint -- 始めてのスキルポイント
     | WinterDormancy
     | SpringAwakening
@@ -40,6 +42,8 @@ type Story
     | NativeLost Native
     | FishingDayHeld { caught : Int, joined : Int } -- 釣り大会（1度だけ）
     | EradicationAchieved
+    | StragglersFound -- 一斉に調べたら、まだ残っていた
+    | EradicationConfirmed -- 一斉に調べても、見つからなかった
     | EcosystemRecovered
     | SeasonEnded Report -- 季節のレポート（年に4回）
 
@@ -50,13 +54,16 @@ type Story
 stopsTime : Story -> Bool
 stopsTime story =
     case story of
-        Welcome ->
+        Welcome _ ->
             True
 
         SeasonEnded _ ->
             True
 
         EradicationAchieved ->
+            True
+
+        EradicationConfirmed ->
             True
 
         EcosystemRecovered ->
@@ -110,6 +117,9 @@ headline story =
         CarpReleased ->
             "コイを放流。稚ザリのほか、在来の虫や貝も食べる"
 
+        StragglersFound ->
+            "一斉に調べたら、まだ残っていた。駆除を続けよう"
+
         MurkyWater ->
             "水が濁り、水草が育ちにくい"
 
@@ -123,7 +133,7 @@ headline story =
 icon : Story -> String
 icon story =
     case story of
-        Welcome ->
+        Welcome _ ->
             "🏞️"
 
         FirstPoint ->
@@ -189,6 +199,12 @@ icon story =
         EradicationAchieved ->
             "🏆"
 
+        StragglersFound ->
+            "🔦"
+
+        EradicationConfirmed ->
+            "🏆"
+
         EcosystemRecovered ->
             "🎉"
 
@@ -199,8 +215,11 @@ icon story =
 title : Story -> String
 title story =
     case story of
-        Welcome ->
+        Welcome ValleyPond ->
             "ため池にアメリカザリガニが大繁殖！"
+
+        Welcome TerracePond ->
+            "棚田の小さな池にもアメリカザリガニが！"
 
         FirstPoint ->
             "スキルポイントが貯まった"
@@ -265,6 +284,12 @@ title story =
         EradicationAchieved ->
             "根絶達成！"
 
+        StragglersFound ->
+            "まだ残っていた！"
+
+        EradicationConfirmed ->
+            "根絶を確認しました！"
+
         EcosystemRecovered ->
             "この池はよみがえりました！"
 
@@ -275,8 +300,11 @@ title story =
 body : Story -> String
 body story =
     case story of
-        Welcome ->
+        Welcome ValleyPond ->
             "このため池では、特定外来生物アメリカザリガニが増えすぎて、水草が食べ尽くされ、メダカやゲンゴロウなどの在来の生きものが姿を消しつつあります。\n\n最初は「手づかみ」しかできません。浅瀬をクリックしてザリガニを捕まえましょう。捕まえた数が「スキルポイント」になります。スキルのツリーで、技・罠・仲間・水辺の回復のうち、できることを選んで増やしましょう。\n\nポイントが集まるのは、ザリガニを捕ったときだけです。\n\n目標は、ザリガニを根絶するか、低密度に抑えて水草と在来生物を回復させることです。"
+
+        Welcome TerracePond ->
+            "棚田に水を送る、約430m²の小さな池です。ここでもアメリカザリガニが増え、水草がすっかりなくなりました。\n\nこの池の目標は根絶です。最後の1匹まで捕りきりましょう。ザリガニが少ないので、スキルポイントは谷池ほど集まりません。何を習得するかをよく選びましょう。\n\nいなくなったことは、目では分かりません。1匹も捕れない日が" ++ String.fromInt Progress.quietDays ++ "日続いたら、みんなで一斉に調べます。\n\n環境省の手引きによると、根絶に至った例はほとんどありません。その数少ない例の1つは、約230m²のため池です。罠を置き続けて見回り、翌年の春から夏には見つからなくなりました。"
 
         FirstPoint ->
             "ザリガニを捕まえた数が、スキルポイントになりました。「スキル」のツリーを開き、技・罠・仲間・水辺の回復のうち、どこから伸ばすかを選びましょう。\n\nポイントは、1つ得るたびに次までの数が増えます。すべてを習得するのは大変なので、いま池に要るものから選びましょう。"
@@ -373,6 +401,12 @@ body story =
         EradicationAchieved ->
             "池の中のアメリカザリガニがいなくなりました！\n\n実際の駆除では、捕獲がゼロの状態が何年も続くことを確認して初めて「根絶」と判断します。また、近くの水路や池からの再侵入を防ぐことも大切です。"
 
+        StragglersFound ->
+            "1匹も捕れない日が" ++ String.fromInt Progress.quietDays ++ "日続いたので、みんなで池じゅうを一斉に調べました。すると、まだザリガニが残っていました。\n\n捕れなくなっても、いなくなったとは限りません。巣穴にこもった個体や小さな稚ザリは、罠や網に入りにくいからです。ここでやめると、また増えてしまいます。"
+
+        EradicationConfirmed ->
+            "1匹も捕れない日が" ++ String.fromInt Progress.quietDays ++ "日続き、みんなで池じゅうを一斉に調べても、ザリガニは見つかりませんでした。この池のアメリカザリガニは、いなくなりました！\n\nゲームでは短くしていますが、実際には、いないことを確かめるのに長い時間がかかります。水路を通ったり、陸を歩いたりして、よその池からまた入ってくることもあるので、見回りは続きます。\n\nザリガニのいなくなった池では、水草や在来の生きものが戻っていきます。このまま続けて、見守ることもできます。"
+
         EcosystemRecovered ->
             "回復の目標をすべて達成しました。水草が茂り、メダカやヤゴ、水生昆虫が戻ってきました。ザリガニを完全にゼロにできなくても、低密度に抑え続けることで生態系は回復できるのです。\n\nこのまま遊び続けて、根絶を目指すこともできます。"
 
@@ -406,6 +440,9 @@ recurrence story =
             EveryTime
 
         SeedBankSprouts ->
+            EveryTime
+
+        StragglersFound ->
             EveryTime
 
         SeasonEnded _ ->
