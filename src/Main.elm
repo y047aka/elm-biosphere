@@ -7,6 +7,7 @@ import Browser
 import Browser.Dom
 import Browser.Events
 import Dict
+import Domain.Activity as Activity
 import Domain.Calendar as Calendar exposing (Date, Season(..))
 import Domain.Catches as Catches exposing (Catches, Means(..))
 import Domain.Command exposing (Command(..))
@@ -133,7 +134,8 @@ type alias Record =
 {-| 池へ向かう途中。前の池から歩き（`walk` 秒。その間に次の春まで季節がめぐる）、着いたら池に寄っていく
 -}
 type alias Journey =
-    { to : Site
+    { from : Site
+    , to : Site
     , greeting : Story
     , kit : Skill.Kit
     , leaving : Date
@@ -323,7 +325,7 @@ upstream map =
             recordOf site map |> Maybe.map (.condition >> .crayfish) |> Maybe.withDefault 1 |> clamp 0 1
 
         above =
-            List.filter ((/=) Pond.VillagePond) Pond.sites
+            List.filter (not << Pond.downstream) Pond.sites
     in
     List.sum (List.map (\site -> Pond.squareMeters site * left site) above) / List.sum (List.map Pond.squareMeters above)
 
@@ -346,7 +348,7 @@ recorded model =
                     -- 手つかずの池の濁りは約0.7。地図では、それを始めの色に揃える
                     0.95 * min 1 (World.turbidity w / 0.7)
                 , plants = World.plantCover w
-                , crayfish = (if w.site == Pond.VillagePond then
+                , crayfish = (if Pond.downstream w.site then
                         -- 始めはほとんどいないので、この広さの池が増えきったときと比べる
                         (World.crayfishTotals w).adults / 800
 
@@ -361,6 +363,9 @@ recorded model =
 
                 else if Progress.aim w.site == Recover && Progress.recovered (World.goals w) then
                     "回復の目標を達成しました"
+
+                else if w.site == Pond.VillagePond && World.springsKept w > 0 then
+                    "生きものがそろった春を" ++ String.fromInt (World.springsKept w) ++ "回迎えました"
 
                 else if Progress.aim w.site == Protect && World.kept w >= 5 then
                     "水草と生きものを守りました"
@@ -441,6 +446,7 @@ type Msg
     | LearnSkill Skill
     | Resized Int Int
     | Restart
+    | Undertake Skill -- 結びの章：季節の変わり目に選んだ取り組みを始める
     | MoveOn Site -- 次のステージの池へ
     | ChooseAgain -- 地図に戻って、池を選ぶ
 
@@ -455,7 +461,7 @@ update msg model =
             in
             -- 新しく始めると、地域は始めの様子に戻る
             depart
-                { to = site, greeting = Welcome site, kit = Skill.starter site, leaving = Calendar.start, opening = Calendar.start, walk = 0, clock = 0 }
+                { from = site, to = site, greeting = Welcome site, kit = Skill.starter site, leaving = Calendar.start, opening = Calendar.start, walk = 0, clock = 0 }
                 { model | map = { map | records = [] } }
 
         SelectPond site ->
@@ -701,6 +707,9 @@ update msg model =
         ReadStory story ->
             ( { model | dialog = model.dialog ++ [ story ] }, Cmd.none )
 
+        Undertake skill ->
+            update CloseDialog (command (Learn skill) Nothing model)
+
         CloseDialog ->
             ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
 
@@ -713,7 +722,8 @@ update msg model =
 
         MoveOn site ->
             depart
-                { to = site
+                { from = model.world.site
+                , to = site
                 , greeting = MovedOn { to = site, done = World.eradicated model.world || (Progress.aim model.world.site == Recover && Progress.recovered (World.goals model.world)) }
                 , kit = World.kit model.world
                 , leaving = model.world.date
@@ -795,17 +805,6 @@ command cmd popupCell model =
 
                         MoveTrap _ c ->
                             Just { text = "罠を動かしました：" ++ sitingAt c model.world, age = 0 }
-
-                        Send post ->
-                            Just
-                                { text =
-                                    if world.posts == model.world.posts then
-                                        "3人とも、もう「" ++ Waterway.label post ++ "」にいます"
-
-                                    else
-                                        "仲間が1人、「" ++ Waterway.label post ++ "」へ移りました"
-                                , age = 0
-                                }
 
                         _ ->
                             model.toast
@@ -1173,7 +1172,6 @@ pond model =
             , onTouchMove = TouchMoveTo
             , onTouchEnd = TouchEndAt
             , onTouchCancel = CancelDrag
-            , onSend = Send >> Issue
             , hover = model.hover
             , popups = model.popups
             , dayProgress = model.accumulator
@@ -1281,7 +1279,7 @@ mapView model =
                             case map.journey of
                                 Just j ->
                                     if j.walk > 0 then
-                                        MapScene.OnTheWay j.to walked
+                                        MapScene.OnTheWay { from = j.from, to = j.to } walked
 
                                     else
                                         MapScene.At j.to
@@ -1386,7 +1384,10 @@ mapCard map =
                     "谷をせき止めた、大きなため池です。仲間を集め、罠を増やし、水辺を育てます。ここから始めるときは、スキルポイントを" ++ String.fromInt (Skill.starter site).points ++ "持って始めます。"
 
                 Pond.VillagePond ->
-                    "田んぼの中の、水草と生きものが残る池です。上の池から水路を通って、毎年ザリガニが入ってきます。仲間3人の持ち場を決めて、入ってくるザリガニを減らします。上の池を片付けてから来ると、流れてくる数も減ります。（試作中の池です）"
+                    "田んぼの中の、水草と生きものが残る池です。上の池から水路を通って、毎年ザリガニが入ってきます。水路の対策を、1つの季節に1つずつ選んで整え、3回の春を守ります。（試作：歯ごたえのある最終章の案）"
+
+                Pond.FringePond ->
+                    "里のはずれの、水草の茂る池です。仲間と取り組むことを季節ごとに選び、1年を見届けます。各地で実際に行われている活動も紹介します。（試作：短い結びの章の案）"
     in
     div [ class "map-card" ]
         [ p [ class "map-intro" ] [ text "里山のため池でアメリカザリガニが大繁殖し、水草も、メダカやトンボのヤゴも姿を消しつつあります。地域の仲間と、池の生きものを取り戻しましょう。" ]
@@ -1887,7 +1888,12 @@ goalsPanel w =
                     ( List.map goalRow goals, "すべて達成すると、この池はよみがえります。ザリガニの根絶でもクリア" )
 
                 Protect ->
-                    ( List.map goalRow goals, "3年目の終わりに、いくつ残っているかで評価します。ザリガニは毎年入ってくるので、根絶は目標にしません" )
+                    ( List.map goalRow goals, if w.site == Pond.VillagePond then
+                            "5月の終わりに5つともそろっていれば、その春は★1つ。始めた次の年からの、3回の春を見ます。目安は、はじめの夏のおよそ7割です。ザリガニは毎年入ってくるので、根絶は目標にしません"
+
+                      else
+                            "ザリガニは毎年入ってくるので、根絶は目標にしません"
+                     )
 
                 Eradicate ->
                     ( [ goalRow
@@ -2163,7 +2169,67 @@ reportTable w r =
 
           else
             text ""
+        , if Pond.downstream w.site then
+            p [ class "report-caught" ]
+                [ text "🌾 水路から池に入った "
+                , Html.strong [] [ text (String.fromInt (r.end.entered - r.start.entered) ++ "匹") ]
+                , text "　水路で止めた "
+                , Html.strong [] [ text (int (Crayfish.total (Catches.got ByWaterway r.caught)) ++ "匹") ]
+                ]
+
+          else
+            text ""
         ]
+
+
+{-| 里の池の春のレポート：生きものがそろった春だったか
+-}
+springVerdict : World -> Report -> List (Html Msg)
+springVerdict w r =
+    if w.site == Pond.VillagePond && r.season == Spring && r.year > Calendar.firstYear w.date then
+        [ p [ class "spring-verdict" ]
+            [ text
+                (if r.end.kept >= List.length (World.goals w) then
+                    "★ 守りたい生きものが、5つともそろった春になりました。"
+
+                 else
+                    "☆ この春、そろっていたのは5つのうち" ++ String.fromInt r.end.kept ++ "つでした。"
+                )
+            ]
+        ]
+
+    else
+        []
+
+
+{-| 結びの章：各地の活動の紹介
+-}
+activityView : Activity.Activity -> Html Msg
+activityView a =
+    div [ class "activity" ]
+        [ h3 [] [ text "実際の活動から" ]
+        , p [] [ Html.strong [] [ text (a.place ++ "　" ++ a.title) ] ]
+        , p [] [ text a.body ]
+        , p [ class "activity-source" ] [ text Activity.source ]
+        ]
+
+
+{-| 結びの章：次の季節に、仲間と取り組むことを選ぶ
+-}
+undertakings : World -> List Skill -> Html Msg
+undertakings w choices =
+    let
+        choice s =
+            button [ class "undertaking", onClick (Undertake s) ]
+                [ span [ class "node-icon" ] [ text (Skill.icon s) ]
+                , span []
+                    [ Html.strong [] [ text (Skill.label s) ]
+                    , text (Skill.description s)
+                    ]
+                ]
+    in
+    div [ class "undertakings" ]
+        (h3 [] [ text ("この" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "から、仲間と取り組むこと") ] :: List.map choice choices)
 
 
 {-| 季節のレポートの、池の困りごと。起きた事実だけを書き、手だてには触れない
@@ -2203,7 +2269,12 @@ dialogView model =
                     case story of
                         SeasonEnded r ->
                             if r.final then
-                                [ finalEvaluation model.world ]
+                                [ if model.world.site == Pond.FringePond then
+                                    closingView model.world
+
+                                  else
+                                    finalEvaluation model.world
+                                ]
 
                             else
                                 []
@@ -2239,23 +2310,61 @@ dialogView model =
                 again =
                     button [ class "secondary-button", onClick Restart ] [ text "最初からやり直す" ]
 
+                -- 結びの章では、始まりと季節の変わり目に、取り組みを選び、実際の活動を紹介する
+                turning =
+                    model.world.site
+                        == Pond.FringePond
+                        && (case story of
+                                SeasonEnded r ->
+                                    not r.final
+
+                                Welcome _ ->
+                                    True
+
+                                MovedOn _ ->
+                                    True
+
+                                _ ->
+                                    False
+                           )
+
+                choices =
+                    if turning then
+                        List.filter (\s -> World.learnable s model.world == Ok ()) Skill.channel
+
+                    else
+                        []
+
                 -- 区切りになる知らせでは、次の池へ進める。根絶できたかどうかは問わない
                 buttons =
-                    case ( restart, Pond.nextSite model.world.site ) of
+                    case ( restart, Pond.nextSites model.world.site ) of
                         ( False, _ ) ->
-                            [ button [ class "start", onClick CloseDialog ] [ text "続ける" ] ]
+                            if List.isEmpty choices then
+                                [ button [ class "start", onClick CloseDialog ] [ text "続ける" ] ]
 
-                        ( True, Just next ) ->
-                            [ button [ class "start", onClick (MoveOn next) ] [ text ("次の池へ：" ++ Pond.siteName next) ]
-                            , button [ class "secondary-button", onClick CloseDialog ] [ text "この池を続ける" ]
-                            , again
-                            ]
+                            else
+                                [ button [ class "secondary-button", onClick CloseDialog ] [ text "今は何も始めずに見守る" ] ]
 
-                        ( True, Nothing ) ->
+                        ( True, [] ) ->
                             [ button [ class "start", onClick CloseDialog ] [ text "続ける" ]
                             , again
                             , button [ class "secondary-button", onClick ChooseAgain ] [ text "池を選ぶ" ]
                             ]
+
+                        ( True, sites ) ->
+                            List.map (\next -> button [ class "start", onClick (MoveOn next) ] [ text ("次の池へ：" ++ Pond.siteName next ++ trial next) ]) sites
+                                ++ [ button [ class "secondary-button", onClick CloseDialog ] [ text "この池を続ける" ], again ]
+
+                trial site =
+                    case site of
+                        Pond.VillagePond ->
+                            "（3年・試作）"
+
+                        Pond.FringePond ->
+                            "（1年・試作）"
+
+                        _ ->
+                            ""
             in
             div [ class "overlay" ]
                 [ div [ class "dialog", classList [ ( "report", isReport ) ] ]
@@ -2272,18 +2381,71 @@ dialogView model =
                         ++ paragraphs
                         ++ (case story of
                                 SeasonEnded r ->
-                                    reportTroubles r
+                                    springVerdict model.world r ++ reportTroubles r
 
                                 _ ->
                                     []
                            )
                         ++ final
+                        ++ (if List.isEmpty choices then
+                                []
+
+                            else
+                                [ undertakings model.world choices ]
+                           )
+                        ++ (if turning then
+                                [ activityView (Activity.forSeason (Calendar.season model.world.date)) ]
+
+                            else
+                                []
+                           )
                         ++ [ div [ class "dialog-buttons" ] buttons ]
                     )
                 ]
 
         [] ->
             text ""
+
+
+{-| 結びの章の終わり：点数は付けず、1年で起きたことと、実際の活動への入り口をまとめる
+-}
+closingView : World -> Html Msg
+closingView w =
+    let
+        got means =
+            int (Crayfish.total (Catches.got means w.caught)) ++ "匹"
+
+        entered =
+            Maybe.map Waterway.enteredSoFar w.waterway |> Maybe.withDefault 0
+
+        ( remaining, short ) =
+            List.partition (\g -> g.current >= g.target) (World.goals w) |> Tuple.mapBoth (List.map .label) (List.map .label)
+    in
+    div [ class "closing" ]
+        [ p []
+            [ text ("この1年に、水路から" ++ String.fromInt entered ++ "匹のザリガニが池に入り、" ++ got ByWaterway ++ "を水路で止めました。池の中では、仲間が" ++ got ByClub ++ "を捕まえました。") ]
+        , p []
+            [ text
+                (if List.isEmpty remaining then
+                    "水草も生きものも、大きく減ってしまいました。"
+
+                 else
+                    String.join "・" remaining
+                        ++ "は、回復の目安を上回っています。"
+                        ++ (if List.isEmpty short then
+                                ""
+
+                            else
+                                String.join "・" short ++ "は、目安を下回りました。"
+                           )
+                )
+            , text "次の年も、ザリガニはまた流れてきます。"
+            ]
+        , activityView Activity.closing
+        , h3 [] [ text "参加してみたいと思ったら" ]
+        , p [] [ text "ザリガニの駆除は、少なくとも数年は続けることが大切とされています。自治体や自然観察の施設、保全団体の催しが、最初の入り口になります。" ]
+        , p [] [ text "自分たちで始めるときは、池の持ち主や管理者の許可が要ります。使う道具や地域によっては、都道府県の許可も要ります。捕まえたザリガニを、生きたまま野外に放すことは法律で禁じられています。" ]
+        ]
 
 
 finalEvaluation : World -> Html Msg
@@ -2308,17 +2470,7 @@ finalEvaluation w =
             else
                 case ( aim, phase ) of
                     ( Protect, _ ) ->
-                        if met >= 5 then
-                            3
-
-                        else if met >= 3 then
-                            2
-
-                        else if met >= 1 then
-                            1
-
-                        else
-                            0
+                        min 3 (World.springsKept w)
 
                     ( _, Declining ) ->
                         1
@@ -2343,16 +2495,13 @@ finalEvaluation w =
                     "すばらしい！この池のザリガニを根絶しました。"
 
                 ( 3, Protect ) ->
-                    "すばらしい！ザリガニが入ってきても、水草と生きものが残りました。"
+                    "すばらしい！3回の春とも、水草と生きものがそろいました。"
 
-                ( 2, Protect ) ->
-                    "減った生きものもいますが、多くは残りました。ザリガニはこれからも入ってきます。"
-
-                ( 1, Protect ) ->
-                    "多くの生きものが減ってしまいました。田んぼの水を落とす9月と、池の中で増える夏が分かれ目です。"
+                ( 0, Protect ) ->
+                    "生きものがそろった春は、ありませんでした。田んぼの水を落とす9月と、池の中で増える夏が分かれ目です。上の池に残るザリガニが少ないほど、流れてくる数は減ります。"
 
                 ( _, Protect ) ->
-                    "水草と生きものが、ほとんど姿を消してしまいました。上の池に残るザリガニが少ないほど、流れてくる数は減ります。"
+                    "3回の春のうち、" ++ String.fromInt stars ++ "回は水草と生きものがそろいました。ザリガニはこれからも入ってきます。"
 
                 ( 2, Recover ) ->
                     "ザリガニを低密度に抑えられています。この調子で続けましょう。"
@@ -2374,7 +2523,7 @@ finalEvaluation w =
                             " ／ 回復目標 " ++ String.fromInt met ++ "/" ++ String.fromInt (List.length goals) ++ " 達成"
 
                         else if aim == Protect then
-                            " ／ 守れた目標 " ++ String.fromInt met ++ "/" ++ String.fromInt (List.length goals)
+                            " ／ いまそろっているもの " ++ String.fromInt met ++ "/" ++ String.fromInt (List.length goals)
 
                         else
                             ""
@@ -2383,11 +2532,11 @@ finalEvaluation w =
             ]
         , p [ class "hint" ]
             [ text
-                (if Pond.nextSite w.site == Nothing then
+                (if List.isEmpty (Pond.nextSites w.site) then
                     "「続ける」でこのまま遊び続けることもできます。"
 
                  else
-                    "次の池へは、いまの結果のままで進めます。習得したスキルと、残ったポイントも持っていきます。"
+                    "次の池へは、いまの結果のままで進めます。習得したスキルと、残ったポイントも持っていきます。" ++ (if w.site == Pond.VillagePond then "水路の対策はこの池に残り、使ったポイントが戻ります。" else "") ++ ""
                 )
             ]
         ]

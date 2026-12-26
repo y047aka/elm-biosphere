@@ -24,6 +24,8 @@ module Domain.World exposing
     , drawdownNow
     , goals
     , kept
+    , springsKept
+    , works
     , eradicated
     , room
     , untouched
@@ -72,7 +74,7 @@ import Domain.Trap as Trap exposing (Trap)
 import Domain.Trouble as Trouble exposing (Trouble)
 import Domain.Water as Water exposing (Clarity, Regime(..))
 import Domain.WaterDict as WaterDict exposing (WaterDict)
-import Domain.Waterway as Waterway exposing (Post(..), Posts, Waterway)
+import Domain.Waterway as Waterway exposing (Flow, Post(..), Waterway)
 import Domain.WaterMap as WaterMap exposing (WaterMap)
 import Random
 
@@ -125,7 +127,8 @@ type alias World =
     , kaiboriStranded : Float -- 今回の池干しで干上がって死んだ数
     , quiet : Quiet
     , waterway : Maybe Waterway -- 里の池：つながる水路（ほかの池では Nothing）
-    , posts : Posts -- 里の池：仲間の持ち場
+    , flows : List Flow -- 里の池：この数日に水路で起きたこと（新しい順。画面の表示用）
+    , worked : Maybe Int -- 里の池：最後に水路の対策を始めた季節（レポートの数で数える）
     , upstream : Float -- 上の池に残っているザリガニの割合（始めを1とする）
     }
 
@@ -265,7 +268,8 @@ init site opening upstream carried seedValue =
             , kaiboriStranded = 0
             , quiet = { days = 0, caught = 0, effort = 0 }
             , waterway = Nothing
-            , posts = Waterway.atStart
+            , flows = []
+            , worked = Nothing
             , upstream = upstream
             }
 
@@ -273,7 +277,7 @@ init site opening upstream carried seedValue =
             List.foldl (\_ w -> Tuple.first (stepEcology w)) w0 (List.range 1 days)
 
         spunUp =
-            if site == Pond.VillagePond then
+            if Pond.downstream site then
                 pass (365 * 2) blank |> settled |> pass 365 |> thinned
 
             else
@@ -291,7 +295,7 @@ init site opening upstream carried seedValue =
         adults =
             (crayfishTotals spunUp).adults
     in
-    (if site == Pond.VillagePond then
+    (if Pond.downstream site then
         { spunUp
             | date = opening
             , initialAdults = adults
@@ -309,7 +313,7 @@ init site opening upstream carried seedValue =
             , told = [ Welcome site ]
         }
     )
-        |> (\w -> List.foldr learn w carried.skills)
+        |> (\w -> List.foldr learn w (List.filter (Skill.portable site) carried.skills))
         |> (\w -> { w | seasonStart = seasonStartOf w })
         |> recordSnapshot
 
@@ -392,6 +396,14 @@ kept w =
     List.length (List.filter (\g -> g.current >= g.target) (goals w))
 
 
+{-| 守りたい生きものがそろったまま迎えた春の数（始めた年の春は数えない）
+-}
+springsKept : World -> Int
+springsKept w =
+    List.filter (\r -> r.season == Calendar.Spring && r.year > Calendar.firstYear w.date && r.end.kept >= List.length (goals w)) w.reports
+        |> List.length
+
+
 {-| 根絶したか。根絶を目標にする池では、一斉に調べて確かめるまでは、いなくなっていても「根絶」としない
 -}
 eradicated : World -> Bool
@@ -444,7 +456,7 @@ step world =
             stepEcology world
 
         w2 =
-            watchQuiet <| weekly (postSearch <| clubSearch <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
+            watchQuiet <| weekly (noteHelpers w1 <| postSearch <| clubSearch <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
     in
     narrate before w2 ecoStories
         |> Tuple.mapFirst refreshPlan
@@ -544,23 +556,31 @@ stepEcology world =
             runTraps act dd sunk moved
 
         -- 3b. 水路から入ってくるザリガニ（里の池だけ。空回しの間は来ない）
-        ( waterway, stopped, joined ) =
+        ( waterway, flow, joined ) =
             case world.waterway of
                 Just way ->
                     let
                         day =
-                            Waterway.advance { dayOfYear = doy, activity = act, yearly = Waterway.supply world.upstream, posts = world.posts } way
+                            Waterway.advance { dayOfYear = doy, activity = act, yearly = Waterway.supply world.site world.upstream, works = works world } way
 
                         head =
                             Pond.anyWaterCell world.site
+
+                        entering =
+                            Waterway.census (Waterway.season doy) (Waterway.enteredSoFar way) day.entered
                     in
                     ( Just day.waterway
-                    , List.filter (\c -> Crayfish.total c > 0) [ day.atInlet, day.atBasin ]
-                    , WaterMap.update head (\p -> { p | crayfish = Crayfish.add day.entering p.crayfish }) trapped
+                    , [ { day = Calendar.daysElapsed date, basin = day.basin, inlet = day.inlet, entered = day.entered, pond = 0 } ]
+                    , WaterMap.update head (\p -> { p | crayfish = Crayfish.add entering p.crayfish }) trapped
                     )
 
                 Nothing ->
                     ( Nothing, [], trapped )
+
+        -- 水路で捕った分
+        stopped =
+            List.filter (\f -> f.basin + f.inlet > 0) flow
+                |> List.map (\f -> Waterway.census (Waterway.season doy) f.day (f.basin + f.inlet))
 
         -- 4. 池干しの一斉捕獲など
         w0 =
@@ -569,6 +589,7 @@ stepEcology world =
                 , water = water
                 , patches = joined
                 , waterway = waterway
+                , flows = flow ++ List.take 6 world.flows
                 , caught =
                     List.foldl (Tuple.second >> Catches.record ByTrap) world.caught landed
                         |> (\c -> List.foldl (Catches.record ByWaterway) c stopped)
@@ -1367,7 +1388,7 @@ applyStory s w =
 
 emptyMark : Report.Mark
 emptyMark =
-    { date = "", plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0, remaining = Nothing }
+    { date = "", plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0, entered = 0, kept = 0, remaining = Nothing }
 
 
 markNow : World -> Report.Mark
@@ -1378,6 +1399,8 @@ markNow w =
     , recovery = round (recovery w * 100)
     , volunteers = w.crew.volunteers
     , traps = WaterDict.size w.traps
+    , kept = kept w
+    , entered = Maybe.map Waterway.enteredSoFar w.waterway |> Maybe.withDefault 0
     , remaining = estimate w |> Maybe.map (Crayfish.total >> Report.approximate)
     }
 
@@ -1580,6 +1603,9 @@ learnable s w =
                 if missing > 0 then
                     Err (NotEnoughPoints missing)
 
+                else if Skill.branch s == Skill.Channel && w.worked == Just (List.length w.reports) then
+                    Err HandsFull
+
                 else
                     case s of
                         FishingDay ->
@@ -1607,6 +1633,10 @@ learn s w =
         crew =
             w.crew
     in
+    if Skill.branch s == Skill.Channel then
+        { known | worked = Just (List.length w.reports) }
+
+    else
     case s of
         CageTrapping ->
             readyTraps known
@@ -1665,7 +1695,7 @@ gear w =
 -}
 trapsOwned : World -> Int
 trapsOwned w =
-    if w.site == Pond.VillagePond then
+    if Pond.downstream w.site then
         -- 生きもののいる池なので、ほかの生きものもかかる罠は沈めない
         0
 
@@ -1724,11 +1754,44 @@ clubSearch w =
 -}
 postSearch : World -> World
 postSearch w =
+    let
+        searched =
+            searchShallows (Waterway.count (Waterway.season (Calendar.dayOfYear w.date)) (works w) InPond) (Calendar.daysElapsed w.date * 7 + 5) w
+    in
     if w.waterway /= Nothing && w.water == Full then
-        searchShallows (Waterway.count InPond w.posts) (Calendar.daysElapsed w.date * 7 + 5) w
+        searched
 
     else
         w
+
+
+{-| 仲間が池の中で捕った数を、その日の記録に書き足す
+-}
+noteHelpers : World -> World -> World
+noteHelpers before after =
+    let
+        soFar w =
+            floor (Crayfish.total (Catches.got ByClub w.caught))
+    in
+    case after.flows of
+        today :: rest ->
+            { after | flows = { today | pond = soFar after - soFar before } :: rest }
+
+        [] ->
+            after
+
+
+{-| 行っている水路の対策
+-}
+works : World -> Waterway.Works
+works w =
+    { net = knows InletNet w
+    , patrol = knows NetPatrol w
+    , cages = knows ChannelCages w
+    , mud = knows MudRaking w
+    , sump = knows SumpCatch w
+    , outlets = knows PaddyNets w
+    }
 
 
 {-| 浅場のマスを `n` か所、手づかみで探る。`from` で始めの場所が変わる
@@ -1809,6 +1872,9 @@ plots site =
             terracePlots
 
         Pond.VillagePond ->
+            villagePlots
+
+        Pond.FringePond ->
             villagePlots
 
 
@@ -2187,9 +2253,6 @@ applyCommand cmd w =
 
                     else
                         Ok ( { w | traps = w.traps |> WaterDict.remove from |> WaterDict.insert to trap }, [] )
-
-        Send post ->
-            Ok ( { w | posts = Waterway.send post w.posts }, [] )
 
         DecideKaibori yes ->
             case w.plan of

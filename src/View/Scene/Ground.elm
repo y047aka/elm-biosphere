@@ -77,6 +77,9 @@ cellHeights site =
         VillagePond ->
             villageHeights
 
+        FringePond ->
+            villageHeights
+
 
 valleyHeights : Array Float
 valleyHeights =
@@ -117,6 +120,9 @@ lift site y =
         VillagePond ->
             0
 
+        FringePond ->
+            0
+
 
 {-| 棚田の田んぼがある帯（奥行き方向の範囲）
 -}
@@ -130,6 +136,9 @@ bands site =
             [ ( 3.6, 5.45 ), ( 6.6, 8.45 ) ]
 
         VillagePond ->
+            [ ( 5.2, 7.05 ), ( 7.7, 9.55 ), ( 10.2, 12.05 ) ]
+
+        FringePond ->
             [ ( 5.2, 7.05 ), ( 7.7, 9.55 ), ( 10.2, 12.05 ) ]
 
 
@@ -213,7 +222,7 @@ outside site x y =
         -0.35
 
     else
-        0.44 + lift site y + (if site == VillagePond then 2.6 * rise 15 27 y + 0.5 * rise 16 26 (abs x) else 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x)) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
+        0.44 + lift site y + (if Pond.downstream site then 2.6 * rise 15 27 y + 0.5 * rise 16 26 (abs x) else 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x)) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
 
 
 height : Site -> Float -> Float -> Float
@@ -418,7 +427,7 @@ image site season =
             bands site
                 |> List.concatMap
                     (\( from, to ) ->
-                        (if site == VillagePond then
+                        (if Pond.downstream site then
                             -- 平地の田んぼ：石垣はなく、あぜで区切る
                             [ rect c.ridge ( -13.3, from - 0.3 ) ( 13.3, to + 0.3 ) ]
 

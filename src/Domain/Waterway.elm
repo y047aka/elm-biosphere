@@ -1,8 +1,8 @@
 module Domain.Waterway exposing
-    ( Waterway, quiet, supply
-    , Post(..), posts, label, hint, Posts, atStart, at, count, crew, send
+    ( Waterway, quiet, supply, enteredSoFar
+    , Post(..), posts, label, Works, count, crew
     , Season(..), season, drainingStarts
-    , waiting, advance
+    , Flow, waiting, advance, census
     )
 
 {-| 里の池につながる水路と、そこを通って来るザリガニ。
@@ -14,12 +14,12 @@ module Domain.Waterway exposing
 行き来の向きと季節は手引きなどによる（docs/research/03-movement.md「水路を通る移動」）。
 数・割合・仲間の効き目は、どれも仮定。実際には、下流から上流へ動くこともある。
 
-@docs Waterway, quiet, supply
+@docs Waterway, quiet, supply, enteredSoFar
 
 
-# 仲間の持ち場
+# 仲間の持ち場と、水路の対策
 
-@docs Post, posts, label, hint, Posts, atStart, at, count, crew, send
+@docs Post, posts, label, Works, count, crew
 
 
 # 季節
@@ -29,16 +29,19 @@ module Domain.Waterway exposing
 
 # 1日ごと
 
-@docs waiting, advance
+@docs Flow, waiting, advance, census
 
 -}
 
+import Domain.Pond exposing (Site(..))
 import Domain.Crayfish as Crayfish exposing (Build(..), Census, Class(..), State(..))
 
 
 type Waterway
     = Waterway
         { stock : Float -- 田んぼと水路にいる成体
+        , basin : Float -- 水路で捕れた分の端数
+        , inlet : Float -- 網で止まった分の端数
         , arriving : Float -- 池へ向かっている分の端数（1匹に満ちたら池に入る）
         , entered : Int -- これまでに池へ入った数
         }
@@ -46,15 +49,20 @@ type Waterway
 
 quiet : Waterway
 quiet =
-    Waterway { stock = 30, arriving = 0, entered = 0 }
+    Waterway { stock = 30, basin = 0, inlet = 0, arriving = 0, entered = 0 }
 
 
 {-| 1年に上から流れてくる成体の数。`left` は、上の2つの池に残っているザリガニの割合（始めを1とする。池の広さで重みを付ける）。
-上の池を片付けても、田んぼやほかの水路からの分は残る
+上の池を片付けても、田んぼやほかの水路からの分は残る。
+里の池は、対策を選ぶ手ごたえが出るように、結びの章の案の池より多くした（どの数も仮定）
 -}
-supply : Float -> Float
-supply left =
-    200 + 600 * clamp 0 1 left
+supply : Site -> Float -> Float
+supply site left =
+    if site == FringePond then
+        200 + 600 * clamp 0 1 left
+
+    else
+        1000 + 1400 * clamp 0 1 left
 
 
 {-| 水路と田んぼにいる成体の数
@@ -69,8 +77,8 @@ waiting (Waterway w) =
 
 
 type Post
-    = Inlet -- 水路の入口：網を張って、池に入るのを止める
-    | Basin -- 集水ます：水路に集まったところを捕る
+    = Inlet -- 水路の入口：網を見る
+    | Basin -- 集水ますと、その先の水路
     | InPond -- 池の中を探る
 
 
@@ -92,23 +100,16 @@ label post =
             "池の中"
 
 
-hint : Post -> String
-hint post =
-    case post of
-        Inlet ->
-            "網を張って、池に入るのを止める"
-
-        Basin ->
-            "水路に集まったところを捕る"
-
-        InPond ->
-            "池の浅場を手で探る"
-
-
-{-| 持ち場ごとの人数
+{-| 行っている水路の対策（スキルで増える）
 -}
-type Posts
-    = Posts { inlet : Int, basin : Int, pond : Int }
+type alias Works =
+    { net : Bool -- 入口の網
+    , patrol : Bool -- 網の見回り：落水のときも詰まらせない
+    , cages : Bool -- 春〜夏に、水路へかご網を置く
+    , mud : Bool -- 秋〜春の泥上げ
+    , sump : Bool -- 落水のとき、集水ますで一斉に捕る
+    , outlets : Bool -- 落水のとき、田んぼの排水口に網を張る
+    }
 
 
 {-| 水路の仕事をする人数
@@ -118,60 +119,38 @@ crew =
     3
 
 
-atStart : Posts
-atStart =
-    at { inlet = 1, basin = 1 }
-
-
-{-| 入口と集水ますの人数を決める。残りは池の中
+{-| 仲間の持ち場ごとの人数。季節と、行っている対策に合わせて、自分たちで移る。水路にすることがなければ、池の中を探る
 -}
-at : { inlet : Int, basin : Int } -> Posts
-at { inlet, basin } =
-    Posts { inlet = inlet, basin = basin, pond = crew - inlet - basin }
-
-
-count : Post -> Posts -> Int
-count post (Posts p) =
-    case post of
-        Inlet ->
-            p.inlet
-
-        Basin ->
-            p.basin
-
-        InPond ->
-            p.pond
-
-
-{-| 1人をその持ち場へ送る。いちばん人の多いほかの持ち場から来る
--}
-send : Post -> Posts -> Posts
-send to p =
+count : Season -> Works -> Post -> Int
+count s works post =
     let
-        from =
-            List.filter (\post -> post /= to && count post p > 0) posts
-                |> List.sortBy (\post -> negate (count post p))
-                |> List.head
+        one yes =
+            if yes then
+                1
+
+            else
+                0
+
+        ( inlet, basin ) =
+            case s of
+                Irrigating ->
+                    ( one works.net, one works.cages )
+
+                Draining ->
+                    ( one (works.net && works.patrol), one works.sump + one works.outlets )
+
+                Low ->
+                    ( 0, 2 * one works.mud )
     in
-    case from of
-        Just post ->
-            p |> change post -1 |> change to 1
-
-        Nothing ->
-            p
-
-
-change : Post -> Int -> Posts -> Posts
-change post n (Posts p) =
     case post of
         Inlet ->
-            Posts { p | inlet = p.inlet + n }
+            inlet
 
         Basin ->
-            Posts { p | basin = p.basin + n }
+            basin
 
         InPond ->
-            Posts { p | pond = p.pond + n }
+            crew - inlet - basin
 
 
 
@@ -207,85 +186,120 @@ season doy =
 -- DAY
 
 
-{-| 1日分。`activity` はザリガニの活動度（0〜1）、`yearly` は1年に流れてくる数。
-入口と集水ますで捕れた分と、池へ入る分を返す
+{-| 1日に水路で起きたこと（何匹か）。画面で流れてくる様子を描くのにも使う
 -}
-advance :
-    { dayOfYear : Int, activity : Float, yearly : Float, posts : Posts }
-    -> Waterway
-    -> { waterway : Waterway, atInlet : Census, atBasin : Census, entering : Census }
-advance day (Waterway w) =
-    let
-        -- `coming`：上から来る数、`leaving`：1日に池へ向かう割合、`reach`：集水ますで捕れる割合の上限、`net`：網の効き
-        ( ( coming, leaving ), ( reach, net ) ) =
-            case season day.dayOfYear of
-                Irrigating ->
-                    -- ザリガニは田んぼに散らばっていて、集水ますにはほとんどいない
-                    ( ( 0.5 * day.yearly / 133, 0.005 * day.activity ), ( 0.002, 1 ) )
-
-                Draining ->
-                    -- 水と落ち葉がいちどに来て、網が詰まりやすい
-                    ( ( 0.5 * day.yearly / 14, 0.09 ), ( 0.3, 0.25 ) )
-
-                Low ->
-                    ( ( 0, 0.002 * day.activity ), ( 0.02, 1 ) )
-
-        there =
-            w.stock * 0.998 + coming
-
-        caught =
-            there * reach * share 0.45 (count Basin day.posts)
-
-        moving =
-            (there - caught) * leaving
-
-        stopped =
-            moving * net * share 0.3 (count Inlet day.posts)
-
-        arriving =
-            w.arriving + moving - stopped
-
-        whole =
-            floor arriving
-
-        kinds n =
-            census (season day.dayOfYear) n
-    in
-    { waterway = Waterway { stock = there - caught - moving, arriving = arriving - toFloat whole, entered = w.entered + whole }
-    , atInlet = kinds stopped
-    , atBasin = kinds caught
-    , entering =
-        List.range (w.entered + 1) (w.entered + whole)
-            |> List.map (individual (season day.dayOfYear))
-            |> Crayfish.fromList
+type alias Flow =
+    { day : Int -- 通算の日
+    , basin : Int -- 集水ますや水路で捕った
+    , inlet : Int -- 入口の網で止めた
+    , entered : Int -- 池に入った
+    , pond : Int -- 仲間が池の中で捕った
     }
 
 
-{-| `n` 人でどれだけ手が届くか。人が増えるほど、1人あたりの効き目は下がる
+{-| 1日分。`activity` はザリガニの活動度（0〜1）、`yearly` は1年に流れてくる数。
+捕った分と、池へ入る分を返す。どれも1匹に満ちるまで持ち越す
 -}
-share : Float -> Int -> Float
-share missed n =
-    1 - missed ^ toFloat n
+advance :
+    { dayOfYear : Int, activity : Float, yearly : Float, works : Works }
+    -> Waterway
+    -> { waterway : Waterway, basin : Int, inlet : Int, entered : Int }
+advance day (Waterway w) =
+    let
+        works =
+            day.works
+
+        only yes rate =
+            if yes then
+                rate
+
+            else
+                0
+
+        -- 上から来る数、1日に池へ向かう割合、水路で捕れる割合、網で止まる割合、田んぼの排水口で捕れる割合
+        rates =
+            case season day.dayOfYear of
+                Irrigating ->
+                    -- ザリガニは田んぼに散らばっていて、集水ますにはほとんどいない
+                    { coming = 0.5 * day.yearly / 133, leaving = 0.005 * day.activity, reach = only works.cages 0.01, net = only works.net 0.7, outlet = 0 }
+
+                Draining ->
+                    -- 水と落ち葉がいちどに来て、見回らない網は詰まる
+                    { coming = 0.5 * day.yearly / 14
+                    , leaving = 0.09
+                    , reach = only works.sump 0.2
+                    , net =
+                        if works.patrol then
+                            only works.net 0.65
+
+                        else
+                            only works.net 0.2
+                    , outlet = only works.outlets 0.5
+                    }
+
+                Low ->
+                    { coming = 0, leaving = 0.002 * day.activity, reach = only works.mud 0.03, net = only works.net 0.7, outlet = 0 }
+
+        there =
+            w.stock * 0.998 + rates.coming * (1 - rates.outlet)
+
+        caught =
+            there * rates.reach
+
+        moving =
+            (there - caught) * rates.leaving
+
+        stopped =
+            moving * rates.net
+
+        ( basin, basinLeft ) =
+            whole (w.basin + caught + rates.coming * rates.outlet)
+
+        ( inlet, inletLeft ) =
+            whole (w.inlet + stopped)
+
+        ( entered, arriving ) =
+            whole (w.arriving + moving - stopped)
+    in
+    { waterway =
+        Waterway
+            { stock = there - caught - moving
+            , basin = basinLeft
+            , inlet = inletLeft
+            , arriving = arriving
+            , entered = w.entered + entered
+            }
+    , basin = basin
+    , inlet = inlet
+    , entered = entered
+    }
 
 
-{-| 池へ入る1匹。落水のときは、3匹に1匹が抱卵メス
+whole : Float -> ( Int, Float )
+whole x =
+    ( floor x, x - toFloat (floor x) )
+
+
+{-| これまでに池へ入った数
 -}
-individual : Season -> Int -> ( Class, Float )
-individual s k =
-    if s == Draining && modBy 3 k == 0 then
-        ( Adult Large Brooding, 1 )
-
-    else if modBy 2 k == 0 then
-        ( Adult Large Active, 1 )
-
-    else
-        ( Adult Medium Active, 1 )
+enteredSoFar : Waterway -> Int
+enteredSoFar (Waterway w) =
+    w.entered
 
 
-census : Season -> Float -> Census
-census s n =
-    if s == Draining then
-        Crayfish.fromList [ ( Adult Large Brooding, n / 3 ), ( Adult Large Active, n / 3 ), ( Adult Medium Active, n / 3 ) ]
+{-| `n` 匹の内訳（大きさは半々）。落水のときは、3匹に1匹が抱卵メス。`from` は通し番号
+-}
+census : Season -> Int -> Int -> Census
+census s from n =
+    let
+        individual k =
+            if s == Draining && modBy 3 k == 0 then
+                ( Adult Large Brooding, 1 )
 
-    else
-        Crayfish.fromList [ ( Adult Large Active, n / 2 ), ( Adult Medium Active, n / 2 ) ]
+            else if modBy 2 k == 0 then
+                ( Adult Large Active, 1 )
+
+            else
+                ( Adult Medium Active, 1 )
+    in
+    List.range (from + 1) (from + n) |> List.map individual |> Crayfish.fromList

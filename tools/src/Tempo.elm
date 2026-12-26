@@ -15,7 +15,6 @@ import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.Report as Report
 import Domain.Trouble as Trouble
-import Domain.Waterway as Waterway
 import Domain.World as World exposing (World)
 import Domain.Skill as Skill
 import Learner exposing (try)
@@ -29,7 +28,8 @@ type alias Config =
     , terrace : Bool -- 棚田の小さな池か（でなければ谷池）
     , village : Bool -- 里の池か（terrace より優先）
     , upstream : Float -- 里の池：上の池に残っているザリガニの割合
-    , posts : List Int -- 里の池：持ち場の人数。春〜夏の入口・集水ます、落水の入口・集水ます、秋〜春の入口・集水ます（残りは池の中）
+    , closing : Bool -- 里はずれの池か（village より優先）
+    , works : List String -- 里の池：水路の対策の名前。始める順（1つの季節に1つ）
     , days : Int
     , clicks : Int -- 1日に池を探る回数
     , aids : Bool -- 水辺の枝（囲い・容器）を習得するか
@@ -77,7 +77,10 @@ run : Config -> { runs : List Day }
 run c =
     let
         site =
-            if c.village then
+            if c.closing then
+                Pond.FringePond
+
+            else if c.village then
                 Pond.VillagePond
 
             else if c.terrace then
@@ -102,11 +105,14 @@ run c =
 oneDay : Config -> Game -> Game
 oneDay c g =
     let
+        named name =
+            List.filter (\s -> Skill.label s == name) Skill.channel |> List.head
+
         wanted s =
             List.member s (Skill.all g.world.site) && Skill.label s /= c.skip && (c.aids || Skill.branch s /= Skill.Restoring)
 
         after =
-            g.world |> station c |> Learner.learn (List.filter wanted (Learner.order c.order)) |> play c |> World.step |> Tuple.first |> try (DecideKaibori True)
+            g.world |> Learner.learn (List.filterMap named c.works) |> Learner.learn (List.filter wanted (Learner.order c.order)) |> play c |> World.step |> Tuple.first |> try (DecideKaibori True)
 
         totals =
             World.crayfishTotals after
@@ -138,30 +144,6 @@ oneDay c g =
         }
             :: g.days
     }
-
-
-{-| 里の池：持ち場の人数を合わせる（池の中は残りの全員）
--}
-station : Config -> World -> World
-station c w =
-    let
-        skip =
-            case Waterway.season (Calendar.dayOfYear w.date) of
-                Waterway.Irrigating ->
-                    0
-
-                Waterway.Draining ->
-                    2
-
-                Waterway.Low ->
-                    4
-    in
-    case List.drop skip c.posts of
-        inlet :: basin :: _ ->
-            { w | posts = Waterway.at { inlet = inlet, basin = basin } }
-
-        _ ->
-            w
 
 
 {-| 浅場をあちこち探る

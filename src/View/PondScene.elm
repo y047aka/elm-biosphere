@@ -30,7 +30,6 @@ import Domain.Waterway as Waterway exposing (Post(..))
 import Domain.World as World exposing (World)
 import Html exposing (Html)
 import Html.Attributes as H
-import Html.Events
 import Json.Decode as Decode
 import Length exposing (Meters)
 import Math.Matrix4 as Mat4 exposing (Mat4)
@@ -77,7 +76,6 @@ type alias Config msg =
     , onTouchMove : Float -> Float -> msg -- ドラッグ中に指が動いた（ページ上の座標）
     , onTouchEnd : Float -> Float -> msg -- 指を離した（ページ上の座標）
     , onTouchCancel : msg
-    , onSend : Post -> msg -- 里の池：持ち場の札を押した
     , hover : Maybe Cell -- 動かしている間、移動先の候補になっているマス
     , popups : List Popup
     , dayProgress : Float -- 1日のうちどこまで進んだか（0〜1）。捕れた数の表示に使う
@@ -114,9 +112,6 @@ stage site area =
         -- 小さな池は、画面いっぱいになるまで大きく写す。`far`〜`near` は収めたい奥行きの範囲（堤の下の人まで）
         ( zoom, far, near ) =
             case site of
-                ValleyPond ->
-                    ( 1, 8.2, -8.2 )
-
                 TerracePond ->
                     if area.width < area.height then
                         ( 2.2, -0.6, -8.2 )
@@ -125,7 +120,10 @@ stage site area =
                         -- 横長の画面では、奥の棚田まで入れる
                         ( 1.6, 2.4, -8.2 )
 
-                VillagePond ->
+                ValleyPond ->
+                    ( 1, 8.2, -8.2 )
+
+                _ ->
                     if area.width < area.height then
                         ( 1.28, 11.5, -8.2 )
 
@@ -323,13 +321,15 @@ view scene config world =
                 , fence frame config world
                 , tubs frame world
                 , volunteers frame world
-                , posted frame world
+                , posted frame config.dayProgress world
+                , channelGear frame world
                 , walker frame world
                 ]
 
         creatures =
             Lens.backdrop sceneBounds
                 :: crayfish frame unit world
+                ++ drifters frame config.dayProgress world
                 ++ plants frame world
                 ++ natives frame world
 
@@ -374,7 +374,6 @@ view scene config world =
             , Html.div [ H.class "lens-light" ] []
             ]
         , overlay frame config world
-        , signs frame config world
         ]
 
 
@@ -933,6 +932,9 @@ volunteers frame world =
                 VillagePond ->
                     ( -8, 16 )
 
+                FringePond ->
+                    ( -8, 16 )
+
         gap =
             min 1.5 (breadth / toFloat (max 1 (n - 1)))
     in
@@ -972,42 +974,87 @@ postAt post =
             { x = 3.6, y = Ground.shoreAt VillagePond 3.6 - 0.7 }
 
 
-{-| 里の池：持ち場にいる仲間。水路の両岸か、池の浅場に立つ
+{-| 里の池：仲間の、その日の立ち位置。季節と対策に合わせて決まる
 -}
-posted : Frame -> World -> List (Entity Space)
-posted frame world =
+standing : World -> Int -> List { x : Float, y : Float, facing : Float }
+standing world daysAgo =
     let
-        group post =
-            List.range 0 (Waterway.count post world.posts - 1) |> List.map (Tuple.pair post)
+        season =
+            Waterway.season (modBy 365 (Calendar.dayOfYear world.date - daysAgo - 1) + 1)
 
-        place who ( post, i ) =
+        spotOf post i =
             let
                 spot =
                     postAt post
+            in
+            case ( post, i ) of
+                ( InPond, _ ) ->
+                    { x = spot.x + 1.4 * toFloat i - 1.2, y = spot.y + 0.25 * toFloat (modBy 2 i), facing = -(pi / 2) }
 
-                ( dx, dy ) =
-                    case ( post, i ) of
-                        ( InPond, _ ) ->
-                            ( 1.4 * toFloat i - 1.2, 0.25 * toFloat (modBy 2 i) )
+                ( _, 0 ) ->
+                    { x = spot.x + 1.25, y = spot.y, facing = pi }
 
-                        ( _, 0 ) ->
-                            ( 1.25, 0 )
+                _ ->
+                    { x = spot.x - 1.25, y = spot.y, facing = 0 }
+    in
+    Waterway.posts
+        |> List.concatMap (\post -> List.range 0 (Waterway.count season (World.works world) post - 1) |> List.map (spotOf post))
 
-                        ( _, 1 ) ->
-                            ( -1.25, 0 )
 
-                        _ ->
-                            ( 1.35, -0.9 )
+{-| 里の池：仲間。季節が変わると、次の持ち場へ数日かけて歩いていく
+-}
+posted : Frame -> Float -> World -> List (Entity Space)
+posted frame dayProgress world =
+    let
+        walking =
+            4
 
-                ( x, y ) =
-                    ( spot.x + dx, spot.y + dy )
+        -- 立ち位置が変わってからの日数（変わっていなければ Nothing）
+        since who =
+            List.range 0 (walking - 1)
+                |> List.filterMap
+                    (\d ->
+                        case ( at d who, at (d + 1) who ) of
+                            ( Just now, Just before ) ->
+                                if abs (now.x - before.x) + abs (now.y - before.y) > 0.1 then
+                                    Just ( before, (toFloat d + dayProgress) / walking )
+
+                                else
+                                    Nothing
+
+                            _ ->
+                                Nothing
+                    )
+                |> List.head
+
+        days =
+            List.range 0 walking |> List.map (standing world)
+
+        at d who =
+            List.drop d days |> List.head |> Maybe.andThen (List.drop who >> List.head)
+
+        one who here =
+            let
+                ( spot, heading, bounce ) =
+                    case since who of
+                        Just ( from, k ) ->
+                            ( { x = from.x + (here.x - from.x) * k, y = from.y + (here.y - from.y) * k }
+                            , atan2 (here.y - from.y) (here.x - from.x)
+                            , 0.09 * abs (sin (frame.time * 7 + toFloat who))
+                            )
+
+                        Nothing ->
+                            ( { x = here.x, y = here.y }
+                            , here.facing + 0.5 * sin (frame.time * 0.5 + toFloat who * 1.7)
+                            , 0.04 * max 0 (sin (frame.time * 2.3 + toFloat who * 2.1)) ^ 6
+                            )
             in
             put frame
                 (someone who)
-                { x = x
-                , y = y
-                , z = max (frame.level - 0.45) (Ground.height world.site x y) + 0.04 * max 0 (sin (frame.time * 2.3 + toFloat who * 2.1)) ^ 6
-                , heading = (if post == InPond then -(pi / 2) else if dx > 0 then pi else 0) + 0.5 * sin (frame.time * 0.5 + toFloat who * 1.7)
+                { x = spot.x
+                , y = spot.y
+                , z = max (frame.level - 0.45) (Ground.height world.site spot.x spot.y) + bounce
+                , heading = heading
                 , size = 1
                 }
     in
@@ -1015,41 +1062,156 @@ posted frame world =
         []
 
     else
-        List.concatMap group Waterway.posts |> List.indexedMap place
+        List.indexedMap one (standing world 0)
 
 
-{-| 里の池：持ち場の札。押すと、仲間が1人そこへ移る
+{-| 里の池：始めた対策の道具
 -}
-signs : Frame -> Config msg -> World -> Html msg
-signs frame config world =
+channelGear : Frame -> World -> List (Entity Space)
+channelGear frame world =
     let
-        sign post =
-            let
-                spot =
-                    postAt post
+        works =
+            World.works world
 
-                ( sx, sy ) =
-                    project frame.stage spot.x spot.y 1.9
-
-                n =
-                    Waterway.count post world.posts
-            in
-            Html.button
-                [ H.class "post-sign"
-                , H.style "left" (f (100 * sx / frame.stage.width) ++ "%")
-                , H.style "top" (f (100 * sy / frame.stage.height) ++ "%")
-                , H.title (Waterway.hint post ++ "。押すと、仲間が1人ここへ移ります")
-                , Html.Events.onClick (config.onSend post)
-                ]
-                [ Html.text (Waterway.label post)
-                , Html.span [ H.class "post-crew" ] [ Html.text (String.repeat n "●" ++ String.repeat (Waterway.crew - n) "○") ]
-                ]
+        cage y =
+            put frame Models.cage { x = Ground.canal.x, y = y, z = canalLevel, heading = pi / 2, size = 0.8 }
     in
     if world.waterway == Nothing then
-        Html.text ""
+        []
 
     else
-        Html.div [ H.class "post-signs" ] (List.map sign Waterway.posts)
+        (if works.net then
+            [ put frame Models.inletNet { x = 0, y = 0, z = 0, heading = 0, size = 1 } ]
+
+         else
+            []
+        )
+            ++ (if works.cages && Waterway.season (Calendar.dayOfYear world.date) == Waterway.Irrigating then
+                    List.map cage [ 7.8, 9.3, 10.8 ]
+
+                else
+                    []
+               )
+
+
+canalLevel : Float
+canalLevel =
+    0.56
+
+
+{-| 水路を流れてくるザリガニ。記録した日から数日かけて、行き着いた所まで進む。画面に描くのは1日に行き先ごと4匹まで
+-}
+type alias Drifter =
+    { from : Float, to : Float, k : Float, seed : Int }
+
+
+journeys : World -> Float -> List { flow : Waterway.Flow, age : Float }
+journeys world dayProgress =
+    List.map (\flow -> { flow = flow, age = toFloat (Calendar.daysElapsed world.date - flow.day) + dayProgress }) world.flows
+
+
+{-| 行き着くまでの日数
+-}
+travel : Post -> Float
+travel post =
+    case post of
+        Basin ->
+            1.6
+
+        Inlet ->
+            3
+
+        InPond ->
+            3.6
+
+
+drifters : Frame -> Float -> World -> List (Entity Space)
+drifters frame dayProgress world =
+    let
+        reach post =
+            case post of
+                Basin ->
+                    Models.sump.y
+
+                Inlet ->
+                    Ground.canal.mouth + 0.55
+
+                InPond ->
+                    Ground.canal.mouth - 1.6
+
+        swimmers { flow, age } =
+            [ ( Basin, flow.basin ), ( Inlet, flow.inlet ), ( InPond, flow.entered ) ]
+                |> List.concatMap
+                    (\( post, n ) ->
+                        List.range 1 (min 4 n)
+                            |> List.filterMap
+                                (\i ->
+                                    let
+                                        seed =
+                                            flow.day * 13 + i * 5 + round (reach post * 10)
+
+                                        k =
+                                            (age - 0.18 * toFloat (i - 1)) / travel post
+                                    in
+                                    if k > 0 && k < 1 then
+                                        Just { from = Ground.canal.back - 1.5, to = reach post, k = k, seed = seed }
+
+                                    else
+                                        Nothing
+                                )
+                    )
+
+        draw d =
+            put frame
+                Models.crayfish
+                { x = Ground.canal.x + 0.22 * sin (frame.time * 1.1 + toFloat d.seed)
+                , y = d.from + (d.to - d.from) * d.k
+                , z = canalLevel
+                , heading = -(pi / 2) + 0.35 * sin (frame.time * 2.2 + toFloat d.seed)
+                , size = 0.95
+                }
+    in
+    List.concatMap swimmers (journeys world dayProgress) |> List.map draw
+
+
+{-| 里の池：捕った数・池に入った数を、その場に浮かべる
+-}
+tallies : Frame -> Float -> World -> List (Svg msg)
+tallies frame dayProgress world =
+    let
+        tally age post cls label ( x, y ) n =
+            let
+                late =
+                    (age - travel post) / 2
+
+                ( sx, sy ) =
+                    project frame.stage x y 1.5
+            in
+            if n > 0 && late >= 0 && late < 1 then
+                Just
+                    (Svg.text_
+                        [ A.x (f sx), A.y (f (sy - late * 14)), A.textAnchor "middle", A.class ("popup " ++ cls), A.opacity (f (min 1 (4 * (1 - late)))) ]
+                        [ Svg.text (label (String.fromInt n)) ]
+                    )
+
+            else
+                Nothing
+
+        plus n =
+            "+" ++ n ++ "匹"
+
+        spot post =
+            ( (postAt post).x, (postAt post).y )
+
+        day { flow, age } =
+            List.filterMap identity
+                [ tally age Basin "stopped" plus (spot Basin) flow.basin
+                , tally age Inlet "stopped" plus ( Ground.canal.x - 0.6, Ground.canal.mouth + 0.9 ) flow.inlet
+                , tally age InPond "entered" (\n -> n ++ "匹が池へ") ( Ground.canal.x + 0.9, Ground.canal.mouth - 1.2 ) flow.entered
+                , tally (age + travel InPond) InPond "stopped" plus (spot InPond) flow.pond
+                ]
+    in
+    List.concatMap day (journeys world dayProgress)
 
 
 {-| 罠を見て回る協力者の通り道：池の中心から見た向き（48方向）ごとの、岸際までの距離。
@@ -1210,6 +1372,7 @@ overlay frame config world =
         , Svg.g [] (List.map (hitArea corners config world) (Pond.allTiles world.site))
         , Svg.g [] (dropMark corners config world)
         , Svg.g [] (gains above config.dayProgress world)
+        , Svg.g [] (tallies frame config.dayProgress world)
         , Svg.g [] (List.map (popup above) config.popups)
         ]
 

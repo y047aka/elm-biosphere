@@ -1,6 +1,6 @@
 module View.MapScene exposing (Atlas, Condition, Focus, Stage, Walkers(..), load, pin, prepare, stage, untouched, view)
 
-{-| 地域の地図の立体図。2つの池がひとつの谷にあることと、それぞれの池のいまの様子（濁り・水草・ザリガニ・トンボ）を見せる。
+{-| 地域の地図の立体図。4つの池がひとつの谷にあることと、それぞれの池のいまの様子（濁り・水草・ザリガニ・トンボ）を見せる。
 
 池の場面（`View.PondScene`）と同じ描き方で、カメラだけが遠い。池を選ぶと、そこへ寄っていく。
 池の名前や説明は、上に重ねる HTML（`Main`）が受け持つ。
@@ -42,7 +42,7 @@ type alias Atlas =
     { terrain : Mesh.Textured Space
     , scenery : Model
     , pools : List ( Site, WebGL.Mesh Water.Ground )
-    , trails : List ( Site, Array ( Float, Float ) ) -- その池まで、1つ上の池から歩く道
+    , trails : List ( ( Site, Site ), Array ( Float, Float ) ) -- 池から池へ歩く道
     }
 
 
@@ -51,7 +51,7 @@ prepare () =
     { terrain = Region.terrain
     , scenery = Region.scenery
     , pools = List.map (\site -> ( site, Water.meshOf (Region.poolVertices site) )) Pond.sites
-    , trails = List.map (\site -> ( site, Array.fromList (Region.trail site) )) Pond.sites
+    , trails = List.map (\( from, to ) -> ( ( from, to ), Array.fromList (Region.trail from to) )) [ ( TerracePond, ValleyPond ), ( ValleyPond, VillagePond ), ( ValleyPond, FringePond ), ( VillagePond, FringePond ) ]
     }
 
 
@@ -77,6 +77,9 @@ untouched site =
             -- まだ水草と生きもののいる池に、ザリガニが入り始めたところ
             { murk = 0.15, plants = 0.55, crayfish = 0.05, life = 1 }
 
+        FringePond ->
+            { murk = 0.15, plants = 0.55, crayfish = 0.05, life = 1 }
+
         _ ->
             { murk = 0.95, plants = 0, crayfish = 1, life = 0 }
 
@@ -89,7 +92,7 @@ type alias Focus =
 
 type Walkers
     = At Site
-    | OnTheWay Site Float -- その池へ、1つ上の池から（0〜1）
+    | OnTheWay { from : Site, to : Site } Float -- 池から池へ（0〜1）
 
 
 
@@ -112,7 +115,7 @@ bounds =
         (Point3d.meters (Region.extent.east + 1) (Region.extent.north + 1) 14)
 
 
-{-| 3つの池と道が、上下に重ねる文字と説明（`left`・`top`・`bottom`）を除いた所に収まるように、カメラを決める
+{-| 4つの池と道が、上下に重ねる文字と説明（`left`・`top`・`bottom`）を除いた所に収まるように、カメラを決める
 -}
 stage : { width : Float, height : Float, left : Float, top : Float, bottom : Float, pixelRatio : Float } -> Focus -> Stage
 stage area focus =
@@ -128,7 +131,7 @@ stage area focus =
 
         -- 収めたい範囲：横は池と道、縦は上の池から里の池の堤まで
         far =
-            max (6.9 / (lens * (area.width - area.left) / area.height)) (7.5 / (lens * clear / area.height))
+            max (6.9 / (lens * (area.width - area.left) / area.height)) (8.1 / (lens * clear / area.height))
 
         ( near, ( x, y, z ) ) =
             case focus of
@@ -150,7 +153,7 @@ stage area focus =
 
         -- 空いている帯のまんなかに谷の中心が来るように、見る点をずらす
         home =
-            { x = -0.4 - area.left / area.height * far * lens, y = -1.2 + (area.top - area.bottom) / area.height * far * lens / sin (degrees pitch), z = 1.3 }
+            { x = -0.4 - area.left / area.height * far * lens, y = -1.75 + (area.top - area.bottom) / area.height * far * lens / sin (degrees pitch), z = 1.3 }
 
         camera =
             Camera3d.lookAt
@@ -285,6 +288,9 @@ pondLife time site c put =
                 VillagePond ->
                     ( 10, 18, 3 )
 
+                FringePond ->
+                    ( 10, 18, 3 )
+
         some most share =
             List.range 1 (round (toFloat most * clamp 0 1 share))
 
@@ -382,6 +388,9 @@ walkers scene put =
 
                         VillagePond ->
                             { x = 2.2, y = -9.45 }
+
+                        FringePond ->
+                            { x = -4.6, y = -10.55 }
             in
             List.indexedMap
                 (\i person ->
@@ -392,10 +401,10 @@ walkers scene put =
                 )
                 people
 
-        OnTheWay to k ->
+        OnTheWay way k ->
             let
                 trail =
-                    List.filter (Tuple.first >> (==) to) scene.atlas.trails |> List.head |> Maybe.map Tuple.second |> Maybe.withDefault Array.empty
+                    List.filter (Tuple.first >> (==) ( way.from, way.to )) scene.atlas.trails |> List.head |> Maybe.map Tuple.second |> Maybe.withDefault Array.empty
             in
             List.indexedMap
                 (\i person ->

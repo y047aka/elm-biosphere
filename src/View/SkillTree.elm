@@ -60,6 +60,9 @@ branchLabel b =
         Trapping ->
             "罠"
 
+        Channel ->
+            "水路"
+
         Community ->
             "仲間"
 
@@ -75,6 +78,9 @@ branchClass b =
 
         Trapping ->
             "branch-traps"
+
+        Channel ->
+            "branch-channel"
 
         Community ->
             "branch-people"

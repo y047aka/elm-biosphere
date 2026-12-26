@@ -22,6 +22,8 @@ type alias Mark =
     , recovery : Int -- 池の回復（%）
     , volunteers : Int
     , traps : Int
+    , kept : Int -- 届いている目標の数
+    , entered : Int -- 水路から池に入った数の累計（水路でつながる池だけ）
     , remaining : Maybe Int -- 残っているザリガニの推定（推定するスキルがあるときだけ）
     }
 

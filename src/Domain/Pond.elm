@@ -2,7 +2,7 @@ module Domain.Pond exposing
     ( Site(..)
     , sites
     , firstSite
-    , nextSite
+    , nextSites, downstream
     , siteName
     , roominess
     , squareMeters
@@ -41,11 +41,12 @@ module Domain.Pond exposing
 
 {-| ため池の地形。
 
-池は3つあり、`Site` で選ぶ。
+池は4つあり、`Site` で選ぶ。
 
   - `ValleyPond`：谷をせき止めて造られた「谷池」。約1600m²、いちばん深い所で約1.5m。
   - `TerracePond`：棚田に水を送る小さな池。約210m²、いちばん深い所で約0.65m。
   - `VillagePond`：里の田んぼの中にある浅い池。上の2つの池と、水路でつながっている。約900m²、いちばん深い所で約1m。
+  - `FringePond`：里の池のさらに下流。比べるために作った、結びの章の案の池。
 
 どちらも、下流側（画面下）に土の堤（堤体）、上流側（画面上）に浅い所があり、堤の近くがいちばん深い。
 1マス = 2.5m × 2.5m。
@@ -95,13 +96,14 @@ type Site
     = ValleyPond
     | TerracePond
     | VillagePond
+    | FringePond
 
 
 {-| ステージの順。最後の1匹まで追える小さな池から、根絶のむずかしい広い池へ、さらに水路でつながる池へ進む
 -}
 sites : List Site
 sites =
-    [ TerracePond, ValleyPond, VillagePond ]
+    [ TerracePond, ValleyPond, VillagePond, FringePond ]
 
 
 firstSite : Site
@@ -109,19 +111,29 @@ firstSite =
     TerracePond
 
 
-{-| 次のステージの池
+{-| 次に進める池。谷あいのため池の先は、どちらを残すか比べるために、2つから選べる
 -}
-nextSite : Site -> Maybe Site
-nextSite site =
+nextSites : Site -> List Site
+nextSites site =
     case site of
         TerracePond ->
-            Just ValleyPond
+            [ ValleyPond ]
 
         ValleyPond ->
-            Just VillagePond
+            [ VillagePond, FringePond ]
 
         VillagePond ->
-            Nothing
+            [ FringePond ]
+
+        FringePond ->
+            []
+
+
+{-| 上の池から、田んぼと水路を通ってザリガニが入ってくる池か
+-}
+downstream : Site -> Bool
+downstream site =
+    site == VillagePond || site == FringePond
 
 
 siteName : Site -> String
@@ -135,6 +147,9 @@ siteName site =
 
         VillagePond ->
             "里の池"
+
+        FringePond ->
+            "里はずれの池"
 
 
 type Terrain
@@ -215,6 +230,10 @@ chartOf site =
             terrace
 
         VillagePond ->
+            village
+
+        FringePond ->
+            -- 試作の間は、里の池と同じ形
             village
 
 
@@ -426,6 +445,9 @@ maxDrawdown site =
         VillagePond ->
             1
 
+        FringePond ->
+            1
+
 
 
 -- GEOMETRY
@@ -443,6 +465,9 @@ basin site =
             { halfWidth = 4.4, length = 5, shoal = 0.1, slope = 0.62 }
 
         VillagePond ->
+            { halfWidth = 9.2, length = 9.2, shoal = 0.12, slope = 1.0 }
+
+        FringePond ->
             { halfWidth = 9.2, length = 9.2, shoal = 0.12, slope = 1.0 }
 
 
