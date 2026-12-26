@@ -31,6 +31,8 @@ type alias Config =
     , aids : Bool -- 水辺の枝（囲い・容器）を習得するか
     , order : String -- スキルの伸ばし方（Learner.order）
     , skip : String -- 習得しないスキルの名前（なければ空）
+    , carried : List String -- 前の池から持ってきたスキルの名前（古い順）
+    , points : Int -- 持って始めるポイントの合計（carried に使った分も含む。負なら、その池から直接始めるとき）
     , farm : Float -- 成体が当初のこの割合を下回ったら捕るのをやめる（0ならやめない）
     }
 
@@ -70,8 +72,22 @@ main =
 run : Config -> { runs : List Day }
 run c =
     let
+        site =
+            if c.terrace then
+                Pond.TerracePond
+
+            else
+                Pond.ValleyPond
+
+        kit =
+            if c.points < 0 then
+                Skill.starter site
+
+            else
+                { points = c.points, skills = List.reverse c.carried |> List.filterMap (\name -> List.filter (\s -> Skill.label s == name) (Skill.all site) |> List.head) }
+
         end =
-            List.foldl (\_ -> oneDay c) { world = World.init (if c.terrace then Pond.TerracePond else Pond.ValleyPond) c.seed, days = [] } (List.range 1 c.days)
+            List.foldl (\_ -> oneDay c) { world = World.init site kit c.seed, days = [] } (List.range 1 c.days)
     in
     { runs = List.reverse end.days }
 
@@ -80,7 +96,7 @@ oneDay : Config -> Game -> Game
 oneDay c g =
     let
         wanted s =
-            Skill.label s /= c.skip && (c.aids || Skill.branch s /= Skill.Restoring)
+            List.member s (Skill.all g.world.site) && Skill.label s /= c.skip && (c.aids || Skill.branch s /= Skill.Restoring)
 
         after =
             g.world |> Learner.learn (List.filter wanted (Learner.order c.order)) |> play c |> World.step |> Tuple.first |> try (DecideKaibori True)

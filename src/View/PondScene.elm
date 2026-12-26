@@ -122,11 +122,11 @@ stage site area =
 
                 TerracePond ->
                     if area.width < area.height then
-                        ( 1.6, 1.9, -8.2 )
+                        ( 2.2, -0.6, -8.2 )
 
                     else
                         -- 横長の画面では、奥の棚田まで入れる
-                        ( 1.3, 4.6, -8.2 )
+                        ( 1.6, 2.4, -8.2 )
 
         -- 縦長の画面ほど上から見下ろし、池を縦に大きく見せる
         pitch =
@@ -1031,7 +1031,7 @@ volunteers frame world =
                     ( -10.4, 20 )
 
                 TerracePond ->
-                    ( -5.6, 11.2 )
+                    ( -3.9, 7.8 )
 
         gap =
             min 1.5 (breadth / toFloat (max 1 (n - 1)))

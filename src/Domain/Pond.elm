@@ -44,7 +44,7 @@ module Domain.Pond exposing
 池は2つあり、`Site` で選ぶ。
 
   - `ValleyPond`：谷をせき止めて造られた「谷池」。約1600m²、いちばん深い所で約1.5m。
-  - `TerracePond`：棚田に水を送る小さな池。約430m²、いちばん深い所で約0.65m。
+  - `TerracePond`：棚田に水を送る小さな池。約210m²、いちばん深い所で約0.65m。
 
 どちらも、下流側（画面下）に土の堤（堤体）、上流側（画面上）に浅い所があり、堤の近くがいちばん深い。
 1マス = 2.5m × 2.5m。
@@ -421,7 +421,7 @@ basin site =
             { halfWidth = 11.8, length = 13.6, shoal = 0.1, slope = 1.45 }
 
         TerracePond ->
-            { halfWidth = 6, length = 7, shoal = 0.1, slope = 0.62 }
+            { halfWidth = 4.4, length = 5, shoal = 0.1, slope = 0.62 }
 
 
 normalizedRadius : Site -> Int -> Int -> Float

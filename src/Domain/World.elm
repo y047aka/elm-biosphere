@@ -9,6 +9,8 @@ module Domain.World exposing
     , pointsEarned
     , reportSoFar
     , pointsLeft
+    , nextPoint
+    , kit
     , hand
     , gear
     , plotCells
@@ -112,6 +114,7 @@ type alias World =
     , clarity : Clarity
     , matedShare : Float
     , landed : List ( WaterCell, Float ) -- 最後の1日に、罠ごとに捕れた数（時計回り。画面の表示用）
+    , brought : Int -- 前の池までに得て、持ってきたポイント（習得に使った分も含む）
     , learned : List Skill -- 習得したスキル（新しい順）
     , fence : List WaterCell -- 水草の囲いの中のマス（なければ空）
     , startCover : Float -- 始めの水草の被度（回復の度合いを測る基準）
@@ -205,8 +208,8 @@ trapsWorking w =
 まず駆除なしで3年分シミュレーションを空回しして、
 自然な分布・季節状態（=5月1日）にしてから在来種を初期値に置く。
 -}
-init : Site -> Int -> World
-init site seedValue =
+init : Site -> Skill.Kit -> Int -> World
+init site carried seedValue =
     let
         natives =
             Natives.initial (Pond.roominess site)
@@ -239,6 +242,7 @@ init site seedValue =
             , matedShare = Crayfish.matedShare 1000
             , landed = []
             , learned = []
+            , brought = carried.points
             , fence = []
             , startCover = 0
             , plan = Nothing
@@ -261,6 +265,7 @@ init site seedValue =
         , startCover = plantCover spunUp
         , told = [ Welcome site ]
     }
+        |> (\w -> List.foldr learn w carried.skills)
         |> (\w -> { w | seasonStart = seasonStartOf w })
         |> recordSnapshot
 
@@ -1432,7 +1437,34 @@ knows s w =
 
 pointsEarned : World -> Int
 pointsEarned w =
-    Skill.pointsFrom (totalCaught w)
+    w.brought + Skill.pointsFrom w.site (totalCaught w)
+
+
+{-| 次の1ポイントまでの進み具合（0〜1）と、あと何匹か
+-}
+nextPoint : World -> { progress : Float, remaining : Int }
+nextPoint w =
+    let
+        caught =
+            totalCaught w
+
+        n =
+            Skill.pointsFrom w.site caught
+
+        from =
+            toFloat (Skill.caughtFor w.site n)
+
+        to =
+            toFloat (Skill.caughtFor w.site (n + 1))
+    in
+    { progress = (caught - from) / (to - from), remaining = max 1 (ceiling (to - caught)) }
+
+
+{-| 次の池へ持っていくもの
+-}
+kit : World -> Skill.Kit
+kit w =
+    { skills = w.learned, points = pointsEarned w }
 
 
 {-| まだ使っていないスキルポイント
@@ -1455,6 +1487,9 @@ learnable s w =
     in
     if knows s w then
         Err AlreadyLearned
+
+    else if not (List.member s (Skill.all w.site)) then
+        Err NotTaughtHere
 
     else
         case waiting of

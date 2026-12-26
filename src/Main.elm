@@ -131,18 +131,18 @@ type alias Model =
 
 init : Flags -> ( Model, Cmd Msg )
 init flags =
-    titled (PondScene.prepare Pond.firstSite) flags
+    titled (PondScene.prepare Pond.firstSite) (Skill.starter Pond.firstSite) flags
 
 
 {-| 始めの画面。`place` は、先に準備しておく池
 -}
-titled : PondScene.Place -> Flags -> ( Model, Cmd Msg )
-titled place flags =
+titled : PondScene.Place -> Skill.Kit -> Flags -> ( Model, Cmd Msg )
+titled place kit flags =
     let
         ( layout, stage ) =
             arrange place.site flags
     in
-    ( { world = World.init place.site flags.seed
+    ( { world = World.init place.site kit flags.seed
       , flags = flags
       , screen = TitleScreen
       , accumulator = 0
@@ -173,10 +173,10 @@ titled place flags =
     )
 
 
-{-| 選んだ池で始める。`greeting` は始めの説明。風景の準備ができていれば、そのまま使う
+{-| 選んだ池で始める。`greeting` は始めの説明、`kit` は前の池から持ってきたもの。風景の準備ができていれば、そのまま使う
 -}
-enter : Story -> Site -> Model -> ( Model, Cmd Msg )
-enter greeting site model =
+enter : Story -> Skill.Kit -> Site -> Model -> ( Model, Cmd Msg )
+enter greeting kit site model =
     let
         flags =
             model.flags
@@ -195,6 +195,7 @@ enter greeting site model =
                  else
                     PondScene.prepare site
                 )
+                kit
                 next
 
         ready =
@@ -294,7 +295,7 @@ update msg model =
                 ( receive [ Welcome site ] { model | screen = Playing }, Cmd.none )
 
             else
-                enter (Welcome site) site model
+                enter (Welcome site) (Skill.starter site) site model
 
         Resized width height ->
             let
@@ -471,10 +472,10 @@ update msg model =
             ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
 
         Restart ->
-            enter (Welcome model.place.site) model.place.site model
+            enter (Welcome model.place.site) (Skill.starter model.place.site) model.place.site model
 
         MoveOn site ->
-            enter (MovedOn { eradicated = World.eradicated model.world }) site model
+            enter (MovedOn { eradicated = World.eradicated model.world }) (World.kit model.world) site model
 
         ChooseAgain ->
             ( { model | screen = TitleScreen, panel = NoPanel, dialog = [], carrying = Nothing }, Cmd.none )
@@ -869,13 +870,7 @@ treeButton w =
             World.pointsLeft w
 
         ready =
-            List.any (\s -> World.learnable s w == Ok ()) Skill.all
-
-        from =
-            toFloat (Skill.caughtFor (World.pointsEarned w))
-
-        to =
-            toFloat (Skill.caughtFor (World.pointsEarned w + 1))
+            List.any (\s -> World.learnable s w == Ok ()) (Skill.all w.site)
     in
     button
         [ classList [ ( "tree-button", True ), ( "ready", ready ) ]
@@ -888,7 +883,7 @@ treeButton w =
 
           else
             text ""
-        , div [ class "ware-progress", style "width" (pct ((World.totalCaught w - from) / (to - from))) ] []
+        , div [ class "ware-progress", style "width" (pct (World.nextPoint w).progress) ] []
         ]
 
 
@@ -1917,7 +1912,7 @@ finalEvaluation w =
                     "「続ける」でこのまま遊び続けることもできます。"
 
                  else
-                    "次の池へは、いまの結果のままで進めます。スキルは、次の池でいちから選びます。"
+                    "次の池へは、いまの結果のままで進めます。習得したスキルと、残ったポイントも持っていきます。"
                 )
             ]
         ]

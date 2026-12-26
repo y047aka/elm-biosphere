@@ -234,7 +234,7 @@ runStrategy seed ( name, strategy ) =
                 loop (day + 1) ( w1, log ++ line ++ storyLog )
 
         ( _, lines ) =
-            loop 1 ( World.init Pond.ValleyPond seed, [] )
+            loop 1 ( World.init Pond.ValleyPond (Skill.starter Pond.ValleyPond) seed, [] )
     in
     "=== " ++ name ++ " ===\n" ++ String.join "\n" lines
 
@@ -254,7 +254,7 @@ report w =
     Calendar.format w.date
         ++ " 成体" ++ r t.adults ++ "(巣穴" ++ r t.burrowed ++ " M" ++ r (Crayfish.adultsOf Crayfish.Medium (World.crayfishCensus w)) ++ ") 稚" ++ r t.immature
         ++ " 草" ++ r (World.plantCover w * 100) ++ "% 透" ++ r (World.transparency w) ++ "cm 捕" ++ r (World.totalCaught w)
-        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w) ++ ") 改" ++ gear (World.gear w) ++ " 掘" ++ String.fromInt (round (Crayfish.total (Catches.got Catches.ByDigging w.caught))) ++ " 囲" ++ String.fromInt (List.length w.fence) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon (World.hand w) ++ " 習得" ++ String.fromInt (List.length w.learned) ++ "/" ++ String.fromInt (List.length Skill.all)
+        ++ " 人" ++ String.fromInt w.crew.volunteers ++ " 罠" ++ String.fromInt (WaterDict.size w.traps) ++ "(連" ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w) ++ ") 改" ++ gear (World.gear w) ++ " 掘" ++ String.fromInt (round (Crayfish.total (Catches.got Catches.ByDigging w.caught))) ++ " 囲" ++ String.fromInt (List.length w.fence) ++ " 戻" ++ r (100 * World.recovery w) ++ "% " ++ M.handIcon (World.hand w) ++ " 習得" ++ String.fromInt (List.length w.learned) ++ "/" ++ String.fromInt (List.length (Skill.all w.site))
         ++ " コイ" ++ String.fromInt w.carp
         ++ "\n      " ++ nat
 

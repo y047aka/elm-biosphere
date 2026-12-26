@@ -1,6 +1,6 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
-    , all, branch, parent, cost, tier, column, columns, rows
+    , Kit, starter, all, branches, branch, parent, cost, tier, column, columns, rows
     , label, icon, description, cages, people, carp
     , Deed(..), deed, evidence
     , pointsFrom, caughtFor
@@ -10,7 +10,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, all, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people, carp
+@docs Skill, Branch, Kit, starter, all, branches, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people, carp
 
 
 # 1度だけのこと
@@ -25,6 +25,7 @@ module Domain.Skill exposing
 -}
 
 import Domain.Management as M
+import Domain.Pond exposing (Site(..))
 import Domain.Restoring as Restoring
 
 
@@ -60,17 +61,58 @@ type Branch
     | Restoring
 
 
-{-| ツリーに並べる順（枝ごとに、上の段から）
+{-| 前の池から持ってきたもの：習得したスキル（新しい順）と、これまでに得たポイントの合計（習得に使った分も含む）
 -}
-all : List Skill
-all =
+type alias Kit =
+    { skills : List Skill, points : Int }
+
+
+{-| その池から直接始めるときの持ちもの。谷あいのため池では、小さな池で得るくらいのポイントを持って始める
+-}
+starter : Site -> Kit
+starter site =
+    case site of
+        TerracePond ->
+            { skills = [], points = 0 }
+
+        ValleyPond ->
+            { skills = [], points = 12 }
+
+
+{-| その池で習得できるスキル。ツリーに並べる順（枝ごとに、上の段から）。
+1つ目の小さな池では自分の腕を磨き、2つ目の谷あいの池では、それに加えて仲間・罠・水辺を育てる
+-}
+all : Site -> List Skill
+all site =
+    case site of
+        TerracePond ->
+            basics
+
+        ValleyPond ->
+            basics ++ advanced
+
+
+{-| その池のツリーの枝
+-}
+branches : Site -> List Branch
+branches site =
+    List.filter (\b -> List.any (\s -> branch s == b) (all site)) [ Searching, Trapping, Community, Restoring ]
+
+
+basics : List Skill
+basics =
     [ QuickHands
     , SureHands
     , DipNetting
     , ReadingCover
     , BurrowDigging
     , CageTrapping
-    , MoreCages
+    ]
+
+
+advanced : List Skill
+advanced =
+    [ MoreCages
     , StrongerBait
     , ManyCages
     , FinerMesh
@@ -303,10 +345,24 @@ parent =
     node >> .parent
 
 
-{-| ツリーの絵での横の位置（枝分かれの上の段は、下の2つの真ん中）
+{-| ツリーの絵での横の位置（枝分かれの上の段は、下の2つの真ん中）。
+枝が2本だけの小さな池では、まんなかに寄せる
 -}
-column : Skill -> Float
-column skill =
+column : Site -> Skill -> Float
+column site skill =
+    case ( site, branch skill ) of
+        ( TerracePond, Trapping ) ->
+            place skill + 1.5
+
+        ( TerracePond, _ ) ->
+            place skill + 2
+
+        ( ValleyPond, _ ) ->
+            place skill
+
+
+place : Skill -> Float
+place skill =
     case skill of
         QuickHands ->
             0
@@ -338,7 +394,7 @@ column skill =
 
         _ ->
             -- 残りは、先に習得するスキルの真下
-            parent skill |> Maybe.map column |> Maybe.withDefault 0
+            parent skill |> Maybe.map place |> Maybe.withDefault 0
 
 
 columns : Int
@@ -350,7 +406,7 @@ columns =
 -}
 rows : Int
 rows =
-    1 + (List.map tier all |> List.maximum |> Maybe.withDefault 0)
+    1 + (List.map tier (all ValleyPond) |> List.maximum |> Maybe.withDefault 0)
 
 
 cost : Skill -> Int
@@ -389,14 +445,13 @@ description =
 -- POINTS
 
 
-{-| 累計 `caught` 匹で得たスキルポイントの合計。
-1つ得るごとに、次に必要な数が増える。捕る力が伸びても、ポイントが同じ勢いで増えないようにするため
+{-| その池で累計 `caught` 匹を捕って得たスキルポイントの合計
 -}
-pointsFrom : Float -> Int
-pointsFrom caught =
+pointsFrom : Site -> Float -> Int
+pointsFrom site caught =
     let
         count n =
-            if caught >= toFloat (caughtFor (n + 1)) then
+            if caught >= toFloat (caughtFor site (n + 1)) then
                 count (n + 1)
 
             else
@@ -405,8 +460,17 @@ pointsFrom caught =
     count 0
 
 
-{-| `n` ポイント目を得るのに必要な累計捕獲数（15・38・69・108…。間隔は8ずつ広がる）
+{-| その池で `n` ポイント目を得るのに必要な累計捕獲数。
+
+  - 小さな池：15・38・69・108…（間隔は8ずつ広がる）。始めは次々に習得し、だんだんゆっくりになる
+  - 谷あいの池：いつも同じ間隔。始めから多く捕れるので、広くとる。後半は捕れる数が減るので、間隔は広げない
+
 -}
-caughtFor : Int -> Int
-caughtFor n =
-    15 * n + 4 * n * (n - 1)
+caughtFor : Site -> Int -> Int
+caughtFor site n =
+    case site of
+        TerracePond ->
+            15 * n + 4 * n * (n - 1)
+
+        ValleyPond ->
+            200 * n

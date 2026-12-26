@@ -7,6 +7,7 @@ module View.SkillTree exposing (Config, view)
 import Domain.Management as M
 import Domain.Catches as Catches
 import Domain.Crayfish as Crayfish
+import Domain.Pond exposing (Site)
 import Domain.Skill as Skill exposing (Branch(..), Deed(..), Skill)
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, p, span, text)
@@ -50,11 +51,6 @@ stateOf w skill =
             Saving
 
 
-branches : List Branch
-branches =
-    [ Searching, Trapping, Community, Restoring ]
-
-
 branchLabel : Branch -> String
 branchLabel b =
     case b of
@@ -93,19 +89,19 @@ view config w =
         left =
             World.pointsLeft w
 
-        next =
-            Skill.caughtFor (World.pointsEarned w + 1)
+        site =
+            w.site
     in
     div [ class "tree" ]
         [ div [ class "tree-head" ]
             [ span [ class "tree-points" ] [ text "のこり ", span [ class "num" ] [ text (String.fromInt left) ], text " ポイント" ]
-            , span [ class "hint" ] [ text ("次の1ポイントまで、あと" ++ String.fromInt (max 1 (ceiling (toFloat next - World.totalCaught w))) ++ "匹") ]
+            , span [ class "hint" ] [ text ("次の1ポイントまで、あと" ++ String.fromInt (World.nextPoint w).remaining ++ "匹") ]
             ]
         , div [ class "tree-map" ]
             (edges w
                 :: div [ class "tree-root" ] [ span [ class "node-icon" ] [ text "🏞️" ] ]
-                :: List.map branchName branches
-                ++ List.map (nodeView config w) Skill.all
+                :: List.map (branchName site) (Skill.branches site)
+                ++ List.map (nodeView config w) (Skill.all site)
             )
         , detail config w
         ]
@@ -113,18 +109,18 @@ view config w =
 
 {-| 枝の名前の位置：1段目のスキルのまんなか
 -}
-middle : Branch -> Float
-middle b =
+middle : Site -> Branch -> Float
+middle site b =
     let
         tops =
-            List.filter (\s -> Skill.branch s == b && Skill.parent s == Nothing) Skill.all |> List.map Skill.column
+            List.filter (\s -> Skill.branch s == b && Skill.parent s == Nothing) (Skill.all site) |> List.map (Skill.column site)
     in
     List.sum tops / toFloat (max 1 (List.length tops))
 
 
-branchName : Branch -> Html msg
-branchName b =
-    div [ class ("branch-name " ++ branchClass b), across (middle b) ]
+branchName : Site -> Branch -> Html msg
+branchName site b =
+    div [ class ("branch-name " ++ branchClass b), across (middle site b) ]
         [ span [] [ text (branchLabel b) ] ]
 
 
@@ -151,7 +147,7 @@ nodeView config w skill =
             , ( branchClass (Skill.branch skill), True )
             , ( "selected", config.selected == Just skill )
             ]
-        , across (Skill.column skill)
+        , across (Skill.column w.site skill)
         , style "grid-row" (String.fromInt (Skill.tier skill + 2))
         , attribute "aria-label" (Skill.label skill)
         , onClick (config.onSelect skill)
@@ -185,7 +181,7 @@ edges w =
         edge skill =
             let
                 x =
-                    Skill.column skill + 0.5
+                    Skill.column w.site skill + 0.5
 
                 t =
                     toFloat (Skill.tier skill)
@@ -208,10 +204,10 @@ edges w =
                     line ( toFloat Skill.columns / 2, 0.2 ) ( x, 1.4 ) cls
 
                 Just p ->
-                    line ( Skill.column p + 0.5, t + 0.4 ) ( x, t + 1.4 ) cls
+                    line ( Skill.column w.site p + 0.5, t + 0.4 ) ( x, t + 1.4 ) cls
     in
     Svg.svg [ A.class "tree-edges", A.viewBox ("0 0 " ++ String.fromInt Skill.columns ++ " " ++ String.fromInt (Skill.rows + 1)), A.preserveAspectRatio "none" ]
-        (List.map edge Skill.all)
+        (List.map edge (Skill.all w.site))
 
 
 detail : Config msg -> World -> Html msg
@@ -219,7 +215,16 @@ detail config w =
     case config.selected of
         Nothing ->
             div [ class "tree-detail" ]
-                [ p [] [ text "気になるスキルを押すと、説明が出ます。どの枝から伸ばしてもかまいません。" ] ]
+                [ p [] [ text
+                        ("気になるスキルを押すと、説明が出ます。どの枝から伸ばしてもかまいません。"
+                            ++ (if List.length (Skill.branches w.site) < 4 then
+                                    "罠の増設や改良、仲間と水辺の枝は、次の池で選べるようになります。"
+
+                                else
+                                    ""
+                               )
+                        )
+                    ] ]
 
         Just skill ->
             div [ class ("tree-detail " ++ branchClass (Skill.branch skill)) ]
