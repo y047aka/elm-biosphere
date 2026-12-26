@@ -105,13 +105,21 @@
 
 | 番号 | 文献 | 種別 | 確認範囲 | 章 |
 |---|---|---|---|---|
-| R55 | 環境省 自然環境局「アメリカザリガニ対策の手引き」(2022). <br> https://www.env.go.jp/content/900503465.pdf | 行政資料 | 「アメリカザリガニがいない水域の創出」（92〜94ページ）を読んだ。「侵入防止」と、侵入初期の防除の節、コラム⑧「防除の期間や頻度」（44〜45ページ、根絶状態に至った2例）も読んだ | 08 |
+| R55 | 環境省 自然環境局「アメリカザリガニ対策の手引き」(2022). <br> https://www.env.go.jp/content/900503465.pdf | 行政資料 | 「アメリカザリガニがいない水域の創出」（92〜94ページ）を読んだ。「侵入防止」と、侵入初期の防除の節、コラム⑧「防除の期間や頻度」（44〜45ページ、根絶状態に至った2例）、水路・陸からの侵入防止（90〜92、96〜98、103ページ）も読んだ | 08 |
 | R56 | 東京都「井の頭池における水草生息環境保全の取組みについて」. <br> https://www.kensetsu.metro.tokyo.lg.jp/content/000054515.pdf | 行政資料 | 全文 | 設計案のみ |
 | R57 | 角道弘文「ため池の浅場における水生昆虫の多様性確保を目標とした貯水管理計画の検討」科学研究費補助金 研究成果報告書 (2013). <br> https://kaken.nii.ac.jp/file/KAKENHI-PROJECT-22580275/22580275seika.pdf | 研究報告 | 概要と主な成果 | 設計案のみ |
 | R58 | 山内啓治ほか「室内飼育によるコガタノゲンゴロウの生態調査（事前調査）」平成26年度 愛媛衛環研年報 17 (2014). <br> https://www.pref.ehime.jp/uploaded/attachment/32480.pdf | 研究報告 | 蛹化の部分 | 設計案のみ |
 | R59 | 環境省「生息域外保全の取り組み事例：メダカ」. <br> https://www.env.go.jp/nature/yasei/ex-situ/instance10.html | 行政資料 | 全文 | 設計案のみ |
 | R60 | R パッケージ FSA の文書「depletion: Computes the Leslie or DeLury population estimate」. <br> https://search.r-project.org/CRAN/refmans/FSA/html/depletion.html | 技術文書 | 検索結果の要約のみ | スキル「生息数の推定」（捕獲数と手間から個体数を推定する方法） |
 | R61 | 米国地質調査所「Depletion sampling in stream ecosystems: assumptions and techniques」. <br> https://www.usgs.gov/publications/depletion-sampling-stream-ecosystems-assumptions-and-techniques | 論文 | 要旨のみ | 同上（除去法の前提は満たされないことが多い） |
+
+### 水路でつながる池（[設計案](../design/next-pond.md)の12章で参照）
+
+| 番号 | 文献 | 種別 | 確認範囲 | 章 |
+|---|---|---|---|---|
+| R62 | 農林水産省 農村振興局「農村地域におけるアメリカザリガニ防除の手引」(2026年3月). <br> https://www.maff.go.jp/kanto/nouson/kankyo/attach/pdf/kankyo-3.pdf | 行政資料 | 生息場所（28〜29ページ）、駆除手法（47〜49ページ）、営農カレンダーと水路の工夫（91〜99ページ）を読んだ | 03 |
+| R63 | Kerby ほか (2005) 南カリフォルニアの川での、障壁と流れによるアメリカザリガニの広がりの制限. *Biological Conservation* 126: 402–409. <br> https://www.csun.edu/~hcbio028/Kerby.pdf | 論文 | 結果と考察の前半 | 03 |
+| R64 | Conservation Evidence「Procambarus crayfish control: Create barriers」. <br> https://conservationevidencejournal.com/actions/1037 | 研究の要約 | 要約ページのみ。元の論文は Dana ほか (2011) *Ecological Engineering* 37: 1607–1613（未読）。場所はページ内でスペインとイタリアに食い違う | 03 |
 
 ## H. 今後確認したい文献（ゲームには未反映）
 
