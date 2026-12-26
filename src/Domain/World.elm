@@ -11,7 +11,6 @@ module Domain.World exposing
     , pointsLeft
     , hand
     , gear
-    , footwear
     , plotCells
     , movedFence
     , insideFence
@@ -1438,17 +1437,6 @@ hand w =
         M.Bare
 
 
-{-| 水に入って探れるか
--}
-footwear : World -> M.Footwear
-footwear w =
-    if knows Wading w then
-        M.Waders
-
-    else
-        M.FromBank
-
-
 {-| 罠の改良の段階
 -}
 gear : World -> M.Gear
@@ -1994,7 +1982,7 @@ catchAround means tool center w =
         -- 道具が届くマスだけ（届かないマスは `reach` が `Nothing` を返して除かれる）
         reachable =
             footprint tool center
-                |> List.filterMap (\c -> M.reach (footwear w) tool (Pond.footing dd (Pond.waterTile c)) |> Maybe.map (Tuple.pair c))
+                |> List.filterMap (\c -> M.reach tool (Pond.footing dd (Pond.waterTile c)) |> Maybe.map (Tuple.pair c))
 
         takeFrom ( wc, eff ) ( ps, total ) =
             let

@@ -54,7 +54,7 @@ order name =
         -- 罠の1つ目・2つ目…の間に、ほかの枝を1つずつはさむ
         mixed =
             [ QuickHands, WeedFence, SureHands, FishingDay, CageTrapping, DipNetting, RefugeTub ]
-                ++ interleave traps [ RemovalClub, Wading, ReadingCover, DrainingTogether, BurrowDigging ]
+                ++ interleave traps [ RemovalClub, ReadingCover, DrainingTogether, BurrowDigging ]
 
         first some =
             some ++ List.filter (\s -> not (List.member s some)) mixed
@@ -73,8 +73,8 @@ order name =
         "search" ->
             first [ QuickHands, SureHands, DipNetting, ReadingCover ]
 
-        "waders" ->
-            first [ Wading, BurrowDigging ]
+        "burrows" ->
+            first [ BurrowDigging ]
 
         "traps" ->
             first (CageTrapping :: traps)

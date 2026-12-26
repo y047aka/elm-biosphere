@@ -127,16 +127,8 @@ play c w =
 search : Int -> Int -> World -> World
 search n day w0 =
     let
-        -- 胴付長靴があれば、水に入って少し深い所まで探す
-        limit =
-            if World.footwear w0 == M.Waders then
-                0.8
-
-            else
-                0.5
-
         spots =
-            Pond.waterCells |> List.filter (\i -> (Pond.waterTile i).baseDepth < limit && not (World.insideFence i w0))
+            Pond.waterCells |> List.filter (\i -> (Pond.waterTile i).baseDepth < 0.5 && not (World.insideFence i w0))
 
         spot k =
             List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots

@@ -33,7 +33,6 @@ type Skill
     | SureHands -- 2段目
     | DipNetting -- たも網に持ちかえる（手づかみの技を磨いた先）
     | ReadingCover -- 隠れ場所を読む
-    | Wading -- 胴付長靴：水に入って、探れる範囲を広げる
     | BurrowDigging -- シャベル
     | CageTrapping -- 最初のかご罠
     | MoreCages -- かご罠を増やす（2段目）
@@ -69,7 +68,6 @@ all =
     , SureHands
     , DipNetting
     , ReadingCover
-    , Wading
     , BurrowDigging
     , CageTrapping
     , MoreCages
@@ -116,11 +114,8 @@ node skill =
         ReadingCover ->
             Node Searching (Just DipNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。"
 
-        Wading ->
-            Node Searching Nothing 2 "👢" "胴付長靴" "胸まである長靴（ウェーダー）をはき、水に入って探る。手づかみは水深60cmまで届くようになり、たも網は水深1mまで、浅場に近い効率ですくえる。胸より深い所は危ないので入らない。"
-
         BurrowDigging ->
-            Node Searching (Just Wading) 5 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
+            Node Searching Nothing 5 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
 
         CageTrapping ->
             Node Trapping Nothing 4 "🪤" "かご罠" ("かご罠" ++ String.fromInt M.cagesPerStep ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
@@ -316,7 +311,7 @@ column skill =
         QuickHands ->
             0
 
-        Wading ->
+        BurrowDigging ->
             1
 
         CageTrapping ->

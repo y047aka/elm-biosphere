@@ -74,7 +74,7 @@ skills strategy =
             [ CarpRelease ]
 
         HandsOnly ->
-            [ QuickHands, SureHands, DipNetting, ReadingCover, Wading, BurrowDigging ]
+            [ QuickHands, SureHands, DipNetting, ReadingCover, BurrowDigging ]
 
         TrapsOnly ->
             [ CageTrapping, MoreCages, StrongerBait, FinerMesh, ManyCages, CageNetwork, TwinRooms ]

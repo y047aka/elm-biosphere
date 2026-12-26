@@ -1139,12 +1139,7 @@ belongingsPanel w =
         -- 探る道具：手に持っているもの（素手 → たも網）
         handChip =
             chip (M.handIcon hand) (M.handLabel hand) (Catch (M.handTool hand))
-                (if World.knows Wading w then
-                    "👢 水に入って探る"
-
-                 else
-                    "クリックで探る"
-                )
+                "クリックで探る"
 
         spadeChip =
             if World.knows BurrowDigging w then

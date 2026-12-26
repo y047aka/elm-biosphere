@@ -16,7 +16,6 @@ module Domain.Management exposing
     , pickCap
     , bias
     , footprint
-    , Footwear(..)
     , reach
     , Usage(..)
     , Charged(..)
@@ -66,7 +65,7 @@ module Domain.Management exposing
 
 # 道具の性質
 
-@docs Efficiency, pickCap, bias, footprint, Footwear, reach
+@docs Efficiency, pickCap, bias, footprint, reach
 
 
 # 使用の制限
@@ -236,18 +235,10 @@ footprint tool =
             [ ( 0, 0 ) ]
 
 
-{-| 岸から探るか、胴付長靴で水に入って探るか
+{-| その足場で道具が届くか。届かなければ `Nothing`
 -}
-type Footwear
-    = FromBank
-    | Waders
-
-
-{-| その足場で道具が届くか。届かなければ `Nothing`。
-胴付長靴で広がるのは、立って探れる水深1mまで。それより深い所は変わらない（数値は仮定）
--}
-reach : Footwear -> Tool -> Footing -> Maybe Efficiency
-reach footwear tool foot =
+reach : Tool -> Footing -> Maybe Efficiency
+reach tool foot =
     let
         both x =
             Just { adult = x, juvenile = x }
@@ -258,9 +249,6 @@ reach footwear tool foot =
 
         ( Hands, Submerged d ) ->
             if d < 0.4 then
-                Just { adult = 0.35, juvenile = 0.2 }
-
-            else if footwear == Waders && d < 0.6 then
                 Just { adult = 0.35, juvenile = 0.2 }
 
             else
@@ -274,13 +262,7 @@ reach footwear tool foot =
                 both 0.5
 
             else if d < 1.0 then
-                both
-                    (if footwear == Waders then
-                        0.45
-
-                     else
-                        0.25
-                    )
+                both 0.25
 
             else
                 both 0.06
