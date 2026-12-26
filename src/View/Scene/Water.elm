@@ -1,4 +1,4 @@
-module View.Scene.Water exposing (Drift(..), Ground, Layer(..), drift, surface, surfaceMesh)
+module View.Scene.Water exposing (Drift(..), Ground, Layer(..), drift, meshOf, surface, surfaceMesh)
 
 {-| 水面と、舞い落ちるもの（花びら・落ち葉・雪）。
 
@@ -97,10 +97,14 @@ type alias Ground =
 
 surfaceMesh : Site -> WebGL.Mesh Ground
 surfaceMesh site =
-    WebGL.triangles
-        (TriangularMesh.mapVertices (\p -> { position = vec3 p.x p.y p.ground }) (Ground.waterVertices site)
-            |> TriangularMesh.faceVertices
-        )
+    meshOf (Ground.waterVertices site)
+
+
+{-| 水面の格子（位置と、その下の地面の高さ）から作る
+-}
+meshOf : TriangularMesh.TriangularMesh { x : Float, y : Float, ground : Float } -> WebGL.Mesh Ground
+meshOf vertices =
+    WebGL.triangles (TriangularMesh.mapVertices (\p -> { position = vec3 p.x p.y p.ground }) vertices |> TriangularMesh.faceVertices)
 
 
 surfaceVertex : WebGL.Shader { position : Vec3 } Uniforms { spot : Vec3, below : Float }

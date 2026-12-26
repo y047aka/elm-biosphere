@@ -4,6 +4,7 @@ module View.Scene.Models exposing
     , pads, weeds
     , fence, tub, tubSpots
     , damFlowers, person, landscape, rice
+    , bush, hut, shaded
     )
 
 {-| 立体の模型。動物と人は +x の方を向いている。

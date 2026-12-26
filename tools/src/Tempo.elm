@@ -87,7 +87,7 @@ run c =
                 { points = c.points, skills = List.reverse c.carried |> List.filterMap (\name -> List.filter (\s -> Skill.label s == name) (Skill.all site) |> List.head) }
 
         end =
-            List.foldl (\_ -> oneDay c) { world = World.init site kit c.seed, days = [] } (List.range 1 c.days)
+            List.foldl (\_ -> oneDay c) { world = World.init site Calendar.start kit c.seed, days = [] } (List.range 1 c.days)
     in
     { runs = List.reverse end.days }
 

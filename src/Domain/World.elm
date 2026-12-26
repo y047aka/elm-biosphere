@@ -208,15 +208,15 @@ trapsWorking w =
 まず駆除なしで3年分シミュレーションを空回しして、
 自然な分布・季節状態（=5月1日）にしてから在来種を初期値に置く。
 -}
-init : Site -> Skill.Kit -> Int -> World
-init site carried seedValue =
+init : Site -> Date -> Skill.Kit -> Int -> World
+init site opening carried seedValue =
     let
         natives =
             Natives.initial (Pond.roominess site)
 
         blank =
             { site = site
-            , date = Calendar.start
+            , date = opening
             , patches =
                 WaterMap.initialize site
                     (\c ->
@@ -258,7 +258,7 @@ init site carried seedValue =
             (crayfishTotals spunUp).adults
     in
     { spunUp
-        | date = Calendar.start
+        | date = opening
         , natives = natives
         , carp = 0
         , initialAdults = adults
@@ -1318,7 +1318,7 @@ seasonReport w =
         in
         [ SeasonEnded
             { report
-                | final = report.year == Progress.years w.site + 1 && report.season == Calendar.Spring
+                | final = report.year == Calendar.firstYear w.date + Progress.years w.site && report.season == Calendar.Spring
                 , yearAgo =
                     w.reports
                         |> List.drop 3

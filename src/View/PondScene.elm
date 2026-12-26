@@ -16,7 +16,6 @@ import Array exposing (Array)
 import Axis3d
 import BoundingBox3d
 import Camera3d exposing (Camera3d)
-import Color
 import Direction3d
 import Domain.Calendar as Calendar exposing (Season(..))
 import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), State(..))
@@ -30,30 +29,25 @@ import Domain.WaterDict as WaterDict
 import Domain.World as World exposing (World)
 import Html exposing (Html)
 import Html.Attributes as H
-import Illuminance
 import Json.Decode as Decode
 import Length exposing (Meters)
 import Math.Matrix4 as Mat4 exposing (Mat4)
 import Math.Vector3 as Vec3 exposing (vec3)
 import Point3d
-import Quantity
 import Scene3d exposing (Entity)
-import Scene3d.Light as Light
 import Scene3d.Material as Material
 import Scene3d.Mesh as Mesh
 import Svg exposing (Svg)
 import Svg.Attributes as A
 import Svg.Events as E
-import Temperature
-import Triangle3d
 import Vector3d
 import View.Scene.Ground as Ground
+import View.Scene.Lens as Lens
 import View.Scene.Models as Models exposing (Model)
 import View.Scene.Palette as Palette exposing (hash)
 import View.Scene.Shape exposing (Space)
 import View.Scene.Water as Water
 import WebGL
-import WebGL.Matrices
 
 
 
@@ -171,7 +165,7 @@ stage site area =
             , label = clamp 1 1.7 (0.85 / scale)
             , pixels = ( round (area.width * density), round (area.height * density) )
             , camera = cam
-            , projection = viewProjection cam (w / h)
+            , projection = Lens.viewProjection sceneBounds cam (w / h)
             , zoom = zoom
             }
 
@@ -199,69 +193,11 @@ stage site area =
     search 16 -12 14
 
 
-{-| elm-3d-scene が場面の大きさから決める手前と奥の限界を、同じ式で求める。
-自作のシェーダーで描く水面の深度を、elm-3d-scene の描いたものと合わせるため。
-地形がいちばん大きいので、`backdrop` がいつも場面の大きさを決める
--}
-viewProjection : Camera3d Meters Space -> Float -> Mat4
-viewProjection camera aspect =
-    let
-        b =
-            BoundingBox3d.extrema sceneBounds
-
-        corners =
-            [ b.minX, b.maxX ]
-                |> List.concatMap (\x -> [ b.minY, b.maxY ] |> List.concatMap (\y -> [ b.minZ, b.maxZ ] |> List.map (Point3d.xyz x y)))
-                |> List.map (Point3d.relativeTo (Camera3d.frame camera))
-
-        bounds =
-            BoundingBox3d.hullN corners
-                |> Maybe.withDefault (BoundingBox3d.singleton Point3d.origin)
-
-        diameter =
-            BoundingBox3d.dimensions bounds
-                |> (\( dx, dy, dz ) -> Vector3d.length (Vector3d.xyz dx dy dz))
-
-        near =
-            Quantity.max clipDepth (Quantity.negate (BoundingBox3d.maxZ bounds))
-                |> Quantity.multiplyBy 0.99
-
-        far =
-            Quantity.negate (BoundingBox3d.minZ bounds)
-                |> Quantity.plus diameter
-                |> Quantity.multiplyBy 1.01
-    in
-    Mat4.mul
-        (WebGL.Matrices.projectionMatrix camera { nearClipDepth = near, farClipDepth = far, aspectRatio = aspect })
-        (WebGL.Matrices.viewMatrix camera)
-
-
-clipDepth : Length.Length
-clipDepth =
-    Length.meters 5
-
-
 sceneBounds : BoundingBox3d.BoundingBox3d Meters Space
 sceneBounds =
     BoundingBox3d.from
         (Point3d.meters (Ground.extent.west - 1) (Ground.extent.south - 1) -9)
         (Point3d.meters (Ground.extent.east + 1) (Ground.extent.north + 1) 11)
-
-
-{-| 場面の大きさを一定に保つための、見えない目印（箱の対角にある小さな点）
--}
-backdrop : Entity Space
-backdrop =
-    let
-        b =
-            BoundingBox3d.extrema sceneBounds
-
-        far =
-            Point3d.xyz b.maxX b.maxY b.maxZ
-    in
-    [ Triangle3d.from (Point3d.xyz b.minX b.minY b.minZ) far far ]
-        |> Mesh.triangles
-        |> Scene3d.mesh (Material.color Color.black)
 
 
 {-| 池の中の位置 → 絵の座標
@@ -364,7 +300,7 @@ view scene config world =
 
         entities =
             List.concat
-                [ backdrop
+                [ Lens.backdrop sceneBounds
                     :: Scene3d.mesh (Material.texturedMatte look.ground) scene.place.terrain
                     :: List.map (\m -> put frame m { x = 0, y = 0, z = 0, heading = 0, size = 1 }) (seasonal scene.place frame.season)
                 , if World.trapsWorking world then
@@ -380,7 +316,7 @@ view scene config world =
                 ]
 
         creatures =
-            backdrop
+            Lens.backdrop sceneBounds
                 :: crayfish frame unit world
                 ++ plants frame world
                 ++ natives frame world
@@ -415,9 +351,9 @@ view scene config world =
                 [ WebGL.depth 1, WebGL.stencil 0, WebGL.alpha True, WebGL.antialias, WebGL.clearColor 0.35 0.5 0.38 1 ]
                 [ H.width (Tuple.first viewpoint.pixels), H.height (Tuple.second viewpoint.pixels), H.class "scene-canvas" ]
                 (List.concat
-                    [ render viewpoint frame.season True entities
+                    [ Lens.render viewpoint frame.season True entities
                     , [ water Water.Body ]
-                    , render viewpoint frame.season False creatures
+                    , Lens.render viewpoint frame.season False creatures
                     , water Water.Skin :: drifting
                     ]
                 )
@@ -516,59 +452,6 @@ prepare site =
     , heart = heart
     , loop = loopAround site heart
     }
-
-
-{-| 季節ごとの日差しで描く。水の中のものは影を落とさない
--}
-render : Stage -> Season -> Bool -> List (Entity Space) -> List WebGL.Entity
-render st season shadows entities =
-    let
-        ( sunTemperature, sunLux, skyLux ) =
-            case season of
-                Spring ->
-                    ( 5400, 74000, 26000 )
-
-                Summer ->
-                    ( 5600, 86000, 25000 )
-
-                Autumn ->
-                    ( 4500, 74000, 24000 )
-
-                Winter ->
-                    ( 6100, 58000, 33000 )
-
-        sun =
-            Light.directional (Light.castsShadows shadows)
-                { direction = Direction3d.xyZ (Angle.degrees 38) (Angle.degrees -44)
-                , intensity = Illuminance.lux sunLux
-                , chromaticity = Light.colorTemperature (Temperature.kelvins sunTemperature)
-                }
-
-        sky =
-            Light.overhead
-                { upDirection = Direction3d.positiveZ
-                , chromaticity = Light.skylight
-                , intensity = Illuminance.lux skyLux
-                }
-
-        bounce =
-            Light.overhead
-                { upDirection = Direction3d.negativeZ
-                , chromaticity = Light.daylight
-                , intensity = Illuminance.lux 17000
-                }
-    in
-    Scene3d.toWebGLEntities
-        { lights = Scene3d.threeLights sun sky bounce
-        , camera = st.camera
-        , clipDepth = clipDepth
-        , exposure = Scene3d.exposureValue 14.75
-        , toneMapping = Scene3d.noToneMapping
-        , whiteBalance = Light.daylight
-        , aspectRatio = st.width / st.height
-        , supersampling = 1
-        , entities = entities
-        }
 
 
 

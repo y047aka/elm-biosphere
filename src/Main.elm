@@ -7,7 +7,7 @@ import Browser
 import Browser.Dom
 import Browser.Events
 import Dict
-import Domain.Calendar as Calendar exposing (Season(..))
+import Domain.Calendar as Calendar exposing (Date, Season(..))
 import Domain.Catches as Catches exposing (Catches, Means(..))
 import Domain.Command exposing (Command(..))
 import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), State(..))
@@ -28,8 +28,10 @@ import Html.Attributes exposing (attribute, class, classList, style, title)
 import Html.Events exposing (on, onClick)
 import Html.Keyed
 import Json.Decode
+import Process
 import Task
 import View.Charts as Charts
+import View.MapScene as MapScene exposing (Condition)
 import View.PondScene as PondScene exposing (Carrying(..))
 import View.Scene.Ground as Ground
 import View.Scene.Palette as Palette
@@ -64,7 +66,7 @@ main =
 
 
 type Screen
-    = TitleScreen
+    = MapScreen -- 地域の地図。池を選んで始め、池を移るときもここを通る
     | Playing
 
 
@@ -104,6 +106,49 @@ daysPerSecond =
     1
 
 
+{-| 地域の地図の状態。池が変わっても引き継ぐ
+-}
+type alias Map =
+    { atlas : MapScene.Atlas
+    , looks : MapLooks
+    , selected : Site -- 説明を見ている池
+    , journey : Maybe Journey
+    , records : List Record -- これまでに活動した池
+    }
+
+
+type MapLooks
+    = Drawing
+    | Drawn SeasonLooks
+    | Undrawable
+
+
+{-| 活動した池の、離れたときの様子
+-}
+type alias Record =
+    { site : Site, condition : Condition, summary : String }
+
+
+{-| 池へ向かう途中。前の池から歩き（`walk` 秒。その間に次の春まで季節がめぐる）、着いたら池に寄っていく
+-}
+type alias Journey =
+    { to : Site
+    , greeting : Story
+    , kit : Skill.Kit
+    , leaving : Date
+    , opening : Date
+    , walk : Float
+    , clock : Float
+    }
+
+
+{-| 池に寄っていくのにかける秒数
+-}
+zoomSeconds : Float
+zoomSeconds =
+    1.1
+
+
 type alias LogEntry =
     { day : Int, date : String, story : Story }
 
@@ -122,7 +167,8 @@ type alias Model =
     , popups : List PondScene.Popup
     , looks : Looks
     , layout : Layout
-    , place : PondScene.Place -- 選んだ池の風景
+    , map : Map
+    , place : Maybe PondScene.Place -- 選んだ池の風景（まだ作っていなければ Nothing）
     , stage : PondScene.Stage
     , panel : Panel -- 開いている画面（開いている間は時間が止まる）
     , scenery : Float -- 眺めの時計（秒）。水面の揺れなどに使う
@@ -131,52 +177,68 @@ type alias Model =
 
 init : Flags -> ( Model, Cmd Msg )
 init flags =
-    titled (PondScene.prepare Pond.firstSite) (Skill.starter Pond.firstSite) flags
-
-
-{-| 始めの画面。`place` は、先に準備しておく池
--}
-titled : PondScene.Place -> Skill.Kit -> Flags -> ( Model, Cmd Msg )
-titled place kit flags =
     let
-        ( layout, stage ) =
-            arrange place.site flags
-    in
-    ( { world = World.init place.site kit flags.seed
-      , flags = flags
-      , screen = TitleScreen
-      , accumulator = 0
-      , dialog = []
-      , log = []
-      , toast = Nothing
-      , hover = Nothing
-      , carrying = Nothing
-      , pondRect = Nothing
-      , popups = []
-      , looks =
-            if flags.webgl then
-                Preparing
+        map =
+            { atlas = MapScene.prepare ()
+            , looks =
+                if flags.webgl then
+                    Drawing
 
-            else
-                Unavailable
-      , layout = layout
-      , place = place
-      , stage = stage
-      , panel = NoPanel
-      , scenery = 0
-      }
+                else
+                    Undrawable
+            , selected = Pond.firstSite
+            , journey = Nothing
+            , records = []
+            }
+    in
+    -- まず春の地図だけを見せ、残りは地図が出てから順に準備する
+    ( titled map Calendar.start Nothing Pond.firstSite (Skill.starter Pond.firstSite) flags
     , if flags.webgl then
-        loadLooks place.site
+        Task.attempt GotFirstMap (MapScene.load Spring)
 
       else
         Cmd.none
     )
 
 
-{-| 選んだ池で始める。`greeting` は始めの説明、`kit` は前の池から持ってきたもの。風景の準備ができていれば、そのまま使う
+{-| 地図の画面。`place` は、作ってあればその池の風景
 -}
-enter : Story -> Skill.Kit -> Site -> Model -> ( Model, Cmd Msg )
-enter greeting kit site model =
+titled : Map -> Date -> Maybe PondScene.Place -> Site -> Skill.Kit -> Flags -> Model
+titled map opening place site kit flags =
+    let
+        ( layout, stage ) =
+            arrange site flags
+    in
+    { world = World.init site opening kit flags.seed
+    , flags = flags
+    , screen = MapScreen
+    , accumulator = 0
+    , dialog = []
+    , log = []
+    , toast = Nothing
+    , hover = Nothing
+    , carrying = Nothing
+    , pondRect = Nothing
+    , popups = []
+    , looks =
+          if flags.webgl then
+              Preparing
+
+          else
+              Unavailable
+    , layout = layout
+    , map = map
+    , place = place
+    , stage = stage
+    , panel = NoPanel
+    , scenery = 0
+    }
+
+
+{-| 選んだ池で始める。`greeting` は始めの説明、`kit` は前の池から持ってきたもの、`opening` は始める日。風景の準備ができていれば、そのまま使う
+-}
+enter : Story -> Date -> Skill.Kit -> Site -> Model -> ( Model, Cmd Msg )
+enter greeting opening kit site model =
     let
         flags =
             model.flags
@@ -184,39 +246,106 @@ enter greeting kit site model =
         next =
             { flags | seed = flags.seed + 1 }
 
-        same =
-            model.place.site == site
+        ( place, looks ) =
+            case model.place of
+                Just p ->
+                    if p.site == site then
+                        ( p, model.looks )
 
-        ( fresh, load ) =
-            titled
-                (if same then
-                    model.place
+                    else
+                        ( PondScene.prepare site, unready )
 
-                 else
-                    PondScene.prepare site
-                )
-                kit
-                next
+                Nothing ->
+                    ( PondScene.prepare site, unready )
 
-        ready =
-            same && model.looks /= Preparing
+        unready =
+            if flags.webgl then
+                Preparing
+
+            else
+                Unavailable
+
+        fresh =
+            titled model.map opening (Just place) site kit next
     in
-    ( receive [ greeting ]
-        { fresh
-            | screen = Playing
-            , looks =
-                if ready then
-                    model.looks
-
-                else
-                    fresh.looks
-        }
-    , if ready then
-        Cmd.none
+    ( receive [ greeting ] { fresh | screen = Playing, looks = looks }
+    , if looks == Preparing then
+        loadLooks site
 
       else
-        load
+        Cmd.none
     )
+
+
+{-| 池へ向かう。地図を描けないときと、動きを減らす設定のときは、すぐに着く
+-}
+depart : Journey -> Model -> ( Model, Cmd Msg )
+depart journey model =
+    let
+        map =
+            model.map
+
+        leaving =
+            { model | screen = MapScreen, panel = NoPanel, dialog = [], carrying = Nothing, map = { map | journey = Just journey, selected = journey.to } }
+    in
+    case ( map.looks, model.flags.calm ) of
+        ( Drawn _, False ) ->
+            ( leaving, Cmd.none )
+
+        _ ->
+            arrive journey leaving
+
+
+arrive : Journey -> Model -> ( Model, Cmd Msg )
+arrive journey model =
+    let
+        map =
+            model.map
+
+        there =
+            { model | map = { map | journey = Nothing } }
+    in
+    if journey.walk <= 0 && model.world.site == journey.to && model.place /= Nothing && World.untouched model.world && Calendar.firstYear model.world.date == 1 then
+        -- 先に準備しておいた池
+        ( receive [ journey.greeting ] { there | screen = Playing }, Cmd.none )
+
+    else
+        enter journey.greeting journey.opening journey.kit journey.to there
+
+
+{-| 離れる池の様子を、地図に残す
+-}
+recorded : Model -> Map
+recorded model =
+    let
+        w =
+            model.world
+
+        map =
+            model.map
+
+        record =
+            { site = w.site
+            , condition =
+                { murk =
+                    -- 手つかずの池の濁りは約0.7。地図では、それを始めの色に揃える
+                    MapScene.untouched.murk * min 1 (World.turbidity w / 0.7)
+                , plants = World.plantCover w
+                , crayfish = (World.crayfishTotals w).adults / max 1 w.initialAdults
+                , life = World.recovery w
+                }
+            , summary =
+                if World.eradicated w then
+                    "根絶を確認しました"
+
+                else if Progress.aim w.site == Recover && Progress.recovered (World.goals w) then
+                    "回復の目標を達成しました"
+
+                else
+                    "ザリガニを" ++ int (World.totalCaught w) ++ "匹駆除しました"
+            }
+    in
+    { map | records = record :: List.filter (\r -> r.site /= w.site) map.records }
 
 
 {-| 画面の形に合わせたパネルの置き方。どの形でも、池を画面いっぱいに描き、上端にだけ表示を重ねる
@@ -263,6 +392,11 @@ loadLooks site =
 
 type Msg
     = StartGame Site
+    | SelectPond Site -- 地図で池を選び、説明を見る
+    | Hurry -- 移動の場面をとばす
+    | GotFirstMap (Result WebGL.Texture.Error Palette.Look) -- 春の地図が描けるようになった
+    | PrepareFirstPond
+    | GotMapLooks (Result WebGL.Texture.Error SeasonLooks)
     | GotLooks Site (Result WebGL.Texture.Error SeasonLooks)
     | Frame Float
     | ClickCell Cell
@@ -284,18 +418,74 @@ type Msg
     | Resized Int Int
     | Restart
     | MoveOn Site -- 次のステージの池へ
-    | ChooseAgain -- 始めの画面に戻って、池を選ぶ
+    | ChooseAgain -- 地図に戻って、池を選ぶ
 
 
 update : Msg -> Model -> ( Model, Cmd Msg )
 update msg model =
     case msg of
         StartGame site ->
-            if model.place.site == site && World.untouched model.world then
-                ( receive [ Welcome site ] { model | screen = Playing }, Cmd.none )
+            let
+                map =
+                    model.map
+            in
+            -- 新しく始めると、地域は始めの様子に戻る
+            depart
+                { to = site, greeting = Welcome site, kit = Skill.starter site, leaving = Calendar.start, opening = Calendar.start, walk = 0, clock = 0 }
+                { model | map = { map | records = [] } }
+
+        SelectPond site ->
+            let
+                map =
+                    model.map
+            in
+            ( { model | map = { map | selected = site } }, Cmd.none )
+
+        Hurry ->
+            case model.map.journey of
+                Just journey ->
+                    arrive journey model
+
+                Nothing ->
+                    ( model, Cmd.none )
+
+        GotFirstMap result ->
+            let
+                map =
+                    model.map
+            in
+            case result of
+                Ok look ->
+                    ( { model | map = { map | looks = Drawn { spring = look, summer = look, autumn = look, winter = look } } }
+                    , Cmd.batch
+                        [ Task.perform (\_ -> PrepareFirstPond) (Process.sleep 300)
+                        , Task.attempt GotMapLooks
+                            (Process.sleep 2500 |> Task.andThen (\_ -> Task.map3 (SeasonLooks look) (MapScene.load Summer) (MapScene.load Autumn) (MapScene.load Winter)))
+                        ]
+                    )
+
+                Err _ ->
+                    ( { model | map = { map | looks = Undrawable } }, Cmd.none )
+
+        PrepareFirstPond ->
+            if model.place == Nothing && model.screen == MapScreen && model.map.journey == Nothing then
+                ( { model | place = Just (PondScene.prepare model.world.site) }, loadLooks model.world.site )
 
             else
-                enter (Welcome site) (Skill.starter site) site model
+                ( model, Cmd.none )
+
+        GotMapLooks result ->
+            let
+                map =
+                    model.map
+            in
+            case result of
+                Ok looks ->
+                    ( { model | map = { map | looks = Drawn looks } }, Cmd.none )
+
+                Err _ ->
+                    -- 春の色のまま使う
+                    ( model, Cmd.none )
 
         Resized width height ->
             let
@@ -306,7 +496,7 @@ update msg model =
                     { flags | width = toFloat width, height = toFloat height }
 
                 ( layout, stage ) =
-                    arrange model.place.site resized
+                    arrange model.world.site resized
             in
             ( { model | flags = resized, layout = layout, stage = stage, carrying = Nothing }, Cmd.none )
 
@@ -330,10 +520,29 @@ update msg model =
             ( command (Learn skill) Nothing model, Cmd.none )
 
         Frame dt ->
-            ( { model | scenery = model.scenery + min 100 dt / 1000 } |> age dt |> advance dt, Cmd.none )
+            let
+                seconds =
+                    min 100 dt / 1000
+
+                now =
+                    { model | scenery = model.scenery + seconds }
+
+                map =
+                    model.map
+            in
+            case ( model.screen, map.journey ) of
+                ( MapScreen, Just journey ) ->
+                    if journey.clock >= journey.walk + zoomSeconds then
+                        arrive journey now
+
+                    else
+                        ( { now | map = { map | journey = Just { journey | clock = journey.clock + seconds } } }, Cmd.none )
+
+                _ ->
+                    ( now |> age dt |> advance dt, Cmd.none )
 
         GotLooks site result ->
-            if site == model.place.site then
+            if site == model.world.site then
                 ( { model
                     | looks =
                         case result of
@@ -472,13 +681,30 @@ update msg model =
             ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
 
         Restart ->
-            enter (Welcome model.place.site) (Skill.starter model.place.site) model.place.site model
+            let
+                map =
+                    model.map
+            in
+            enter (Welcome model.world.site) Calendar.start (Skill.starter model.world.site) model.world.site { model | map = { map | records = [] } }
 
         MoveOn site ->
-            enter (MovedOn { eradicated = World.eradicated model.world }) (World.kit model.world) site model
+            depart
+                { to = site
+                , greeting = MovedOn { eradicated = World.eradicated model.world }
+                , kit = World.kit model.world
+                , leaving = model.world.date
+                , opening = Calendar.nextSpring model.world.date
+                , walk = 6
+                , clock = 0
+                }
+                { model | map = recorded model }
 
         ChooseAgain ->
-            ( { model | screen = TitleScreen, panel = NoPanel, dialog = [], carrying = Nothing }, Cmd.none )
+            let
+                map =
+                    recorded model
+            in
+            ( { model | screen = MapScreen, panel = NoPanel, dialog = [], carrying = Nothing, map = { map | selected = model.world.site } }, Cmd.none )
 
 
 {-| 池を押したとき：そこを探る
@@ -690,7 +916,19 @@ pauseKey =
 -}
 lively : Model -> Bool
 lively model =
-    model.screen == Playing && currentLook model /= Nothing && not model.flags.calm
+    not model.flags.calm
+        && (case model.screen of
+                Playing ->
+                    currentLook model /= Nothing
+
+                MapScreen ->
+                    case model.map.looks of
+                        Drawn _ ->
+                            True
+
+                        _ ->
+                            False
+           )
 
 
 
@@ -700,8 +938,8 @@ lively model =
 view : Model -> Html Msg
 view model =
     case model.screen of
-        TitleScreen ->
-            titleScreen
+        MapScreen ->
+            mapView model
 
         Playing ->
             div [ class ("game " ++ layoutClass model.layout) ]
@@ -742,7 +980,7 @@ menuView model =
             div [ class "overlay" ]
                 [ div [ class "dialog plan" ]
                     [ h2 [] [ text "🏞️ 池を選びなおしますか？" ]
-                    , p [] [ text "始めの画面に戻ります。この池の進み具合は残りません。" ]
+                    , p [] [ text "地域の地図に戻ります。この池の活動はここで終わりになり、続きからは遊べません。" ]
                     , div [ class "dialog-buttons" ]
                         [ button [ class "start", onClick (Open NoPanel) ] [ text "この池を続ける" ]
                         , button [ onClick ChooseAgain ] [ text "池を選びなおす" ]
@@ -905,70 +1143,187 @@ pond model =
             , dayProgress = model.accumulator
             }
     in
-    case ( currentLook model, model.looks ) of
-        ( Just look, _ ) ->
-            PondScene.view { look = look, time = model.scenery, stage = model.stage, place = model.place } config model.world
+    case ( currentLook model, model.place, model.looks ) of
+        ( Just look, Just place, _ ) ->
+            PondScene.view { look = look, time = model.scenery, stage = model.stage, place = place } config model.world
 
-        ( Nothing, Unavailable ) ->
+        ( _, _, Unavailable ) ->
             div [ class "pond-note" ] [ text "この池は WebGL で描いています。お使いの環境では WebGL が使えないため、表示できません。別のブラウザか、ブラウザの「ハードウェア アクセラレーション」を有効にしてお試しください。" ]
 
-        ( Nothing, _ ) ->
+        _ ->
             div [ class "pond-note" ] [ text "池を準備しています…" ]
 
 
 {-| いまの季節の見た目
 -}
+lookOf : Season -> SeasonLooks -> Palette.Look
+lookOf season looks =
+    case season of
+        Spring ->
+            looks.spring
+
+        Summer ->
+            looks.summer
+
+        Autumn ->
+            looks.autumn
+
+        Winter ->
+            looks.winter
+
+
 currentLook : Model -> Maybe Palette.Look
 currentLook model =
     case model.looks of
         Ready looks ->
-            Just
-                (case Calendar.season model.world.date of
-                    Spring ->
-                        looks.spring
-
-                    Summer ->
-                        looks.summer
-
-                    Autumn ->
-                        looks.autumn
-
-                    Winter ->
-                        looks.winter
-                )
+            Just (lookOf (Calendar.season model.world.date) looks)
 
         _ ->
             Nothing
 
 
-titleScreen : Html Msg
-titleScreen =
-    div [ class "title-screen" ]
-        [ div [ class "title-card" ]
-            [ div [ class "title-icon" ] [ text "🦞🏞️🌿" ]
-            , h1 [] [ text "ため池よみがえり大作戦" ]
-            , p [ class "subtitle" ] [ text "アメリカザリガニ駆除シミュレーション" ]
-            , p []
-                [ text "里山のため池で、特定外来生物アメリカザリガニが大繁殖しています。水草は食べ尽くされ、メダカやゲンゴロウ、トンボのヤゴが姿を消しつつあります。" ]
-            , p []
-                [ text "地域の仲間と力を合わせてザリガニを減らし、ため池の生きものを取り戻しましょう。はじめは手づかみだけ。捕まえるほど「スキルポイント」がたまります。どんな力を伸ばすかは、あなた次第です。" ]
-            , div [ class "howto" ]
-                [ div [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
-                , div [] [ text "🌳 スキルツリーで、技・罠・仲間・水辺の力を伸ばす" ]
-                , div [] [ text "⏸ 季節のレポートやグラフは「メニュー」で確認（時間が止まります）" ]
-                , div [] [ text "🏁 目標は池ごとに違います" ]
-                ]
-            , p [ class "subtitle" ] [ text "池を選んではじめる" ]
-            , div [ class "ponds" ] (List.indexedMap pondChoice Pond.sites)
-            ]
-        ]
-
-
-{-| 池を1つ選ぶボタン。広さ・深さ・目標だけを見せる
+{-| 地域の地図：立体の谷に2つの池の名札を立て、選んだ池の説明を添える。
+余白（`left`・`top`・`bottom`）は、docs/index.html の CSS（.map-screen）と揃えること
 -}
-pondChoice : Int -> Site -> Html Msg
-pondChoice index site =
+mapView : Model -> Html Msg
+mapView model =
     let
+        { flags, map } =
+            model
+
+        ( left, top, bottom ) =
+            case model.layout of
+                Wide ->
+                    ( 380, 20, 20 )
+
+                Low ->
+                    ( 310, 6, 6 )
+
+                Tall ->
+                    ( 0, 110, 250 )
+
+        ( walked, zoomed ) =
+            case map.journey of
+                Just j ->
+                    ( if j.walk > 0 then
+                        clamp 0 1 (j.clock / j.walk)
+
+                      else
+                        1
+                    , clamp 0 1 ((j.clock - j.walk) / zoomSeconds)
+                    )
+
+                Nothing ->
+                    ( 0, 0 )
+
+        stage =
+            MapScene.stage
+                { width = flags.width, height = flags.height, left = left, top = top, bottom = bottom, pixelRatio = flags.pixelRatio }
+                (Maybe.map (\j -> ( j.to, zoomed )) map.journey)
+
+        date =
+            case map.journey of
+                Just j ->
+                    Calendar.add (round (walked * toFloat (Calendar.daysBetween j.leaving j.opening))) j.leaving
+
+                Nothing ->
+                    Calendar.start
+
+        season =
+            Calendar.season date
+
+        scene =
+            case map.looks of
+                Drawn looks ->
+                    MapScene.view
+                        { look = lookOf season looks
+                        , time = model.scenery
+                        , stage = stage
+                        , atlas = map.atlas
+                        , season = season
+                        , walkers =
+                            case map.journey of
+                                Just j ->
+                                    if j.walk > 0 then
+                                        MapScene.OnTheWay walked
+
+                                    else
+                                        MapScene.At j.to
+
+                                Nothing ->
+                                    MapScene.At map.selected
+                        , condition = \site -> recordOf site map |> Maybe.map .condition |> Maybe.withDefault MapScene.untouched
+                        }
+
+                Drawing ->
+                    div [ class "map-note" ] [ text "地図を準備しています…" ]
+
+                Undrawable ->
+                    div [ class "map-note" ] [ text "この地図と池は WebGL で描いています。お使いの環境では WebGL が使えないため、表示できません。別のブラウザか、ブラウザの「ハードウェア アクセラレーション」を有効にしてお試しください。" ]
+
+        pinOf index site =
+            let
+                at =
+                    MapScene.pin stage site
+            in
+            button
+                [ classList [ ( "map-pin", True ), ( "selected", site == map.selected ) ]
+                , style "left" (pixels at.x)
+                , style "top" (pixels at.y)
+                , attribute "aria-pressed" (if site == map.selected then "true" else "false")
+                , onClick (SelectPond site)
+                ]
+                [ span [ class "stage-number" ] [ text (String.fromInt (index + 1)) ], text (Pond.siteName site) ]
+    in
+    div [ class ("map-screen " ++ layoutClass model.layout) ]
+        (scene
+            :: (case map.journey of
+                    Nothing ->
+                        [ div [ class "map-title" ]
+                            [ h1 [] [ text "ため池よみがえり大作戦" ]
+                            , p [] [ text "アメリカザリガニ駆除シミュレーション" ]
+                            ]
+                        , if map.looks == Undrawable then
+                            text ""
+
+                          else
+                            div [ class "map-pins" ] (List.indexedMap pinOf Pond.sites)
+                        , mapCard map
+                        ]
+
+                    Just j ->
+                        if j.walk > 0 then
+                            [ div [ class "map-journey" ]
+                                [ div [ class "pill date" ] [ text ("📅 " ++ Calendar.format date ++ "（" ++ Calendar.seasonLabel season ++ "）") ]
+                                , div [ class "pill" ] [ text (Pond.siteName j.to ++ "へ") ]
+                                , button [ class "map-skip", onClick Hurry ] [ text "とばす" ]
+                                ]
+                            ]
+
+                        else
+                            []
+               )
+        )
+
+
+pixels : Float -> String
+pixels v =
+    String.fromInt (round v) ++ "px"
+
+
+recordOf : Site -> Map -> Maybe Record
+recordOf site map =
+    List.filter (\r -> r.site == site) map.records |> List.head
+
+
+{-| 選んだ池の説明。広さ・深さ・目標と、どんな池かを見せる
+-}
+mapCard : Map -> Html Msg
+mapCard map =
+    let
+        site =
+            map.selected
+
         size =
             String.fromInt (10 * round (Pond.squareMeters site / 10))
 
@@ -982,12 +1337,42 @@ pondChoice index site =
 
                 Eradicate ->
                     "根絶"
+
+        character =
+            case site of
+                Pond.TerracePond ->
+                    "上の棚田に水を送る池です。はじめは手づかみだけ。捕まえた数でスキルを選び、自分の腕を磨きます。習得したスキルは、次の池でも使えます。"
+
+                Pond.ValleyPond ->
+                    "谷をせき止めた、大きなため池です。仲間を集め、罠を増やし、水辺を育てます。ここから始めるときは、スキルポイントを" ++ String.fromInt (Skill.starter site).points ++ "持って始めます。"
     in
-    button [ class "pond-choice", onClick (StartGame site) ]
-        [ Html.strong [] [ span [ class "stage-number" ] [ text (String.fromInt (index + 1)) ], text (Pond.siteName site) ]
-        , span [] [ text ("広さ 約" ++ size ++ "m²・深さ 最大" ++ depth ++ "m") ]
-        , span [] [ text ("🏁 " ++ goal) ]
-        , span [] [ text ("📅 " ++ String.fromInt (Progress.years site) ++ "年") ]
+    div [ class "map-card" ]
+        [ p [ class "map-intro" ] [ text "里山のため池でアメリカザリガニが大繁殖し、水草も、メダカやトンボのヤゴも姿を消しつつあります。地域の仲間と、池の生きものを取り戻しましょう。" ]
+        , h2 [] [ text (Pond.siteName site) ]
+        , p [ class "map-facts" ]
+            [ span [] [ text ("🏁 " ++ goal) ]
+            , span [] [ text ("広さ 約" ++ size ++ "m²・深さ 最大" ++ depth ++ "m") ]
+            , span [] [ text ("📅 " ++ String.fromInt (Progress.years site) ++ "年") ]
+            ]
+        , p [] [ text character ]
+        , case recordOf site map of
+            Just r ->
+                p [ class "map-record" ] [ text ("これまでの活動：" ++ r.summary) ]
+
+            Nothing ->
+                text ""
+        , button [ class "start", onClick (StartGame site) ] [ text "この池から始める" ]
+        , if List.isEmpty map.records then
+            text ""
+
+          else
+            p [ class "hint" ] [ text "始めると、地域は最初の様子に戻ります。" ]
+        , Html.details []
+            [ Html.summary [] [ text "遊びかた" ]
+            , p [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
+            , p [] [ text "🌳 スキルツリーで、できることを増やす" ]
+            , p [] [ text "⏸ 季節のレポートやグラフは「メニュー」で確認（時間が止まります）" ]
+            ]
         ]
 
 
