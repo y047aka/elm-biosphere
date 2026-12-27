@@ -12073,7 +12073,7 @@ var $author$project$Domain$Skill$node = function (skill) {
 				2,
 				'📊',
 				'生息数の推定',
-				'捕った数と手間の記録から、残っているザリガニの数を推定する。画面の上端・レポート・グラフに出て、週に1回更新される。');
+				'捕った数と手間の記録から、残っているザリガニの数を推定する。画面の上端・レポート・駆除の記録に出て、週に1回更新される。');
 		case 15:
 			return A6(
 				$author$project$Domain$Skill$Node,
@@ -23228,7 +23228,7 @@ var $author$project$Main$mapCard = function (map) {
 						_List_Nil,
 						_List_fromArray(
 							[
-								$elm$html$Html$text('⏸ 季節のレポートやグラフは「メニュー」で確認（時間が止まります）')
+								$elm$html$Html$text('⏸ 季節のレポートや、駆除と水辺の記録は「メニュー」で確認（時間が止まります）')
 							]))
 					]))
 			]));
@@ -27695,7 +27695,7 @@ var $author$project$Main$menuButtons = function (w) {
 					[
 						$elm$html$Html$Attributes$class('details-button'),
 						A2($elm$html$Html$Attributes$attribute, 'aria-label', 'メニュー'),
-						$elm$html$Html$Attributes$title('時間を止めて、レポート・スキル・グラフ・できごとを見る（Esc）'),
+						$elm$html$Html$Attributes$title('時間を止めて、レポート・スキル・駆除と水辺の記録・できごとを見る（Esc）'),
 						$elm$html$Html$Events$onClick(
 						$author$project$Main$Open(
 							$author$project$Main$Menu(
@@ -27723,13 +27723,14 @@ var $author$project$Main$menuButtons = function (w) {
 					]))
 			]));
 };
-var $author$project$Main$ChartTab = function (a) {
+var $author$project$Main$CatchTab = function (a) {
 	return {$: 2, a: a};
 };
-var $author$project$Main$EventTab = {$: 3};
+var $author$project$Main$EventTab = {$: 4};
 var $author$project$Main$LearnSkill = function (a) {
 	return {$: 23, a: a};
 };
+var $author$project$Main$ShoreTab = {$: 3};
 var $author$project$Main$Throughout = {$: 0};
 var $author$project$Main$InMonth = function (a) {
 	return {$: 2, a: a};
@@ -28283,7 +28284,7 @@ var $author$project$Main$harvestPanel = F2(
 		var pick = function (span) {
 			return $author$project$Main$Open(
 				$author$project$Main$Menu(
-					$author$project$Main$ChartTab(
+					$author$project$Main$CatchTab(
 						_Utils_eq(picked, span) ? $author$project$Main$Throughout : span)));
 		};
 		var nameOf = function (r) {
@@ -29138,7 +29139,7 @@ var $author$project$View$Charts$sparkline = F2(
 							}
 						}()))));
 	});
-var $author$project$Main$chartsPanel = F2(
+var $author$project$Main$catchesTab = F2(
 	function (picked, w) {
 		var weeks = $elm$core$List$reverse(
 			$author$project$Domain$World$weeklyCatches(w));
@@ -29296,61 +29297,6 @@ var $author$project$Main$chartsPanel = F2(
 					}),
 				$author$project$Domain$Catches$allMeans,
 				$author$project$Main$meansLayers));
-		var history = $elm$core$List$reverse(w.a7);
-		var series = F4(
-			function (label, color, pick, current) {
-				return A2(
-					$elm$html$Html$div,
-					_List_fromArray(
-						[
-							$elm$html$Html$Attributes$class('series')
-						]),
-					_List_fromArray(
-						[
-							A2(
-							$elm$html$Html$div,
-							_List_fromArray(
-								[
-									$elm$html$Html$Attributes$class('series-label')
-								]),
-							_List_fromArray(
-								[
-									A2(
-									$elm$html$Html$span,
-									_List_Nil,
-									_List_fromArray(
-										[
-											$elm$html$Html$text(label)
-										])),
-									A2(
-									$elm$html$Html$span,
-									_List_fromArray(
-										[
-											$elm$html$Html$Attributes$class('num')
-										]),
-									_List_fromArray(
-										[
-											$elm$html$Html$text(current)
-										]))
-								])),
-							A2(
-							$author$project$View$Charts$sparkline,
-							{s: color, dR: 30, eZ: label, ex: 200},
-							A2($elm$core$List$map, pick, history))
-						]));
-			});
-		var _native = F2(
-			function (n, color) {
-				return A4(
-					series,
-					$author$project$Domain$Natives$label(n),
-					color,
-					function (s) {
-						return A2($author$project$Domain$Natives$get, n, s.i4);
-					},
-					$author$project$Main$int(
-						A2($author$project$Domain$Natives$get, n, w.i4)));
-			});
 		return A2(
 			$elm$html$Html$div,
 			_List_fromArray(
@@ -29445,72 +29391,7 @@ var $author$project$Main$chartsPanel = F2(
 											[
 												$elm$html$Html$text('同じ手間で捕れる数は、池のザリガニが減るほど少なくなります。水温や、技・罠の改良でも変わります。残っている数は数えられないので、実際の駆除でもこれを目安にします。')
 											]))
-									]))))),
-					A2(
-					$elm$html$Html$div,
-					_List_fromArray(
-						[
-							$elm$html$Html$Attributes$class('panel')
-						]),
-					_List_fromArray(
-						[
-							A2(
-							$elm$html$Html$h3,
-							_List_Nil,
-							_List_fromArray(
-								[
-									$elm$html$Html$text('🐟 在来の生きもの')
-								])),
-							A2(_native, 0, '#2a6f97'),
-							A2(_native, 1, '#2a6f97'),
-							A2(_native, 2, '#2a6f97'),
-							A2(_native, 3, '#2a6f97'),
-							A2(_native, 4, '#2a6f97'),
-							A2(_native, 5, '#2a6f97'),
-							A2(_native, 6, '#2a6f97')
-						])),
-					A2(
-					$elm$html$Html$div,
-					_List_fromArray(
-						[
-							$elm$html$Html$Attributes$class('panel')
-						]),
-					_List_fromArray(
-						[
-							A2(
-							$elm$html$Html$h3,
-							_List_Nil,
-							_List_fromArray(
-								[
-									$elm$html$Html$text('🌿 水辺')
-								])),
-							A4(
-							series,
-							'水草の被度',
-							'#3f8f3a',
-							function (s) {
-								return s.hm * 100;
-							},
-							$author$project$Main$int(
-								$author$project$Domain$World$plantCover(w) * 100) + '%'),
-							A4(
-							series,
-							'透明度',
-							'#4a90b8',
-							function ($) {
-								return $.jG;
-							},
-							$author$project$Main$int(
-								$author$project$Domain$World$transparency(w)) + 'cm'),
-							A4(
-							series,
-							'コイ',
-							'#b26a1e',
-							function (s) {
-								return s.eN;
-							},
-							$elm$core$String$fromInt(w.eN))
-						]))
+									])))))
 				]));
 	});
 var $author$project$Main$ReadStory = function (a) {
@@ -30316,6 +30197,151 @@ var $author$project$Main$reportTab = F2(
 			}
 		}
 	});
+var $author$project$Main$shoreTab = function (w) {
+	var history = $elm$core$List$reverse(w.a7);
+	var series = F4(
+		function (label, color, pick, current) {
+			return A2(
+				$elm$html$Html$div,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('series')
+					]),
+				_List_fromArray(
+					[
+						A2(
+						$elm$html$Html$div,
+						_List_fromArray(
+							[
+								$elm$html$Html$Attributes$class('series-label')
+							]),
+						_List_fromArray(
+							[
+								A2(
+								$elm$html$Html$span,
+								_List_Nil,
+								_List_fromArray(
+									[
+										$elm$html$Html$text(label)
+									])),
+								A2(
+								$elm$html$Html$span,
+								_List_fromArray(
+									[
+										$elm$html$Html$Attributes$class('num')
+									]),
+								_List_fromArray(
+									[
+										$elm$html$Html$text(current)
+									]))
+							])),
+						A2(
+						$author$project$View$Charts$sparkline,
+						{s: color, dR: 30, eZ: label, ex: 200},
+						A2($elm$core$List$map, pick, history))
+					]));
+		});
+	var _native = F2(
+		function (n, color) {
+			return A4(
+				series,
+				$author$project$Domain$Natives$label(n),
+				color,
+				function (s) {
+					return A2($author$project$Domain$Natives$get, n, s.i4);
+				},
+				$author$project$Main$int(
+					A2($author$project$Domain$Natives$get, n, w.i4)));
+		});
+	return A2(
+		$elm$html$Html$div,
+		_List_fromArray(
+			[
+				$elm$html$Html$Attributes$class('more shore')
+			]),
+		_List_fromArray(
+			[
+				A2(
+				$elm$html$Html$div,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('panel')
+					]),
+				_List_fromArray(
+					[
+						A2(
+						$elm$html$Html$h3,
+						_List_Nil,
+						_List_fromArray(
+							[
+								$elm$html$Html$text('🐟 在来の生きもの')
+							])),
+						A2(
+						$elm$html$Html$div,
+						_List_fromArray(
+							[
+								$elm$html$Html$Attributes$class('shore-series')
+							]),
+						A2(
+							$elm$core$List$map,
+							function (n) {
+								return A2(_native, n, '#2a6f97');
+							},
+							$author$project$Domain$Natives$all))
+					])),
+				A2(
+				$elm$html$Html$div,
+				_List_fromArray(
+					[
+						$elm$html$Html$Attributes$class('panel')
+					]),
+				_List_fromArray(
+					[
+						A2(
+						$elm$html$Html$h3,
+						_List_Nil,
+						_List_fromArray(
+							[
+								$elm$html$Html$text('🌿 水草・透明度・コイ')
+							])),
+						A2(
+						$elm$html$Html$div,
+						_List_fromArray(
+							[
+								$elm$html$Html$Attributes$class('shore-series')
+							]),
+						_List_fromArray(
+							[
+								A4(
+								series,
+								'水草の被度',
+								'#3f8f3a',
+								function (s) {
+									return s.hm * 100;
+								},
+								$author$project$Main$int(
+									$author$project$Domain$World$plantCover(w) * 100) + '%'),
+								A4(
+								series,
+								'透明度',
+								'#4a90b8',
+								function ($) {
+									return $.jG;
+								},
+								$author$project$Main$int(
+									$author$project$Domain$World$transparency(w)) + 'cm'),
+								A4(
+								series,
+								'コイ',
+								'#b26a1e',
+								function (s) {
+									return s.eN;
+								},
+								$elm$core$String$fromInt(w.eN))
+							]))
+					]))
+			]));
+};
 var $author$project$View$SkillTree$across = function (x) {
 	return A2(
 		$elm$html$Html$Attributes$style,
@@ -31086,7 +31112,7 @@ var $author$project$Main$menuView = function (model) {
 									]))
 							]));
 				});
-			var isChart = function () {
+			var isCatch = function () {
 				if (tab.$ === 2) {
 					return true;
 				} else {
@@ -31153,10 +31179,16 @@ var $author$project$Main$menuView = function (model) {
 												$author$project$Main$SkillTab($elm$core$Maybe$Nothing)),
 												A4(
 												tabButton,
-												'📈',
-												'グラフ',
-												isChart,
-												$author$project$Main$ChartTab($author$project$Main$Throughout)),
+												'🦞',
+												'駆除',
+												isCatch,
+												$author$project$Main$CatchTab($author$project$Main$Throughout)),
+												A4(
+												tabButton,
+												'🌿',
+												'水辺',
+												_Utils_eq(tab, $author$project$Main$ShoreTab),
+												$author$project$Main$ShoreTab),
 												A4(
 												tabButton,
 												'📜',
@@ -31211,7 +31243,9 @@ var $author$project$Main$menuView = function (model) {
 											model.a);
 									case 2:
 										var picked = tab.a;
-										return A2($author$project$Main$chartsPanel, picked, model.a);
+										return A2($author$project$Main$catchesTab, picked, model.a);
+									case 3:
+										return $author$project$Main$shoreTab(model.a);
 									default:
 										return $author$project$Main$logView(model);
 								}

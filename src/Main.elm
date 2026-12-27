@@ -85,7 +85,8 @@ type Panel
 type Tab
     = ReportTab Int -- 季節のレポート。0がいまの季節の途中経過、1からは前の季節へさかのぼる
     | SkillTab (Maybe Skill) -- スキルツリーと、説明を見ているスキル
-    | ChartTab Span -- グラフと、内訳を見ている期間
+    | CatchTab Span -- ザリガニの駆除と、内訳を見ている期間
+    | ShoreTab -- 在来の生きものと、水草・透明度・コイ
     | EventTab
 
 
@@ -1007,7 +1008,7 @@ layoutClass layout =
             "tall"
 
 
-{-| ポーズメニュー：季節のレポート・スキル・グラフ・できごとを、タブで切り替える。開いている間は時間が止まる
+{-| ポーズメニュー：季節のレポート・スキル・駆除・水辺・できごとを、タブで切り替える。開いている間は時間が止まる
 -}
 menuView : Model -> Html Msg
 menuView model =
@@ -1054,9 +1055,9 @@ menuView model =
                         _ ->
                             ( False, False )
 
-                isChart =
+                isCatch =
                     case tab of
-                        ChartTab _ ->
+                        CatchTab _ ->
                             True
 
                         _ ->
@@ -1068,7 +1069,8 @@ menuView model =
                         [ Html.nav [ class "tabs" ]
                             [ tabButton "📋" "レポート" isReport (ReportTab 0)
                             , tabButton "🌳" "スキル" isSkill (SkillTab Nothing)
-                            , tabButton "📈" "グラフ" isChart (ChartTab Throughout)
+                            , tabButton "🦞" "駆除" isCatch (CatchTab Throughout)
+                            , tabButton "🌿" "水辺" (tab == ShoreTab) ShoreTab
                             , tabButton "📜" "できごと" (tab == EventTab) EventTab
                             ]
                         , button [ class "start menu-close", attribute "aria-label" "池にもどる", onClick (Open NoPanel) ]
@@ -1086,8 +1088,11 @@ menuView model =
                                 }
                                 model.world
 
-                        ChartTab picked ->
-                            chartsPanel picked model.world
+                        CatchTab picked ->
+                            catchesTab picked model.world
+
+                        ShoreTab ->
+                            shoreTab model.world
 
                         EventTab ->
                             logView model
@@ -1424,7 +1429,7 @@ mapCard map =
             [ Html.summary [] [ text "遊びかた" ]
             , p [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
             , p [] [ text "🌳 スキルツリーで、できることを増やす" ]
-            , p [] [ text "⏸ 季節のレポートやグラフは「メニュー」で確認（時間が止まります）" ]
+            , p [] [ text "⏸ 季節のレポートや、駆除と水辺の記録は「メニュー」で確認（時間が止まります）" ]
             ]
         ]
 
@@ -1616,7 +1621,7 @@ menuButtons : World -> Html Msg
 menuButtons w =
     div [ class "panel-buttons" ]
         [ treeButton w
-        , button [ class "details-button", attribute "aria-label" "メニュー", title "時間を止めて、レポート・スキル・グラフ・できごとを見る（Esc）", onClick (Open (Menu (ReportTab 0))) ]
+        , button [ class "details-button", attribute "aria-label" "メニュー", title "時間を止めて、レポート・スキル・駆除と水辺の記録・できごとを見る（Esc）", onClick (Open (Menu (ReportTab 0))) ]
             [ span [ class "pause-mark" ] [], span [ class "details-word" ] [ text "メニュー" ] ]
         ]
 
@@ -2005,7 +2010,7 @@ harvestPanel picked w =
         pick span =
             Open
                 (Menu
-                    (ChartTab
+                    (CatchTab
                         (if picked == span then
                             Throughout
 
@@ -2191,18 +2196,11 @@ goalsPanel w =
         ]
 
 
-chartsPanel : Span -> World -> Html Msg
-chartsPanel picked w =
+{-| ザリガニの駆除の記録
+-}
+catchesTab : Span -> World -> Html Msg
+catchesTab picked w =
     let
-        history =
-            List.reverse w.history
-
-        series label color pick current =
-            div [ class "series" ]
-                [ div [ class "series-label" ] [ span [] [ text label ], span [ class "num" ] [ text current ] ]
-                , Charts.sparkline { color = color, w = 200, h = 30, label = label } (List.map pick history)
-                ]
-
         weeks =
             List.reverse (World.weeklyCatches w)
 
@@ -2236,9 +2234,6 @@ chartsPanel picked w =
 
         rates =
             List.map2 (\means layer -> ( means, layer.color )) Catches.allMeans meansLayers |> List.concatMap rateSeries
-
-        native n color =
-            series (Natives.label n) color (\s -> Natives.get n s.natives) (int (Natives.get n w.natives))
     in
     div [ class "more" ]
         [ harvestPanel picked w
@@ -2257,21 +2252,38 @@ chartsPanel picked w =
                         [ p [ class "hint" ] [ text "同じ手間で捕れる数は、池のザリガニが減るほど少なくなります。水温や、技・罠の改良でも変わります。残っている数は数えられないので、実際の駆除でもこれを目安にします。" ] ]
                    )
             )
-        , div [ class "panel" ]
+        ]
+
+
+{-| 在来の生きものと水辺の、始めからの推移（週ごと）
+-}
+shoreTab : World -> Html Msg
+shoreTab w =
+    let
+        history =
+            List.reverse w.history
+
+        series label color pick current =
+            div [ class "series" ]
+                [ div [ class "series-label" ] [ span [] [ text label ], span [ class "num" ] [ text current ] ]
+                , Charts.sparkline { color = color, w = 200, h = 30, label = label } (List.map pick history)
+                ]
+
+        native n color =
+            series (Natives.label n) color (\s -> Natives.get n s.natives) (int (Natives.get n w.natives))
+    in
+    div [ class "more shore" ]
+        [ div [ class "panel" ]
             [ h3 [] [ text "🐟 在来の生きもの" ]
-            , native Medaka "#2a6f97"
-            , native Funa "#2a6f97"
-            , native Loach "#2a6f97"
-            , native DivingBeetle "#2a6f97"
-            , native WaterScorpion "#2a6f97"
-            , native Dragonfly "#2a6f97"
-            , native Snail "#2a6f97"
+            , div [ class "shore-series" ] (List.map (\n -> native n "#2a6f97") Natives.all)
             ]
         , div [ class "panel" ]
-            [ h3 [] [ text "🌿 水辺" ]
-            , series "水草の被度" "#3f8f3a" (\s -> s.plantCover * 100) (int (World.plantCover w * 100) ++ "%")
-            , series "透明度" "#4a90b8" .transparency (int (World.transparency w) ++ "cm")
-            , series "コイ" "#b26a1e" (\s -> toFloat s.carp) (String.fromInt w.carp)
+            [ h3 [] [ text "🌿 水草・透明度・コイ" ]
+            , div [ class "shore-series" ]
+                [ series "水草の被度" "#3f8f3a" (\s -> s.plantCover * 100) (int (World.plantCover w * 100) ++ "%")
+                , series "透明度" "#4a90b8" .transparency (int (World.transparency w) ++ "cm")
+                , series "コイ" "#b26a1e" (\s -> toFloat s.carp) (String.fromInt w.carp)
+                ]
             ]
         ]
 

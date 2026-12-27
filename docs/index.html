@@ -284,7 +284,11 @@
     .stack { display: flex; flex-direction: column; gap: 10px; }
     .past-report { max-width: 560px; margin: 0 auto; padding: 14px 20px; }
     .dialog .past-report p { font-size: 13px; line-height: 1.6; }
-    .more { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; gap: 10px; }
+    .more { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); align-items: start; align-content: start; gap: 10px; }
+    /* 水辺のタブ：小さな推移のグラフを横に並べる（スマホは2列、広い画面は3〜4列） */
+    .more.shore { grid-template-columns: minmax(0, 1fr); }
+    .shore-series { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 45%), 1fr)); gap: 8px 20px; margin-top: 6px; }
+    .shore-series .spark { display: block; width: 100%; height: auto; }
     /* スキルツリー：4本の枝を上から下へ。段の高さは --step で揃え、線は後ろの SVG に描く */
     .tree { --step: 88px; display: flex; flex-direction: column; overflow-x: hidden; }
     .tree > * { width: 100%; max-width: 720px; margin-left: auto; margin-right: auto; }
@@ -359,7 +363,7 @@
       .menu-head .menu-close { margin-bottom: 4px; padding: 5px 14px; }
       .dialog.menu > :last-child { padding-top: 4px; }
       .tree { --step: 46px; }
-      .more { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+      .more:not(.shore) { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
       .tree > * { max-width: 800px; }
       .tree-head { height: 0; overflow: visible; }
       .node { padding-top: 2px; gap: 0; }
