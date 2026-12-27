@@ -34,9 +34,6 @@ aim site =
         TerracePond ->
             Eradicate
 
-        VillagePond ->
-            Protect
-
         FringePond ->
             Protect
 
@@ -50,9 +47,6 @@ years site =
             5
 
         TerracePond ->
-            3
-
-        VillagePond ->
             3
 
         FringePond ->
@@ -107,26 +101,18 @@ type alias Goal =
 recoveryGoals : Site -> { plantCover : Float, natives : Natives } -> List Goal
 recoveryGoals site { plantCover, natives } =
     let
-        -- 里の池は、いまいる生きものを守る池なので、はじめの夏のおよそ7割を目安にする（回復の目安に掛ける倍率。割合は仮定）
-        keeping k =
-            if site == VillagePond then
-                k
-
-            else
-                1
-
-        nativeGoal k n =
+        nativeGoal n =
             { label = Natives.label n
             , current = Natives.get n natives
-            , target = keeping k * Natives.target (Pond.roominess site) n
+            , target = Natives.target (Pond.roominess site) n
             , unit = "匹"
             }
     in
-    [ { label = "水草の被度", current = plantCover * 100, target = keeping 1.5 * 35, unit = "%" }
-    , nativeGoal 3.1 Medaka
-    , nativeGoal 2.2 Dragonfly
-    , nativeGoal 2.9 DivingBeetle
-    , nativeGoal 3.4 WaterScorpion
+    [ { label = "水草の被度", current = plantCover * 100, target = 35, unit = "%" }
+    , nativeGoal Medaka
+    , nativeGoal Dragonfly
+    , nativeGoal DivingBeetle
+    , nativeGoal WaterScorpion
     ]
 
 

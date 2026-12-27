@@ -2,7 +2,7 @@ module Domain.Pond exposing
     ( Site(..)
     , sites
     , firstSite
-    , nextSites, climbable, outfall
+    , nextSite, climbable, outfall
     , siteName
     , roominess
     , squareMeters
@@ -41,12 +41,11 @@ module Domain.Pond exposing
 
 {-| ため池の地形。
 
-池は4つあり、`Site` で選ぶ。
+池は3つあり、`Site` で選ぶ。
 
   - `ValleyPond`：谷をせき止めて造られた「谷池」。約1600m²、いちばん深い所で約1.5m。
   - `TerracePond`：棚田に水を送る小さな池。約210m²、いちばん深い所で約0.65m。
-  - `VillagePond`：山すその湧き水をためる浅い池。下の田んぼへ水を送る水路が、その先の大きな池までつながっている。約900m²、いちばん深い所で約1m。
-  - `FringePond`：同じ大きな池につながる、里のはずれの池。比べるために作った、結びの章の案。
+  - `FringePond`：里のはずれの、山すその湧き水をためる浅い池。下の田んぼへ水を送る水路が、その先の大きな池までつながっている。約900m²、いちばん深い所で約1m。
 
 どちらも、下流側（画面下）に土の堤（堤体）、上流側（画面上）に浅い所があり、堤の近くがいちばん深い。
 1マス = 2.5m × 2.5m。
@@ -95,7 +94,6 @@ cellArea =
 type Site
     = ValleyPond
     | TerracePond
-    | VillagePond
     | FringePond
 
 
@@ -103,7 +101,7 @@ type Site
 -}
 sites : List Site
 sites =
-    [ TerracePond, ValleyPond, VillagePond, FringePond ]
+    [ TerracePond, ValleyPond, FringePond ]
 
 
 firstSite : Site
@@ -111,29 +109,26 @@ firstSite =
     TerracePond
 
 
-{-| 次に進める池。谷あいのため池の先は、どちらを残すか比べるために、2つから選べる
+{-| 次に進める池
 -}
-nextSites : Site -> List Site
-nextSites site =
+nextSite : Site -> Maybe Site
+nextSite site =
     case site of
         TerracePond ->
-            [ ValleyPond ]
+            Just ValleyPond
 
         ValleyPond ->
-            [ VillagePond, FringePond ]
-
-        VillagePond ->
-            [ FringePond ]
+            Just FringePond
 
         FringePond ->
-            []
+            Nothing
 
 
 {-| 下の大きな池から、水路を遡上してザリガニが入ってくる池か
 -}
 climbable : Site -> Bool
 climbable site =
-    site == VillagePond || site == FringePond
+    site == FringePond
 
 
 siteName : Site -> String
@@ -144,9 +139,6 @@ siteName site =
 
         TerracePond ->
             "棚田の小さな池"
-
-        VillagePond ->
-            "里の池"
 
         FringePond ->
             "里はずれの池"
@@ -229,12 +221,8 @@ chartOf site =
         TerracePond ->
             terrace
 
-        VillagePond ->
-            village
-
         FringePond ->
-            -- 試作の間は、里の池と同じ形
-            village
+            fringe
 
 
 valley : Chart
@@ -247,9 +235,9 @@ terrace =
     survey TerracePond
 
 
-village : Chart
-village =
-    survey VillagePond
+fringe : Chart
+fringe =
+    survey FringePond
 
 
 survey : Site -> Chart
@@ -452,9 +440,6 @@ maxDrawdown site =
         TerracePond ->
             0.6
 
-        VillagePond ->
-            1
-
         FringePond ->
             1
 
@@ -473,9 +458,6 @@ basin site =
 
         TerracePond ->
             { halfWidth = 4.4, length = 5, shoal = 0.1, slope = 0.62 }
-
-        VillagePond ->
-            { halfWidth = 9.2, length = 9.2, shoal = 0.12, slope = 1.0 }
 
         FringePond ->
             { halfWidth = 9.2, length = 9.2, shoal = 0.12, slope = 1.0 }

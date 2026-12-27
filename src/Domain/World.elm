@@ -23,8 +23,6 @@ module Domain.World exposing
     , currentPhase
     , drawdownNow
     , goals
-    , kept
-    , springsKept
     , works
     , eradicated
     , room
@@ -126,9 +124,9 @@ type alias World =
     , kaiboriAsked : List Int -- 池干しをするか聞いた年（1シーズンに1回だけ聞く）
     , kaiboriStranded : Float -- 今回の池干しで干上がって死んだ数
     , quiet : Quiet
-    , waterway : Maybe Waterway -- 里の池：つながる水路（ほかの池では Nothing）
-    , flows : List Flow -- 里の池：この数日に水路で起きたこと（新しい順。画面の表示用）
-    , worked : Maybe Int -- 里の池：最後に水路の対策を始めた季節（レポートの数で数える）
+    , waterway : Maybe Waterway -- 里はずれの池：つながる水路（ほかの池では Nothing）
+    , flows : List Flow -- 里はずれの池：この数日に水路で起きたこと（新しい順。画面の表示用）
+    , worked : Maybe Int -- 里はずれの池：最後に水路の対策を始めた季節（レポートの数で数える）
     , upstream : Float -- 上の池に残っているザリガニの割合（始めを1とする）
     }
 
@@ -212,7 +210,7 @@ trapsWorking w =
     w.water == Full
 
 
-{-| 里の池に始めからいる成体の数（仮定）
+{-| 里はずれの池に始めからいる成体の数（仮定）
 -}
 newcomers : Float
 newcomers =
@@ -223,8 +221,8 @@ newcomers =
 まず駆除なしで3年分シミュレーションを空回しして、
 自然な分布・季節状態（=5月1日）にしてから在来種を初期値に置く。
 
-里の池だけは、ザリガニが入り始めたばかりの、水草と生きもののいる状態から始める。
-`upstream` は、上の池に残っているザリガニの割合（里の池に上ってくる数が変わる）。
+里はずれの池だけは、ザリガニが入り始めたばかりの、水草と生きもののいる状態から始める。
+`upstream` は、上の池に残っているザリガニの割合（里はずれの池に上ってくる数が変わる）。
 -}
 init : Site -> Date -> Float -> Skill.Kit -> Int -> World
 init site opening upstream carried seedValue =
@@ -389,21 +387,6 @@ goals w =
 
 
 
-{-| 回復の目安に届いている目標の数
--}
-kept : World -> Int
-kept w =
-    List.length (List.filter (\g -> g.current >= g.target) (goals w))
-
-
-{-| 守りたい生きものがそろったまま迎えた春の数（始めた年の春は数えない）
--}
-springsKept : World -> Int
-springsKept w =
-    List.filter (\r -> r.season == Calendar.Spring && r.year > Calendar.firstYear w.date && r.end.kept >= List.length (goals w)) w.reports
-        |> List.length
-
-
 {-| 根絶したか。根絶を目標にする池では、一斉に調べて確かめるまでは、いなくなっていても「根絶」としない
 -}
 eradicated : World -> Bool
@@ -555,7 +538,7 @@ stepEcology world =
         ( trapped, landed ) =
             runTraps act dd sunk moved
 
-        -- 3b. 水路を上って入ってくるザリガニ（里の池だけ。空回しの間は来ない）
+        -- 3b. 水路を上って入ってくるザリガニ（里はずれの池だけ。空回しの間は来ない）
         ( waterway, flow, joined ) =
             case world.waterway of
                 Just way ->
@@ -1388,7 +1371,7 @@ applyStory s w =
 
 emptyMark : Report.Mark
 emptyMark =
-    { date = "", plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0, entered = 0, kept = 0, remaining = Nothing }
+    { date = "", plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0, entered = 0, remaining = Nothing }
 
 
 markNow : World -> Report.Mark
@@ -1399,7 +1382,6 @@ markNow w =
     , recovery = round (recovery w * 100)
     , volunteers = w.crew.volunteers
     , traps = WaterDict.size w.traps
-    , kept = kept w
     , entered = Maybe.map Waterway.enteredSoFar w.waterway |> Maybe.withDefault 0
     , remaining = estimate w |> Maybe.map (Crayfish.total >> Report.approximate)
     }
@@ -1750,7 +1732,7 @@ clubSearch w =
         w
 
 
-{-| 里の池：池の中を受け持つ仲間が、1日に1回ずつ、浅場を順に手づかみで探る
+{-| 里はずれの池：池の中を受け持つ仲間が、1日に1回ずつ、浅場を順に手づかみで探る
 -}
 postSearch : World -> World
 postSearch w =
@@ -1871,11 +1853,8 @@ plots site =
         Pond.TerracePond ->
             terracePlots
 
-        Pond.VillagePond ->
-            villagePlots
-
         Pond.FringePond ->
-            villagePlots
+            fringePlots
 
 
 valleyPlots : List Plot
@@ -1888,9 +1867,9 @@ terracePlots =
     surveyPlots Pond.TerracePond
 
 
-villagePlots : List Plot
-villagePlots =
-    surveyPlots Pond.VillagePond
+fringePlots : List Plot
+fringePlots =
+    surveyPlots Pond.FringePond
 
 
 surveyPlots : Site -> List Plot

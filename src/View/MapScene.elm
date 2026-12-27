@@ -1,6 +1,6 @@
 module View.MapScene exposing (Atlas, Condition, Focus, Stage, Walkers(..), load, pin, prepare, stage, untouched, view)
 
-{-| 地域の地図の立体図。4つの池がひとつの谷にあることと、それぞれの池のいまの様子（濁り・水草・ザリガニ・トンボ）を見せる。
+{-| 地域の地図の立体図。3つの池がひとつの谷にあることと、それぞれの池のいまの様子（濁り・水草・ザリガニ・トンボ）を見せる。
 
 池の場面（`View.PondScene`）と同じ描き方で、カメラだけが遠い。池を選ぶと、そこへ寄っていく。
 池の名前や説明は、上に重ねる HTML（`Main`）が受け持つ。
@@ -54,7 +54,7 @@ prepare () =
         ( Nothing, Region.lowerPond )
             :: List.map (\site -> ( Just site, Region.spotOf site )) Pond.sites
             |> List.map (\( site, spot ) -> { spot = spot, site = site, mesh = Water.meshOf (Region.poolVertices spot) })
-    , trails = List.map (\( from, to ) -> ( ( from, to ), Array.fromList (Region.trail from to) )) [ ( TerracePond, ValleyPond ), ( ValleyPond, VillagePond ), ( ValleyPond, FringePond ), ( VillagePond, FringePond ) ]
+    , trails = List.map (\( from, to ) -> ( ( from, to ), Array.fromList (Region.trail from to) )) [ ( TerracePond, ValleyPond ), ( ValleyPond, FringePond ) ]
     }
 
 
@@ -76,10 +76,6 @@ type alias Condition =
 untouched : Site -> Condition
 untouched site =
     case site of
-        VillagePond ->
-            -- まだ水草と生きもののいる池に、ザリガニが入り始めたところ
-            { murk = 0.15, plants = 0.55, crayfish = 0.05, life = 1 }
-
         FringePond ->
             { murk = 0.15, plants = 0.55, crayfish = 0.05, life = 1 }
 
@@ -118,7 +114,7 @@ bounds =
         (Point3d.meters (Region.extent.east + 1) (Region.extent.north + 1) 14)
 
 
-{-| 4つの池と道が、上下に重ねる文字と説明（`left`・`top`・`bottom`）を除いた所に収まるように、カメラを決める
+{-| 3つの池と道が、上下に重ねる文字と説明（`left`・`top`・`bottom`）を除いた所に収まるように、カメラを決める
 -}
 stage : { width : Float, height : Float, left : Float, top : Float, bottom : Float, pixelRatio : Float } -> Focus -> Stage
 stage area focus =
@@ -156,7 +152,7 @@ stage area focus =
 
         -- 空いている帯のまんなかに谷の中心が来るように、見る点をずらす
         home =
-            { x = -0.4 - 0.8 * area.left / area.height * far * lens, y = -2.8 + (area.top - area.bottom) / area.height * far * lens / sin (degrees pitch), z = 1.3 }
+            { x = -0.4 - 0.8 * area.left / area.height * far * lens, y = -3.2 + (area.top - area.bottom) / area.height * far * lens / sin (degrees pitch), z = 1.3 }
 
         camera =
             Camera3d.lookAt
@@ -316,9 +312,6 @@ pondLife time site c put =
                 ValleyPond ->
                     ( 14, 26, 4 )
 
-                VillagePond ->
-                    ( 10, 18, 3 )
-
                 FringePond ->
                     ( 10, 18, 3 )
 
@@ -416,9 +409,6 @@ walkers scene put =
 
                         ValleyPond ->
                             { x = 1.9, y = -2.75 }
-
-                        VillagePond ->
-                            { x = 2.2, y = -9.45 }
 
                         FringePond ->
                             { x = -4.6, y = -10.55 }

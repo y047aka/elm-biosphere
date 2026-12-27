@@ -26,10 +26,9 @@ port tempoOut : { runs : List Day } -> Cmd msg
 type alias Config =
     { seed : Int
     , terrace : Bool -- 棚田の小さな池か（でなければ谷池）
-    , village : Bool -- 里の池か（terrace より優先）
-    , upstream : Float -- 里の池：上の池に残っているザリガニの割合
-    , closing : Bool -- 里はずれの池か（village より優先）
-    , works : List String -- 里の池：水路の対策の名前。始める順（1つの季節に1つ）
+    , upstream : Float -- 里はずれの池：上の池に残っているザリガニの割合
+    , closing : Bool -- 里はずれの池か（terrace より優先）
+    , works : List String -- 里はずれの池：水路の対策の名前。始める順（1つの季節に1つ）
     , days : Int
     , clicks : Int -- 1日に池を探る回数
     , aids : Bool -- 水辺の枝（囲い・容器）を習得するか
@@ -79,9 +78,6 @@ run c =
         site =
             if c.closing then
                 Pond.FringePond
-
-            else if c.village then
-                Pond.VillagePond
 
             else if c.terrace then
                 Pond.TerracePond

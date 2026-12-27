@@ -917,7 +917,7 @@ volunteers : Frame -> World -> List (Entity Space)
 volunteers frame world =
     let
         n =
-            -- 里の池では、3人が持ち場に出ている
+            -- 里はずれの池では、3人が持ち場に出ている
             world.crew.volunteers - (if world.waterway == Nothing then 0 else Waterway.crew)
 
         -- 並び始めの位置と、並べる幅。小さな池では、堤のまんなかに寄せる
@@ -928,9 +928,6 @@ volunteers frame world =
 
                 TerracePond ->
                     ( -3.9, 7.8 )
-
-                VillagePond ->
-                    ( -8, 16 )
 
                 FringePond ->
                     ( -8, 16 )
@@ -967,7 +964,7 @@ volunteers frame world =
             )
 
 
-{-| 里の池の持ち場：立つ所の中心
+{-| 里はずれの池の持ち場：立つ所の中心
 -}
 postAt : Post -> { x : Float, y : Float }
 postAt post =
@@ -979,10 +976,10 @@ postAt post =
             Models.sump
 
         InPond ->
-            { x = 3.6, y = Ground.shoreAt VillagePond 3.6 - 0.7 }
+            { x = 3.6, y = Ground.shoreAt FringePond 3.6 - 0.7 }
 
 
-{-| 里の池：仲間の、その日の立ち位置。季節と対策に合わせて決まる
+{-| 里はずれの池：仲間の、その日の立ち位置。季節と対策に合わせて決まる
 -}
 standing : World -> Int -> List { x : Float, y : Float, facing : Float }
 standing world daysAgo =
@@ -1009,7 +1006,7 @@ standing world daysAgo =
         |> List.concatMap (\post -> List.range 0 (Waterway.count season (World.works world) post - 1) |> List.map (spotOf post))
 
 
-{-| 里の池：仲間。季節が変わると、次の持ち場へ数日かけて歩いていく
+{-| 里はずれの池：仲間。季節が変わると、次の持ち場へ数日かけて歩いていく
 -}
 posted : Frame -> Float -> World -> List (Entity Space)
 posted frame dayProgress world =
@@ -1073,7 +1070,7 @@ posted frame dayProgress world =
         List.indexedMap one (standing world 0)
 
 
-{-| 里の池：始めた対策の道具
+{-| 里はずれの池：始めた対策の道具
 -}
 channelGear : Frame -> World -> List (Entity Space)
 channelGear frame world =
@@ -1217,7 +1214,7 @@ climbers frame dayProgress world =
     List.concatMap swimmers (journeys world dayProgress) |> List.map draw
 
 
-{-| 里の池：捕った数・池に入った数を、その場に浮かべる
+{-| 里はずれの池：捕った数・池に入った数を、その場に浮かべる
 -}
 tallies : Frame -> Float -> World -> List (Svg msg)
 tallies frame dayProgress world =

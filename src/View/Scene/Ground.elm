@@ -74,11 +74,8 @@ cellHeights site =
         TerracePond ->
             terraceHeights
 
-        VillagePond ->
-            villageHeights
-
         FringePond ->
-            villageHeights
+            fringeHeights
 
 
 valleyHeights : Array Float
@@ -91,9 +88,9 @@ terraceHeights =
     survey TerracePond
 
 
-villageHeights : Array Float
-villageHeights =
-    survey VillagePond
+fringeHeights : Array Float
+fringeHeights =
+    survey FringePond
 
 
 {-| 棚田の段の高さ。`y` は奥行き方向の位置（マスの中心）。石垣は段の手前の1マスに立つ
@@ -117,9 +114,6 @@ lift site y =
             else
                 1.8
 
-        VillagePond ->
-            0
-
         FringePond ->
             0
 
@@ -135,14 +129,11 @@ bands site =
         TerracePond ->
             [ ( 3.6, 5.45 ), ( 6.6, 8.45 ) ]
 
-        VillagePond ->
-            []
-
         FringePond ->
             []
 
 
-{-| 里の池：堤の下から、田んぼの間を通って下の大きな池へ向かう水路。
+{-| 里はずれの池：堤の下から、田んぼの間を通って下の大きな池へ向かう水路。
 `x` は横の位置、`mouth` は堤の下の水路口、`sump` は途中の集水ます、`front` は手前の端、`level` は水面の高さ
 -}
 canal : { x : Float, mouth : Float, sump : Float, front : Float, level : Float }

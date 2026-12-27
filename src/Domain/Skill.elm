@@ -85,9 +85,6 @@ starter site =
         ValleyPond ->
             { skills = [], points = 12 }
 
-        VillagePond ->
-            graduate
-
         FringePond ->
             graduate
 
@@ -100,7 +97,7 @@ graduate =
 
 
 {-| その池で習得できるスキル。ツリーに並べる順（枝ごとに、上の段から）。
-1つ目の小さな池では自分の腕を磨き、2つ目の谷あいの池では、それに加えて仲間・罠・水辺を育てる。3つ目の里の池では、罠を使わない
+1つ目の小さな池では自分の腕を磨き、2つ目の谷あいの池では、それに加えて仲間・罠・水辺を育てる。3つ目の里はずれの池では、罠を使わない
 -}
 all : Site -> List Skill
 all site =
@@ -110,9 +107,6 @@ all site =
 
         ValleyPond ->
             basics ++ advanced
-
-        VillagePond ->
-            channelled
 
         FringePond ->
             channelled
@@ -565,7 +559,7 @@ pointsFrom site caught =
 
   - 小さな池：15・38・69・108…（間隔は8ずつ広がる）。始めは次々に習得し、だんだんゆっくりになる
   - 谷あいの池：いつも同じ間隔。始めから多く捕れるので、広くとる。後半は捕れる数が減るので、間隔は広げない
-  - 里の池：始めからザリガニが少ないので、少ない数で得られる（15匹ずつ）
+  - 里はずれの池：始めからザリガニが少ないので、少ない数で得られる（100匹ずつ）
 
 -}
 caughtFor : Site -> Int -> Int
@@ -576,9 +570,6 @@ caughtFor site n =
 
         ValleyPond ->
             200 * n
-
-        VillagePond ->
-            100 * n
 
         FringePond ->
             100 * n
