@@ -976,9 +976,9 @@ view model =
             div [ class ("game " ++ layoutClass model.layout) ]
                 [ div [ class "stage" ] [ pond model, toastView model ]
                 , div [ class "top" ]
-                    [ -- 左：いちばん見てほしいもの（いま・目標・成果・できること）と、新しいできごと
+                    [ -- 左：いちばん見てほしいもの（いま・できること）と、新しいできごと
                       div [ class "top-main" ]
-                        [ div [ class "top-row" ] [ dateView model.world, recoveryView model.world, treeButton model.world ]
+                        [ div [ class "top-row" ] [ dateView model.world, treeButton model.world ]
                         , newsView model
                         ]
                     , -- 右：補助の情報
@@ -1417,7 +1417,7 @@ mapCard map =
             [ Html.summary [] [ text "遊びかた" ]
             , p [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
             , p [] [ text "🌳 スキルツリーで、できることを増やす" ]
-            , p [] [ text "🌿 池の上の表示を押すと、季節のレポートや水辺の記録が開く（時間が止まります）" ]
+            , p [] [ text "📋 日付や捕獲した数を押すと、季節のレポートや水辺の記録が開く（時間が止まります）" ]
             ]
         ]
 
@@ -1686,17 +1686,6 @@ belongingsPanel w =
         , div [ class "crew" ]
             [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（「仲間」の枝のスキルで増える）") ]
         , PondScene.legend
-        ]
-
-
-{-| 池の回復の度合い
--}
-recoveryView : World -> Html Msg
-recoveryView w =
-    pill { name = "pond-recovery", hint = "水草・在来の生きもの・水の澄み具合が戻った（残っている）度合いです。押すと、水辺の推移を見られます", tab = ShoreTab }
-        [ span [] [ text "🌿 ", span [ class "recovery-word" ] [ text (recoveryLabel w) ] ]
-        , div [ class "bar" ] [ div [ class "fill", style "width" (pct (World.recovery w)) ] [] ]
-        , span [ class "num" ] [ text (int (100 * World.recovery w) ++ "%") ]
         ]
 
 

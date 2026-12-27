@@ -87,7 +87,7 @@
     .stage { position: relative; height: 100%; }
     .stat { white-space: nowrap; }
     .date { font-weight: bold; }
-    /* 上端：左に日付・目標・スキルと新しいできごと、右に捕獲のまとめ（左の2段ぶんの高さを使う） */
+    /* 上端：左に日付・スキルと新しいできごと、右に捕獲のまとめ（左の2段ぶんの高さを使う） */
     .top { position: absolute; left: 10px; right: 10px; top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; align-items: start; gap: 6px 8px; pointer-events: none; }
     .top-main { display: contents; }
     .top-row { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
@@ -178,9 +178,6 @@
     .tall .toast { width: max-content; }
 
       border-radius: 8px; background: #fff; color: var(--ink); text-align: left; overflow: hidden; }
-    .pond-recovery { align-items: center; }
-    .pond-recovery .bar { width: 90px; height: 8px; margin: 0; }
-    .low .pond-recovery .bar, .low .recovery-word { display: none; }
     .bar { height: 6px; background: #ece6d6; border-radius: 999px; overflow: hidden; margin-top: 3px; }
     .bar .fill { height: 100%; background: var(--accent); border-radius: 999px; transition: width .3s; }
     .tools { display: flex; flex-wrap: wrap; gap: 5px; }
@@ -200,10 +197,7 @@
     .tree-button.ready { background: #c4671a; box-shadow: 0 0 0 3px rgba(255,196,84,.75); }
     .tree-badge { min-width: 18px; padding: 0 5px; border-radius: 999px; background: #fff; color: #a5500b; font-variant-numeric: tabular-nums; }
     .low .tree-button { padding: 7px 11px; }
-    .tall .pond-recovery .bar { width: 46px; }
-    @media (max-width: 960px) { .wide .caught-word, .wide .recovery-word { display: none; } .wide .pond-recovery .bar { width: 60px; } }
-    @media (max-width: 370px) { .tall .pond-recovery .bar { display: none; } }
-    @media (max-width: 780px) { .wide .pond-recovery .bar { display: none; } }
+    @media (max-width: 960px) { .wide .caught-word { display: none; } }
     @media (max-width: 350px) { .tall .pill { padding: 4px 7px; font-size: 10px; gap: 4px; } .tall .pill .num { font-size: 12px; } }
 
     /* panels */
