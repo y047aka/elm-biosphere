@@ -405,8 +405,13 @@ view scene config given =
                 frame =
                     frameFor world
             in
-            crayfish frame (units world) world
-                ++ climbers frame config.dayProgress world
+            -- 手を出せない池のザリガニは、水路を上るものも含めて見せない（見えているのに何もできないと、もどかしいため）
+            (if List.any (\w -> w.site == world.site) worlds.active then
+                crayfish frame (units world) world ++ climbers frame config.dayProgress world
+
+             else
+                []
+            )
                 ++ plants frame world
                 ++ natives frame world
 

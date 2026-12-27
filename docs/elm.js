@@ -34154,16 +34154,21 @@ var $author$project$View$PondScene$view = F3(
 		var animals = function (world) {
 			var frame = frameFor(world);
 			return _Utils_ap(
-				A3(
-					$author$project$View$PondScene$crayfish,
-					frame,
-					$author$project$View$PondScene$units(world),
-					world),
+				A2(
+					$elm$core$List$any,
+					function (w) {
+						return _Utils_eq(w.o, world.o);
+					},
+					worlds.at) ? _Utils_ap(
+					A3(
+						$author$project$View$PondScene$crayfish,
+						frame,
+						$author$project$View$PondScene$units(world),
+						world),
+					A3($author$project$View$PondScene$climbers, frame, config.ir, world)) : _List_Nil,
 				_Utils_ap(
-					A3($author$project$View$PondScene$climbers, frame, config.ir, world),
-					_Utils_ap(
-						A2($author$project$View$PondScene$plants, frame, world),
-						A2($author$project$View$PondScene$natives, frame, world))));
+					A2($author$project$View$PondScene$plants, frame, world),
+					A2($author$project$View$PondScene$natives, frame, world)));
 		};
 		var creatures = A2(
 			$elm$core$List$cons,
