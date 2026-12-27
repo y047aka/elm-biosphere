@@ -2,14 +2,14 @@ module Domain.Report exposing (Report, Mark, title, icon, changes, approximate)
 
 {-| 季節のレポート：季節が終わるたびに（年に4回）、はじめと終わりの池を比べ、駆除の記録をまとめる。
 
-現実の池では残っているザリガニを数えられないので、池にいる数は、推定するスキルを習得したときだけ載せる。捕った数と、同じ手間で捕れた数を載せる。
+現実の池では残っているザリガニを数えられないので、池にいる数は、推定するスキルを習得したときだけ載せる。駆除は総数だけを載せ、手段や大きさの内訳はグラフに任せる。
 
 @docs Report, Mark, title, icon, changes, approximate
 
 -}
 
 import Domain.Calendar as Calendar exposing (Season(..))
-import Domain.Catches as Catches exposing (Catches, Means(..))
+import Domain.Catches as Catches exposing (Catches)
 import Domain.Trouble exposing (Trouble)
 
 
@@ -20,8 +20,6 @@ type alias Mark =
     , plantCover : Int -- 水草の被度（%）
     , transparency : Int -- 透明度（cm）
     , recovery : Int -- 池の回復（%）
-    , volunteers : Int
-    , traps : Int
     , entered : Int -- 水路から池に入った数の累計（水路でつながる池だけ）
     , remaining : Maybe Int -- 残っているザリガニの推定（推定するスキルがあるときだけ）
     }
@@ -69,50 +67,14 @@ changes r =
     let
         sinceLastYear before =
             let
-                -- 両方の年に続けて使った手段の、同じ手間で捕れた数（数回だけでは、たまたまの揺れが大きい）
-                steady means =
-                    Catches.effort means before >= 20 && Catches.effort means r.caught >= 20
-
-                rates =
-                    [ ByHand, ByNet, ByClub, ByTrap ]
-                        |> List.filter steady
-                        |> List.filterMap
-                            (\means ->
-                                Maybe.map3 (\unit a b -> { name = Catches.label means ++ unit ++ "あたり", before = a, now = b })
-                                    (Catches.effortLabel means)
-                                    (Catches.perEffort means before)
-                                    (Catches.perEffort means r.caught)
-                            )
-
-                rateText x =
-                    x.name ++ Catches.decimal x.before ++ "匹 → " ++ Catches.decimal x.now ++ "匹"
+                ( last, now ) =
+                    ( round (Catches.total before), round (Catches.total r.caught) )
             in
-            [ Just
-                ("前の年の"
-                    ++ Calendar.seasonLabel r.season
-                    ++ "は"
-                    ++ String.fromInt (round (Catches.total before))
-                    ++ "匹、今年は"
-                    ++ String.fromInt (round (Catches.total r.caught))
-                    ++ "匹を駆除しました。"
-                )
-            , if List.isEmpty rates then
-                Nothing
+            if last == 0 && now == 0 then
+                []
 
-              else
-                Just
-                    ("同じ手間で捕れた数："
-                        ++ String.join "、" (List.map rateText rates)
-                        ++ "。"
-                        ++ (if List.all (\x -> x.now <= 0.7 * x.before) rates then
-                                "どれも減っていて、池のザリガニが減ってきた手がかりです。"
-
-                            else
-                                ""
-                           )
-                    )
-            ]
-                |> List.filterMap identity
+            else
+                [ "前の年の" ++ Calendar.seasonLabel r.season ++ "は" ++ String.fromInt last ++ "匹、今年は" ++ String.fromInt now ++ "匹を駆除しました。" ]
 
         plants =
             if r.end.plantCover >= r.start.plantCover + 3 then

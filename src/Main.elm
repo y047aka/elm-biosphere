@@ -1510,21 +1510,6 @@ conditionPanel w =
 
             else
                 "ほぼ休眠"
-
-        total =
-            Catches.sumRows (Catches.table w.caught)
-
-        -- 先週、同じ手間で捕れた数
-        rates =
-            case World.weeklyCatches w of
-                lastWeek :: _ ->
-                    List.filterMap (\means -> Maybe.map2 (rate means) (Catches.effortLabel means) (Catches.perEffort means lastWeek)) Catches.allMeans
-
-                [] ->
-                    []
-
-        rate means unit n =
-            Catches.icon means ++ " " ++ Catches.label means ++ unit ++ "あたり " ++ Catches.decimal n ++ "匹"
     in
     div [ class "panel status" ]
         [ h3 [] [ text "💧 いまの池" ]
@@ -1532,14 +1517,6 @@ conditionPanel w =
             [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃（ザリガニは" ++ activityText ++ "）") ]
         , div [ class "stat", title "水の透明度。ザリガニやコイが泥をかき回すと濁り、水草が戻ると澄みます。濁ると光が届かず水草が育ちにくくなります" ]
             [ text ("🌊 " ++ Water.label w.water ++ "・水は" ++ clarityText (World.transparency w)) ]
-        , div [ class "stat" ]
-            [ text ("🦞 これまでの駆除 " ++ String.fromInt total.total ++ "匹")
-            , if total.brooding > 0 then
-                span [ class "catch-breakdown" ] [ text ("（うち抱卵メス " ++ String.fromInt total.brooding ++ "匹）") ]
-
-              else
-                text ""
-            ]
         , case World.estimate w of
             Just remaining ->
                 div [ class "stat", title "駆除の記録から推定した数です。週に1回更新します" ]
@@ -1563,12 +1540,6 @@ conditionPanel w =
 
             Nothing ->
                 text ""
-        , if List.isEmpty rates then
-            text ""
-
-          else
-            div [ class "stat", title "同じ手間で捕れた数（CPUE）。実際の駆除でも、ザリガニが減ったかどうかの目安に使われます" ]
-                (text "🔎 先週、同じ手間で捕れた数" :: List.map (\t -> div [ class "catch-breakdown" ] [ text t ]) rates)
         ]
 
 
@@ -1994,60 +1965,6 @@ harvestAt r w =
     harvestPanel { title = String.fromInt r.year ++ "年目の" ++ Calendar.seasonLabel r.season ++ "までの駆除", ongoing = False } (World.harvestUntil r w)
 
 
-{-| 手段 × 大きさの表。手間あたりの数（罠は1個1日、ほかは1回）も添える
--}
-catchTable : Catches -> Html Msg
-catchTable caught =
-    let
-        rows =
-            Catches.table caught
-
-        cells name r last =
-            Html.tr []
-                (Html.th [] [ text name ]
-                    :: Html.td [ class "catch-total" ] [ text (String.fromInt r.total) ]
-                    :: List.map (\n -> Html.td [] [ text (String.fromInt n) ]) [ r.juvenile, r.subadult, r.medium, r.large ]
-                    ++ [ Html.td [] [ text last ] ]
-                )
-
-        each means =
-            Catches.perEffort means caught |> Maybe.map Catches.decimal |> Maybe.withDefault "–"
-
-        whole =
-            Catches.sumRows rows
-    in
-    div [ class "catch-table" ]
-        [ Html.table []
-            [ Html.thead [] [ Html.tr [] (List.map (\t -> Html.th [] [ text t ]) [ "", "合計", "稚ザリ", "S", "M", "L", "1回あたり" ]) ]
-            , Html.tbody []
-                (List.map (\( means, r ) -> cells (Catches.label means) r (each means)) rows
-                    ++ (if List.length rows > 1 then
-                            [ cells "合計" whole "" ]
-
-                        else
-                            []
-                       )
-                )
-            ]
-        , p [ class "hint" ]
-            [ text
-                ((if whole.brooding > 0 then
-                    "M・Lのうち抱卵メスは" ++ String.fromInt whole.brooding ++ "匹。"
-
-                  else
-                    ""
-                 )
-                    ++ (if List.any (Tuple.first >> (==) ByTrap) rows then
-                            "罠は1個1日あたりの数。"
-
-                        else
-                            ""
-                       )
-                )
-            ]
-        ]
-
-
 int : Float -> String
 int x =
     String.fromInt (round x)
@@ -2284,7 +2201,7 @@ planView model =
             text ""
 
 
-{-| 季節のレポートの表：季節のはじめと終わりを並べる
+{-| 季節のレポートの表：季節のはじめと終わりの池を並べ、駆除の総数を添える（手段や大きさの内訳はグラフで見る）
 -}
 reportTable : World -> Report -> Html Msg
 reportTable w r =
@@ -2299,7 +2216,6 @@ reportTable w r =
 
         remainingText mark =
             mark.remaining |> Maybe.map (\n -> "約" ++ String.fromInt n ++ "匹") |> Maybe.withDefault "–"
-
     in
     div [ class "season-report" ]
         [ Html.table []
@@ -2308,8 +2224,6 @@ reportTable w r =
                 [ row (recoveryLabel w) "%" .recovery
                 , row "水草" "%" .plantCover
                 , row "透明度" "cm" .transparency
-                , row "協力者" "人" .volunteers
-                , row "罠" "個" .traps
                 , case r.end.remaining of
                     Just _ ->
                         Html.tr []
@@ -2327,17 +2241,10 @@ reportTable w r =
             [ text ("🦞 この" ++ Calendar.seasonLabel r.season ++ "に駆除したザリガニ ")
             , Html.strong [] [ text (int (Catches.total r.caught) ++ "匹") ]
             ]
-        , if round (Catches.total r.caught) > 0 then
-            catchTable r.caught
-
-          else
-            text ""
         , if Pond.climbable w.site then
             p [ class "report-caught" ]
                 [ text "🌾 水路を上って池に入った "
                 , Html.strong [] [ text (String.fromInt (r.end.entered - r.start.entered) ++ "匹") ]
-                , text "　水路で止めた "
-                , Html.strong [] [ text (int (Crayfish.total (Catches.got ByWaterway r.caught)) ++ "匹") ]
                 ]
 
           else

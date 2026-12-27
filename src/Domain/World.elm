@@ -1451,7 +1451,7 @@ applyStory s w =
 
 emptyMark : Report.Mark
 emptyMark =
-    { date = "", plantCover = 0, transparency = 0, recovery = 0, volunteers = 0, traps = 0, entered = 0, remaining = Nothing }
+    { date = "", plantCover = 0, transparency = 0, recovery = 0, entered = 0, remaining = Nothing }
 
 
 markNow : World -> Report.Mark
@@ -1460,8 +1460,6 @@ markNow w =
     , plantCover = round (plantCover w * 100)
     , transparency = round (transparency w)
     , recovery = round (recovery w * 100)
-    , volunteers = w.crew.volunteers
-    , traps = WaterDict.size w.traps
     , entered = Maybe.map Waterway.enteredSoFar w.waterway |> Maybe.withDefault 0
     , remaining = estimate w |> Maybe.map (Crayfish.total >> Report.approximate)
     }
