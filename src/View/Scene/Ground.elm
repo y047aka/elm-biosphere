@@ -1,11 +1,12 @@
-module View.Scene.Ground exposing (Look, besideCanal, hasCanal, canal, bedOf, centerOf, extent, height, image, inPaddy, levelAt, riceRow, shoreAt, terraceRows, terrain, waterVertices)
+module View.Scene.Ground exposing (Look, besideCanal, canal, canalLevel, bedOf, centerOf, extent, height, image, inPaddy, levelAt, origin, riceRow, shoreAt, terraceRows, terrain, waterVertices)
 
 {-| 立体の池の地形。
 
 `Domain.Pond` の深さと地形から、なめらかな高さの面を作る。
 深さは見やすいように、実際の比率より少し深く描く。
-池の外（盤面の外側）は、奥が里山の斜面、手前が堤の下の田んぼ。
-棚田の池では、池の奥にも石垣で区切った田んぼが段々に続く。
+2つの池は、1つの谷に並ぶ。手前に谷あいのため池、その奥の一段高い所に棚田の小さな池。
+谷ぜんぶの座標は、谷あいのため池の座標と同じ。棚田の小さな池は、`origin` だけずらした自分の座標を持つ。
+いちばん奥は里山の斜面、いちばん手前は堤の下の田んぼ。棚田の池の前後には、石垣で区切った田んぼが段々に続く。
 
 -}
 
@@ -29,10 +30,22 @@ type alias Look =
 -}
 extent : { west : Float, east : Float, south : Float, north : Float }
 extent =
-    { west = -34, east = 34, south = -19, north = 32 }
+    { west = -34, east = 34, south = -19, north = 46 }
 
 
-{-| マスの中心の位置
+{-| 池の座標の原点が、谷のどこにあるか
+-}
+origin : Site -> { x : Float, y : Float, z : Float }
+origin site =
+    case site of
+        ValleyPond ->
+            { x = 0, y = 0, z = 0 }
+
+        TerracePond ->
+            { x = -1.5, y = 19, z = 1.85 }
+
+
+{-| マスの中心の位置（その池の座標）
 -}
 centerOf : Tile -> ( Float, Float )
 centerOf t =
@@ -116,31 +129,44 @@ bands site =
             []
 
         TerracePond ->
-            [ ( 3.6, 5.45 ), ( 6.6, 8.45 ) ]
+            [ ( -10.65, -8.85 ), ( 3.6, 5.45 ), ( 6.6, 8.45 ) ]
 
 
-{-| 棚田の小さな池：堤の下から、田んぼの間を通って谷あいのため池へ向かう水路。
-`x` は横の位置、`mouth` は堤の下の水路口、`sump` は途中の集水ます、`front` は手前の端、`level` は水面の高さ
+{-| 棚田の小さな池：堤の下から、田んぼの間を通って谷あいのため池へ向かう水路。棚田の池の座標で、
+`x` は横の位置、`mouth` は堤の下の水路口、`sump` は途中の集水ます、`front` は手前の端
 -}
-canal : { x : Float, mouth : Float, sump : Float, front : Float, level : Float }
+canal : { x : Float, mouth : Float, sump : Float, front : Float }
 canal =
-    { x = 3.5, mouth = -7.5, sump = -10.6, front = -19, level = -0.16 }
+    { x = 3.5, mouth = -7.5, sump = -9.7, front = foot - (origin TerracePond).y - 0.2 }
 
 
-{-| 水路のある池か
+{-| 水路が谷あいのため池に入る所の、奥行き方向の位置（谷の座標）
 -}
-hasCanal : Site -> Bool
-hasCanal site =
-    site == TerracePond
+foot : Float
+foot =
+    shoreAt ValleyPond ((origin TerracePond).x + 3.5)
+
+
+{-| 水路の水面の高さ（棚田の池の座標）。段々に合わせて下り、谷あいのため池の水面で終わる
+-}
+canalLevel : Float -> Float
+canalLevel y =
+    max (0.01 - (origin TerracePond).z) (height TerracePond canal.x (min canal.mouth y) + 0.19)
 
 
 {-| 水路のきわか（田んぼ・草・花・人を置かない所）
 -}
 besideCanal : Site -> Float -> Float -> Bool
-besideCanal site x y =
-    hasCanal site
-        && y < canal.mouth
-        + 0.6
+besideCanal site x0 y0 =
+    let
+        ( here, there ) =
+            ( origin site, origin TerracePond )
+
+        ( x, y ) =
+            ( x0 + here.x - there.x, y0 + here.y - there.y )
+    in
+    (y < canal.mouth + 0.6)
+        && (y > canal.front - 0.6)
         && (abs (x - canal.x) < 0.95 || (abs (x - canal.x) < 1.25 && abs (y - canal.sump) < 1.1))
 
 
@@ -220,8 +246,60 @@ outside site x y =
         0.44 + lift site y + 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
 
 
+{-| 谷の地面の高さ（その池の座標で）
+-}
 height : Site -> Float -> Float -> Float
 height site x y =
+    case site of
+        ValleyPond ->
+            lay x y
+
+        TerracePond ->
+            let
+                o =
+                    origin site
+            in
+            lay (x + o.x) (y + o.y) - o.z
+
+
+{-| 2つの池の地形を、段々の田んぼを挟んでつないだ、谷ぜんぶの地面の高さ
+-}
+lay : Float -> Float -> Float
+lay x y =
+    let
+        o =
+            origin TerracePond
+
+        upper v =
+            o.z + own TerracePond (x - o.x) (v - o.y)
+
+        k from to =
+            clamp 0 1 ((y - from) / (to - from)) |> (\v -> v * v * (3 - 2 * v))
+
+        side =
+            clamp 0 1 ((abs x - 14) / 10) |> (\v -> 1.6 * v * v * (3 - 2 * v))
+
+        -- 2つの池の間の、田んぼの段
+        band =
+            0.95 + side
+    in
+    if y <= 7.6 then
+        own ValleyPond x y
+
+    else if y >= 10.8 then
+        upper y
+
+    else if y < 9 then
+        own ValleyPond x 7.6 * (1 - k 7.6 8.2) + band * k 7.6 8.2
+
+    else
+        band * (1 - k 10.2 10.8) + upper 10.8 * k 10.2 10.8
+
+
+{-| 1つの池だけの地形
+-}
+own : Site -> Float -> Float -> Float
+own site x y =
     let
         ( gx, gy ) =
             ( x + 11.5, 7.5 - y )
@@ -270,19 +348,19 @@ grid vertex area =
         (\u v -> vertex (area.west + u * (area.east - area.west)) (area.south + v * (area.north - area.south)))
 
 
-terrain : Site -> Mesh.Textured Space
-terrain site =
+terrain : Mesh.Textured Space
+terrain =
     grid
         (\x y ->
             let
                 d =
                     0.2
             in
-            { position = Point3d.meters x y (height site x y)
+            { position = Point3d.meters x y (lay x y)
             , normal =
                 Vector3d.unitless
-                    ((height site (x - d) y - height site (x + d) y) / (2 * d))
-                    ((height site x (y - d) - height site x (y + d)) / (2 * d))
+                    ((lay (x - d) y - lay (x + d) y) / (2 * d))
+                    ((lay x (y - d) - lay x (y + d)) / (2 * d))
                     1
                     |> Vector3d.normalize
             , uv =
@@ -323,11 +401,11 @@ riceRow k =
 
 {-| 地面の絵（SVG）。上から見た草地・岸の砂・池底の泥・堤の道・田んぼを、季節の色で描く
 -}
-image : Site -> Season -> String
-image site season =
+image : Season -> String
+image season =
     let
         ( imageWidth, imageHeight ) =
-            ( 2048, 1024 )
+            ( 2048, 2048 )
 
         sx =
             imageWidth / (extent.east - extent.west)
@@ -385,22 +463,20 @@ image site season =
             List.range 1 c.flowerCount
                 |> List.map (\k -> blob (if modBy 3 k == 0 then c.flower2 else c.flower) 0.95 (spot 20000 k) 0.065)
 
+        middle site t =
+            centerOf t |> Tuple.mapBoth ((+) (origin site).x) ((+) (origin site).y)
+
         ofWater fn =
-            Pond.waterCells site |> List.map (Pond.waterTile >> fn)
+            Pond.sites |> List.concatMap (\site -> Pond.waterCells site |> List.map (Pond.waterTile >> (\t -> fn t (middle site t))))
 
         shore color opacity r =
-            ofWater (\t -> blob color opacity (centerOf t) r)
+            ofWater (\_ at -> blob color opacity at r)
 
         pebbles =
-            Pond.waterCells site
-                |> List.map Pond.waterTile
-                |> List.filter (\t -> t.shore /= Pond.Offshore)
+            ofWater Tuple.pair
+                |> List.filter (\( t, _ ) -> t.shore /= Pond.Offshore)
                 |> List.concatMap
-                    (\t ->
-                        let
-                            ( x, y ) =
-                                centerOf t
-                        in
+                    (\( t, ( x, y ) ) ->
                         List.range 1 9
                             |> List.map
                                 (\k ->
@@ -417,11 +493,23 @@ image site season =
                                 )
                     )
 
+        upper =
+            origin TerracePond
+
+        -- 棚田の池のすぐ下の石垣
+        footing =
+            rect "#8f8877" ( -34, upper.y - 8.8 ) ( 34, upper.y - 8.2 )
+                :: (List.range 0 259 |> List.map (\k -> blob (if modBy 2 k == 0 then "#b3ab98" else "#6f6959") 0.9 ( -33.8 + 0.26 * toFloat k, upper.y - 8.7 + 0.4 * hash (k * 11) ) (0.12 + 0.06 * hash (k * 13))))
+
         -- 棚田：奥の段の田んぼと、手前の石垣
         terraces =
-            bands site
+            bands TerracePond
                 |> List.concatMap
-                    (\( from, to ) ->
+                    (\( from0, to0 ) ->
+                        let
+                            ( from, to ) =
+                                ( from0 + upper.y, to0 + upper.y )
+                        in
                         (rect "#8f8877" ( -34, from - 1.0 ) ( 34, from - 0.25 )
                             :: (List.range 0 259
                                     |> List.map
@@ -448,7 +536,7 @@ image site season =
                                                 x0 =
                                                     -2.9 + 6 * toFloat k + 0.9 * (hash (k * 31 + round to) - 0.5)
                                             in
-                                            rect c.paddy ( max -13 x0, from ) ( min 13 (x0 + 5.7), to )
+                                            rect c.paddy ( upper.x + max -13 x0, from ) ( upper.x + min 13 (x0 + 5.7), to )
                                         )
                                )
                     )
@@ -487,19 +575,15 @@ image site season =
             ++ [ "</g>" ]
             ++ flowers
             -- 堤の上の道
-            ++ [ "<g filter='url(#soft)'>", rect c.path ( -34, -6.85 ) ( 34, -6.25 ), "</g>" ]
+            ++ [ "<g filter='url(#soft)'>", rect c.path ( -34, -6.85 ) ( 34, -6.25 ), rect c.path ( -34, upper.y - 6.85 ) ( 34, upper.y - 6.25 ), "</g>" ]
             ++ paddies
-            ++ (if hasCanal site then
-                    [ rect c.ridge ( canal.x - 1, extent.south ) ( canal.x + 1, -8.1 ) ]
-
-                else
-                    []
-               )
+            ++ footing
             ++ terraces
+            ++ [ rect c.ridge ( upper.x + canal.x - 1, upper.y - 10.65 ) ( upper.x + canal.x + 1, upper.y - 8.85 ) ]
             ++ [ "<g filter='url(#soft)'>" ]
             ++ shore c.sand 0.55 1.15
             ++ shore "#6f5638" 1 0.7
-            ++ ofWater (\t -> blob "#3f3022" (0.75 * clamp 0 1 (t.baseDepth / 1.1)) (centerOf t) 0.9)
+            ++ ofWater (\t at -> blob "#3f3022" (0.75 * clamp 0 1 (t.baseDepth / 1.1)) at 0.9)
             ++ [ "</g>" ]
             ++ pebbles
             ++ [ "</g><rect width='100%' height='100%' filter='url(#grain)' opacity='.38'/></svg>" ]

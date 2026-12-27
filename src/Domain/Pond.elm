@@ -9,6 +9,7 @@ module Domain.Pond exposing
     , deepest
     , Cell
     , WaterCell
+    , siteOf
     , cellAt
     , offset
     , tileAt
@@ -293,6 +294,13 @@ firstTile =
 water : Cell -> Maybe WaterCell
 water cell =
     (tileAt cell).water
+
+
+{-| どの池のマスか
+-}
+siteOf : Cell -> Site
+siteOf (Cell site _) =
+    site
 
 
 cellOf : WaterCell -> Cell

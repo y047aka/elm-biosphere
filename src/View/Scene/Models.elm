@@ -548,13 +548,13 @@ tree site seed x y =
                 conifer (size * 0.95)
 
             else if pick < 0.4 then
-                broadleaf (y > 15) seed Blossom size
+                broadleaf (y > 34) seed Blossom size
 
             else if pick < 0.68 then
-                broadleaf (y > 15) seed Leaf size
+                broadleaf (y > 34) seed Leaf size
 
             else
-                broadleaf (y > 15) seed LeafWarm size
+                broadleaf (y > 34) seed LeafWarm size
     }
 
 
@@ -572,7 +572,7 @@ trees site =
                     hidesWater =
                         List.range 1 3 |> List.any (\k -> isWaterAt site t.x (t.y - k) || isWaterAt site (t.x - 1) (t.y - k) || isWaterAt site (t.x + 1) (t.y - k))
                 in
-                if t.terrain == Land && t.y < 12 && t.shore == Pond.NaturalShore && hash (t.seed * 3) < 0.62 && not hidesWater && not (nearWater site t) && not (Ground.inPaddy site x y) && not (hidesTerraces site x) then
+                if t.terrain == Land && t.y < 12 && t.shore == Pond.NaturalShore && hash (t.seed * 3) < 0.62 && not hidesWater && not (nearWater site t) && not (Ground.inPaddy site x y) && not (hidesTerraces site x) && not (Ground.besideCanal site x y) then
                     Just (tree site t.seed (x + 0.4 * (hash (t.seed * 7) - 0.5)) (y + 0.4 * (hash (t.seed * 11) - 0.5)))
 
                 else
@@ -609,24 +609,31 @@ nearWater site t =
     List.any (\( dx, dy ) -> isWaterAt site (t.x + dx) (t.y + dy)) [ ( 1, 0 ), ( -1, 0 ), ( 0, 1 ), ( 0, -1 ), ( 1, 1 ), ( -1, 1 ), ( 1, -1 ), ( -1, -1 ) ]
 
 
-{-| 奥の里山と、両脇の林
+{-| 奥の里山と、谷の両脇の林（谷の座標）
 -}
-woods : Site -> List Plant
-woods site =
+woods : List Plant
+woods =
     let
         spot k ( x, y ) =
-            tree site (1000 + k) (x + 1.0 * (hash (k * 5 + 7) - 0.5)) (y + 0.9 * (hash (k * 9 + 5) - 0.5))
+            tree ValleyPond (1000 + k) (x + 1.0 * (hash (k * 5 + 7) - 0.5)) (y + 0.9 * (hash (k * 9 + 5) - 0.5))
+
+        o =
+            Ground.origin TerracePond
 
         north =
-            List.range 0 13
-                |> List.concatMap (\j -> List.range -20 20 |> List.map (\i -> ( toFloat i * 1.55 + 0.7 * toFloat (modBy 2 j), 9.6 + toFloat j * 1.55 )))
+            List.range 0 11
+                |> List.concatMap (\j -> List.range -20 20 |> List.map (\i -> ( toFloat i * 1.55 + 0.7 * toFloat (modBy 2 j), o.y + 9.6 + toFloat j * 1.55 )))
 
         sides =
-            List.range -2 5
-                |> List.concatMap (\j -> [ 14, 15.8, 17.6, 19.4, 21.2, 23 ] |> List.concatMap (\x -> [ ( x, toFloat j * 1.6 ), ( -x, toFloat j * 1.6 ) ]))
+            List.range -2 17
+                |> List.concatMap (\j -> [ 14.6, 16.4, 18.2, 20, 21.8, 23.6 ] |> List.concatMap (\x -> [ ( x, toFloat j * 1.6 ), ( -x, toFloat j * 1.6 ) ]))
+
+        -- 棚田の池の石垣と堤の道には植えない
+        onWall p =
+            abs (p.y - 9.2) < 1.9 || abs (p.y - o.y + 6.8) < 0.7
     in
     List.indexedMap spot (north ++ sides)
-        |> List.filter (\p -> hash (p.seed * 19) < 0.86 && not (hidesHut site p))
+        |> List.filter (\p -> hash (p.seed * 19) < 0.86 && not (onWall p))
 
 
 {-| 小屋の場所。棚田の池では、池のすぐ横
@@ -635,7 +642,7 @@ hutSpot : Site -> { x : Float, y : Float }
 hutSpot site =
     case site of
         ValleyPond ->
-            { x = -9.6, y = 9.3 }
+            { x = -10.4, y = 6.1 }
 
         TerracePond ->
             { x = -7, y = 0.2 }
@@ -669,7 +676,7 @@ roof =
 reeds : Site -> List Shape
 reeds site =
     Pond.allTiles site
-        |> List.filter (\t -> t.terrain == Land && nearWater site t && t.y < 13 && hash (t.seed * 43) < 0.6)
+        |> List.filter (\t -> t.terrain == Land && nearWater site t && t.y < 13 && hash (t.seed * 43) < 0.6 && not (byCanal site t))
         |> List.concatMap
             (\t ->
                 let
@@ -705,7 +712,7 @@ reeds site =
 rocks : Site -> List Shape
 rocks site =
     Pond.allTiles site
-        |> List.filter (\t -> t.terrain == Land && nearWater site t && t.y < 13 && hash (t.seed * 47) > 0.66)
+        |> List.filter (\t -> t.terrain == Land && nearWater site t && t.y < 13 && hash (t.seed * 47) > 0.66 && not (byCanal site t))
         |> List.concatMap
             (\t ->
                 let
@@ -723,7 +730,12 @@ inPaddyTile site t =
     Ground.centerOf t |> (\( x, y ) -> Ground.inPaddy site x y)
 
 
-{-| 小屋の足もとか（谷池の小屋は盤面の外にあるので、当てはまるマスはない）
+byCanal : Site -> Tile -> Bool
+byCanal site t =
+    Ground.centerOf t |> (\( x, y ) -> Ground.besideCanal site x y)
+
+
+{-| 小屋の足もとか
 -}
 nearHut : Site -> Tile -> Bool
 nearHut site t =
@@ -734,13 +746,13 @@ nearHut site t =
         spot =
             hutSpot site
     in
-    site /= ValleyPond && abs (x - spot.x) < 1.6 && abs (y - spot.y) < 1.3
+    abs (x - spot.x) < 1.6 && abs (y - spot.y) < 1.3
 
 
 bushes : Site -> List Shape
 bushes site =
     Pond.allTiles site
-        |> List.filter (\t -> t.terrain == Land && t.y < 13 && hash (t.seed * 59) < 0.35 && not (inPaddyTile site t) && not (nearHut site t) && not (t.x < 3 && abs (t.y - 6) < 3))
+        |> List.filter (\t -> t.terrain == Land && t.y < 13 && hash (t.seed * 59) < 0.35 && not (inPaddyTile site t) && not (nearHut site t) && not (byCanal site t) && not (t.x < 3 && abs (t.y - 6) < 3))
         |> List.map
             (\t ->
                 let
@@ -772,7 +784,7 @@ damWorks site =
             0.45
 
         posts =
-            List.range -11 11 |> List.filter (\i -> abs (toFloat i - 2.6) > 1 && not (Ground.hasCanal site && abs (toFloat i - Ground.canal.x) < 0.8)) |> List.map toFloat
+            List.range -11 11 |> List.filter (\i -> abs (toFloat i - 2.6) > 1 && not (site == TerracePond && abs (toFloat i - Ground.canal.x) < 0.8)) |> List.map toFloat
     in
     List.concat
         [ box Stone ( 0.75, 0.55, 0.75 ) |> move 2.6 -6.05 0.1
@@ -788,7 +800,7 @@ damWorks site =
 canalWorks : Shape
 canalWorks =
     let
-        { x, mouth, front, level } =
+        { x, mouth, front } =
             Ground.canal
 
         deep =
@@ -801,19 +813,36 @@ canalWorks =
         fall k =
             let
                 ( y, top ) =
-                    ( -5.95 - 0.3 * toFloat k, 0.5 - 0.022 * toFloat (k * k) )
+                    ( -5.95 - 0.3 * toFloat k, max (0.5 - 0.022 * toFloat (k * k)) (Ground.height TerracePond x (-5.95 - 0.3 * toFloat k) + 0.1) )
             in
             run Stream 0.7 top (y - 0.15) (y + 0.15) 0
                 ++ both (\s -> run Stone 0.16 (top + 0.12) (y - 0.15) (y + 0.15) (0.42 * s))
+
+        -- 水路口から谷あいのため池まで、段々に合わせて下る
+        pieces =
+            ceiling ((mouth - front) / 0.25)
+
+        reach k =
+            let
+                y =
+                    mouth - 0.25 * (toFloat k + 0.5)
+
+                top =
+                    Ground.canalLevel y
+            in
+            run Stream 0.8 top (y - 0.13) (y + 0.13) 0
+                ++ both (\s -> run Stone 0.16 (top + 0.14) (y - 0.13) (y + 0.13) (0.45 * s))
+
+        pit =
+            Ground.canalLevel sump.y
     in
     List.concat
         [ List.range 0 5 |> List.concatMap fall
-        , run Stream 0.8 level front mouth 0
-        , both (\s -> run Stone 0.16 (level + 0.14) front mouth (0.45 * s))
+        , List.range 0 (pieces - 1) |> List.concatMap reach
 
         -- 集水ます
-        , run Stone 1.9 (level + 0.18) (sump.y - 0.85) (sump.y + 0.85) 0
-        , run Stream 1.5 (level + 0.2) (sump.y - 0.65) (sump.y + 0.65) 0
+        , run Stone 1.7 (pit + 0.18) (sump.y - 0.7) (sump.y + 0.7) 0
+        , run Stream 1.3 (pit + 0.2) (sump.y - 0.5) (sump.y + 0.5) 0
         ]
 
 
@@ -822,11 +851,14 @@ canalWorks =
 mouthNet : Model
 mouthNet =
     let
-        { x, level } =
-            Ground.canal
+        x =
+            Ground.canal.x
 
         y =
             Ground.canal.mouth - 0.3
+
+        level =
+            Ground.canalLevel y
 
         ( low, high ) =
             ( level - 0.1, level + 0.7 )
@@ -863,7 +895,8 @@ grass site =
                         0.16 + 0.16 * r 3
 
                     clear =
-                        not (Ground.inPaddy site x y)
+                        (site == TerracePond || y < 7.3)
+                            && not (Ground.inPaddy site x y)
                             && not (Ground.besideCanal site x y)
                             && (case Pond.cellAt site (round (x + 11.5)) (round (7.5 - y)) of
                                     Just cell ->
@@ -888,11 +921,11 @@ grass site =
 
 {-| 堤の下の田んぼと、棚田の稲（高さは季節で変わる）
 -}
-rice : Site -> Float -> Model
-rice site h =
+rice : Float -> Model
+rice h =
     let
         clump lean x y =
-            planted site x y <|
+            planted ValleyPond x y <|
                 List.concat
                     [ blade Blade 0.04 ( -0.16 * h / 0.4 + lean, 0, h * 0.85 )
                     , blade Blade 0.05 ( lean, 0.02, h )
@@ -902,7 +935,17 @@ rice site h =
         terraced row y =
             List.range 0 60
                 |> List.map (\i -> -12.6 + 0.42 * toFloat i)
-                |> List.indexedMap (\i x -> clump (0.12 * (hash (i * 7 + row) - 0.5)) x y)
+                |> List.indexedMap
+                    (\i x ->
+                        if Ground.besideCanal TerracePond x y then
+                            []
+
+                        else
+                            clump (0.12 * (hash (i * 7 + row) - 0.5)) (x + upper.x) (y + upper.y)
+                    )
+
+        upper =
+            Ground.origin TerracePond
     in
     unshaded
         (List.range -1 7
@@ -918,48 +961,44 @@ rice site h =
                                     lean =
                                         0.12 * (hash (i * 7 + field) - 0.5)
                                 in
-                                if Ground.besideCanal site x y then
-                                    []
-
-                                else
-                                    clump lean x y
+                                clump lean x y
                             )
                 )
-            |> (++) (List.indexedMap terraced (Ground.terraceRows site) |> List.concat)
+            |> (++) (List.indexedMap terraced (Ground.terraceRows TerracePond) |> List.concat)
         )
 
 
 {-| 動かない風景ぜんぶを1つのメッシュにしたもの。影は近くの木と建物だけ。
 `leafless` は冬の風景で、木は葉を落とす。木や草を作るのに時間がかかるので、2つをまとめて作る
 -}
-landscape : Site -> { leafy : Model, leafless : Model }
-landscape site =
+landscape : () -> { leafy : Model, leafless : Model }
+landscape () =
     let
         inside =
-            trees site
+            List.concatMap (\site -> trees site |> List.filter (\p -> site == TerracePond || p.y < 7.3) |> List.map (inValley site)) Pond.sites
 
         around =
-            woods site
+            woods
 
         near =
-            inside ++ List.filter (\p -> p.y < 15 && abs p.x < 21) around
+            inside ++ List.filter (\p -> p.y < 24 && abs p.x < 21) around
 
         fixed =
-            alwaysThere site
+            everywhere alwaysThere
 
         model shape crown =
             { body = Shape.mesh shape
             , shadow =
                 Just
                     (Shape.shadow
-                        ((near |> List.concatMap (\p -> crown p |> grow p.crown |> planted site p.x p.y))
-                            ++ buildingShadows site
+                        ((near |> List.concatMap (\p -> crown p |> grow p.crown |> planted ValleyPond p.x p.y))
+                            ++ everywhere buildingShadows
                         )
                     )
             }
     in
     { leafy =
-        model (List.concatMap .shape (inside ++ around) ++ grass site ++ List.concat (bushes site) ++ fixed)
+        model (List.concatMap .shape (inside ++ around) ++ everywhere grass ++ everywhere (bushes >> List.concat) ++ fixed)
             (\_ -> ball 7 4 Leaf |> stretch 0.68 0.68 0.62 |> move 0 0 1.3)
     , leafless =
         model (List.concatMap .bare (inside ++ around) ++ fixed)
@@ -973,9 +1012,34 @@ landscape site =
     }
 
 
+{-| どちらの池のものも、谷の座標に置く
+-}
+everywhere : (Site -> Shape) -> Shape
+everywhere build =
+    List.concatMap (\site -> build site |> shifted site) Pond.sites
+
+
+shifted : Site -> Shape -> Shape
+shifted site =
+    let
+        o =
+            Ground.origin site
+    in
+    move o.x o.y o.z
+
+
+inValley : Site -> Plant -> Plant
+inValley site p =
+    let
+        o =
+            Ground.origin site
+    in
+    { p | x = p.x + o.x, y = p.y + o.y, shape = shifted site p.shape, bare = shifted site p.bare }
+
+
 alwaysThere : Site -> Shape
 alwaysThere site =
-    List.concat [ List.concat (reeds site), List.concat (rocks site), if site == ValleyPond then pier else [], if Ground.hasCanal site then canalWorks else [], damWorks site, planted site (hutSpot site).x (hutSpot site).y hut ]
+    List.concat [ List.concat (reeds site), List.concat (rocks site), if site == ValleyPond then pier else [], if site == TerracePond then canalWorks else [], damWorks site, planted site (hutSpot site).x (hutSpot site).y hut ]
 
 
 buildingShadows : Site -> Shape
@@ -989,9 +1053,14 @@ buildingShadows site =
 
 {-| 堤の草地に咲く花（春は黄色い花、夏は青い花、秋はヒガンバナ）
 -}
-damFlowers : Site -> Model
-damFlowers site =
+damFlowers : Model
+damFlowers =
     unshaded
+        (List.concatMap damBlooms Pond.sites)
+
+
+damBlooms : Site -> List Shape
+damBlooms site =
         (List.range 0 90
             |> List.map
                 (\k ->
@@ -1006,7 +1075,7 @@ damFlowers site =
                         []
 
                     else
-                    planted site x y <|
+                    shifted site <| planted site x y <|
                         stick 3 Blade ( 0.012, 0.01 ) ( 0, 0, 0 ) ( 0, 0, h )
                             ++ (ball 6 3 RoadsideFlower |> stretch 0.095 0.095 0.05 |> move 0 0 h)
                 )
