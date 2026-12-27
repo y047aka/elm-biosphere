@@ -1845,12 +1845,14 @@ harvestPanel picked w =
         meansCounts caught =
             Catches.table caught |> List.map (Tuple.mapBoth Catches.label .total)
 
+        sizesOf row =
+            [ ( "稚ザリ", row.juvenile ), ( "S", row.subadult ), ( "M", row.medium ), ( "L", row.large ) ]
+
         sizeCounts caught =
-            let
-                sum =
-                    Catches.sumRows (Catches.table caught)
-            in
-            [ ( "稚ザリ", sum.juvenile ), ( "S", sum.subadult ), ( "M", sum.medium ), ( "L", sum.large ) ]
+            sizesOf (Catches.sumRows (Catches.table caught))
+
+        listed counts =
+            counts |> List.filter (\( _, n ) -> n > 0) |> List.map (\( n, k ) -> n ++ String.fromInt k) |> String.join "・"
 
         shown =
             chosen |> Maybe.map .caught |> Maybe.withDefault w.caught
@@ -1874,12 +1876,12 @@ harvestPanel picked w =
                             ++ "："
                             ++ String.fromInt (Catches.sumRows (Catches.table r.caught)).total
                             ++ "匹"
-                            ++ (case List.filter (\( _, n ) -> n > 0) (countsOf r.caught) of
-                                    [] ->
+                            ++ (case listed (countsOf r.caught) of
+                                    "" ->
                                         ""
 
                                     counts ->
-                                        "（" ++ String.join "・" (List.map (\( n, k ) -> n ++ String.fromInt k) counts) ++ "）"
+                                        "（" ++ counts ++ "）"
                                )
                     , parts = List.map (\layer -> { color = layer.color, value = valueOf layer r.caught }) used
                     }
@@ -1889,6 +1891,48 @@ harvestPanel picked w =
                 , Charts.columns { label = name ++ "の、季節ごとの駆除数", picked = picked, onPick = pick } (List.map column seasons)
                 , legend used (countsOf shown)
                 ]
+
+        -- 手段ごとに、捕れたザリガニの大きさの割合。これまでに使った手段を、いつも同じ順に並べる
+        sizesByMeans =
+            let
+                rows =
+                    Catches.table shown
+
+                rowOf means =
+                    rows |> List.filter (Tuple.first >> (==) means) |> Catches.sumRows
+
+                band name row =
+                    div [ class "share-row" ]
+                        [ span [ class "share-name" ] [ text name ]
+                        , Charts.shares
+                            (name ++ "：" ++ String.fromInt row.total ++ "匹 " ++ listed (sizesOf row))
+                            (List.map2
+                                (\layer ( _, n ) -> { color = layer.color, ink = inkOn layer.name, value = toFloat n })
+                                sizeLayers
+                                (sizesOf row)
+                            )
+                        , span [ class "num share-total" ] [ text (String.fromInt row.total ++ "匹") ]
+                        ]
+
+                -- 淡い色の上は濃い文字、濃い色の上は白い文字
+                inkOn size =
+                    if size == "稚ザリ" || size == "S" then
+                        "#2f2a22"
+
+                    else
+                        "#fff"
+
+                key layer =
+                    span [ class "legend-item legend-name" ] [ span [ class "swatch", style "background" layer.color ] [], text layer.name ]
+            in
+            div [ class "harvest-sizes" ]
+                (div [ class "share-head" ]
+                    [ span [ class "section-label" ] [ text "手段ごとの、捕れた大きさの割合" ]
+                    , span [ class "legend-items share-key" ] (List.map key sizeLayers)
+                    ]
+                    :: List.map (\( means, _ ) -> band (Catches.label means) (rowOf means)) (Catches.table w.caught)
+                    ++ [ band "合計" now, p [ class "hint" ] [ text "割合は、手段の得意な大きさだけでなく、そのとき池に多かった大きさでも変わります。" ] ]
+                )
 
         pick i =
             Open
@@ -1946,6 +1990,7 @@ harvestPanel picked w =
                     [ chart "手段ごと" meansLayers meansCounts (\layer c -> layer.pick c)
                     , chart "大きさごと" sizeLayers sizeCounts (\layer c -> layer.pick (Catches.census c))
                     ]
+                , sizesByMeans
                 , p [ class "hint" ] [ text (String.concat notes) ]
                 ]
         ]

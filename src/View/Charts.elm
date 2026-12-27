@@ -1,9 +1,10 @@
-module View.Charts exposing (Column, columns, sparkline, stacked)
+module View.Charts exposing (Column, columns, shares, sparkline, stacked)
 
 {-| 小さなグラフ。
 
   - `sparkline`・`stacked`：ある時点の数（個体数など）の推移を示す折れ線と、積み上げの面
   - `columns`：期間ごとの数を比べる積み上げ棒
+  - `shares`：1つの合計の内訳を割合で示す帯
 
 -}
 
@@ -267,3 +268,33 @@ niceTop x =
                     climb (unit * 10)
     in
     climb 10
+
+
+{-| 内訳の割合を示す帯。左から順に並べる。割合の数字は、入りきる幅のある所にだけ書く。`ink` はその上に書く文字の色
+-}
+shares : String -> List { color : String, ink : String, value : Float } -> Html msg
+shares detail parts =
+    let
+        whole =
+            List.sum (List.map .value parts)
+
+        part p =
+            let
+                share =
+                    100 * p.value / whole
+            in
+            div [ class "share", style "width" (String.fromFloat share ++ "%"), style "background" p.color, style "color" p.ink ]
+                (if share >= 14 then
+                    [ text (String.fromInt (round share) ++ "%") ]
+
+                 else
+                    []
+                )
+    in
+    div [ class "shares", title detail, attribute "role" "img", attribute "aria-label" detail ]
+        (if whole > 0 then
+            List.map part (List.filter (\p -> p.value > 0) parts)
+
+         else
+            []
+        )
