@@ -201,14 +201,37 @@
     .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
     .crayfish-chart { margin-top: 4px; }
     .crayfish-chart .stacked { width: 100%; height: 100%; }
+    .harvest { grid-column: 1 / -1; }
+    .harvest-charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px 24px; }
+    .dialog .harvest-scope { margin: 2px 0 8px; font-size: 12px; color: var(--muted); }
+    .harvest-scope strong { color: var(--ink); font-size: 13px; }
+    /* 季節ごとの積み上げ棒 */
+    .columns { --plot: 130px; position: relative; padding: 16px 0 0 34px; margin-bottom: 6px; }
+    .columns-grid { position: absolute; left: 34px; right: 0; top: 16px; height: var(--plot); }
+    .columns-line { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+    .columns-line span { position: absolute; right: 100%; top: -8px; margin-right: 6px; font-size: 10px; line-height: 15px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .columns-groups { position: relative; display: flex; }
+    .columns-group { flex: 1 1 0; min-width: 0; max-width: 176px; }
+    .columns-row { display: flex; }
+    .column { flex: 1 1 0; min-width: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
+    .column:hover, .column.picked { background: rgba(47,42,34,.07); }
+    .column:focus-visible { outline: 2px solid var(--ink); }
+    .column-plot { position: relative; display: flex; flex-direction: column-reverse; height: var(--plot); width: calc(100% - 3px); max-width: 24px; margin: 0 auto; }
+    .columns-part { flex: none; box-shadow: inset 0 1px 0 var(--panel); }
+    .columns-part:last-of-type { border-radius: 4px 4px 0 0; box-shadow: none; }
+    .column-cap { align-self: center; background: var(--panel); border-radius: 3px; font-size: 10px; line-height: 14px; font-weight: bold; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .column.resting .columns-part { opacity: .4; }
+    .column-tick { display: block; font-size: 10px; line-height: 16px; text-align: center; }
+    .column.picked .column-tick { color: var(--ink); font-weight: bold; }
+    .columns-name { margin: 0 2px; border-top: 1px solid var(--line); font-size: 10px; line-height: 16px; color: var(--muted); text-align: center; white-space: nowrap; }
     .section-label { font-size: 11px; color: var(--muted); font-weight: bold; }
     .chart-legend { display: flex; flex-direction: column; gap: 1px; font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .legend-group { display: grid; grid-template-columns: 7em 5em 3.5em; align-items: baseline; }
+    .legend-group { display: grid; grid-template-columns: 8.5em 4.5em 3.5em; align-items: baseline; }
     .legend-name { color: var(--ink); }
     .legend-total { text-align: right; padding-right: 8px; }
     .legend-items { display: flex; flex-wrap: wrap; gap: 0 8px; }
     .legend-item { display: inline-flex; align-items: center; gap: 3px; white-space: nowrap; }
-    .swatch { display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
+    .swatch { flex: none; display: inline-block; width: 9px; height: 9px; border-radius: 2px; }
     .catch-breakdown { white-space: normal; font-size: 11px; color: var(--muted); line-height: 1.3; }
     .goal { margin-bottom: 6px; }
     .goal.met .fill { background: #3f8f3a; }

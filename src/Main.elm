@@ -85,7 +85,7 @@ type Panel
 type Tab
     = ReportTab Int -- 季節のレポート。0がいまの季節の途中経過、1からは前の季節へさかのぼる
     | SkillTab (Maybe Skill) -- スキルツリーと、説明を見ているスキル
-    | ChartTab
+    | ChartTab (Maybe Int) -- グラフと、内訳を見ている季節（古い順の番号）
     | EventTab
 
 
@@ -1045,6 +1045,14 @@ menuView model =
 
                         _ ->
                             ( False, False )
+
+                isChart =
+                    case tab of
+                        ChartTab _ ->
+                            True
+
+                        _ ->
+                            False
             in
             div [ class "overlay" ]
                 [ div [ class "dialog menu", attribute "role" "dialog", attribute "aria-label" "ポーズメニュー" ]
@@ -1052,7 +1060,7 @@ menuView model =
                         [ Html.nav [ class "tabs" ]
                             [ tabButton "📋" "レポート" isReport (ReportTab 0)
                             , tabButton "🌳" "スキル" isSkill (SkillTab Nothing)
-                            , tabButton "📈" "グラフ" (tab == ChartTab) ChartTab
+                            , tabButton "📈" "グラフ" isChart (ChartTab Nothing)
                             , tabButton "📜" "できごと" (tab == EventTab) EventTab
                             ]
                         , button [ class "start menu-close", attribute "aria-label" "池にもどる", onClick (Open NoPanel) ]
@@ -1070,8 +1078,8 @@ menuView model =
                                 }
                                 model.world
 
-                        ChartTab ->
-                            chartsPanel model.world
+                        ChartTab picked ->
+                            chartsPanel picked model.world
 
                         EventTab ->
                             logView model
@@ -1731,44 +1739,46 @@ type alias Layer record =
     { name : String, color : String, pick : record -> Float }
 
 
+{-| 手段の色。隣り合う色が、色覚の違いによらず見分けられる並びにしてある（順番を変えたら、確かめなおす）
+-}
 meansLayers : List (Layer Catches)
 meansLayers =
     let
         color means =
             case means of
                 ByHand ->
-                    "#e39a3c"
+                    "#257de0"
 
                 ByNet ->
-                    "#2f7fb8"
+                    "#f47230"
 
                 ByClub ->
-                    "#8a63b8"
+                    "#00b894"
 
                 ByDigging ->
-                    "#7a5a45"
+                    "#f2a600"
 
                 ByTrap ->
-                    "#c0392b"
+                    "#ee7fac"
 
                 ByDerby ->
-                    "#2f9c8a"
+                    "#008a17"
 
                 ByDraining ->
-                    "#66788a"
+                    "#6a4ce2"
 
                 ByWaterway ->
-                    "#c2a02c"
+                    "#ec4647"
     in
     List.map (\means -> { name = Catches.label means, color = color means, pick = Catches.got means >> Crayfish.total }) Catches.allMeans
 
 
 sizeLayers : List (Layer Crayfish.Census)
 sizeLayers =
-    [ { name = "稚ザリ", color = "#f7c6bd", pick = Crayfish.get Juvenile }
-    , { name = "S", color = "#eda092", pick = Crayfish.get Subadult }
-    , { name = "M", color = "#d9604f", pick = Crayfish.adultsOf Medium }
-    , { name = "L", color = "#9b1515", pick = Crayfish.adultsOf Large }
+    [ { name = "稚ザリ", color = "#eda092", pick = Crayfish.get Juvenile }
+    , { name = "S", color = "#df6f5e", pick = Crayfish.get Subadult }
+    , { name = "M", color = "#bd3a30", pick = Crayfish.adultsOf Medium }
+    , { name = "L", color = "#7d1010", pick = Crayfish.adultsOf Large }
     ]
 
 
@@ -1777,26 +1787,167 @@ sizeLayers =
 layeredChart : String -> List (Layer record) -> List ( String, Int ) -> List record -> Html Msg
 layeredChart name layers counts records =
     let
-        whole =
-            List.sum (List.map Tuple.second counts)
-
-        countOf layer =
-            counts |> List.filter (\( n, _ ) -> n == layer.name) |> List.map Tuple.second |> List.sum
-
         used =
-            List.filter (\layer -> countOf layer > 0) layers
-
-        legendRow layer =
-            div [ class "legend-group" ]
-                [ span [ class "legend-item legend-name" ] [ span [ class "swatch", style "background" layer.color ] [], text layer.name ]
-                , span [ class "num legend-total" ] [ text (String.fromInt (countOf layer) ++ "匹") ]
-                , span [ class "num" ] [ text (int (100 * toFloat (countOf layer) / toFloat (max 1 whole)) ++ "%") ]
-                ]
+            present counts layers
     in
     div [ class "crayfish-chart" ]
         [ div [ style "height" "110px" ]
             [ Charts.stacked { w = 240, h = 110, label = name } (List.map (\layer -> { color = layer.color, values = List.map layer.pick records }) used) ]
-        , div [ class "chart-legend" ] (List.map legendRow (List.reverse used))
+        , legend used counts
+        ]
+
+
+{-| 1匹でも数えた層だけ
+-}
+present : List ( String, Int ) -> List (Layer record) -> List (Layer record)
+present counts =
+    List.filter (\layer -> countOf layer.name counts > 0)
+
+
+countOf : String -> List ( String, Int ) -> Int
+countOf name counts =
+    counts |> List.filter (\( n, _ ) -> n == name) |> List.map Tuple.second |> List.sum
+
+
+{-| 凡例：層の名前・数・割合。グラフの積み上げと同じく上から並べる
+-}
+legend : List (Layer record) -> List ( String, Int ) -> Html Msg
+legend layers counts =
+    let
+        whole =
+            List.sum (List.map Tuple.second counts)
+
+        row layer =
+            div [ class "legend-group" ]
+                [ span [ class "legend-item legend-name" ] [ span [ class "swatch", style "background" layer.color ] [], text layer.name ]
+                , span [ class "num legend-total" ] [ text (String.fromInt (countOf layer.name counts) ++ "匹") ]
+                , span [ class "num" ] [ text (int (100 * toFloat (countOf layer.name counts) / toFloat (max 1 whole)) ++ "%") ]
+                ]
+    in
+    div [ class "chart-legend" ] (List.map row (List.reverse layers))
+
+
+{-| 季節ごとの駆除数。棒を押すと、その季節の内訳を凡例に出す（もう一度押すと全期間に戻る）
+-}
+harvestPanel : Maybe Int -> World -> Html Msg
+harvestPanel picked w =
+    let
+        -- 続けて遊んで長くなったら、棒が細くなりすぎないように新しい6年分だけを描く
+        seasons =
+            List.reverse (List.take 24 (World.reportSoFar w :: w.reports))
+
+        chosen =
+            picked |> Maybe.andThen (\i -> List.drop i seasons |> List.head)
+
+        nameOf r =
+            String.fromInt r.year ++ "年目の" ++ Calendar.seasonLabel r.season
+
+        meansCounts caught =
+            Catches.table caught |> List.map (Tuple.mapBoth Catches.label .total)
+
+        sizeCounts caught =
+            let
+                sum =
+                    Catches.sumRows (Catches.table caught)
+            in
+            [ ( "稚ザリ", sum.juvenile ), ( "S", sum.subadult ), ( "M", sum.medium ), ( "L", sum.large ) ]
+
+        shown =
+            chosen |> Maybe.map .caught |> Maybe.withDefault w.caught
+
+        whole =
+            Catches.sumRows (Catches.table w.caught)
+
+        now =
+            Catches.sumRows (Catches.table shown)
+
+        chart name layers countsOf valueOf =
+            let
+                used =
+                    present (countsOf w.caught) layers
+
+                column r =
+                    { group = String.fromInt r.year ++ "年目"
+                    , tick = Calendar.seasonLabel r.season
+                    , detail =
+                        nameOf r
+                            ++ "："
+                            ++ String.fromInt (Catches.sumRows (Catches.table r.caught)).total
+                            ++ "匹"
+                            ++ (case List.filter (\( _, n ) -> n > 0) (countsOf r.caught) of
+                                    [] ->
+                                        ""
+
+                                    counts ->
+                                        "（" ++ String.join "・" (List.map (\( n, k ) -> n ++ String.fromInt k) counts) ++ "）"
+                               )
+                    , parts = List.map (\layer -> { color = layer.color, value = valueOf layer r.caught }) used
+                    }
+            in
+            div [ class "harvest-chart" ]
+                [ span [ class "section-label" ] [ text name ]
+                , Charts.columns { label = name ++ "の、季節ごとの駆除数", picked = picked, onPick = pick } (List.map column seasons)
+                , legend used (countsOf shown)
+                ]
+
+        pick i =
+            Open
+                (Menu
+                    (ChartTab
+                        (if picked == Just i then
+                            Nothing
+
+                         else
+                            Just i
+                        )
+                    )
+                )
+
+        notes =
+            [ if List.length w.reports >= 24 then
+                "グラフは新しい6年分です。"
+
+              else
+                ""
+            , case w.reports |> List.reverse |> List.head of
+                Just r ->
+                    if r.days < 60 && List.length w.reports < 24 then
+                        "始めの春は、5月だけの数です。"
+
+                    else
+                        ""
+
+                Nothing ->
+                    ""
+            , "右端の" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "は、まだ途中です。"
+            , if now.brooding > 0 then
+                "M・Lのうち、抱卵メスは" ++ String.fromInt now.brooding ++ "匹。"
+
+              else
+                ""
+            ]
+    in
+    div [ class "panel harvest" ]
+        [ div [ class "panel-head" ] [ h3 [] [ text "🦞 季節ごとの駆除" ], span [ class "num" ] [ text ("これまで " ++ String.fromInt whole.total ++ "匹") ] ]
+        , if whole.total == 0 then
+            p [ class "hint" ] [ text "まだ記録がありません" ]
+
+          else
+            div []
+                [ p [ class "harvest-scope" ]
+                    (case chosen of
+                        Just r ->
+                            [ Html.strong [] [ text (nameOf r ++ " " ++ String.fromInt now.total ++ "匹") ], text "　もう一度押すと、合計に戻ります" ]
+
+                        Nothing ->
+                            [ Html.strong [] [ text "これまでの合計" ], text "　棒を押すと、季節の内訳が出ます" ]
+                    )
+                , div [ class "harvest-charts" ]
+                    [ chart "手段ごと" meansLayers meansCounts (\layer c -> layer.pick c)
+                    , chart "大きさごと" sizeLayers sizeCounts (\layer c -> layer.pick (Catches.census c))
+                    ]
+                , p [ class "hint" ] [ text (String.concat notes) ]
+                ]
         ]
 
 
@@ -1926,8 +2077,8 @@ goalsPanel w =
         ]
 
 
-chartsPanel : World -> Html Msg
-chartsPanel w =
+chartsPanel : Maybe Int -> World -> Html Msg
+chartsPanel picked w =
     let
         history =
             List.reverse w.history
@@ -1938,18 +2089,8 @@ chartsPanel w =
                 , Charts.sparkline { color = color, w = 200, h = 30, label = label } (List.map pick history)
                 ]
 
-        rows =
-            Catches.table w.caught
-
-        whole =
-            Catches.sumRows rows
-
         weeks =
             List.reverse (World.weeklyCatches w)
-
-        -- 週ごとの累計（古い順）
-        totals =
-            List.reverse (w.caught :: List.map .caught w.history)
 
         -- 残りの推定。推定を始めてからの分だけを描く
         remainingPanel now =
@@ -1986,25 +2127,8 @@ chartsPanel w =
             series (Natives.label n) color (\s -> Natives.get n s.natives) (int (Natives.get n w.natives))
     in
     div [ class "more" ]
-        [ World.estimate w |> Maybe.map remainingPanel |> Maybe.withDefault (text "")
-        , div [ class "panel" ]
-            [ div [ class "panel-head" ] [ h3 [] [ text "🦞 これまでの駆除（累計）" ], span [ class "num" ] [ text (String.fromInt whole.total ++ "匹") ] ]
-            , if whole.total == 0 then
-                p [ class "hint" ] [ text "まだ記録がありません" ]
-
-              else
-                div []
-                    [ span [ class "section-label" ] [ text "手段ごと" ]
-                    , layeredChart "手段ごとの駆除数" meansLayers (List.map (Tuple.mapBoth Catches.label .total) rows) totals
-                    , span [ class "section-label" ] [ text "大きさごと" ]
-                    , layeredChart "大きさごとの駆除数" sizeLayers [ ( "稚ザリ", whole.juvenile ), ( "S", whole.subadult ), ( "M", whole.medium ), ( "L", whole.large ) ] (List.map Catches.census totals)
-                    , if whole.brooding > 0 then
-                        p [ class "hint" ] [ text ("M・Lのうち、抱卵メスは" ++ String.fromInt whole.brooding ++ "匹") ]
-
-                      else
-                        text ""
-                    ]
-            ]
+        [ harvestPanel picked w
+        , World.estimate w |> Maybe.map remainingPanel |> Maybe.withDefault (text "")
         , div [ class "panel" ]
             (h3 [] [ text "🔎 週ごとの駆除" ]
                 :: div [ class "series" ]

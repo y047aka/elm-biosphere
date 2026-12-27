@@ -1,8 +1,15 @@
-module View.Charts exposing (sparkline, stacked)
+module View.Charts exposing (Column, columns, sparkline, stacked)
 
-{-| 個体数の推移を示す小さな折れ線グラフ（1系列の `sparkline` と、積み上げの `stacked`）。
+{-| 小さなグラフ。
+
+  - `sparkline`・`stacked`：ある時点の数（個体数など）の推移を示す折れ線と、積み上げの面
+  - `columns`：期間ごとの数を比べる積み上げ棒
+
 -}
 
+import Html exposing (Html, div, span, text)
+import Html.Attributes exposing (attribute, class, classList, style, title, type_)
+import Html.Events exposing (onClick)
 import Svg exposing (Svg)
 import Svg.Attributes as A
 
@@ -153,3 +160,110 @@ stacked { w, h, label } layers =
                     []
                )
         )
+
+
+{-| 積み上げ棒の1本。`group` は棒をまとめる名前（年）、`tick` は棒の下の名前（季節）、`detail` は読み上げと吹き出しの説明。
+`parts` は下から順に積む（目に見えないほど小さい分は描かない）
+-}
+type alias Column =
+    { group : String, tick : String, detail : String, parts : List { color : String, value : Float } }
+
+
+{-| 期間ごとの積み上げ棒グラフ。棒を押すと、古い順の番号で知らせる。
+数字は、いちばん高い棒と選んだ棒の上にだけ書く。ほかは目盛りと、選んだときの内訳で読む
+-}
+columns : { label : String, picked : Maybe Int, onPick : Int -> msg } -> List Column -> Html msg
+columns { label, picked, onPick } all =
+    let
+        total c =
+            List.sum (List.map .value c.parts)
+
+        highest =
+            List.map total all |> List.maximum |> Maybe.withDefault 0
+
+        top =
+            niceTop highest
+
+        percent v =
+            String.fromFloat (100 * v / top) ++ "%"
+
+        peak =
+            List.indexedMap Tuple.pair all |> List.filter (\( _, c ) -> total c == highest) |> List.head |> Maybe.map Tuple.first
+
+        gridline v =
+            div [ class "columns-line", style "bottom" (percent v) ] [ span [] [ text (String.fromInt (round v)) ] ]
+
+        segment part =
+            div [ class "columns-part", style "height" (percent part.value), style "background" part.color ] []
+
+        column ( i, c ) =
+            Html.button
+                [ classList [ ( "column", True ), ( "picked", picked == Just i ), ( "resting", picked /= Nothing && picked /= Just i ) ]
+                , type_ "button"
+                , title c.detail
+                , attribute "aria-label" c.detail
+                , attribute "aria-pressed"
+                    (if picked == Just i then
+                        "true"
+
+                     else
+                        "false"
+                    )
+                , onClick (onPick i)
+                ]
+                [ span [ class "column-plot" ]
+                    (List.map segment (List.filter (\p -> p.value / top > 0.004) c.parts)
+                        ++ (if picked == Just i || (picked == Nothing && peak == Just i && highest > 0) then
+                                [ span [ class "column-cap" ] [ text (String.fromInt (round (total c))) ] ]
+
+                            else
+                                []
+                           )
+                    )
+                , span [ class "column-tick" ] [ text c.tick ]
+                ]
+
+        -- 続いている同じ年の棒をまとめる
+        groups =
+            List.foldr
+                (\( i, c ) acc ->
+                    case acc of
+                        ( name, members ) :: rest ->
+                            if name == c.group then
+                                ( name, ( i, c ) :: members ) :: rest
+
+                            else
+                                ( c.group, [ ( i, c ) ] ) :: acc
+
+                        [] ->
+                            [ ( c.group, [ ( i, c ) ] ) ]
+                )
+                []
+                (List.indexedMap Tuple.pair all)
+
+        group ( name, members ) =
+            div [ class "columns-group", style "flex-grow" (String.fromInt (List.length members)) ]
+                [ div [ class "columns-row" ] (List.map column members)
+                , div [ class "columns-name" ] [ text name ]
+                ]
+    in
+    div [ class "columns", attribute "role" "group", attribute "aria-label" label ]
+        [ div [ class "columns-grid" ] (List.map gridline [ 0, top / 2, top ])
+        , div [ class "columns-groups" ] (List.map group groups)
+        ]
+
+
+{-| 目盛りの上端：`x` 以上で、半分にしても切りのよい数
+-}
+niceTop : Float -> Float
+niceTop x =
+    let
+        climb unit =
+            case List.filter (\k -> k * unit >= x) [ 1, 1.2, 1.6, 2, 3, 4, 5, 6, 8, 10 ] of
+                k :: _ ->
+                    k * unit
+
+                [] ->
+                    climb (unit * 10)
+    in
+    climb 10
