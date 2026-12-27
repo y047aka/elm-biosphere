@@ -37,6 +37,8 @@ module Domain.World exposing
     , step
     , totalCaught
     , weeklyCatches
+    , MonthCatches
+    , monthlyCatches
     , estimate
     , trapsPlaced
     , trapsWorking
@@ -111,6 +113,8 @@ type alias World =
     , initialAdults : Float
     , seasonStart : SeasonStart
     , reports : List Report -- これまでの季節のレポート（新しい順）
+    , months : List MonthCatches -- 終わった月の駆除（新しい順）
+    , monthStart : Catches -- いまの月のはじめまでの累計
     , kaiboriYears : List Int
     , disturbance : Disturbance
     , clarity : Clarity
@@ -147,6 +151,12 @@ type Plan
     = KaiboriPlan -- 10月中旬：この冬に池干しをするか
 
 
+{-| ひと月に駆除した分。`lastDay` は、その月の終わりの日（いまの月なら、きょう）
+-}
+type alias MonthCatches =
+    { lastDay : Date, caught : Catches }
+
+
 {-| 季節のはじめの様子（季節のレポートで比べるため）
 -}
 type alias SeasonStart =
@@ -172,6 +182,13 @@ totalCaught w =
 weeklyCatches : World -> List Catches
 weeklyCatches w =
     List.map2 (\newer older -> Catches.since older.caught newer.caught) w.history (List.drop 1 w.history)
+
+
+{-| 月ごとの駆除の記録（新しい順。先頭は、いまの月の途中経過）
+-}
+monthlyCatches : World -> List MonthCatches
+monthlyCatches w =
+    { lastDay = w.date, caught = Catches.since w.monthStart w.caught } :: w.months
 
 
 {-| 残っているザリガニの推定（スキル「生息数の推定」）。週に1回の記録ごとに更新する。
@@ -252,6 +269,8 @@ init site opening upstream carried seedValue =
             , initialAdults = 1
             , seasonStart = { day = 0, adults = 1, mark = emptyMark, caught = Catches.empty, natives = natives, plantCover = 0 }
             , reports = []
+            , months = []
+            , monthStart = Catches.empty
             , kaiboriYears = []
             , disturbance = Disturbance.none
             , clarity = Water.initialClarity
@@ -439,7 +458,7 @@ step world =
             stepEcology world
 
         w2 =
-            watchQuiet <| weekly (noteHelpers w1 <| postSearch <| clubSearch <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
+            watchQuiet <| monthly <| weekly (noteHelpers w1 <| postSearch <| clubSearch <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
     in
     narrate before w2 ecoStories
         |> Tuple.mapFirst refreshPlan
@@ -1233,6 +1252,20 @@ weekly w =
         w
 
 
+{-| 月が変わった日に、終わった月の駆除を書きとめる
+-}
+monthly : World -> World
+monthly w =
+    if Calendar.isMonthStart w.date then
+        { w
+            | months = { lastDay = Calendar.yesterday w.date, caught = Catches.since w.monthStart w.caught } :: w.months
+            , monthStart = w.caught
+        }
+
+    else
+        w
+
+
 recordSnapshot : World -> World
 recordSnapshot w =
     let
@@ -1437,7 +1470,7 @@ reportSoFar w =
 -}
 reportFor : Date -> World -> Report
 reportFor day w =
-    { year = Calendar.gameYear day
+    { year = Calendar.seasonYear day
     , season = Calendar.season day
     , days = Calendar.daysElapsed w.date - w.seasonStart.day
     , start = w.seasonStart.mark

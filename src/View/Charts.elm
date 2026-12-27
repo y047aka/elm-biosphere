@@ -169,10 +169,10 @@ type alias Column =
     { group : String, tick : String, detail : String, sum : Int, parts : List { color : String, value : Float } }
 
 
-{-| 期間ごとの積み上げ棒グラフ。棒を押すと、古い順の番号で知らせる。
-数字は、いちばん高い棒と選んだ棒の上にだけ書く。ほかは目盛りと、選んだときの内訳で読む
+{-| 期間ごとの積み上げ棒グラフ。棒を押すと、古い順の番号で知らせる。`picked` の棒は目立たせる。
+数字は、いちばん高い棒（選んでいれば、その中でいちばん高い棒）の上にだけ書く。ほかは目盛りと、選んだときの内訳で読む
 -}
-columns : { label : String, picked : Maybe Int, onPick : Int -> msg } -> List Column -> Html msg
+columns : { label : String, picked : List Int, onPick : Int -> msg } -> List Column -> Html msg
 columns { label, picked, onPick } all =
     let
         total c =
@@ -187,8 +187,22 @@ columns { label, picked, onPick } all =
         percent v =
             String.fromFloat (100 * v / top) ++ "%"
 
+        isPicked i =
+            List.member i picked
+
         peak =
-            List.indexedMap Tuple.pair all |> List.filter (\( _, c ) -> total c == highest) |> List.head |> Maybe.map Tuple.first
+            List.indexedMap Tuple.pair all
+                |> List.filter (\( i, _ ) -> List.isEmpty picked || isPicked i)
+                |> List.sortBy (\( _, c ) -> -(total c))
+                |> List.head
+                |> Maybe.andThen
+                    (\( i, _ ) ->
+                        if highest > 0 then
+                            Just i
+
+                        else
+                            Nothing
+                    )
 
         gridline v =
             div [ class "columns-line", style "bottom" (percent v) ] [ span [] [ text (String.fromInt (round v)) ] ]
@@ -198,12 +212,12 @@ columns { label, picked, onPick } all =
 
         column ( i, c ) =
             Html.button
-                [ classList [ ( "column", True ), ( "picked", picked == Just i ), ( "resting", picked /= Nothing && picked /= Just i ) ]
+                [ classList [ ( "column", True ), ( "picked", isPicked i ), ( "resting", not (List.isEmpty picked || isPicked i) ) ]
                 , type_ "button"
                 , title c.detail
                 , attribute "aria-label" c.detail
                 , attribute "aria-pressed"
-                    (if picked == Just i then
+                    (if isPicked i then
                         "true"
 
                      else
@@ -213,7 +227,7 @@ columns { label, picked, onPick } all =
                 ]
                 [ span [ class "column-plot" ]
                     (List.map segment (List.filter (\p -> p.value / top > 0.004) c.parts)
-                        ++ (if picked == Just i || (picked == Nothing && peak == Just i && highest > 0) then
+                        ++ (if peak == Just i then
                                 [ span [ class "column-cap" ] [ text (String.fromInt c.sum) ] ]
 
                             else
@@ -242,12 +256,20 @@ columns { label, picked, onPick } all =
                 (List.indexedMap Tuple.pair all)
 
         group ( name, members ) =
-            div [ class "columns-group", style "flex-grow" (String.fromInt (List.length members)) ]
+            let
+                count =
+                    String.fromInt (List.length members)
+            in
+            div
+                [ class "columns-group"
+                , style "flex-grow" count
+                , style "max-width" (String.fromInt (44 * List.length members) ++ "px")
+                ]
                 [ div [ class "columns-row" ] (List.map column members)
                 , div [ class "columns-name" ] [ text name ]
                 ]
     in
-    div [ class "columns", attribute "role" "group", attribute "aria-label" label ]
+    div [ classList [ ( "columns", True ), ( "many", List.length all > 24 ) ], attribute "role" "group", attribute "aria-label" label ]
         [ div [ class "columns-grid" ] (List.map gridline [ 0, top / 2, top ])
         , div [ class "columns-groups" ] (List.map group groups)
         ]

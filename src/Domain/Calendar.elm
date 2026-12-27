@@ -7,7 +7,9 @@ module Domain.Calendar exposing
     , formatDay
     , yesterday
     , isSeasonStart
+    , isMonthStart
     , gameYear
+    , seasonYear
     , firstYear
     , nextSpring
     , add
@@ -109,6 +111,17 @@ gameYear (Date d) =
     d.before + d.day // 365 + 1
 
 
+{-| その日の季節が何年目のものか。年は5月1日に改まるので、3〜5月の春は、終わる日（5月31日）の年で数える
+-}
+seasonYear : Date -> Int
+seasonYear date =
+    if month date == 3 || month date == 4 then
+        gameYear date + 1
+
+    else
+        gameYear date
+
+
 {-| いまの池で始めた年
 -}
 firstYear : Date -> Int
@@ -191,6 +204,13 @@ season date =
 isSeasonStart : Date -> Bool
 isSeasonStart date =
     season date /= season (yesterday date)
+
+
+{-| 月が変わった日か
+-}
+isMonthStart : Date -> Bool
+isMonthStart date =
+    dayOfMonth date == 1
 
 
 seasonLabel : Season -> String
