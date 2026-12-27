@@ -85,7 +85,6 @@ type Panel
 type Tab
     = ReportTab Int -- 季節のレポート。0がいまの季節の途中経過、1からは前の季節へさかのぼる
     | SkillTab (Maybe Skill) -- スキルツリーと、説明を見ているスキル
-    | CatchTab -- ザリガニの駆除の記録
     | ShoreTab -- 在来の生きものと、水草・透明度・コイ
     | EventTab
 
@@ -979,7 +978,7 @@ view model =
                 , div [ class "top" ]
                     [ div [ class "top-bar" ]
                         [ dateView model.world, recoveryView model.world, caughtCount model.world, menuButtons model.world ]
-                    , newsView model
+                    , div [ class "top-below" ] [ newsView model, weeklyView model.world ]
                     ]
                 , menuView model
                 , planView model
@@ -1000,7 +999,7 @@ layoutClass layout =
             "tall"
 
 
-{-| ポーズメニュー：季節のレポート・スキル・駆除・水辺・できごとを、タブで切り替える。開いている間は時間が止まる
+{-| ポーズメニュー：季節のレポート・スキル・水辺・できごとを、タブで切り替える。開いている間は時間が止まる
 -}
 menuView : Model -> Html Msg
 menuView model =
@@ -1053,7 +1052,6 @@ menuView model =
                         [ Html.nav [ class "tabs" ]
                             [ tabButton "📋" "レポート" isReport (ReportTab 0)
                             , tabButton "🌳" "スキル" isSkill (SkillTab Nothing)
-                            , tabButton "🦞" "駆除" (tab == CatchTab) CatchTab
                             , tabButton "🌿" "水辺" (tab == ShoreTab) ShoreTab
                             , tabButton "📜" "できごと" (tab == EventTab) EventTab
                             ]
@@ -1071,9 +1069,6 @@ menuView model =
                                 , selected = selected
                                 }
                                 model.world
-
-                        CatchTab ->
-                            catchesTab model.world
 
                         ShoreTab ->
                             shoreTab model.world
@@ -1119,6 +1114,7 @@ reportTab ago w =
                 , div [ class "more" ]
                     [ div [ class "panel" ] [ reportTable w r ]
                     , harvestNow w
+                    , remainingPanel w
                     , goalsPanel w
                     , div [ class "stack" ] [ conditionPanel w, belongingsPanel w ]
                     ]
@@ -1417,7 +1413,7 @@ mapCard map =
             [ Html.summary [] [ text "遊びかた" ]
             , p [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
             , p [] [ text "🌳 スキルツリーで、できることを増やす" ]
-            , p [] [ text "⏸ 季節のレポートや、駆除と水辺の記録は「メニュー」で確認（時間が止まります）" ]
+            , p [] [ text "⏸ 季節のレポートや、水辺の記録は「メニュー」で確認（時間が止まります）" ]
             ]
         ]
 
@@ -1436,27 +1432,53 @@ dateView w =
         ]
 
 
-{-| これまでに駆除したザリガニの数と、先週の分。
-残っている数は現実の池では数えられないので、「生息数の推定」を習得したときだけ、先週の分の代わりに出す
+{-| これまでに駆除したザリガニの数。残っている数は現実の池では数えられないので、「生息数の推定」を習得したときだけ添える
 -}
 caughtCount : World -> Html Msg
 caughtCount w =
-    div [ class "pill crayfish-count", title "これまでに駆除したアメリカザリガニの数。手段や大きさの内訳は「メニュー」で見られます" ]
+    div [ class "pill crayfish-count", title "これまでに駆除したアメリカザリガニの数。手段や大きさの内訳は「メニュー」のレポートで見られます" ]
         [ span [] [ text "🦞 駆除", span [ class "caught-word" ] [ text "したザリガニ" ], text " ", span [ class "num" ] [ text (int (World.totalCaught w)) ], text "匹" ]
         , if World.eradicated w then
             span [ class "pill-note" ] [ text "🎉 根絶" ]
 
           else
-            case ( World.estimate w, World.weeklyCatches w ) of
-                ( Just remaining, _ ) ->
+            case World.estimate w of
+                Just remaining ->
                     span [ class "pill-note" ] [ text ("残り約" ++ approx (Crayfish.total remaining) ++ "匹") ]
 
-                ( Nothing, lastWeek :: _ ) ->
-                    span [ class "pill-note" ] [ text ("先週 " ++ int (Catches.total lastWeek) ++ "匹") ]
-
-                _ ->
+                Nothing ->
                     text ""
         ]
+
+
+{-| 池の画面に重ねる、週ごとの駆除数。新しい12週を棒で描き、右端が先週。始めの1週が終わってから出し、根絶したらしまう
+-}
+weeklyView : World -> Html Msg
+weeklyView w =
+    let
+        weeks =
+            World.weeklyCatches 12 w |> List.map (Catches.total >> round)
+
+        -- 数匹の週が大きく見えすぎないように、目盛りの上端は10匹より下げない
+        top =
+            weeks |> List.maximum |> Maybe.withDefault 0 |> max 10
+
+        bar n =
+            span [ class "weekly-bar", style "height" (String.fromFloat (100 * toFloat n / toFloat top) ++ "%") ] []
+    in
+    case ( World.eradicated w, weeks ) of
+        ( False, lastWeek :: _ ) ->
+            div
+                [ class "weekly"
+                , attribute "role" "img"
+                , attribute "aria-label" ("先週の駆除 " ++ String.fromInt lastWeek ++ "匹。新しい順に " ++ String.join "、" (List.map String.fromInt weeks))
+                ]
+                [ div [ class "weekly-head" ] [ text "先週の駆除 ", span [ class "num" ] [ text (String.fromInt lastWeek) ], text "匹" ]
+                , div [ class "weekly-bars" ] (List.map bar (List.reverse weeks))
+                ]
+
+        _ ->
+            text ""
 
 
 {-| 推定した数
@@ -1490,7 +1512,7 @@ newsView model =
     Html.Keyed.node "div" [ class "news-list", attribute "role" "status" ] (List.map item (List.take 3 (main_ ++ minor)))
 
 
-{-| いまの池：季節のレポートの表にない数字（水温・水位・これまでの駆除と、先週の手間あたりの捕獲）
+{-| いまの池：季節のレポートの表にない数字（水温・水位）
 -}
 conditionPanel : World -> Html Msg
 conditionPanel w =
@@ -1517,29 +1539,6 @@ conditionPanel w =
             [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃（ザリガニは" ++ activityText ++ "）") ]
         , div [ class "stat", title "水の透明度。ザリガニやコイが泥をかき回すと濁り、水草が戻ると澄みます。濁ると光が届かず水草が育ちにくくなります" ]
             [ text ("🌊 " ++ Water.label w.water ++ "・水は" ++ clarityText (World.transparency w)) ]
-        , case World.estimate w of
-            Just remaining ->
-                div [ class "stat", title "駆除の記録から推定した数です。週に1回更新します" ]
-                    [ text ("📊 残りの推定 約" ++ approx (Crayfish.total remaining) ++ "匹")
-                    , div [ class "catch-breakdown" ]
-                        [ text
-                            ("稚ザリ "
-                                ++ approx (Crayfish.get Juvenile remaining)
-                                ++ "・S "
-                                ++ approx (Crayfish.get Subadult remaining)
-                                ++ "・M "
-                                ++ approx (Crayfish.adultsOf Medium remaining)
-                                ++ "・L "
-                                ++ approx (Crayfish.adultsOf Large remaining)
-                                ++ "（うち抱卵メス "
-                                ++ approx (Crayfish.brooding remaining)
-                                ++ "）"
-                            )
-                        ]
-                    ]
-
-            Nothing ->
-                text ""
         ]
 
 
@@ -1580,7 +1579,7 @@ menuButtons : World -> Html Msg
 menuButtons w =
     div [ class "panel-buttons" ]
         [ treeButton w
-        , button [ class "details-button", attribute "aria-label" "メニュー", title "時間を止めて、レポート・スキル・駆除と水辺の記録・できごとを見る（Esc）", onClick (Open (Menu (ReportTab 0))) ]
+        , button [ class "details-button", attribute "aria-label" "メニュー", title "時間を止めて、レポート・スキル・水辺の記録・できごとを見る（Esc）", onClick (Open (Menu (ReportTab 0))) ]
             [ span [ class "pause-mark" ] [], span [ class "details-word" ] [ text "メニュー" ] ]
         ]
 
@@ -2037,63 +2036,31 @@ goalsPanel w =
         ]
 
 
-{-| ザリガニの駆除の記録
+{-| 残りの推定。推定を始めてからの分だけを描く。「生息数の推定」を習得するまでは出さない
 -}
-catchesTab : World -> Html Msg
-catchesTab w =
-    let
-        weeks =
-            List.reverse (World.weeklyCatches w)
-
-        -- 残りの推定。推定を始めてからの分だけを描く
-        remainingPanel now =
-            div [ class "panel" ]
+remainingPanel : World -> Html Msg
+remainingPanel w =
+    case World.estimate w of
+        Just now ->
+            let
+                records =
+                    w.history |> List.filter .surveyed |> List.reverse |> List.map .crayfish
+            in
+            div [ class "panel remaining" ]
                 [ div [ class "panel-head" ] [ h3 [] [ text "📊 残りの推定" ], span [ class "num" ] [ text ("約" ++ approx (Crayfish.total now) ++ "匹") ] ]
-                , layeredChart "残っているザリガニの推定"
-                    sizeLayers
-                    (List.map (\layer -> ( layer.name, Report.approximate (layer.pick now) )) sizeLayers)
-                    (w.history |> List.filter .surveyed |> List.reverse |> List.map .crayfish)
+                , if List.length records < 2 then
+                    p [ class "hint" ] [ text "推移のグラフは、記録が2週分たまると出ます。" ]
+
+                  else
+                    layeredChart "残っているザリガニの推定"
+                        sizeLayers
+                        (List.map (\layer -> ( layer.name, Report.approximate (layer.pick now) )) sizeLayers)
+                        records
                 , p [ class "hint" ] [ text ("推定を始めてからの推移（週に1回更新）。M・Lのうち、抱卵メスは約" ++ approx (Crayfish.brooding now) ++ "匹") ]
                 ]
 
-        -- 使った週だけをつないだ、手間あたりの捕獲の推移
-        rateSeries ( means, color ) =
-            case ( Catches.effortLabel means, List.filterMap (Catches.perEffort means) weeks ) of
-                ( Just unit, (_ :: _) as values ) ->
-                    let
-                        name =
-                            Catches.label means ++ "（" ++ unit ++ "あたり）"
-                    in
-                    [ div [ class "series" ]
-                        [ div [ class "series-label" ] [ span [] [ text name ], span [ class "num" ] [ text (values |> List.reverse |> List.head |> Maybe.map Catches.decimal |> Maybe.withDefault "") ] ]
-                        , Charts.sparkline { color = color, w = 200, h = 30, label = name } values
-                        ]
-                    ]
-
-                _ ->
-                    []
-
-        rates =
-            List.map2 (\means layer -> ( means, layer.color )) Catches.allMeans meansLayers |> List.concatMap rateSeries
-    in
-    div [ class "more" ]
-        [ harvestNow w
-        , World.estimate w |> Maybe.map remainingPanel |> Maybe.withDefault (text "")
-        , div [ class "panel" ]
-            (h3 [] [ text "🔎 週ごとの駆除" ]
-                :: div [ class "series" ]
-                    [ div [ class "series-label" ] [ span [] [ text "1週間の駆除" ], span [ class "num" ] [ text ((List.reverse weeks |> List.head |> Maybe.map (Catches.total >> int) |> Maybe.withDefault "0") ++ "匹") ] ]
-                    , Charts.sparkline { color = "#c0392b", w = 200, h = 30, label = "1週間の駆除" } (List.map Catches.total weeks)
-                    ]
-                :: rates
-                ++ (if List.isEmpty rates then
-                        []
-
-                    else
-                        [ p [ class "hint" ] [ text "同じ手間で捕れる数は、池のザリガニが減るほど少なくなります。水温や、技・罠の改良でも変わります。残っている数は数えられないので、実際の駆除でもこれを目安にします。" ] ]
-                   )
-            )
-        ]
+        Nothing ->
+            text ""
 
 
 {-| 在来の生きものと水辺の、始めからの推移（週ごと）

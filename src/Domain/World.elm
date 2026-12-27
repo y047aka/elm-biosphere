@@ -178,11 +178,15 @@ totalCaught w =
     Catches.total w.caught
 
 
-{-| 週ごとの駆除の記録（新しい順。いまの週は、終わるまで入れない）
+{-| 新しい `n` 週の、週ごとの駆除の記録（新しい順。いまの週は、終わるまで入れない）
 -}
-weeklyCatches : World -> List Catches
-weeklyCatches w =
-    List.map2 (\newer older -> Catches.since older.caught newer.caught) w.history (List.drop 1 w.history)
+weeklyCatches : Int -> World -> List Catches
+weeklyCatches n w =
+    let
+        recent =
+            List.take (n + 1) w.history
+    in
+    List.map2 (\newer older -> Catches.since older.caught newer.caught) recent (List.drop 1 recent)
 
 
 {-| グラフに描く、ある日までの駆除の記録。季節と月は新しい順

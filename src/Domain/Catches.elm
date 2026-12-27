@@ -2,20 +2,19 @@ module Domain.Catches exposing
     ( Catches, Means(..), allMeans, label, icon
     , empty, record, since
     , got, census, total
-    , effort, perEffort, effortLabel, decimal
+    , effort
     , Row, table, sumRows
     )
 
 {-| 駆除の記録：どの手段で、どの大きさのザリガニを、どれだけの手間で捕ったか。
 
 現実の池では、残っているザリガニの数は数えられない。分かるのは捕った数と、かけた手間だけなので、
-画面にはこの記録を見せる。同じ手間で捕れる数（CPUE：単位努力量あたりの捕獲数）は、
-実際の駆除でも、増えたか減ったかの目安に使われる。
+画面にはこの記録を見せる。
 
 @docs Catches, Means, allMeans, label, icon
 @docs empty, record, since
 @docs got, census, total
-@docs effort, perEffort, effortLabel, decimal
+@docs effort
 @docs Row, table, sumRows
 
 -}
@@ -235,67 +234,6 @@ total =
 effort : Means -> Catches -> Float
 effort means c =
     (entry means c).effort
-
-
-{-| 手間1回分あたりに捕れた数。1度きりの催しは比べる相手がないので、出さない。
-池のザリガニが減るほど小さくなるが、技の上達や罠の改良でも変わる
--}
-perEffort : Means -> Catches -> Maybe Float
-perEffort means c =
-    let
-        e =
-            entry means c
-    in
-    if effortLabel means == Nothing || e.effort <= 0 then
-        Nothing
-
-    else
-        Just (Crayfish.total e.got / e.effort)
-
-
-{-| 手間の単位
--}
-effortLabel : Means -> Maybe String
-effortLabel means =
-    case means of
-        ByHand ->
-            Just "1回"
-
-        ByNet ->
-            Just "1回"
-
-        ByClub ->
-            Just "1回"
-
-        ByDigging ->
-            Just "1回"
-
-        ByTrap ->
-            Just "1個1日"
-
-        ByDerby ->
-            Nothing
-
-        ByDraining ->
-            Nothing
-
-        ByWaterway ->
-            Nothing
-
-
-{-| 小数点以下1桁（1未満は2桁）
--}
-decimal : Float -> String
-decimal x =
-    let
-        k =
-            if x < 1 then
-                100
-
-            else
-                10
-    in
-    String.fromFloat (toFloat (round (x * k)) / k)
 
 
 {-| 表の1行。M・Lには抱卵メスを含み、`brooding` はそのうちの抱卵メスの数

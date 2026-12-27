@@ -94,7 +94,13 @@
     .pill { display: flex; align-items: baseline; gap: 10px; padding: 5px 14px; border-radius: 999px; background: rgba(255,253,247,.88); box-shadow: 0 2px 10px rgba(40,34,26,.18); font-size: 13px; line-height: 1.5; font-weight: bold; white-space: nowrap; pointer-events: auto; }
     .pill .num { font-size: 16px; }
     .pill-note { font-size: 12px; color: #1f6a8c; }
-    .news-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; max-width: 100%; }
+    .top-below { display: flex; align-items: flex-start; gap: 8px; }
+    .news-list { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+    /* 週ごとの駆除数：棒は左へ行くほど古く、右端が先週 */
+    .weekly { flex: none; padding: 5px 12px 7px; border-radius: 12px; background: rgba(255,253,247,.8); box-shadow: 0 2px 10px rgba(40,34,26,.18); font-size: 12px; line-height: 1.5; }
+    .weekly-bars { display: flex; justify-content: flex-end; align-items: flex-end; gap: 2px; width: 142px; height: 34px; border-bottom: 1px solid #b9b09c; }
+    .weekly-bar { width: 10px; border-radius: 2px 2px 0 0; background: #c0392b; opacity: .55; }
+    .weekly-bar:last-child { opacity: 1; }
     .news { border: 0; gap: 7px; max-width: 100%; background: rgba(47,125,91,.92); color: #fff; font-size: 12px; text-align: left; animation: arrive .35s ease-out; }
     .news:hover, .news:focus-visible { background: #256a4c; }
     .news-text { white-space: normal; }
@@ -106,6 +112,12 @@
     .low > .top { left: 6px; right: 6px; top: 6px; }
     .low .pill { padding: 2px 12px; }
 
+    .low .weekly { padding: 2px 10px 5px; font-size: 11px; }
+    .low .weekly-bars { height: 22px; }
+
+    .tall .weekly { padding: 4px 9px 6px; font-size: 11px; }
+    .tall .weekly-bars { width: 118px; height: 26px; }
+    .tall .weekly-bar { width: 8px; }
     .tall > .top { left: 6px; right: 6px; top: 6px; }
     .tall .top-bar { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 6px 8px; }
     .tall .top-bar > * { justify-self: start; }
@@ -201,7 +213,7 @@
     .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
     .crayfish-chart { margin-top: 4px; }
     .crayfish-chart .stacked { width: 100%; height: 100%; }
-    .harvest { grid-column: 1 / -1; }
+    .harvest, .remaining { grid-column: 1 / -1; }
     .harvest-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .harvest-charts .columns { margin-bottom: 2px; }
     /* 季節ごとの積み上げ棒 */
