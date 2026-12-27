@@ -19959,23 +19959,25 @@ var $author$project$Main$sceneryOf = F2(
 				return _Utils_Tuple2(p, model.y);
 			},
 			model.co);
-		return A2(
-			$elm$core$Maybe$withDefault,
-			_Utils_Tuple2(
+		var _v0 = A2(
+			$elm$core$List$filter,
+			function (_v1) {
+				var p = _v1.a;
+				return _Utils_eq(p.o, site);
+			},
+			A2(
+				$elm$core$List$filterMap,
+				$elm$core$Basics$identity,
+				_List_fromArray(
+					[current, model.cx])));
+		if (_v0.b) {
+			var ready = _v0.a;
+			return ready;
+		} else {
+			return _Utils_Tuple2(
 				$author$project$View$PondScene$prepare(site),
-				model.av.cI ? $author$project$Main$Preparing : $author$project$Main$Unavailable),
-			$elm$core$List$head(
-				A2(
-					$elm$core$List$filter,
-					function (_v0) {
-						var p = _v0.a;
-						return _Utils_eq(p.o, site);
-					},
-					A2(
-						$elm$core$List$filterMap,
-						$elm$core$Basics$identity,
-						_List_fromArray(
-							[current, model.cx])))));
+				model.av.cI ? $author$project$Main$Preparing : $author$project$Main$Unavailable);
+		}
 	});
 var $author$project$Main$setAside = F2(
 	function (site, model) {

@@ -290,10 +290,12 @@ sceneryOf site model =
         current =
             Maybe.map (\p -> ( p, model.looks )) model.place
     in
-    List.filterMap identity [ current, model.spare ]
-        |> List.filter (\( p, _ ) -> p.site == site)
-        |> List.head
-        |> Maybe.withDefault
+    -- 風景を作るのは重いので、作り置きがないときだけ作る（Maybe.withDefault に渡すと、毎回作ってしまう）
+    case List.filterMap identity [ current, model.spare ] |> List.filter (\( p, _ ) -> p.site == site) of
+        ready :: _ ->
+            ready
+
+        [] ->
             ( PondScene.prepare site
             , if model.flags.webgl then
                 Preparing
