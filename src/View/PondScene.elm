@@ -366,7 +366,7 @@ view scene config given =
             in
             { config
                 | hover = config.hover |> Maybe.andThen (\c -> if here c then Just c else Nothing)
-                , popups = 
+                , popups =
                     List.filter
                         (\pop ->
                             case pop.spot of
