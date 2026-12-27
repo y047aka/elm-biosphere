@@ -1,24 +1,18 @@
 module Domain.Watershed exposing
-    ( Focus(..), focuses
-    , behind, join, assign, share
+    ( behind, join, share
     , step, recovered
     )
 
 {-| 谷あいのため池と、その上の棚田の小さな池を、ひとつの水系としてつなぐ。
 
 下の池に残ったザリガニは、水路をさかのぼって上の池へ入る。2つ目のステージの間は上の池が裏で進み、
-3つ目のステージでは、2つの池を合わせて手入れする。スキルとポイント、協力者は2つの池で共通。
+3つ目のステージでは、棚田の池と水路をプレイヤーが、谷あいの池を仲間が受け持つ。スキルとポイント、協力者は2つの池で共通。
 池の中の計算は `World` のまま変えない。
-
-
-# 仲間の受け持ち
-
-@docs Focus, focuses
 
 
 # つなぐ
 
-@docs behind, join, assign, share
+@docs behind, join, share
 
 
 # 進める
@@ -32,18 +26,6 @@ import Domain.Pond exposing (Site(..))
 import Domain.Story exposing (Story)
 import Domain.Waterway as Waterway
 import Domain.World as World exposing (Helpers(..), World)
-
-
-{-| 仲間が季節ごとに受け持つ所
--}
-type Focus
-    = Channel -- 2つの池をつなぐ水路で、上ってくるザリガニを止める
-    | Pond Site -- その池の中を探る
-
-
-focuses : List Focus
-focuses =
-    [ Channel, Pond ValleyPond, Pond TerracePond ]
 
 
 {-| 2つ目のステージの1日：谷あいの池 `valley` が1日進んだあと、上の池 `terrace` を裏で進める。
@@ -91,7 +73,10 @@ join { valley, terrace } =
         ( below, above ) =
             level ( valley, terrace )
     in
-    share { valley = linked 0 below, terrace = linked (World.totalCaught above) above }
+    share
+        { valley = linked 0 below |> World.assign Here
+        , terrace = linked (World.totalCaught above) above |> World.assign Elsewhere
+        }
 
 
 {-| スキル・協力者・ポイントを、2つの池でそろえる
@@ -114,24 +99,6 @@ share { valley, terrace } =
                 ( World.follow terrace valley, terrace )
     in
     { valley = tell t v, terrace = tell v t }
-
-
-{-| 仲間の受け持ちを決める
--}
-assign : Focus -> { valley : World, terrace : World } -> { valley : World, terrace : World }
-assign focus { valley, terrace } =
-    let
-        at site =
-            if focus == Pond site then
-                Here
-
-            else if focus == Channel then
-                OnChannel
-
-            else
-                Elsewhere
-    in
-    { valley = World.assign (at ValleyPond) valley, terrace = World.assign (at TerracePond) terrace }
 
 
 {-| 3つ目のステージの1日

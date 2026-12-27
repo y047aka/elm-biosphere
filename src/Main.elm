@@ -23,7 +23,7 @@ import Domain.Report as Report exposing (Report)
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Story(..))
 import Domain.Trouble as Trouble
-import Domain.Watershed as Watershed exposing (Focus)
+import Domain.Watershed as Watershed
 import Domain.Waterway as Waterway
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
@@ -160,8 +160,8 @@ type alias LogEntry =
 type alias Model =
     { world : World -- いま手入れしている池。3つ目のステージでは、最後に触れたほうの池
     , other : Maybe World -- もう1つの池：2つ目のステージでは裏で進む棚田の池、3つ目ではもう片方の池
-    , focus : Focus -- 3つ目のステージ：この季節に、仲間が受け持つ所
-    , turns : Int -- 3つ目のステージ：受け持ちを選んだ回数
+    , turns : Int -- 3つ目のステージ：越した季節の数
+    , peaked : Bool -- 3つ目のステージ：上ってくるザリガニの多い8〜10月を越えたか
     , cleared : Bool -- 2つの池がそろって目標に届いたことを、もう伝えたか
     , flags : Flags
     , screen : Screen
@@ -226,9 +226,9 @@ titled map opening place site kit flags =
     in
     { world = World.init site opening kit flags.seed
     , other = Nothing
-    , focus = Watershed.Channel
     , turns = 0
     , cleared = False
+    , peaked = False
     , flags = flags
     , screen = MapScreen
     , accumulator = 0
@@ -440,13 +440,13 @@ joinPonds model =
                     recordOf terrace.site model.map |> Maybe.map .done |> Maybe.withDefault False
 
                 ( layout, stage ) =
-                    arrange PondScene.Whole model.flags
+                    arrange PondScene.Canal model.flags
 
                 next =
-                    withPonds Watershed.join { model | dialog = [], panel = NoPanel, map = recorded model, layout = layout, stage = stage }
+                    turnTo Pond.TerracePond <| withPonds Watershed.join { model | dialog = [], panel = NoPanel, map = recorded model, layout = layout, stage = stage }
 
                 left =
-                    next.other |> Maybe.map (World.crayfishTotals >> .total) |> Maybe.withDefault 0
+                    (World.crayfishTotals next.world).total
 
                 found =
                     if left < 1 then
@@ -464,7 +464,7 @@ joinPonds model =
             model
 
 
-{-| もう1つの池に持ちかえる。どちらの池も画面にあるので、変わるのはメニューの中身だけ
+{-| 3つ目のステージで、見る池を替える。手入れするのはいつも棚田の池で、谷あいの池はメニューの中だけで見る
 -}
 turnTo : Site -> Model -> Model
 turnTo site model =
@@ -485,7 +485,7 @@ turnTo site model =
 shotOf : Site -> Bool -> PondScene.Shot
 shotOf site linked =
     if linked then
-        PondScene.Whole
+        PondScene.Canal
 
     else
         case site of
@@ -519,25 +519,10 @@ arrange shot screen =
         on Tall 90 14
 
     else if screen.height < 600 then
-        on Low
-            (if shot == PondScene.Whole then
-                36
-
-             else
-                44
-            )
-            6
+        on Low 44 6
 
     else
-        on Wide
-            (if shot == PondScene.Whole then
-                -- 奥の小さな池は、左右のパネルの間に収まる
-                12
-
-             else
-                50
-            )
-            14
+        on Wide 50 14
 
 
 loadLooks : Cmd Msg
@@ -563,6 +548,7 @@ type Msg
     | GotLooks (Result WebGL.Texture.Error SeasonLooks)
     | Frame Float
     | ClickCell Cell
+    | ClickCanal Float -- 3つ目のステージ：水路ですくう
     | HoverCell (Maybe Cell)
     | PressCell Cell
     | DropOnCell Cell
@@ -582,7 +568,6 @@ type Msg
     | Restart
     | Join -- 3つ目のステージ：2つの池を合わせて手入れし始める
     | TurnTo Site -- 3つ目のステージ：メニューで見る池を選ぶ
-    | Assign Focus -- 3つ目のステージ：この季節に、仲間が受け持つ所を決める
     | DecideDraining Site Bool
     | MoveOn Site -- 次のステージの池へ
     | ChooseAgain -- 地図にもどる
@@ -675,7 +660,7 @@ update msg model =
                 ( model, Cmd.none )
 
             else if model.panel /= NoPanel then
-                ( { model | panel = NoPanel }, Cmd.none )
+                ( turnTo Pond.TerracePond { model | panel = NoPanel }, Cmd.none )
 
             else if model.carrying /= Nothing then
                 ( { model | carrying = Nothing }, Cmd.none )
@@ -684,7 +669,13 @@ update msg model =
                 ( { model | panel = Menu (ReportTab 0) }, Cmd.none )
 
         Open panel ->
-            ( { model | panel = panel, carrying = Nothing }, Cmd.none )
+            ( if panel == NoPanel then
+                turnTo Pond.TerracePond { model | panel = panel, carrying = Nothing }
+
+              else
+                { model | panel = panel, carrying = Nothing }
+            , Cmd.none
+            )
 
         LearnSkill skill ->
             ( command (Learn skill) Nothing model, Cmd.none )
@@ -735,7 +726,7 @@ update msg model =
             let
                 facing =
                     if model.carrying == Nothing then
-                        turnTo (Pond.siteOf cell) model
+                        turnTo Pond.TerracePond model
 
                     else
                         model
@@ -860,9 +851,6 @@ update msg model =
         TurnTo site ->
             ( turnTo site model, Cmd.none )
 
-        Assign focus ->
-            update CloseDialog (withPonds (Watershed.assign focus) { model | focus = focus, turns = model.turns + 1 })
-
         DecideDraining site yes ->
             if model.world.site == site then
                 ( command (DecideKaibori yes) Nothing model, Cmd.none )
@@ -871,7 +859,22 @@ update msg model =
                 ( { model | other = Maybe.map (\w -> World.apply (DecideKaibori yes) w |> Result.map Tuple.first |> Result.withDefault w) model.other }, Cmd.none )
 
         CloseDialog ->
-            ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
+            let
+                next =
+                    { model | dialog = List.drop 1 model.dialog, accumulator = 0 }
+            in
+            ( case ( joined model, model.dialog ) of
+                ( True, (SeasonEnded _) :: _ ) ->
+                    -- レポートで谷あいの池を見ていても、手入れする棚田の池へ戻る
+                    turnTo Pond.TerracePond { next | turns = next.turns + 1 }
+
+                _ ->
+                    next
+            , Cmd.none
+            )
+
+        ClickCanal at ->
+            ( command (Scoop at) (Just (PondScene.InCanal at)) (turnTo Pond.TerracePond model), Cmd.none )
 
         Restart ->
             let
@@ -910,7 +913,7 @@ click cell touched =
             Pond.siteOf cell
 
         model =
-            turnTo site touched
+            turnTo Pond.TerracePond touched
     in
     if model.world.site /= site then
         ( { model
@@ -919,7 +922,11 @@ click cell touched =
                     { text =
                         case site of
                             Pond.ValleyPond ->
-                                "谷あいのため池は、この池の次に手入れします"
+                                if joined model then
+                                    "谷あいのため池は、仲間が手入れしています"
+
+                                else
+                                    "谷あいのため池は、この池の次に手入れします"
 
                             Pond.TerracePond ->
                                 "棚田の小さな池です。いまは谷あいのため池を手入れしています"
@@ -939,39 +946,45 @@ click cell touched =
                     ( { model | toast = Just { text = "水草の囲いです。ドラッグで動かせます", age = 0 } }, Cmd.none )
 
                 else
-                    ( command (Gather c) (Just c) model, Cmd.none )
+                    ( command (Gather c) (Just (PondScene.InPond cell)) model, Cmd.none )
 
 
-command : Command -> Maybe WaterCell -> Model -> Model
-command cmd popupCell model =
+command : Command -> Maybe PondScene.Spot -> Model -> Model
+command cmd spotted model =
     case World.apply cmd model.world of
         Ok ( world, stories ) ->
             let
                 gained =
                     World.totalCaught world - World.totalCaught model.world
 
-                missText cell =
-                    if World.wariness cell model.world < 0.6 then
-                        "警戒して隠れた…"
+                missed =
+                    case cmd of
+                        Gather cell ->
+                            if World.wariness cell model.world < 0.6 then
+                                "警戒して隠れた…"
 
-                    else
-                        "逃げられた…"
+                            else
+                                "逃げられた…"
+
+                        _ ->
+                            -- 水路の空振りは、波紋だけで伝える
+                            ""
 
                 popups =
-                    case ( cmd, popupCell ) of
-                        ( _, Just cell ) ->
-                            { cell = Pond.cellOf cell
+                    case spotted of
+                        Just spot ->
+                            { spot = spot
                             , text =
                                 if gained >= 0.5 then
                                     "+" ++ String.fromInt (round gained) ++ "匹"
 
                                 else
-                                    missText cell
+                                    missed
                             , age = 0
                             }
                                 :: model.popups
 
-                        ( _, Nothing ) ->
+                        Nothing ->
                             model.popups
 
                 toast =
@@ -1120,12 +1133,18 @@ day model =
                         else
                             ( stories.terrace, stories.valley )
 
-                    -- 始めの季節が終わるまでは、2つの池の様子を見る
+                    -- 上ってくるザリガニの多い8〜10月を1度越えるまでは、2つの池の様子を見る
+                    season =
+                        .date >> Calendar.dayOfYear >> Waterway.season
+
+                    peaked =
+                        model.peaked || (season model.world == Waterway.Climbing && season ponds.terrace == Waterway.Low)
+
                     done =
-                        not model.cleared && model.turns >= 2 && Watershed.recovered ponds
+                        not model.cleared && peaked && Watershed.recovered ponds
 
                     next =
-                        withPonds (always ponds) model
+                        withPonds (always ponds) { model | peaked = peaked }
                             |> noted other.site (List.filter (not << Story.stopsTime) there)
                             |> receive here
                 in
@@ -1489,6 +1508,7 @@ pond model =
     let
         config =
             { onClick = ClickCell
+            , onCanal = ClickCanal
             , onHover = HoverCell
             , onPress = PressCell
             , onRelease = DropOnCell
@@ -1509,8 +1529,12 @@ pond model =
         ( Just look, Just place, _ ) ->
             PondScene.view { look = look, time = model.scenery, stage = model.stage, place = place, date = model.world.date }
                 config
-                (if joined model then
-                    { active = model.world :: others, resting = [] }
+                (let
+                    ( hands, away ) =
+                        List.partition (\w -> not (joined model) || w.site == Pond.TerracePond) (model.world :: others)
+                 in
+                 if joined model then
+                    { active = hands, resting = away }
 
                  else
                     { active = [ model.world ], resting = others }
@@ -2346,7 +2370,7 @@ goalsPanel model =
             case World.aim w of
                 Recover ->
                     if joined model then
-                        ( List.map goalRow goals ++ [ beyond ], "2つの池がどちらも、すべて達成するか根絶に届くとクリア。期限はありません" )
+                        ( List.map goalRow goals ++ [ beyond ], "上ってくるザリガニの多い8〜10月を1度越えて、2つの池がどちらも、すべて達成するか根絶に届くとクリア。期限はありません" )
 
                     else
                         ( List.map goalRow goals, "すべて達成すると、この池はよみがえります。ザリガニの根絶でもクリア" )
@@ -2641,51 +2665,6 @@ activityView a =
         ]
 
 
-{-| 3つ目のステージ：この季節に、仲間が受け持つ所を選ぶ
--}
-assignments : Model -> Html Msg
-assignments model =
-    let
-        choice focus =
-            let
-                ( icon, label, note ) =
-                    focusText focus
-            in
-            button [ class "undertaking", onClick (Assign focus) ]
-                [ span [ class "node-icon" ] [ text icon ]
-                , span []
-                    [ Html.strong []
-                        [ text
-                            (label
-                                ++ (if model.turns > 0 && focus == model.focus then
-                                        "（いまの受け持ち）"
-
-                                    else
-                                        ""
-                                   )
-                            )
-                        ]
-                    , text note
-                    ]
-                ]
-    in
-    div [ class "undertakings" ]
-        (h3 [] [ text ("この" ++ Calendar.seasonLabel (Calendar.season model.world.date) ++ "、仲間はどこを受け持ちますか？") ] :: List.map choice Watershed.focuses)
-
-
-focusText : Focus -> ( String, String, String )
-focusText focus =
-    case focus of
-        Watershed.Channel ->
-            ( "🥅", "水路で止める", "水路口に網を張り、上ってくるザリガニを捕る。冬は水路の泥を上げ、隠れたザリガニを拾う。" )
-
-        Watershed.Pond Pond.ValleyPond ->
-            ( "🏞️", "谷あいのため池で捕る", "毎日、浅場を手づかみで探る。ここに残る数が減ると、水路を上る数も減る。" )
-
-        Watershed.Pond Pond.TerracePond ->
-            ( "🌾", "棚田の小さな池で捕る", "毎日、浅場を手づかみで探る。水路を上って入ってきたザリガニを捕る。" )
-
-
 {-| 3つ目のステージの季節のレポートに添える、もう1つの池のひとこと
 -}
 beyondLine : Model -> Html Msg
@@ -2804,26 +2783,9 @@ dialogView model =
                 again =
                     button [ class "secondary-button", onClick Restart ] [ text "最初からやり直す" ]
 
-                -- 3つ目のステージでは、始まりと季節の変わり目に、仲間の受け持ちを決める
-                turning =
-                    joined model
-                        && (case story of
-                                SeasonEnded _ ->
-                                    True
-
-                                BothPonds _ ->
-                                    True
-
-                                _ ->
-                                    False
-                           )
-
                 -- 区切りになる知らせでは、次へ進める。根絶できたかどうかは問わない
                 buttons =
-                    if turning then
-                        []
-
-                    else if not restart then
+                    if not restart then
                         [ button [ class "start", onClick CloseDialog ] [ text "続ける" ] ]
 
                     else if joined model then
@@ -2860,13 +2822,7 @@ dialogView model =
                                     paragraphs
                            )
                         ++ final
-                        ++ (if turning then
-                                [ assignments model ]
-
-                            else
-                                []
-                           )
-                        ++ (if turning && model.turns >= 1 && model.turns <= 4 then
+                        ++ (if joined model && isReport && model.turns < 4 then
                                 -- 始めの1年だけ、季節ごとに1つずつ
                                 [ activityView (Activity.forSeason (Calendar.season model.world.date)) ]
 

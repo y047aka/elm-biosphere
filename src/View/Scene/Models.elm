@@ -1,10 +1,10 @@
 module View.Scene.Models exposing
     ( Model
-    , beetle, burrow, mouthNet, cage, carp, continuous, crayfish, dragonfly, funa, juvenile, loach, medaka, scorpion, snail
+    , beetle, burrow, cage, carp, continuous, crayfish, dragonfly, funa, juvenile, loach, medaka, scorpion, snail
     , pads, weeds
     , fence, tub, tubSpots
     , damFlowers, person, landscape, rice
-    , bush, hut, shaded, sump
+    , bush, hut, shaded
     )
 
 {-| 立体の模型。動物と人は +x の方を向いている。
@@ -843,30 +843,6 @@ canalWorks =
         -- 集水ます
         , run Stone 1.7 (pit + 0.18) (sump.y - 0.7) (sump.y + 0.7) 0
         , run Stream 1.3 (pit + 0.2) (sump.y - 0.5) (sump.y + 0.5) 0
-        ]
-
-
-{-| 水路口の網（仲間が水路を受け持つ間だけ張る）
--}
-mouthNet : Model
-mouthNet =
-    let
-        x =
-            Ground.canal.x
-
-        y =
-            Ground.canal.mouth - 0.3
-
-        level =
-            Ground.canalLevel y
-
-        ( low, high ) =
-            ( level - 0.1, level + 0.7 )
-    in
-    unshaded
-        [ both (\s -> stick 6 Wood ( 0.05, 0.05 ) ( x + 0.55 * s, y, level - 0.4 ) ( x + 0.55 * s, y, high + 0.1 ))
-        , List.range -3 3 |> List.concatMap (\k -> stick 4 Cage ( 0.018, 0.018 ) ( x + 0.17 * toFloat k, y, low ) ( x + 0.17 * toFloat k, y, high ))
-        , List.range 0 4 |> List.concatMap (\k -> stick 4 Cage ( 0.018, 0.018 ) ( x - 0.55, y, low + 0.18 * toFloat k ) ( x + 0.55, y, low + 0.18 * toFloat k ))
         ]
 
 

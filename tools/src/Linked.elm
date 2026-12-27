@@ -11,7 +11,7 @@ import Domain.Command exposing (Command(..))
 import Domain.Pond as Pond exposing (Site(..))
 import Domain.Skill as Skill
 import Domain.Story exposing (Story(..))
-import Domain.Watershed as Watershed exposing (Focus(..))
+import Domain.Watershed as Watershed
 import Domain.Waterway as Waterway
 import Domain.World as World exposing (World)
 import Learner exposing (try)
@@ -24,7 +24,7 @@ type alias Config =
     { seed : Int
     , clicks : List Int -- ステージごとの、1日に池を探る回数
     , order : String
-    , plan : String -- 3つ目のステージでの仲間の受け持ち（channel・valley・terrace・turns）
+    , plan : String -- 3つ目のステージで、水路のザリガニをどれだけ捕るか（0〜100。パーセント）
     , days : Int -- 3つ目のステージを続ける日数の上限
     }
 
@@ -101,47 +101,22 @@ run c =
         ( ( valley, terrace ), marks2 ) =
             second 0 ( World.init ValleyPond (Calendar.nextSpring one.date) (World.kit one) (c.seed + 1), World.leave one ) []
 
-        focusOf date =
-            case c.plan of
-                "channel" ->
-                    Channel
+        -- 水路のザリガニのうち、決めた割合だけを、上りきる直前にすくう
+        guard w =
+            Maybe.map Waterway.climbers w.waterway
+                |> Maybe.withDefault []
+                |> List.filter (\i -> i.at > 0.6 && modBy 100 (i.id * 37) < (String.toInt c.plan |> Maybe.withDefault 100))
+                |> List.foldl (\i -> try (Scoop i.at)) w
 
-                "valley" ->
-                    Pond ValleyPond
-
-                "terrace" ->
-                    Pond TerracePond
-
-                _ ->
-                    case Calendar.season date of
-                        Calendar.Summer ->
-                            Channel
-
-                        Calendar.Autumn ->
-                            Channel
-
-                        Calendar.Winter ->
-                            Pond ValleyPond
-
-                        Calendar.Spring ->
-                            Pond TerracePond
-
-        -- 3つ目：両方が目標に届くまで。探る池は1日ごとに替える
+        -- 3つ目：探るのは棚田の池と水路だけ
         third n ponds marks clears =
             if n >= c.days then
                 ( ponds, marks, clears )
 
             else
                 let
-                    ready =
-                        Watershed.assign (focusOf ponds.valley.date) ponds
-
                     acted =
-                        if modBy 2 n == 0 then
-                            Watershed.share { ready | valley = act ValleyPond (clicks 2) ready.valley }
-
-                        else
-                            Watershed.share { ready | terrace = act ValleyPond (clicks 2) ready.terrace }
+                        Watershed.share { ponds | terrace = act ValleyPond (clicks 2) ponds.terrace |> guard }
 
                     ( stepped, _ ) =
                         Watershed.step acted
