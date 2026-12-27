@@ -1863,28 +1863,34 @@ harvestPanel picked w =
         now =
             Catches.sumRows (Catches.table shown)
 
+        seasonColumn r sum counts parts =
+            { group = String.fromInt r.year ++ "年目"
+            , tick = Calendar.seasonLabel r.season
+            , detail =
+                nameOf r
+                    ++ "："
+                    ++ String.fromInt sum
+                    ++ "匹"
+                    ++ (if sum > 0 then
+                            "（" ++ listed counts ++ "）"
+
+                        else
+                            ""
+                       )
+            , sum = sum
+            , parts = parts
+            }
+
         chart name layers countsOf valueOf =
             let
                 used =
                     present (countsOf w.caught) layers
 
                 column r =
-                    { group = String.fromInt r.year ++ "年目"
-                    , tick = Calendar.seasonLabel r.season
-                    , detail =
-                        nameOf r
-                            ++ "："
-                            ++ String.fromInt (Catches.sumRows (Catches.table r.caught)).total
-                            ++ "匹"
-                            ++ (case listed (countsOf r.caught) of
-                                    "" ->
-                                        ""
-
-                                    counts ->
-                                        "（" ++ counts ++ "）"
-                               )
-                    , parts = List.map (\layer -> { color = layer.color, value = valueOf layer r.caught }) used
-                    }
+                    seasonColumn r
+                        (Catches.sumRows (Catches.table r.caught)).total
+                        (countsOf r.caught)
+                        (List.map (\layer -> { color = layer.color, value = valueOf layer r.caught }) used)
             in
             div [ class "harvest-chart" ]
                 [ span [ class "section-label" ] [ text name ]
@@ -1892,47 +1898,30 @@ harvestPanel picked w =
                 , legend used (countsOf shown)
                 ]
 
-        -- 手段ごとに、捕れたザリガニの大きさの割合。これまでに使った手段を、いつも同じ順に並べる
-        sizesByMeans =
+        -- これまでに使った手段ごとに、季節 × 大きさ。下の数は、選んだ季節か、これまでの合計
+        meansChart ( means, _ ) =
             let
-                rows =
-                    Catches.table shown
+                rowIn caught =
+                    Catches.table caught |> List.filter (Tuple.first >> (==) means) |> Catches.sumRows
 
-                rowOf means =
-                    rows |> List.filter (Tuple.first >> (==) means) |> Catches.sumRows
+                row =
+                    rowIn shown
 
-                band name row =
-                    div [ class "share-row" ]
-                        [ span [ class "share-name" ] [ text name ]
-                        , Charts.shares
-                            (name ++ "：" ++ String.fromInt row.total ++ "匹 " ++ listed (sizesOf row))
-                            (List.map2
-                                (\layer ( _, n ) -> { color = layer.color, ink = inkOn layer.name, value = toFloat n })
-                                sizeLayers
-                                (sizesOf row)
-                            )
-                        , span [ class "num share-total" ] [ text (String.fromInt row.total ++ "匹") ]
-                        ]
+                column r =
+                    seasonColumn r
+                        (rowIn r.caught).total
+                        (sizesOf (rowIn r.caught))
+                        (List.map (\layer -> { color = layer.color, value = layer.pick (Catches.got means r.caught) }) sizeLayers)
 
-                -- 淡い色の上は濃い文字、濃い色の上は白い文字
-                inkOn size =
-                    if size == "稚ザリ" || size == "S" then
-                        "#2f2a22"
-
-                    else
-                        "#fff"
-
-                key layer =
-                    span [ class "legend-item legend-name" ] [ span [ class "swatch", style "background" layer.color ] [], text layer.name ]
+                count ( layer, ( name, n ) ) =
+                    span [ class "legend-item" ]
+                        [ span [ class "swatch", style "background" layer.color ] [], text name, span [ class "num" ] [ text (String.fromInt n) ] ]
             in
-            div [ class "harvest-sizes" ]
-                (div [ class "share-head" ]
-                    [ span [ class "section-label" ] [ text "手段ごとの、捕れた大きさの割合" ]
-                    , span [ class "legend-items share-key" ] (List.map key sizeLayers)
-                    ]
-                    :: List.map (\( means, _ ) -> band (Catches.label means) (rowOf means)) (Catches.table w.caught)
-                    ++ [ band "合計" now, p [ class "hint" ] [ text "割合は、手段の得意な大きさだけでなく、そのとき池に多かった大きさでも変わります。" ] ]
-                )
+            div []
+                [ div [ class "means-head" ] [ Html.strong [] [ text (Catches.label means) ], span [ class "num" ] [ text (String.fromInt row.total ++ "匹") ] ]
+                , Charts.columns { label = Catches.label means ++ "で捕れた大きさの、季節ごとの数", picked = picked, onPick = pick } (List.map column seasons)
+                , div [ class "legend-items means-counts" ] (List.map count (List.map2 Tuple.pair sizeLayers (sizesOf row)))
+                ]
 
         pick i =
             Open
@@ -1990,7 +1979,11 @@ harvestPanel picked w =
                     [ chart "手段ごと" meansLayers meansCounts (\layer c -> layer.pick c)
                     , chart "大きさごと" sizeLayers sizeCounts (\layer c -> layer.pick (Catches.census c))
                     ]
-                , sizesByMeans
+                , div [ class "harvest-means" ]
+                    [ span [ class "section-label" ] [ text "手段ごとの、捕れた大きさ" ]
+                    , span [ class "hint" ] [ text "　目盛りは手段ごとに違います" ]
+                    , div [ class "means-charts" ] (List.map meansChart (Catches.table w.caught))
+                    ]
                 , p [ class "hint" ] [ text (String.concat notes) ]
                 ]
         ]

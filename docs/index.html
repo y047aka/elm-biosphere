@@ -224,16 +224,12 @@
     .column-tick { display: block; font-size: 10px; line-height: 16px; text-align: center; }
     .column.picked .column-tick { color: var(--ink); font-weight: bold; }
     .columns-name { margin: 0 2px; border-top: 1px solid var(--line); font-size: 10px; line-height: 16px; color: var(--muted); text-align: center; white-space: nowrap; }
-    /* 手段ごとの大きさの割合 */
-    .harvest-sizes { margin-top: 14px; }
-    .share-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; margin-bottom: 4px; }
-    .legend-items.share-key { gap: 0 12px; font-size: 11px; }
-    .share-row { display: grid; grid-template-columns: 7.5em 1fr 4.5em; align-items: center; gap: 8px; padding: 2px 0; font-size: 11px; }
-    .share-row:last-of-type { margin-top: 3px; padding-top: 5px; border-top: 1px solid var(--line); font-weight: bold; }
-    .share-total { text-align: right; color: var(--muted); }
-    .shares { display: flex; height: 18px; border-radius: 4px; overflow: hidden; background: rgba(47,42,34,.06); }
-    .share { flex: none; box-sizing: border-box; line-height: 18px; font-size: 10px; font-weight: normal; text-align: center; font-variant-numeric: tabular-nums; }
-    .share + .share { box-shadow: inset 2px 0 0 var(--panel); }
+    /* 手段ごとの、季節 × 大きさ */
+    .harvest-means { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .means-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 24px; margin-top: 6px; }
+    .means-charts .columns { --plot: 84px; margin-bottom: 2px; }
+    .means-head { display: flex; justify-content: space-between; font-size: 12px; }
+    .legend-items.means-counts { gap: 0 12px; padding-left: 34px; font-size: 11px; }
     .section-label { font-size: 11px; color: var(--muted); font-weight: bold; }
     .chart-legend { display: flex; flex-direction: column; gap: 1px; font-size: 11px; color: var(--muted); margin-top: 2px; }
     .legend-group { display: grid; grid-template-columns: 8.5em 4.5em 3.5em; align-items: baseline; }
