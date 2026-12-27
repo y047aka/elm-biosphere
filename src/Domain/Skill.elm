@@ -462,4 +462,3 @@ caughtFor site n =
 
         ValleyPond ->
             200 * n
-
