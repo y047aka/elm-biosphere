@@ -10,7 +10,7 @@
   - 要約のみ＝検索結果の要約から得た情報で、原典の該当箇所を確認していないもの。
   - 全文＝原典を通読したもの（R42〜R46 の短い発表要旨と、R53・R54 の論文）。
   - ゲーム以外の用途に使う場合は、必ず原典で確認してください。
-- **章**：その文献を使ったテーマのページ（[01](01-life-history.md) 生活史 ／ [02](02-tolerance-and-burrows.md) 耐性と巣穴 ／ [03](03-movement.md) 移動 ／ [04](04-water-and-plants.md) 水質と水草 ／ [05](05-native-species.md) 在来生物 ／ [06](06-removal-methods.md) 駆除の方法 ／ [07](07-recovery-cases.md) 回復の事例 ／ [08](08-assumptions.md) 仮定とした値）
+- **章**：その文献を使ったテーマのページ（[01](01-life-history.md) 生活史 ／ [02](02-tolerance-and-burrows.md) 耐性と巣穴 ／ [03](03-movement.md) 移動 ／ [04](04-water-and-plants.md) 水質と水草 ／ [05](05-native-species.md) 在来生物 ／ [06](06-removal-methods.md) 駆除の方法 ／ [07](07-recovery-cases.md) 回復の事例 ／ [08](08-assumptions.md) 仮定とした値 ／ [09](09-ponds-and-paddies.md) ため池と水田の位置）
 
 ## A. 生活史・繁殖
 
@@ -87,7 +87,7 @@
 | R42 | 高橋清孝・浅野功（NPO法人シナイモツゴ郷の会）「アメリカザリガニ 連続捕獲装置の開発」発表要旨 (2016). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2016_11/2-1takahasi.pdf | 学会要旨 | 全文（4ページ） | 06, 08 |
 | R43 | 高橋清孝・長谷川政智・久保田龍二・藤原侑己「アメリカザリガニ連続捕獲装置による捕獲個体数の変動」発表要旨 (2017). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2017_10/2-2-6taka.pdf | 学会要旨 | 全文（3ページ） | 06, 08 |
 | R44 | 高橋清孝・長谷川政智・久保田龍二「アメリカザリガニ連続捕獲装置の改良」発表要旨 (2018). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2018_10/231.pdf | 学会要旨 | 全文（4ページ） | 06 |
-| R45 | 高橋清孝・長谷川政智・内藤朝陽「アメリカザリガニ捕獲ツールの開発と防除戦略」発表要旨 (2019). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2019_10/42_taka.pdf | 学会要旨 | 全文（6ページ） | 06, 08 |
+| R45 | 高橋清孝・長谷川政智・内藤朝陽「アメリカザリガニ捕獲ツールの開発と防除戦略」発表要旨 (2019). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2019_10/42_taka.pdf | 学会要旨 | 全文（6ページ） | 06, 08, 09 |
 | R46 | 高橋清孝・長谷川政智「ザリガニ連続捕獲装置の構造と使い方」発表要旨 (2020). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2020_10/222.pdf | 学会要旨 | 全文（3ページ） | 06, 08 |
 | R53 | Chadwick DDA, Pritchard EG, Bradley P, Sayer CD, Chadwick MA, Eagle LJB, Axmacher JC (2021). A novel ‘triple drawdown’ method highlights deficiencies in invasive alien crayfish survey and control techniques. *Journal of Applied Ecology*. DOI: 10.1111/1365-2664.13758 <br> https://discovery.ucl.ac.uk/10107775/ （著者稿 PDF） <br>（解説記事 King's College London「Popular method of ‘trapping’ invasive species fails to deliver intended results」2020 https://www.kcl.ac.uk/news/popular-method-of-trapping-invasive-species-fails ） | 論文 | 全文 | 06, 08 |
 | R54 | Green N, Bentley M, Stebbing P, Andreou D, Britton R (2018). Trapping for invasive crayfish: comparisons of efficacy and selectivity of baited traps versus novel artificial refuge traps. *Knowledge and Management of Aquatic Ecosystems* 419: 15. DOI: 10.1051/kmae/2018007 <br> https://eprints.bournemouth.ac.uk/30336/ | 論文 | 全文 | 06, 08 |
@@ -121,6 +121,17 @@
 | R63 | Kerby ほか (2005) 南カリフォルニアの川での、障壁と流れによるアメリカザリガニの広がりの制限. *Biological Conservation* 126: 402–409. <br> https://www.csun.edu/~hcbio028/Kerby.pdf | 論文 | 結果と考察の前半 | 03 |
 | R64 | Conservation Evidence「Procambarus crayfish control: Create barriers」. <br> https://conservationevidencejournal.com/actions/1037 | 研究の要約 | 要約ページのみ。元の論文は Dana ほか (2011) *Ecological Engineering* 37: 1607–1613（未読）。場所はページ内でスペインとイタリアに食い違う | 03 |
 
+### ため池と水田の位置、上流と下流からの侵入
+
+| 番号 | 文献 | 種別 | 確認範囲 | 章 |
+|---|---|---|---|---|
+| R65 | 国立環境研究所「ため池に出現する生物とその環境（メタデータ集）」業務報告 第116号 (2011). <br> https://www.nies.go.jp/pr/publications/gyomu/pdf/f116-2011.pdf | 研究報告 | 「ため池の水源とかんがい方法」の節と、表2-1・2-2 | 09 |
+| R66 | 長谷川政智・高橋清孝「アメリカザリガニ防除技術開発と実践」発表要旨 (2020年10月). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2020_10/322_.pdf | 学会要旨 | 「防除技術の開発」の節 | 03, 09 |
+| R67 | 長谷川政智・高橋清孝「アメリカザリガニの駆除と効果」発表要旨 (2020年2月). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2020_2/10_hasegawa.pdf | 学会要旨 | 試験池の経過の部分。下段の池の面積は、同会の2021年10月の要旨（「ため池におけるアメリカザリガニ繁殖阻止の取組み」）による | 09 |
+| R68 | 西原昇吾「アメリカザリガニ侵略の実態と新たな防除の展開に向けて」発表要旨 (2023). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2023_11/303%E8%A5%BF%E5%8E%9F%E3%80%80%E3%82%A2%E3%83%A1%E3%83%AA%E3%82%AB%E3%82%B6%E3%83%AA%E3%82%AC%E3%83%8B%E4%BE%B5%E7%95%A5%E3%81%AE%E5%AE%9F%E6%85%8B%E3%81%A8%E6%96%B0%E3%81%9F%E3%81%AA%E9%98%B2%E9%99%A4%E3%81%AE%E5%B1%95%E9%96%8B%E3%81%AB%E5%90%91%E3%81%91%E3%81%A6.pdf | 学会要旨 | 各地の事例の節（千葉・石川・北陸・秋田・岩手） | 09 |
+| R69 | 芦澤淳・藤本泰文「ため池におけるアメリカザリガニ *Procambarus clarkii* (Girard) のカニ籠等を用いた個体数抑制と侵入防止」伊豆沼・内沼研究報告 6: 27–40 (2012). <br> https://www.jstage.jst.go.jp/article/izu/6/0/6_27/_article/-char/ja/ | 論文 | 要旨、調査地の図、侵入防止の方法・結果・考察 | 03, 09 |
+| R70 | 中村友和ほか「ため池の低水位管理と田んぼダムの相乗効果」2023年度（第72回）農業農村工学会大会講演会講演要旨集 [2-3]. <br> https://soil.en.a.u-tokyo.ac.jp/jsidre/search/PDFs/23/2-3.pdf | 学会要旨 | ため池の立地に触れた部分 | 09 |
+
 ## H. 今後確認したい文献（ゲームには未反映）
 
 検索で見つかったが、数値を確認できていないため使っていない文献です。
@@ -128,4 +139,5 @@
 | 文献 | 内容（検索結果の要約） |
 |---|---|
 | ミシガン州の23の池での6年間の罠による除去（*Freshwater Science*, DOI: 10.1086/742536）<br> https://www.journals.uchicago.edu/doi/10.1086/742536 | 罠の強度を3段階に分けて比較。根絶はできなかったが、強い除去で在来ザリガニの存続・回復が改善した。池での CPUE の値は未確認 |
+| Ramalho & Anastácio「Factors inducing overland movement of invasive crayfish (*Procambarus clarkii*) in a ricefield habitat」*Hydrobiologia*<br> https://link.springer.com/article/10.1007/s10750-014-2052-9 | 水田の排水が陸上の移動を引き起こすおもな要因で、排水のあとは雨が多いほど陸を移動する個体が増えた |
 | 南アフリカでの罠の形と餌の比較 | 魚の頭を餌にした場合の CPUE が約1.2（角形の罠）。正確な書誌は未確認 |

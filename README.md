@@ -296,7 +296,7 @@ node tools/run-tempo.js '{"closing":true,"days":396,"clicks":0,"works":["入口�
 ゲームの設計で参照した文献（約40件、URL付き）と、そこから得た知見は [docs/research/](docs/research/README.md) に整理しています。
 
 - [文献一覧](docs/research/bibliography.md)：文献ごとの URL・種別・確認範囲（要旨まで読んだか、要約だけか）
-- テーマ別のページ：[生活史と繁殖](docs/research/01-life-history.md)、[温度・巣穴・乾燥への耐性](docs/research/02-tolerance-and-burrows.md)、[移動](docs/research/03-movement.md)、[水質と水草](docs/research/04-water-and-plants.md)、[在来生物への影響](docs/research/05-native-species.md)、[駆除の方法](docs/research/06-removal-methods.md)、[回復の事例](docs/research/07-recovery-cases.md)
+- テーマ別のページ：[生活史と繁殖](docs/research/01-life-history.md)、[温度・巣穴・乾燥への耐性](docs/research/02-tolerance-and-burrows.md)、[移動](docs/research/03-movement.md)、[水質と水草](docs/research/04-water-and-plants.md)、[在来生物への影響](docs/research/05-native-species.md)、[駆除の方法](docs/research/06-removal-methods.md)、[回復の事例](docs/research/07-recovery-cases.md)、[ため池と水田の位置](docs/research/09-ponds-and-paddies.md)
 - [仮定とした値](docs/research/08-assumptions.md)：文献から得られず、仮定やバランス調整で決めた値の一覧
 
 テーマ別のページでは、知見ごとに出典の番号と、それを反映したコードの場所を示しています。

@@ -19,6 +19,7 @@
 | [06. 駆除の方法](06-removal-methods.md) | 手づかみ、網、罠（かご罠・連続捕獲装置）、かいぼり、コイ放流 |
 | [07. 回復の事例](07-recovery-cases.md) | 駆除後の水草・在来生物の回復、地域の取り組み |
 | [08. 仮定とした値](08-assumptions.md) | 文献から得られず、仮定やバランス調整で決めた値 |
+| [09. ため池と水田の位置](09-ponds-and-paddies.md) | ため池と水田のどちらが上流か、上流・下流からの侵入と駆除の事例 |
 
 各テーマのページは次の順に書いています。
 
@@ -33,6 +34,7 @@
 | 季節ごとの繁殖・成長・死亡 | [01](01-life-history.md)、[02](02-tolerance-and-burrows.md) |
 | 冬の巣穴ごもり、かいぼりで干しても巣穴に生き残る | [02](02-tolerance-and-burrows.md) |
 | ザリガニの移動、罠への寄りつき | [03](03-movement.md)、[06](06-removal-methods.md) |
+| 水路でつながる池、池への侵入 | [03](03-movement.md)、[09](09-ponds-and-paddies.md) |
 | 濁りと透明度、水草の減少と回復 | [04](04-water-and-plants.md) |
 | 在来種（メダカ・フナ・トンボ・ゲンゴロウ・ミズカマキリ）の増減 | [05](05-native-species.md) |
 | 道具ごとの捕れ方、罠の置き場所・引き上げ・餌の効き | [06](06-removal-methods.md)、[08](08-assumptions.md) |
