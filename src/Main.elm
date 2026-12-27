@@ -1118,6 +1118,7 @@ reportTab ago w =
                 [ heading (Report.icon r ++ " " ++ String.fromInt r.year ++ "年目 " ++ Calendar.seasonLabel r.season ++ "（途中）")
                 , div [ class "more" ]
                     [ div [ class "panel" ] [ reportTable w r ]
+                    , harvestNow w
                     , goalsPanel w
                     , div [ class "stack" ] [ conditionPanel w, belongingsPanel w ]
                     ]
@@ -1127,8 +1128,11 @@ reportTab ago w =
         ( _, Just r ) ->
             div []
                 [ heading (Report.icon r ++ " " ++ Report.title r)
-                , div [ class "panel past-report" ]
-                    (reportTable w r :: List.map (\t -> p [] [ text t ]) (Report.changes r) ++ reportTroubles r)
+                , div [ class "report-columns" ]
+                    [ div [ class "panel past-report" ]
+                        (reportTable w r :: List.map (\t -> p [] [ text t ]) (Report.changes r) ++ reportTroubles r)
+                    , harvestAt r w
+                    ]
                 ]
 
         _ ->
@@ -1826,15 +1830,15 @@ legend layers counts =
 
 {-| 期間ごとの駆除数。上は大きさごとに月別、下は手段ごとに季節別（大きさで棒を分ける）。凡例の数は、これまでの合計
 -}
-harvestPanel : World -> Html Msg
-harvestPanel w =
+harvestPanel : { title : String, ongoing : Bool } -> World.Harvest -> Html Msg
+harvestPanel { title, ongoing } harvest =
     let
         -- 続けて遊んで長くなったら、棒が細くなりすぎないように新しい6年分だけを描く
         seasons =
-            List.reverse (List.take 24 (World.reportSoFar w :: w.reports))
+            List.reverse (List.take 24 harvest.seasons)
 
         months =
-            List.reverse (List.take 72 (World.monthlyCatches w))
+            List.reverse (List.take 72 harvest.months)
 
         nameOf r =
             String.fromInt r.year ++ "年目の" ++ Calendar.seasonLabel r.season
@@ -1858,7 +1862,7 @@ harvestPanel w =
             counts |> List.filter (\( _, n ) -> n > 0) |> List.map (\( n, k ) -> n ++ String.fromInt k) |> String.join "・"
 
         whole =
-            Catches.sumRows (Catches.table w.caught)
+            Catches.sumRows (Catches.table harvest.caught)
 
         detailOf name sum counts =
             name
@@ -1879,7 +1883,7 @@ harvestPanel w =
         meansBySeason =
             let
                 used =
-                    present (meansCounts w.caught) meansLayers
+                    present (meansCounts harvest.caught) meansLayers
 
                 colored =
                     List.map2 Tuple.pair Catches.allMeans meansLayers
@@ -1902,7 +1906,7 @@ harvestPanel w =
                 [ span [ class "section-label" ] [ text "手段ごと（季節別）" ]
                 , span [ class "hint" ] [ text "　左から稚ザリ・S・M・L" ]
                 , Charts.columns "手段ごとの、季節別・大きさ別の駆除数" (List.map column seasons)
-                , countsLine used (meansCounts w.caught)
+                , countsLine used (meansCounts harvest.caught)
                 ]
 
         sizesByMonth =
@@ -1922,7 +1926,7 @@ harvestPanel w =
             div [ class "harvest-chart harvest-months" ]
                 [ span [ class "section-label" ] [ text "大きさごと（月別）" ]
                 , Charts.columns "大きさごとの、月別の駆除数" (List.map column months)
-                , countsLine sizeLayers (sizeCounts w.caught)
+                , countsLine sizeLayers (sizeCounts harvest.caught)
                 ]
 
         -- 色の見本を兼ねて、これまでの合計を横に並べる
@@ -1935,14 +1939,14 @@ harvestPanel w =
             div [ class "legend-items counts-line" ] (List.map count layers)
 
         notes =
-            [ if List.length w.reports >= 24 then
+            [ if List.length harvest.seasons > 24 then
                 "グラフは新しい6年分です。"
 
               else
                 ""
-            , case w.reports |> List.reverse |> List.head of
+            , case harvest.seasons |> List.reverse |> List.head of
                 Just r ->
-                    if r.days < 60 && List.length w.reports < 24 then
+                    if not (ongoing && List.length harvest.seasons == 1) && r.days < 60 && List.length harvest.seasons <= 24 then
                         "始めの春は、5月だけの数です。"
 
                     else
@@ -1950,7 +1954,12 @@ harvestPanel w =
 
                 Nothing ->
                     ""
-            , "右端の" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "と" ++ String.fromInt (Calendar.month w.date) ++ "月は、まだ途中です。"
+            , case ( ongoing, harvest.months ) of
+                ( True, m :: _ ) ->
+                    "右端の" ++ Calendar.seasonLabel (Calendar.season m.lastDay) ++ "と" ++ monthOf m ++ "は、まだ途中です。"
+
+                _ ->
+                    ""
             , if whole.brooding > 0 then
                 "M・Lのうち、抱卵メスは" ++ String.fromInt whole.brooding ++ "匹。"
 
@@ -1959,7 +1968,7 @@ harvestPanel w =
             ]
     in
     div [ class "panel harvest" ]
-        [ div [ class "panel-head" ] [ h3 [] [ text "🦞 これまでの駆除" ], span [ class "num" ] [ text (String.fromInt whole.total ++ "匹") ] ]
+        [ div [ class "panel-head" ] [ h3 [] [ text ("🦞 " ++ title) ], span [ class "num" ] [ text (String.fromInt whole.total ++ "匹") ] ]
         , if whole.total == 0 then
             p [ class "hint" ] [ text "まだ記録がありません" ]
 
@@ -1969,6 +1978,20 @@ harvestPanel w =
                 , p [ class "hint" ] [ text (String.concat notes) ]
                 ]
         ]
+
+
+{-| きょうまでの駆除のグラフ
+-}
+harvestNow : World -> Html Msg
+harvestNow w =
+    harvestPanel { title = "これまでの駆除", ongoing = True } (World.harvestSoFar w)
+
+
+{-| レポートの季節の終わりまでの駆除のグラフ
+-}
+harvestAt : Report -> World -> Html Msg
+harvestAt r w =
+    harvestPanel { title = String.fromInt r.year ++ "年目の" ++ Calendar.seasonLabel r.season ++ "までの駆除", ongoing = False } (World.harvestUntil r w)
 
 
 {-| 手段 × 大きさの表。手間あたりの数（罠は1個1日、ほかは1回）も添える
@@ -2137,7 +2160,7 @@ catchesTab w =
             List.map2 (\means layer -> ( means, layer.color )) Catches.allMeans meansLayers |> List.concatMap rateSeries
     in
     div [ class "more" ]
-        [ harvestPanel w
+        [ harvestNow w
         , World.estimate w |> Maybe.map remainingPanel |> Maybe.withDefault (text "")
         , div [ class "panel" ]
             (h3 [] [ text "🔎 週ごとの駆除" ]
@@ -2484,18 +2507,14 @@ dialogView model =
                      ]
                         ++ (case story of
                                 SeasonEnded r ->
-                                    [ reportTable model.world r ]
+                                    [ div [ class "report-columns" ]
+                                        [ div [] (reportTable model.world r :: paragraphs ++ reportTroubles r)
+                                        , harvestAt r model.world
+                                        ]
+                                    ]
 
                                 _ ->
-                                    []
-                           )
-                        ++ paragraphs
-                        ++ (case story of
-                                SeasonEnded r ->
-                                    reportTroubles r
-
-                                _ ->
-                                    []
+                                    paragraphs
                            )
                         ++ final
                         ++ (if List.isEmpty choices then

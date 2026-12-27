@@ -37,8 +37,9 @@ module Domain.World exposing
     , step
     , totalCaught
     , weeklyCatches
-    , MonthCatches
-    , monthlyCatches
+    , Harvest
+    , harvestSoFar
+    , harvestUntil
     , estimate
     , trapsPlaced
     , trapsWorking
@@ -184,11 +185,57 @@ weeklyCatches w =
     List.map2 (\newer older -> Catches.since older.caught newer.caught) w.history (List.drop 1 w.history)
 
 
-{-| 月ごとの駆除の記録（新しい順。先頭は、いまの月の途中経過）
+{-| グラフに描く、ある日までの駆除の記録。季節と月は新しい順
 -}
-monthlyCatches : World -> List MonthCatches
-monthlyCatches w =
-    { lastDay = w.date, caught = Catches.since w.monthStart w.caught } :: w.months
+type alias Harvest =
+    { seasons : List Report
+    , months : List MonthCatches
+    , caught : Catches -- 始めからの合計
+    }
+
+
+{-| きょうまでの記録（先頭の季節と月は、まだ途中）
+-}
+harvestSoFar : World -> Harvest
+harvestSoFar w =
+    { seasons = reportSoFar w :: w.reports
+    , months = { lastDay = w.date, caught = Catches.since w.monthStart w.caught } :: w.months
+    , caught = w.caught
+    }
+
+
+{-| そのレポートの季節が終わった日までの記録
+-}
+harvestUntil : Report -> World -> Harvest
+harvestUntil report w =
+    let
+        now =
+            harvestSoFar w
+
+        ( later, seasons ) =
+            splitWhile (\r -> ( r.year, r.season ) /= ( report.year, report.season )) now.seasons
+
+        isLater m =
+            List.any (\r -> ( r.year, r.season ) == ( Calendar.seasonYear m.lastDay, Calendar.season m.lastDay )) later
+    in
+    { seasons = seasons
+    , months = List.filter (not << isLater) now.months
+    , caught = List.foldl (\r total -> Catches.since r.caught total) now.caught later
+    }
+
+
+splitWhile : (a -> Bool) -> List a -> ( List a, List a )
+splitWhile keep list =
+    case list of
+        x :: rest ->
+            if keep x then
+                Tuple.mapFirst ((::) x) (splitWhile keep rest)
+
+            else
+                ( [], list )
+
+        [] ->
+            ( [], [] )
 
 
 {-| 残っているザリガニの推定（スキル「生息数の推定」）。週に1回の記録ごとに更新する。
