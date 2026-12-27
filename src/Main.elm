@@ -1840,7 +1840,7 @@ legend layers counts =
     div [ class "chart-legend" ] (List.map row (List.reverse layers))
 
 
-{-| 期間ごとの駆除数。手段は季節ごと、大きさは月ごとに並べる。棒を押すと、その期間の内訳を凡例に出す（もう一度押すと全期間に戻る）
+{-| 期間ごとの駆除数。上は大きさごとに月別、下は手段ごとに季節別（大きさで棒を分ける）。棒を押すと、その期間の内訳を凡例に出す（もう一度押すと全期間に戻る）
 -}
 harvestPanel : Span -> World -> Html Msg
 harvestPanel picked w =
@@ -1934,31 +1934,37 @@ harvestPanel picked w =
                         ""
                    )
 
-        seasonColumn r sum counts parts =
-            { group = String.fromInt r.year ++ "年目"
-            , tick = Calendar.seasonLabel r.season
-            , detail = detailOf (nameOf r) sum counts
-            , sum = sum
-            , parts = parts
-            }
-
         totalOf caught =
             (Catches.sumRows (Catches.table caught)).total
 
+        -- 季節ごとに、大きさ別の棒を並べ、それぞれを手段で積み上げる
         meansBySeason =
             let
                 used =
                     present (meansCounts w.caught) meansLayers
 
+                colored =
+                    List.map2 Tuple.pair Catches.allMeans meansLayers
+                        |> List.filter (\( _, layer ) -> List.member layer.name (List.map .name used))
+
+                bar caught size ( _, n ) =
+                    { name = String.left 1 size.name
+                    , sum = n
+                    , parts = List.map (\( means, layer ) -> { color = layer.color, value = size.pick (Catches.got means caught) }) colored
+                    }
+
                 column r =
-                    seasonColumn r (totalOf r.caught) (meansCounts r.caught) (List.map (\layer -> { color = layer.color, value = layer.pick r.caught }) used)
+                    { group = String.fromInt r.year ++ "年目"
+                    , tick = Calendar.seasonLabel r.season
+                    , detail = detailOf (nameOf r) (totalOf r.caught) (sizeCounts r.caught)
+                    , bars = List.map2 (bar r.caught) sizeLayers (sizeCounts r.caught)
+                    }
             in
-            div [ class "harvest-chart" ]
+            div [ class "harvest-chart harvest-seasons" ]
                 [ span [ class "section-label" ] [ text "手段ごと（季節別）" ]
-                , div [ class "harvest-beside" ]
-                    [ Charts.columns { label = "手段ごとの、季節別の駆除数", picked = pickedSeasons, onPick = pick << InSeason } (List.map column seasons)
-                    , legend used (meansCounts shown)
-                    ]
+                , span [ class "hint" ] [ text "　左から稚ザリ・S・M・L" ]
+                , Charts.columns { label = "手段ごとの、季節別・大きさ別の駆除数", picked = pickedSeasons, onPick = pick << InSeason } (List.map column seasons)
+                , countsLine used (meansCounts shown)
                 ]
 
         sizesByMonth =
@@ -1967,45 +1973,28 @@ harvestPanel picked w =
                     { group = yearOf m
                     , tick = String.fromInt (Calendar.month m.lastDay)
                     , detail = detailOf (yearOf m ++ "の" ++ monthOf m) (totalOf m.caught) (sizeCounts m.caught)
-                    , sum = totalOf m.caught
-                    , parts = List.map (\layer -> { color = layer.color, value = layer.pick (Catches.census m.caught) }) sizeLayers
+                    , bars =
+                        [ { name = ""
+                          , sum = totalOf m.caught
+                          , parts = List.map (\layer -> { color = layer.color, value = layer.pick (Catches.census m.caught) }) sizeLayers
+                          }
+                        ]
                     }
             in
             div [ class "harvest-chart harvest-months" ]
                 [ span [ class "section-label" ] [ text "大きさごと（月別）" ]
                 , Charts.columns { label = "大きさごとの、月別の駆除数", picked = pickedMonths, onPick = pick << InMonth } (List.map column months)
-                , sizeLine (sizeCounts shown)
+                , countsLine sizeLayers (sizeCounts shown)
                 ]
 
-        -- 大きさごとの数を1行に並べる（色の見本を兼ねる）
-        sizeLine counts =
+        -- 色の見本を兼ねて、いま見ている期間の数を横に並べる
+        countsLine layers counts =
             let
-                count layer ( name, n ) =
+                count layer =
                     span [ class "legend-item" ]
-                        [ span [ class "swatch", style "background" layer.color ] [], text name, span [ class "num" ] [ text (String.fromInt n) ] ]
+                        [ span [ class "swatch", style "background" layer.color ] [], text layer.name, span [ class "num" ] [ text (String.fromInt (countOf layer.name counts)) ] ]
             in
-            div [ class "legend-items size-line" ] (List.map2 count sizeLayers counts)
-
-        -- これまでに使った手段ごとに、季節 × 大きさ。下の数は、選んだ季節か、これまでの合計
-        meansChart ( means, _ ) =
-            let
-                rowIn caught =
-                    Catches.table caught |> List.filter (Tuple.first >> (==) means) |> Catches.sumRows
-
-                row =
-                    rowIn shown
-
-                column r =
-                    seasonColumn r
-                        (rowIn r.caught).total
-                        (sizesOf (rowIn r.caught))
-                        (List.map (\layer -> { color = layer.color, value = layer.pick (Catches.got means r.caught) }) sizeLayers)
-            in
-            div []
-                [ div [ class "means-head" ] [ Html.strong [] [ text (Catches.label means) ], span [ class "num" ] [ text (String.fromInt row.total ++ "匹") ] ]
-                , Charts.columns { label = Catches.label means ++ "で捕れた大きさの、季節ごとの数", picked = pickedSeasons, onPick = pick << InSeason } (List.map column seasons)
-                , sizeLine (sizesOf row)
-                ]
+            div [ class "legend-items counts-line" ] (List.map count layers)
 
         pick span =
             Open
@@ -2059,12 +2048,7 @@ harvestPanel picked w =
                         Nothing ->
                             [ Html.strong [] [ text "これまでの合計" ], text "　棒を押すと、その期間の内訳が出ます" ]
                     )
-                , div [ class "harvest-charts" ] [ meansBySeason, sizesByMonth ]
-                , div [ class "harvest-means" ]
-                    [ span [ class "section-label" ] [ text "手段ごとの、捕れた大きさ（季節別）" ]
-                    , span [ class "hint" ] [ text "　目盛りは手段ごとに違います" ]
-                    , div [ class "means-charts" ] (List.map meansChart (Catches.table w.caught))
-                    ]
+                , div [ class "harvest-charts" ] [ sizesByMonth, meansBySeason ]
                 , p [ class "hint" ] [ text (String.concat notes) ]
                 ]
         ]

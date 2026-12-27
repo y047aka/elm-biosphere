@@ -203,9 +203,7 @@
     .crayfish-chart .stacked { width: 100%; height: 100%; }
     .harvest { grid-column: 1 / -1; }
     .harvest-charts { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-    .harvest-beside { display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
-    .harvest-beside .columns { flex: 1 1 280px; min-width: 0; }
-    .harvest-months .columns { margin-bottom: 2px; }
+    .harvest-charts .columns { margin-bottom: 2px; }
     .dialog .harvest-scope { margin: 2px 0 8px; font-size: 12px; color: var(--muted); }
     .harvest-scope strong { color: var(--ink); font-size: 13px; }
     /* 季節ごとの積み上げ棒 */
@@ -219,7 +217,14 @@
     .column { flex: 1 1 0; min-width: 0; padding: 0; border: 0; border-radius: 4px; background: none; color: var(--muted); cursor: pointer; }
     .column:hover, .column.picked { background: rgba(47,42,34,.07); }
     .column:focus-visible { outline: 2px solid var(--ink); }
-    .column-plot { position: relative; display: flex; flex-direction: column-reverse; height: var(--plot); width: calc(100% - 3px); max-width: 24px; margin: 0 auto; }
+    .column-bars { display: flex; justify-content: center; }
+    .column-bar { flex: 1 1 0; min-width: 0; max-width: 27px; }
+    .column-plot { position: relative; display: flex; flex-direction: column-reverse; height: var(--plot); width: calc(100% - 3px); margin: 0 auto; }
+    /* 1つの季節に大きさ別の棒を並べるとき：季節の間をあける */
+    .split .column-bars { margin: 0 8%; }
+    .split .column-plot { width: calc(100% - 1px); }
+    .bar-name { display: block; margin-bottom: -3px; font-size: 9px; line-height: 13px; text-align: center; }
+    .dense .bar-name { display: none; }
     .columns-part { flex: none; box-shadow: inset 0 1px 0 var(--panel); }
     .columns-part:last-of-type { border-radius: 4px 4px 0 0; box-shadow: none; }
     .column-cap { align-self: center; background: var(--panel); border-radius: 3px; font-size: 10px; line-height: 14px; font-weight: bold; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
@@ -227,18 +232,16 @@
     .column-tick { display: flex; justify-content: center; white-space: nowrap; font-size: 10px; line-height: 16px; }
     .column.picked .column-tick { color: var(--ink); font-weight: bold; }
     .columns-name { margin: 0 2px; border-top: 1px solid var(--line); font-size: 10px; line-height: 16px; color: var(--muted); text-align: center; white-space: nowrap; }
+    .columns-group:last-child .columns-name { direction: rtl; } /* 右端の短い年の名前は、左へはみ出させる */
     /* 月が多く並ぶときの狭い画面：棒を細くして全期間を収め、月の数字は3か月おきにする */
     @media (max-width: 760px) {
       .many .column-plot { width: calc(100% - 1px); }
+      .many .bar-name { display: none; }
+      .dense.split .column-plot { width: 100%; }
       .many .columns-part:last-of-type { border-radius: 1px 1px 0 0; }
-      .many .column:not(:nth-child(3n+1)) .column-tick { visibility: hidden; }
+      .many:not(.split) .column:not(:nth-child(3n+1)) .column-tick { visibility: hidden; }
     }
-    /* 手段ごとの、季節 × 大きさ */
-    .harvest-means { margin-top: 16px; padding-top: 10px; border-top: 1px solid var(--line); }
-    .means-charts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px 24px; margin-top: 6px; }
-    .means-charts .columns { --plot: 84px; margin-bottom: 2px; }
-    .means-head { display: flex; justify-content: space-between; font-size: 12px; }
-    .legend-items.size-line { gap: 0 12px; padding-left: 34px; font-size: 11px; }
+    .legend-items.counts-line { gap: 0 12px; padding-left: 34px; font-size: 11px; }
     .section-label { font-size: 11px; color: var(--muted); font-weight: bold; }
     .chart-legend { display: flex; flex-direction: column; gap: 1px; font-size: 11px; color: var(--muted); margin-top: 2px; }
     .legend-group { display: grid; grid-template-columns: 8.5em 4.5em 3.5em; align-items: baseline; }

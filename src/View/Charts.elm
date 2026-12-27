@@ -162,24 +162,34 @@ stacked { w, h, label } layers =
         )
 
 
-{-| 積み上げ棒の1本。`group` は棒をまとめる名前（年）、`tick` は棒の下の名前（季節）、`detail` は読み上げと吹き出しの説明、`sum` は棒の上に書く合計。
-`parts` は下から順に積む（目に見えないほど小さい分は描かない）
+{-| 1つの期間（季節や月）。`group` は期間をまとめる名前（年）、`tick` は棒の下の名前、`detail` は読み上げと吹き出しの説明。
+`bars` は左から並べる
 -}
 type alias Column =
-    { group : String, tick : String, detail : String, sum : Int, parts : List { color : String, value : Float } }
+    { group : String, tick : String, detail : String, bars : List Bar }
 
 
-{-| 期間ごとの積み上げ棒グラフ。棒を押すと、古い順の番号で知らせる。`picked` の棒は目立たせる。
-数字は、いちばん高い棒（選んでいれば、その中でいちばん高い棒）の上にだけ書く。ほかは目盛りと、選んだときの内訳で読む
+{-| 積み上げ棒の1本。`name` は棒のすぐ下に書く名前（1つの期間に1本なら空）、`sum` は棒の上に書く合計。
+`parts` は下から順に積む（目に見えないほど小さい分は描かない）
+-}
+type alias Bar =
+    { name : String, sum : Int, parts : List { color : String, value : Float } }
+
+
+{-| 期間ごとの積み上げ棒グラフ。棒を押すと、期間の古い順の番号で知らせる。`picked` の期間は目立たせる。
+数字は、いちばん高い棒（期間を選んでいれば、その中でいちばん高い棒）の上にだけ書く。ほかは目盛りと、選んだときの内訳で読む
 -}
 columns : { label : String, picked : List Int, onPick : Int -> msg } -> List Column -> Html msg
 columns { label, picked, onPick } all =
     let
-        total c =
-            List.sum (List.map .value c.parts)
+        total bar =
+            List.sum (List.map .value bar.parts)
+
+        everyBar =
+            List.concat (List.indexedMap (\i c -> List.indexedMap (\k bar -> ( ( i, k ), total bar )) c.bars) all)
 
         highest =
-            List.map total all |> List.maximum |> Maybe.withDefault 0
+            List.map Tuple.second everyBar |> List.maximum |> Maybe.withDefault 0
 
         top =
             niceTop highest
@@ -191,24 +201,35 @@ columns { label, picked, onPick } all =
             List.member i picked
 
         peak =
-            List.indexedMap Tuple.pair all
-                |> List.filter (\( i, _ ) -> List.isEmpty picked || isPicked i)
-                |> List.sortBy (\( _, c ) -> -(total c))
+            everyBar
+                |> List.filter (\( ( i, _ ), v ) -> v > 0 && (List.isEmpty picked || isPicked i))
+                |> List.sortBy (Tuple.second >> negate)
                 |> List.head
-                |> Maybe.andThen
-                    (\( i, _ ) ->
-                        if highest > 0 then
-                            Just i
-
-                        else
-                            Nothing
-                    )
+                |> Maybe.map Tuple.first
 
         gridline v =
             div [ class "columns-line", style "bottom" (percent v) ] [ span [] [ text (String.fromInt (round v)) ] ]
 
         segment part =
             div [ class "columns-part", style "height" (percent part.value), style "background" part.color ] []
+
+        barOf i k bar =
+            div [ class "column-bar" ]
+                [ span [ class "column-plot" ]
+                    (List.map segment (List.filter (\p -> p.value / top > 0.004) bar.parts)
+                        ++ (if peak == Just ( i, k ) then
+                                [ span [ class "column-cap" ] [ text (String.fromInt bar.sum) ] ]
+
+                            else
+                                []
+                           )
+                    )
+                , if bar.name == "" then
+                    text ""
+
+                  else
+                    span [ class "bar-name" ] [ text bar.name ]
+                ]
 
         column ( i, c ) =
             Html.button
@@ -225,15 +246,7 @@ columns { label, picked, onPick } all =
                     )
                 , onClick (onPick i)
                 ]
-                [ span [ class "column-plot" ]
-                    (List.map segment (List.filter (\p -> p.value / top > 0.004) c.parts)
-                        ++ (if peak == Just i then
-                                [ span [ class "column-cap" ] [ text (String.fromInt c.sum) ] ]
-
-                            else
-                                []
-                           )
-                    )
+                [ div [ class "column-bars" ] (List.indexedMap (barOf i) c.bars)
                 , span [ class "column-tick" ] [ text c.tick ]
                 ]
 
@@ -263,13 +276,13 @@ columns { label, picked, onPick } all =
             div
                 [ class "columns-group"
                 , style "flex-grow" count
-                , style "max-width" (String.fromInt (44 * List.length members) ++ "px")
+                , style "max-width" (String.fromInt (List.sum (List.map (\( _, c ) -> 20 + 24 * List.length c.bars) members)) ++ "px")
                 ]
                 [ div [ class "columns-row" ] (List.map column members)
                 , div [ class "columns-name" ] [ text name ]
                 ]
     in
-    div [ classList [ ( "columns", True ), ( "many", List.length all > 24 ) ], attribute "role" "group", attribute "aria-label" label ]
+    div [ classList [ ( "columns", True ), ( "split", List.any (\c -> List.length c.bars > 1) all ), ( "many", List.length everyBar > 24 ), ( "dense", List.length everyBar > 48 ) ], attribute "role" "group", attribute "aria-label" label ]
         [ div [ class "columns-grid" ] (List.map gridline [ 0, top / 2, top ])
         , div [ class "columns-groups" ] (List.map group groups)
         ]
