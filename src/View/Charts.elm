@@ -8,8 +8,7 @@ module View.Charts exposing (Column, columns, sparkline, stacked)
 -}
 
 import Html exposing (Html, div, span, text)
-import Html.Attributes exposing (attribute, class, classList, style, title, type_)
-import Html.Events exposing (onClick)
+import Html.Attributes exposing (attribute, class, classList, style, title)
 import Svg exposing (Svg)
 import Svg.Attributes as A
 
@@ -176,11 +175,10 @@ type alias Bar =
     { name : String, sum : Int, parts : List { color : String, value : Float } }
 
 
-{-| 期間ごとの積み上げ棒グラフ。棒を押すと、期間の古い順の番号で知らせる。`picked` の期間は目立たせる。
-数字は、いちばん高い棒（期間を選んでいれば、その中でいちばん高い棒）の上にだけ書く。ほかは目盛りと、選んだときの内訳で読む
+{-| 期間ごとの積み上げ棒グラフ。数字は、いちばん高い棒の上にだけ書く。ほかは目盛りと、マウスを乗せたときの説明で読む
 -}
-columns : { label : String, picked : List Int, onPick : Int -> msg } -> List Column -> Html msg
-columns { label, picked, onPick } all =
+columns : String -> List Column -> Html msg
+columns label all =
     let
         total bar =
             List.sum (List.map .value bar.parts)
@@ -197,12 +195,9 @@ columns { label, picked, onPick } all =
         percent v =
             String.fromFloat (100 * v / top) ++ "%"
 
-        isPicked i =
-            List.member i picked
-
         peak =
             everyBar
-                |> List.filter (\( ( i, _ ), v ) -> v > 0 && (List.isEmpty picked || isPicked i))
+                |> List.filter (\( _, v ) -> v > 0)
                 |> List.sortBy (Tuple.second >> negate)
                 |> List.head
                 |> Maybe.map Tuple.first
@@ -232,20 +227,7 @@ columns { label, picked, onPick } all =
                 ]
 
         column ( i, c ) =
-            Html.button
-                [ classList [ ( "column", True ), ( "picked", isPicked i ), ( "resting", not (List.isEmpty picked || isPicked i) ) ]
-                , type_ "button"
-                , title c.detail
-                , attribute "aria-label" c.detail
-                , attribute "aria-pressed"
-                    (if isPicked i then
-                        "true"
-
-                     else
-                        "false"
-                    )
-                , onClick (onPick i)
-                ]
+            div [ class "column", title c.detail, attribute "role" "img", attribute "aria-label" c.detail ]
                 [ div [ class "column-bars" ] (List.indexedMap (barOf i) c.bars)
                 , span [ class "column-tick" ] [ text c.tick ]
                 ]

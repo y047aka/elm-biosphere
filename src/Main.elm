@@ -85,17 +85,9 @@ type Panel
 type Tab
     = ReportTab Int -- 季節のレポート。0がいまの季節の途中経過、1からは前の季節へさかのぼる
     | SkillTab (Maybe Skill) -- スキルツリーと、説明を見ているスキル
-    | CatchTab Span -- ザリガニの駆除と、内訳を見ている期間
+    | CatchTab -- ザリガニの駆除の記録
     | ShoreTab -- 在来の生きものと、水草・透明度・コイ
     | EventTab
-
-
-{-| 駆除の内訳を見る期間。季節と月は、グラフの棒の番号（古い順）
--}
-type Span
-    = Throughout
-    | InSeason Int
-    | InMonth Int
 
 
 {-| 池の見た目の準備。色と地面の画像を季節ごとに作る
@@ -1054,14 +1046,6 @@ menuView model =
 
                         _ ->
                             ( False, False )
-
-                isCatch =
-                    case tab of
-                        CatchTab _ ->
-                            True
-
-                        _ ->
-                            False
             in
             div [ class "overlay" ]
                 [ div [ class "dialog menu", attribute "role" "dialog", attribute "aria-label" "ポーズメニュー" ]
@@ -1069,7 +1053,7 @@ menuView model =
                         [ Html.nav [ class "tabs" ]
                             [ tabButton "📋" "レポート" isReport (ReportTab 0)
                             , tabButton "🌳" "スキル" isSkill (SkillTab Nothing)
-                            , tabButton "🦞" "駆除" isCatch (CatchTab Throughout)
+                            , tabButton "🦞" "駆除" (tab == CatchTab) CatchTab
                             , tabButton "🌿" "水辺" (tab == ShoreTab) ShoreTab
                             , tabButton "📜" "できごと" (tab == EventTab) EventTab
                             ]
@@ -1088,8 +1072,8 @@ menuView model =
                                 }
                                 model.world
 
-                        CatchTab picked ->
-                            catchesTab picked model.world
+                        CatchTab ->
+                            catchesTab model.world
 
                         ShoreTab ->
                             shoreTab model.world
@@ -1840,10 +1824,10 @@ legend layers counts =
     div [ class "chart-legend" ] (List.map row (List.reverse layers))
 
 
-{-| 期間ごとの駆除数。上は大きさごとに月別、下は手段ごとに季節別（大きさで棒を分ける）。棒を押すと、その期間の内訳を凡例に出す（もう一度押すと全期間に戻る）
+{-| 期間ごとの駆除数。上は大きさごとに月別、下は手段ごとに季節別（大きさで棒を分ける）。凡例の数は、これまでの合計
 -}
-harvestPanel : Span -> World -> Html Msg
-harvestPanel picked w =
+harvestPanel : World -> Html Msg
+harvestPanel w =
     let
         -- 続けて遊んで長くなったら、棒が細くなりすぎないように新しい6年分だけを描く
         seasons =
@@ -1851,9 +1835,6 @@ harvestPanel picked w =
 
         months =
             List.reverse (List.take 72 (World.monthlyCatches w))
-
-        at i list =
-            List.drop i list |> List.head
 
         nameOf r =
             String.fromInt r.year ++ "年目の" ++ Calendar.seasonLabel r.season
@@ -1863,43 +1844,6 @@ harvestPanel picked w =
 
         yearOf m =
             String.fromInt (Calendar.gameYear m.lastDay) ++ "年目"
-
-        chosen =
-            case picked of
-                Throughout ->
-                    Nothing
-
-                InSeason i ->
-                    at i seasons |> Maybe.map (\r -> { name = nameOf r, caught = r.caught })
-
-                InMonth i ->
-                    at i months |> Maybe.map (\m -> { name = yearOf m ++ "の" ++ monthOf m, caught = m.caught })
-
-        pickedSeasons =
-            case picked of
-                InSeason i ->
-                    [ i ]
-
-                _ ->
-                    []
-
-        -- 季節を選んでいるときは、その季節の月をすべて目立たせる
-        pickedMonths =
-            case picked of
-                Throughout ->
-                    []
-
-                InSeason i ->
-                    let
-                        belongs r ( _, m ) =
-                            Calendar.season m.lastDay == r.season && Calendar.seasonYear m.lastDay == r.year
-                    in
-                    at i seasons
-                        |> Maybe.map (\r -> List.indexedMap Tuple.pair months |> List.filter (belongs r) |> List.map Tuple.first)
-                        |> Maybe.withDefault []
-
-                InMonth i ->
-                    [ i ]
 
         meansCounts caught =
             Catches.table caught |> List.map (Tuple.mapBoth Catches.label .total)
@@ -1913,14 +1857,8 @@ harvestPanel picked w =
         listed counts =
             counts |> List.filter (\( _, n ) -> n > 0) |> List.map (\( n, k ) -> n ++ String.fromInt k) |> String.join "・"
 
-        shown =
-            chosen |> Maybe.map .caught |> Maybe.withDefault w.caught
-
         whole =
             Catches.sumRows (Catches.table w.caught)
-
-        now =
-            Catches.sumRows (Catches.table shown)
 
         detailOf name sum counts =
             name
@@ -1963,8 +1901,8 @@ harvestPanel picked w =
             div [ class "harvest-chart harvest-seasons" ]
                 [ span [ class "section-label" ] [ text "手段ごと（季節別）" ]
                 , span [ class "hint" ] [ text "　左から稚ザリ・S・M・L" ]
-                , Charts.columns { label = "手段ごとの、季節別・大きさ別の駆除数", picked = pickedSeasons, onPick = pick << InSeason } (List.map column seasons)
-                , countsLine used (meansCounts shown)
+                , Charts.columns "手段ごとの、季節別・大きさ別の駆除数" (List.map column seasons)
+                , countsLine used (meansCounts w.caught)
                 ]
 
         sizesByMonth =
@@ -1983,11 +1921,11 @@ harvestPanel picked w =
             in
             div [ class "harvest-chart harvest-months" ]
                 [ span [ class "section-label" ] [ text "大きさごと（月別）" ]
-                , Charts.columns { label = "大きさごとの、月別の駆除数", picked = pickedMonths, onPick = pick << InMonth } (List.map column months)
-                , countsLine sizeLayers (sizeCounts shown)
+                , Charts.columns "大きさごとの、月別の駆除数" (List.map column months)
+                , countsLine sizeLayers (sizeCounts w.caught)
                 ]
 
-        -- 色の見本を兼ねて、いま見ている期間の数を横に並べる
+        -- 色の見本を兼ねて、これまでの合計を横に並べる
         countsLine layers counts =
             let
                 count layer =
@@ -1995,19 +1933,6 @@ harvestPanel picked w =
                         [ span [ class "swatch", style "background" layer.color ] [], text layer.name, span [ class "num" ] [ text (String.fromInt (countOf layer.name counts)) ] ]
             in
             div [ class "legend-items counts-line" ] (List.map count layers)
-
-        pick span =
-            Open
-                (Menu
-                    (CatchTab
-                        (if picked == span then
-                            Throughout
-
-                         else
-                            span
-                        )
-                    )
-                )
 
         notes =
             [ if List.length w.reports >= 24 then
@@ -2026,8 +1951,8 @@ harvestPanel picked w =
                 Nothing ->
                     ""
             , "右端の" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "と" ++ String.fromInt (Calendar.month w.date) ++ "月は、まだ途中です。"
-            , if now.brooding > 0 then
-                "M・Lのうち、抱卵メスは" ++ String.fromInt now.brooding ++ "匹。"
+            , if whole.brooding > 0 then
+                "M・Lのうち、抱卵メスは" ++ String.fromInt whole.brooding ++ "匹。"
 
               else
                 ""
@@ -2040,15 +1965,7 @@ harvestPanel picked w =
 
           else
             div []
-                [ p [ class "harvest-scope" ]
-                    (case chosen of
-                        Just r ->
-                            [ Html.strong [] [ text (r.name ++ " " ++ String.fromInt now.total ++ "匹") ], text "　もう一度押すと、合計に戻ります" ]
-
-                        Nothing ->
-                            [ Html.strong [] [ text "これまでの合計" ], text "　棒を押すと、その期間の内訳が出ます" ]
-                    )
-                , div [ class "harvest-charts" ] [ sizesByMonth, meansBySeason ]
+                [ div [ class "harvest-charts" ] [ sizesByMonth, meansBySeason ]
                 , p [ class "hint" ] [ text (String.concat notes) ]
                 ]
         ]
@@ -2182,8 +2099,8 @@ goalsPanel w =
 
 {-| ザリガニの駆除の記録
 -}
-catchesTab : Span -> World -> Html Msg
-catchesTab picked w =
+catchesTab : World -> Html Msg
+catchesTab w =
     let
         weeks =
             List.reverse (World.weeklyCatches w)
@@ -2220,7 +2137,7 @@ catchesTab picked w =
             List.map2 (\means layer -> ( means, layer.color )) Catches.allMeans meansLayers |> List.concatMap rateSeries
     in
     div [ class "more" ]
-        [ harvestPanel picked w
+        [ harvestPanel w
         , World.estimate w |> Maybe.map remainingPanel |> Maybe.withDefault (text "")
         , div [ class "panel" ]
             (h3 [] [ text "🔎 週ごとの駆除" ]
