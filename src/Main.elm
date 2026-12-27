@@ -976,9 +976,13 @@ view model =
             div [ class ("game " ++ layoutClass model.layout) ]
                 [ div [ class "stage" ] [ pond model, toastView model ]
                 , div [ class "top" ]
-                    [ div [ class "top-bar" ]
-                        [ dateView model.world, recoveryView model.world, caughtCount model.world, menuButtons model.world ]
-                    , div [ class "top-below" ] [ newsView model, weeklyView model.world ]
+                    [ -- 左：いちばん見てほしいもの（いま・目標・成果・できること）と、新しいできごと
+                      div [ class "top-main" ]
+                        [ div [ class "top-row" ] [ dateView model.world, recoveryView model.world, caughtCount model.world, treeButton model.world ]
+                        , newsView model
+                        ]
+                    , -- 右：補助の情報
+                      weeklyView model.world
                     ]
                 , menuView model
                 , planView model
@@ -1413,16 +1417,24 @@ mapCard map =
             [ Html.summary [] [ text "遊びかた" ]
             , p [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
             , p [] [ text "🌳 スキルツリーで、できることを増やす" ]
-            , p [] [ text "⏸ 季節のレポートや、水辺の記録は「メニュー」で確認（時間が止まります）" ]
+            , p [] [ text "🌿 池の上の表示を押すと、季節のレポートや水辺の記録が開く（時間が止まります）" ]
             ]
         ]
+
+
+{-| 上端の表示。押すと、くわしく見られるタブを開く（時間が止まる）
+-}
+pill : { name : String, hint : String, tab : Tab } -> List (Html Msg) -> Html Msg
+pill { name, hint, tab } content =
+    button [ class ("pill " ++ name), title hint, onClick (Open (Menu tab)) ]
+        (content ++ [ span [ class "pill-more", attribute "aria-hidden" "true" ] [ text "›" ] ])
 
 
 {-| 日付。池干しの間は、水抜き・干し上げ・注水の進み具合も添える
 -}
 dateView : World -> Html Msg
 dateView w =
-    div [ class "pill date" ]
+    pill { name = "date", hint = "押すと、季節のレポートを開きます", tab = ReportTab 0 }
         [ text ("📅 " ++ Calendar.format w.date ++ "（" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "）")
         , if Water.isLowered w.water then
             span [ class "pill-note" ] [ text ("🚰 " ++ Water.label w.water) ]
@@ -1436,7 +1448,7 @@ dateView w =
 -}
 caughtCount : World -> Html Msg
 caughtCount w =
-    div [ class "pill crayfish-count", title "これまでに駆除したアメリカザリガニの数。手段や大きさの内訳は「メニュー」のレポートで見られます" ]
+    pill { name = "crayfish-count", hint = "これまでに駆除したアメリカザリガニの数。押すと、手段や大きさの内訳をレポートで見られます", tab = ReportTab 0 }
         [ span [] [ text "🦞 駆除", span [ class "caught-word" ] [ text "したザリガニ" ], text " ", span [ class "num" ] [ text (int (World.totalCaught w)) ], text "匹" ]
         , if World.eradicated w then
             span [ class "pill-note" ] [ text "🎉 根絶" ]
@@ -1573,17 +1585,6 @@ toastView model =
 
 
 
-{-| 時間を止めて開く画面への入口
--}
-menuButtons : World -> Html Msg
-menuButtons w =
-    div [ class "panel-buttons" ]
-        [ treeButton w
-        , button [ class "details-button", attribute "aria-label" "メニュー", title "時間を止めて、レポート・スキル・水辺の記録・できごとを見る（Esc）", onClick (Open (Menu (ReportTab 0))) ]
-            [ span [ class "pause-mark" ] [], span [ class "details-word" ] [ text "メニュー" ] ]
-        ]
-
-
 {-| いまの持ち物と、協力者の人数、池の中の模型1つが何匹を表すか
 -}
 belongingsPanel : World -> Html Msg
@@ -1677,7 +1678,7 @@ belongingsPanel w =
 -}
 recoveryView : World -> Html Msg
 recoveryView w =
-    div [ class "pill pond-recovery", title "水草・在来の生きもの・水の澄み具合が戻った（残っている）度合いです" ]
+    pill { name = "pond-recovery", hint = "水草・在来の生きもの・水の澄み具合が戻った（残っている）度合いです。押すと、水辺の推移を見られます", tab = ShoreTab }
         [ span [] [ text "🌿 ", span [ class "recovery-word" ] [ text (recoveryLabel w) ] ]
         , div [ class "bar" ] [ div [ class "fill", style "width" (pct (World.recovery w)) ] [] ]
         , span [ class "num" ] [ text (int (100 * World.recovery w) ++ "%") ]

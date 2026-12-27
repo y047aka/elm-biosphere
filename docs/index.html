@@ -87,15 +87,18 @@
     .stage { position: relative; height: 100%; }
     .stat { white-space: nowrap; }
     .date { font-weight: bold; }
-    /* 上端：日付・池の回復・ザリガニの数・ボタン。その下に、新しいできごと（数日だけ） */
-    .top { position: absolute; left: 10px; right: 10px; top: 10px; display: flex; flex-direction: column; gap: 6px; pointer-events: none; }
-    .top-bar { display: flex; align-items: center; gap: 8px; }
-    .top-bar .crayfish-count { margin-left: auto; }
+    /* 上端：左に日付・目標・成果・スキルと新しいできごと、右に週ごとの駆除数。1段目は幅いっぱいに並べ、2段目の左にできごと、右に週ごとの駆除数を置く */
+    .top { position: absolute; left: 10px; right: 10px; top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 8px; pointer-events: none; }
+    .top-main { display: contents; }
+    .top-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
     .pill { display: flex; align-items: baseline; gap: 10px; padding: 5px 14px; border-radius: 999px; background: rgba(255,253,247,.88); box-shadow: 0 2px 10px rgba(40,34,26,.18); font-size: 13px; line-height: 1.5; font-weight: bold; white-space: nowrap; pointer-events: auto; }
+    button.pill:not(.news) { border: 0; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+    button.pill:not(.news):hover { background: #fffdf7; }
+    button.pill:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
     .pill .num { font-size: 16px; }
+    .pill-more { margin-left: -4px; opacity: .45; }
     .pill-note { font-size: 12px; color: #1f6a8c; }
-    .top-below { display: flex; align-items: flex-start; gap: 8px; }
-    .news-list { flex: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+    .news-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
     /* 週ごとの駆除数：棒は左へ行くほど古く、右端が先週 */
     .weekly { flex: none; padding: 5px 12px 7px; border-radius: 12px; background: rgba(255,253,247,.8); box-shadow: 0 2px 10px rgba(40,34,26,.18); font-size: 12px; line-height: 1.5; }
     .weekly-bars { display: flex; justify-content: flex-end; align-items: flex-end; gap: 2px; width: 142px; height: 34px; border-bottom: 1px solid #b9b09c; }
@@ -111,6 +114,7 @@
 
     .low > .top { left: 6px; right: 6px; top: 6px; }
     .low .pill { padding: 2px 12px; }
+    @media (max-width: 900px) { .low .caught-word { display: none; } }
 
     .low .weekly { padding: 2px 10px 5px; font-size: 11px; }
     .low .weekly-bars { height: 22px; }
@@ -119,16 +123,12 @@
     .tall .weekly-bars { width: 118px; height: 26px; }
     .tall .weekly-bar { width: 8px; }
     .tall > .top { left: 6px; right: 6px; top: 6px; }
-    .tall .top-bar { display: grid; grid-template-columns: auto auto; justify-content: space-between; gap: 6px 8px; }
-    .tall .top-bar > * { justify-self: start; }
-    .tall .top-bar .crayfish-count { order: -1; margin: 0; justify-self: end; }
-    .tall .top-bar .date { order: -2; }
-    .tall .panel-buttons { justify-self: end; }
+    .tall .pill-more { margin-left: -2px; }
+    .tall .date { border-radius: 14px; }
     .tall .pill { padding: 4px 10px; font-size: 11.5px; gap: 6px; }
     .tall .pill .num { font-size: 14px; }
     .tall .pill-note { font-size: 11px; }
     .tall .caught-word { display: none; }
-    .tall .date { flex-direction: column; gap: 0; border-radius: 14px; }
     .tall .news { font-size: 12px; padding: 6px 11px; border-radius: 14px; }
 
     .pond-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
@@ -187,19 +187,13 @@
     .crew { margin: 6px 0; font-size: 12px; }
     .units { display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 11px; color: var(--muted); }
     .unit { display: inline-flex; align-items: center; gap: 4px; }
-    .details-button { border: 0; border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: bold; color: var(--accent-ink); background: var(--accent); white-space: nowrap; }
-    .details-button:hover, .tree-button:hover { filter: brightness(1.1); }
-    .details-button { display: flex; align-items: center; gap: 7px; }
-    .pause-mark { width: 10px; height: 12px; border: solid currentColor; border-width: 0 3.5px; }
-    .panel-buttons { display: flex; gap: 8px; pointer-events: auto; }
-    .panel-buttons button { box-shadow: 0 2px 10px rgba(40,34,26,.18); }
-    .tree-button { position: relative; overflow: hidden; display: flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: bold; color: #fff; background: #8a6a3f; white-space: nowrap; }
-    .panel-buttons .tree-button.ready { background: #c4671a; box-shadow: 0 0 0 3px rgba(255,196,84,.75); }
+    .tree-button:hover { filter: brightness(1.1); }
+    .tree-button { position: relative; overflow: hidden; pointer-events: auto; box-shadow: 0 2px 10px rgba(40,34,26,.18); display: flex; align-items: center; gap: 6px; border: 0; border-radius: 999px; padding: 8px 14px; font-size: 12px; font-weight: bold; color: #fff; background: #8a6a3f; white-space: nowrap; }
+    .tree-button.ready { background: #c4671a; box-shadow: 0 0 0 3px rgba(255,196,84,.75); }
     .tree-badge { min-width: 18px; padding: 0 5px; border-radius: 999px; background: #fff; color: #a5500b; font-variant-numeric: tabular-nums; }
-    .low .details-button, .low .tree-button { padding: 7px 11px; }
-    .low .details-word, .tall .details-word { display: none; }
+    .low .tree-button { padding: 7px 11px; }
     .tall .pond-recovery .bar { width: 46px; }
-    @media (max-width: 960px) { .wide .caught-word, .wide .details-word, .wide .recovery-word { display: none; } .wide .pond-recovery .bar { width: 60px; } }
+    @media (max-width: 960px) { .wide .caught-word, .wide .recovery-word { display: none; } .wide .pond-recovery .bar { width: 60px; } }
     @media (max-width: 370px) { .tall .pond-recovery .bar { display: none; } }
     @media (max-width: 780px) { .wide .pond-recovery .bar { display: none; } }
     @media (max-width: 350px) { .tall .pill { padding: 4px 7px; font-size: 10px; gap: 4px; } .tall .pill .num { font-size: 12px; } }
