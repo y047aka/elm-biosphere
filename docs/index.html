@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>ため池よみがえり大作戦 〜アメリカザリガニ駆除シミュレーション〜</title>
+  <title>ため池よみがえり大作戦 〜アメリカザリガニ捕獲シミュレーション〜</title>
   <meta name="claude:search" content="A casual ecosystem simulation game about removing invasive red swamp crayfish from a Japanese farm pond. Players look down on a 3D diorama of the pond, with seasonal woods, water, animals and volunteers, and click to catch crayfish by hand, then spend the skill points they earn on nets, traps, volunteers, fenced waterweed and other aids that bring the pond back. Panels and weekly charts show how crayfish, aquatic plants, native fish, insects and carp rise and fall. An educational management sim in the spirit of god games.">
 
   <style>
@@ -87,10 +87,10 @@
     .stage { position: relative; height: 100%; }
     .stat { white-space: nowrap; }
     .date { font-weight: bold; }
-    /* 上端：左に日付・目標・成果・スキルと新しいできごと、右に週ごとの駆除数。1段目は幅いっぱいに並べ、2段目の左にできごと、右に週ごとの駆除数を置く */
-    .top { position: absolute; left: 10px; right: 10px; top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px 8px; pointer-events: none; }
+    /* 上端：左に日付・目標・スキルと新しいできごと、右に捕獲のまとめ（左の2段ぶんの高さを使う） */
+    .top { position: absolute; left: 10px; right: 10px; top: 10px; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; align-items: start; gap: 6px 8px; pointer-events: none; }
     .top-main { display: contents; }
-    .top-row { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+    .top-row { grid-column: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
     .pill { display: flex; align-items: baseline; gap: 10px; padding: 5px 14px; border-radius: 999px; background: rgba(255,253,247,.88); box-shadow: 0 2px 10px rgba(40,34,26,.18); font-size: 13px; line-height: 1.5; font-weight: bold; white-space: nowrap; pointer-events: auto; }
     button.pill:not(.news) { border: 0; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
     button.pill:not(.news):hover { background: #fffdf7; }
@@ -98,11 +98,17 @@
     .pill .num { font-size: 16px; }
     .pill-more { margin-left: -4px; opacity: .45; }
     .pill-note { font-size: 12px; color: #1f6a8c; }
-    .news-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
-    /* 週ごとの駆除数：棒は左へ行くほど古く、右端が先週 */
-    .weekly { flex: none; padding: 5px 12px 7px; border-radius: 12px; background: rgba(255,253,247,.8); box-shadow: 0 2px 10px rgba(40,34,26,.18); font-size: 12px; line-height: 1.5; }
-    .weekly-bars { display: flex; justify-content: flex-end; align-items: flex-end; gap: 2px; width: 142px; height: 34px; border-bottom: 1px solid #b9b09c; }
-    .weekly-bar { width: 10px; border-radius: 2px 2px 0 0; background: #c0392b; opacity: .55; }
+    .news-list { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+    /* 捕獲のまとめ：棒は左へ行くほど古く、右端が先週 */
+    .catches { grid-column: 2; grid-row: 1 / span 2; border: 0; padding: 6px 13px 8px; border-radius: 14px; background: rgba(255,253,247,.88); box-shadow: 0 2px 10px rgba(40,34,26,.18); color: inherit; font-family: inherit; font-size: 13px; font-weight: bold; line-height: 1.5; text-align: left; white-space: nowrap; cursor: pointer; pointer-events: auto; }
+    .catches:hover { background: #fffdf7; }
+    .catches:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+    .catches .num { font-size: 16px; }
+    .catches-head, .catches-sub { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+    .catches-sub { font-size: 12px; font-weight: normal; }
+    .catches .pill-more { margin: 0; }
+    .weekly-bars { display: flex; justify-content: flex-end; align-items: flex-end; gap: 2px; min-width: 142px; height: 34px; border-bottom: 1px solid #b9b09c; }
+    .weekly-bar { flex: 1; max-width: 14px; border-radius: 2px 2px 0 0; background: #c0392b; opacity: .55; }
     .weekly-bar:last-child { opacity: 1; }
     .news { border: 0; gap: 7px; max-width: 100%; background: rgba(47,125,91,.92); color: #fff; font-size: 12px; text-align: left; animation: arrive .35s ease-out; }
     .news:hover, .news:focus-visible { background: #256a4c; }
@@ -114,14 +120,16 @@
 
     .low > .top { left: 6px; right: 6px; top: 6px; }
     .low .pill { padding: 2px 12px; }
-    @media (max-width: 900px) { .low .caught-word { display: none; } }
+    .low .caught-word { display: none; }
 
-    .low .weekly { padding: 2px 10px 5px; font-size: 11px; }
+    .low .catches { padding: 2px 10px 5px; font-size: 12px; }
+    .low .catches .num { font-size: 14px; }
+    .low .catches-sub, .tall .catches-sub { font-size: 11px; }
     .low .weekly-bars { height: 22px; }
 
-    .tall .weekly { padding: 4px 9px 6px; font-size: 11px; }
-    .tall .weekly-bars { width: 118px; height: 26px; }
-    .tall .weekly-bar { width: 8px; }
+    .tall .catches { padding: 4px 10px 6px; font-size: 12px; }
+    .tall .catches .num { font-size: 14px; }
+    .tall .weekly-bars { min-width: 118px; height: 26px; }
     .tall > .top { left: 6px; right: 6px; top: 6px; }
     .tall .pill-more { margin-left: -2px; }
     .tall .date { border-radius: 14px; }
@@ -391,7 +399,7 @@
     .report-troubles { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 8px; }
     .report-troubles h3 { margin: 0; font-size: 14px; }
     .dialog .report-troubles p { font-size: 13px; line-height: 1.6; margin: 6px 0; }
-    /* レポート：左に表と文章、右に駆除のグラフ。狭い画面では縦に並べる */
+    /* レポート：左に表と文章、右に捕獲のグラフ。狭い画面では縦に並べる */
     .report-columns { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 12px; }
     @media (min-width: 760px) {
       .dialog.report { max-width: 920px; }

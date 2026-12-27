@@ -44,8 +44,8 @@ type Skill
     | TwinRooms -- 3段目：明るい部屋と暗い部屋をつないだ罠に作り変える
     | FishingDay -- 釣り大会（習得したその場で1度だけ開く）
     | RemovalClub -- 協力者も毎日探る
-    | PopulationSurvey -- 駆除の記録から、残りの数を推定する
-    | DrainingTogether -- 池干しに合わせて駆除する
+    | PopulationSurvey -- 捕獲の記録から、残りの数を推定する
+    | DrainingTogether -- 池干しに合わせて捕獲する
     | WeedFence -- 水草の囲いを1か所に作る
     | RefugeTub -- 避難ビオトープの容器を置く
     | CarpRelease -- コイを放す（取り消せない）。段ごとに同じ数ずつ
@@ -225,13 +225,13 @@ node skill =
             Node Community Nothing 1 "🎣" "釣り大会" ("1度だけの催し。習得したその場で開き、岸辺の大きな個体をまとめて釣る。" ++ joining FishingDay ++ "水温が低い11月下旬〜3月は開けない。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
 
         RemovalClub ->
-            Node Community (Just FishingDay) 2 "👥" "駆除の会" (joining RemovalClub ++ "毎日、協力者2人に1回ぶん、浅場を手づかみで探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。")
+            Node Community (Just FishingDay) 2 "👥" "捕獲の会" (joining RemovalClub ++ "毎日、協力者2人に1回ぶん、浅場を手づかみで探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。")
 
         PopulationSurvey ->
             Node Community (Just RemovalClub) 2 "📊" "生息数の推定" "捕った数と手間の記録から、残っているザリガニの数を推定する。画面の上端とレポートに出て、週に1回更新される。"
 
         DrainingTogether ->
-            Node Community (Just RemovalClub) 5 "🚰" "池干しと駆除" ("ため池を管理する人たちと話し合い、池干し（底の泥を出して水をためる量を保つための作業）に合わせて駆除できるようにする。10月中旬に、この冬に行うかを聞かれる。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
+            Node Community (Just RemovalClub) 5 "🚰" "池干しと捕獲" ("ため池を管理する人たちと話し合い、池干し（底の泥を出して水をためる量を保つための作業）に合わせて捕獲できるようにする。10月中旬に、この冬に行うかを聞かれる。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
 
         WeedFence ->
             Node Restoring Nothing 3 "🥬" "水草の囲い" ("協力者が、浅場の1か所（約" ++ metres Restoring.plotWidth ++ "×" ++ metres Restoring.plotHeight ++ "m）を細かい網で囲い、水草の苗を植える。食べられずに育ち、池じゅうへ広がるもとになる。ドラッグで苗ごと動かせる。")

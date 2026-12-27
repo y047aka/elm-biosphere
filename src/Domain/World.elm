@@ -114,7 +114,7 @@ type alias World =
     , initialAdults : Float
     , seasonStart : SeasonStart
     , reports : List Report -- これまでの季節のレポート（新しい順）
-    , months : List MonthCatches -- 終わった月の駆除（新しい順）
+    , months : List MonthCatches -- 終わった月の捕獲（新しい順）
     , monthStart : Catches -- いまの月のはじめまでの累計
     , kaiboriYears : List Int
     , disturbance : Disturbance
@@ -152,7 +152,7 @@ type Plan
     = KaiboriPlan -- 10月中旬：この冬に池干しをするか
 
 
-{-| ひと月に駆除した分。`lastDay` は、その月の終わりの日（いまの月なら、きょう）
+{-| ひと月に捕獲した分。`lastDay` は、その月の終わりの日（いまの月なら、きょう）
 -}
 type alias MonthCatches =
     { lastDay : Date, caught : Catches }
@@ -178,7 +178,7 @@ totalCaught w =
     Catches.total w.caught
 
 
-{-| 新しい `n` 週の、週ごとの駆除の記録（新しい順。いまの週は、終わるまで入れない）
+{-| 新しい `n` 週の、週ごとの捕獲の記録（新しい順。いまの週は、終わるまで入れない）
 -}
 weeklyCatches : Int -> World -> List Catches
 weeklyCatches n w =
@@ -189,7 +189,7 @@ weeklyCatches n w =
     List.map2 (\newer older -> Catches.since older.caught newer.caught) recent (List.drop 1 recent)
 
 
-{-| グラフに描く、ある日までの駆除の記録。季節と月は新しい順
+{-| グラフに描く、ある日までの捕獲の記録。季節と月は新しい順
 -}
 type alias Harvest =
     { seasons : List Report
@@ -286,7 +286,7 @@ newcomers =
 
 
 {-| 侵入から何年も経ち、ザリガニが池を支配している状態から始める。
-まず駆除なしで3年分シミュレーションを空回しして、
+まず捕獲なしで3年分シミュレーションを空回しして、
 自然な分布・季節状態（=5月1日）にしてから在来種を初期値に置く。
 
 里はずれの池だけは、ザリガニが入り始めたばかりの、水草と生きもののいる状態から始める。
@@ -1303,7 +1303,7 @@ weekly w =
         w
 
 
-{-| 月が変わった日に、終わった月の駆除を書きとめる
+{-| 月が変わった日に、終わった月の捕獲を書きとめる
 -}
 monthly : World -> World
 monthly w =
@@ -1803,7 +1803,7 @@ handiness tool w =
         1
 
 
-{-| 駆除の会：協力者が毎日、2人に1回ぶん、浅場を順に手づかみで探る
+{-| 捕獲の会：協力者が毎日、2人に1回ぶん、浅場を順に手づかみで探る
 -}
 clubSearch : World -> World
 clubSearch w =

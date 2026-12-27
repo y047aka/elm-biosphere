@@ -1,6 +1,6 @@
 module Domain.Trouble exposing (Trouble(..), Signs, choose, headline, explanation, icon)
 
-{-| 池の困りごと：駆除を進めるうちに池に現れる問題。季節のレポートの中で触れる。
+{-| 池の困りごと：捕獲を進めるうちに池に現れる問題。季節のレポートの中で触れる。
 
 どうすればよいかは書かない。どのスキルが効くかも名指ししない。
 池で起きた事実だけを伝え、受け止め方と次の一手は遊ぶ人に任せる（docs/design/season-report.md）。

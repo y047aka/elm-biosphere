@@ -10,7 +10,7 @@ module Domain.Progress exposing
     , quietDays
     )
 
-{-| 駆除の段階とクリア条件。
+{-| 捕獲の段階とクリア条件。
 -}
 
 import Domain.Natives as Natives exposing (Native(..), Natives)
@@ -60,7 +60,7 @@ quietDays =
     30
 
 
-{-| 駆除の段階（成体数が当初の何割か）
+{-| 捕獲の段階（成体数が当初の何割か）
 -}
 type Phase
     = HighDensity

@@ -36,12 +36,12 @@ module Domain.Management exposing
     , refusalText
     )
 
-{-| 駆除活動（人・方法・道具）のモデル。
+{-| 捕獲活動（人・方法・道具）のモデル。
 
 
 # 方法
 
-駆除の方法は性質がまったく違う4種類に分かれる。
+捕獲の方法は性質がまったく違う4種類に分かれる。
 
     type Method
         = Catch Tool -- その場で捕る道具（手づかみ・たも網）

@@ -6,7 +6,7 @@ module Domain.Catches exposing
     , Row, table, sumRows
     )
 
-{-| 駆除の記録：どの手段で、どの大きさのザリガニを、どれだけの手間で捕ったか。
+{-| 捕獲の記録：どの手段で、どの大きさのザリガニを、どれだけの手間で捕ったか。
 
 現実の池では、残っているザリガニの数は数えられない。分かるのは捕った数と、かけた手間だけなので、
 画面にはこの記録を見せる。
@@ -22,12 +22,12 @@ module Domain.Catches exposing
 import Domain.Crayfish as Crayfish exposing (Build(..), Census, Class(..), State(..))
 
 
-{-| 駆除の手段（記録の分け方）
+{-| 捕獲の手段（記録の分け方）
 -}
 type Means
     = ByHand
     | ByNet
-    | ByClub -- 駆除の会（協力者の手づかみ）
+    | ByClub -- 捕獲の会（協力者の手づかみ）
     | ByDigging
     | ByTrap
     | ByDerby

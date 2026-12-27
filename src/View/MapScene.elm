@@ -372,7 +372,7 @@ people =
     List.map Models.person [ ShirtBlue, ShirtYellow, ShirtGreen ]
 
 
-{-| 駆除の仲間3人。池の堤のそばに立つか、道を1列に歩く
+{-| 捕獲の仲間3人。池の堤のそばに立つか、道を1列に歩く
 -}
 walkers : { scene | atlas : Atlas, time : Float, walkers : Walkers } -> (Model -> Pose -> Entity Space) -> List (Entity Space)
 walkers scene put =

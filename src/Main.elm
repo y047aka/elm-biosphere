@@ -1,6 +1,6 @@
 module Main exposing (main)
 
-{-| ため池よみがえり大作戦 〜アメリカザリガニ駆除シミュレーション〜
+{-| ため池よみがえり大作戦 〜アメリカザリガニ捕獲シミュレーション〜
 -}
 
 import Browser
@@ -368,7 +368,7 @@ recorded model =
                     "水草と生きものを守りました"
 
                 else
-                    "ザリガニを" ++ int (World.totalCaught w) ++ "匹駆除しました"
+                    "ザリガニを" ++ int (World.totalCaught w) ++ "匹捕獲しました"
             }
     in
     { map | records = record :: List.filter (\r -> r.site /= w.site) map.records }
@@ -978,11 +978,11 @@ view model =
                 , div [ class "top" ]
                     [ -- 左：いちばん見てほしいもの（いま・目標・成果・できること）と、新しいできごと
                       div [ class "top-main" ]
-                        [ div [ class "top-row" ] [ dateView model.world, recoveryView model.world, caughtCount model.world, treeButton model.world ]
+                        [ div [ class "top-row" ] [ dateView model.world, recoveryView model.world, treeButton model.world ]
                         , newsView model
                         ]
                     , -- 右：補助の情報
-                      weeklyView model.world
+                      catchesView model.world
                     ]
                 , menuView model
                 , planView model
@@ -1321,7 +1321,7 @@ mapView model =
                     Nothing ->
                         [ div [ class "map-title" ]
                             [ h1 [] [ text "ため池よみがえり大作戦" ]
-                            , p [] [ text "アメリカザリガニ駆除シミュレーション" ]
+                            , p [] [ text "アメリカザリガニ捕獲シミュレーション" ]
                             ]
                         , if map.looks == Undrawable then
                             text ""
@@ -1444,32 +1444,21 @@ dateView w =
         ]
 
 
-{-| これまでに駆除したザリガニの数。残っている数は現実の池では数えられないので、「生息数の推定」を習得したときだけ添える
+{-| 捕獲のまとめ：これまでの総数、先週の数、週ごとの棒（新しい12週。右端が先週）。押すとレポートを開く。
+
+残っている数は現実の池では数えられないので、「生息数の推定」を習得したときだけ添える。
+先週の数と棒は、始めの1週が終わってから出し、根絶したらしまう
+
 -}
-caughtCount : World -> Html Msg
-caughtCount w =
-    pill { name = "crayfish-count", hint = "これまでに駆除したアメリカザリガニの数。押すと、手段や大きさの内訳をレポートで見られます", tab = ReportTab 0 }
-        [ span [] [ text "🦞 駆除", span [ class "caught-word" ] [ text "したザリガニ" ], text " ", span [ class "num" ] [ text (int (World.totalCaught w)) ], text "匹" ]
-        , if World.eradicated w then
-            span [ class "pill-note" ] [ text "🎉 根絶" ]
-
-          else
-            case World.estimate w of
-                Just remaining ->
-                    span [ class "pill-note" ] [ text ("残り約" ++ approx (Crayfish.total remaining) ++ "匹") ]
-
-                Nothing ->
-                    text ""
-        ]
-
-
-{-| 池の画面に重ねる、週ごとの駆除数。新しい12週を棒で描き、右端が先週。始めの1週が終わってから出し、根絶したらしまう
--}
-weeklyView : World -> Html Msg
-weeklyView w =
+catchesView : World -> Html Msg
+catchesView w =
     let
         weeks =
-            World.weeklyCatches 12 w |> List.map (Catches.total >> round)
+            if World.eradicated w then
+                []
+
+            else
+                World.weeklyCatches 12 w |> List.map (Catches.total >> round)
 
         -- 数匹の週が大きく見えすぎないように、目盛りの上端は10匹より下げない
         top =
@@ -1477,20 +1466,46 @@ weeklyView w =
 
         bar n =
             span [ class "weekly-bar", style "height" (String.fromFloat (100 * toFloat n / toFloat top) ++ "%") ] []
-    in
-    case ( World.eradicated w, weeks ) of
-        ( False, lastWeek :: _ ) ->
-            div
-                [ class "weekly"
-                , attribute "role" "img"
-                , attribute "aria-label" ("先週の駆除 " ++ String.fromInt lastWeek ++ "匹。新しい順に " ++ String.join "、" (List.map String.fromInt weeks))
-                ]
-                [ div [ class "weekly-head" ] [ text "先週の駆除 ", span [ class "num" ] [ text (String.fromInt lastWeek) ], text "匹" ]
-                , div [ class "weekly-bars" ] (List.map bar (List.reverse weeks))
-                ]
 
-        _ ->
-            text ""
+        lastWeek =
+            case weeks of
+                n :: _ ->
+                    [ span [] [ text ("先週 " ++ String.fromInt n ++ "匹") ] ]
+
+                [] ->
+                    []
+
+        remaining =
+            if World.eradicated w then
+                [ span [ class "pill-note" ] [ text "🎉 根絶" ] ]
+
+            else
+                case World.estimate w of
+                    Just census ->
+                        [ span [ class "pill-note" ] [ text ("残り約" ++ approx (Crayfish.total census) ++ "匹") ] ]
+
+                    Nothing ->
+                        []
+
+        line name items =
+            if List.isEmpty items then
+                text ""
+
+            else
+                div [ class name ] items
+    in
+    button
+        [ class "catches"
+        , title "これまでに捕獲したアメリカザリガニの数と、週ごとの捕獲数。押すと、手段や大きさの内訳をレポートで見られます"
+        , onClick (Open (Menu (ReportTab 0)))
+        ]
+        [ div [ class "catches-head" ]
+            [ span [] [ text "🦞 捕獲", span [ class "caught-word" ] [ text "したザリガニ" ] ]
+            , span [] [ span [ class "num" ] [ text (int (World.totalCaught w)) ], text "匹", span [ class "pill-more", attribute "aria-hidden" "true" ] [ text " ›" ] ]
+            ]
+        , line "catches-sub" (lastWeek ++ remaining)
+        , line "weekly-bars" (List.map bar (List.reverse weeks))
+        ]
 
 
 {-| 推定した数
@@ -1799,7 +1814,7 @@ legend layers counts =
     div [ class "chart-legend" ] (List.map row (List.reverse layers))
 
 
-{-| 期間ごとの駆除数。上は大きさごとに月別、下は手段ごとに季節別（大きさで棒を分ける）。凡例の数は、これまでの合計
+{-| 期間ごとの捕獲数。上は大きさごとに月別、下は手段ごとに季節別（大きさで棒を分ける）。凡例の数は、これまでの合計
 -}
 harvestPanel : { title : String, ongoing : Bool } -> World.Harvest -> Html Msg
 harvestPanel { title, ongoing } harvest =
@@ -1876,7 +1891,7 @@ harvestPanel { title, ongoing } harvest =
             div [ class "harvest-chart harvest-seasons" ]
                 [ span [ class "section-label" ] [ text "手段ごと（季節別）" ]
                 , span [ class "hint" ] [ text "　左から稚ザリ・S・M・L" ]
-                , Charts.columns "手段ごとの、季節別・大きさ別の駆除数" (List.map column seasons)
+                , Charts.columns "手段ごとの、季節別・大きさ別の捕獲数" (List.map column seasons)
                 , countsLine used (meansCounts harvest.caught)
                 ]
 
@@ -1896,7 +1911,7 @@ harvestPanel { title, ongoing } harvest =
             in
             div [ class "harvest-chart harvest-months" ]
                 [ span [ class "section-label" ] [ text "大きさごと（月別）" ]
-                , Charts.columns "大きさごとの、月別の駆除数" (List.map column months)
+                , Charts.columns "大きさごとの、月別の捕獲数" (List.map column months)
                 , countsLine sizeLayers (sizeCounts harvest.caught)
                 ]
 
@@ -1951,18 +1966,18 @@ harvestPanel { title, ongoing } harvest =
         ]
 
 
-{-| きょうまでの駆除のグラフ
+{-| きょうまでの捕獲のグラフ
 -}
 harvestNow : World -> Html Msg
 harvestNow w =
-    harvestPanel { title = "これまでの駆除", ongoing = True } (World.harvestSoFar w)
+    harvestPanel { title = "これまでの捕獲", ongoing = True } (World.harvestSoFar w)
 
 
-{-| レポートの季節の終わりまでの駆除のグラフ
+{-| レポートの季節の終わりまでの捕獲のグラフ
 -}
 harvestAt : Report -> World -> Html Msg
 harvestAt r w =
-    harvestPanel { title = String.fromInt r.year ++ "年目の" ++ Calendar.seasonLabel r.season ++ "までの駆除", ongoing = False } (World.harvestUntil r w)
+    harvestPanel { title = String.fromInt r.year ++ "年目の" ++ Calendar.seasonLabel r.season ++ "までの捕獲", ongoing = False } (World.harvestUntil r w)
 
 
 int : Float -> String
@@ -2169,7 +2184,7 @@ planView model =
             text ""
 
 
-{-| 季節のレポートの表：季節のはじめと終わりの池を並べ、駆除の総数を添える（手段や大きさの内訳はグラフで見る）
+{-| 季節のレポートの表：季節のはじめと終わりの池を並べ、捕獲の総数を添える（手段や大きさの内訳はグラフで見る）
 -}
 reportTable : World -> Report -> Html Msg
 reportTable w r =
@@ -2206,7 +2221,7 @@ reportTable w r =
                 ]
             ]
         , p [ class "report-caught" ]
-            [ text ("🦞 この" ++ Calendar.seasonLabel r.season ++ "に駆除したザリガニ ")
+            [ text ("🦞 この" ++ Calendar.seasonLabel r.season ++ "に捕獲したザリガニ ")
             , Html.strong [] [ text (int (Catches.total r.caught) ++ "匹") ]
             ]
         , if Pond.climbable w.site then
@@ -2448,7 +2463,7 @@ closingView w =
             ]
         , activityView Activity.closing
         , h3 [] [ text "参加してみたいと思ったら" ]
-        , p [] [ text "ザリガニの駆除は、少なくとも数年は続けることが大切とされています。自治体や自然観察の施設、保全団体の催しが、最初の入り口になります。" ]
+        , p [] [ text "ザリガニの捕獲は、少なくとも数年は続けることが大切とされています。自治体や自然観察の施設、保全団体の催しが、最初の入り口になります。" ]
         , p [] [ text "自分たちで始めるときは、池の持ち主や管理者の許可が要ります。使う道具や地域によっては、都道府県の許可も要ります。捕まえたザリガニを、生きたまま野外に放すことは法律で禁じられています。" ]
         ]
 
@@ -2511,7 +2526,7 @@ finalEvaluation w =
     div [ class "evaluation" ]
         [ div [ class "stars" ] [ text (String.repeat stars "★" ++ String.repeat (3 - stars) "☆") ]
         , p [] [ text (String.fromInt (Progress.years w.site) ++ "年間の活動お疲れさまでした。" ++ message) ]
-        , p [] [ text ("駆除したザリガニ " ++ int (World.totalCaught w) ++ "匹"
+        , p [] [ text ("捕獲したザリガニ " ++ int (World.totalCaught w) ++ "匹"
                     ++ (if aim == Recover then
                             " ／ 回復目標 " ++ String.fromInt met ++ "/" ++ String.fromInt (List.length goals) ++ " 達成"
 
