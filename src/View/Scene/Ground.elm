@@ -1,4 +1,4 @@
-module View.Scene.Ground exposing (Look, canal, bedOf, centerOf, extent, height, image, inPaddy, levelAt, riceRow, shoreAt, terraceRows, terrain, waterVertices)
+module View.Scene.Ground exposing (Look, besideCanal, canal, bedOf, centerOf, extent, height, image, inPaddy, levelAt, riceRow, shoreAt, terraceRows, terrain, waterVertices)
 
 {-| 立体の池の地形。
 
@@ -136,17 +136,28 @@ bands site =
             [ ( 3.6, 5.45 ), ( 6.6, 8.45 ) ]
 
         VillagePond ->
-            [ ( 5.2, 7.05 ), ( 7.7, 9.55 ), ( 10.2, 12.05 ) ]
+            []
 
         FringePond ->
-            [ ( 5.2, 7.05 ), ( 7.7, 9.55 ), ( 10.2, 12.05 ) ]
+            []
 
 
-{-| 里の池：田んぼの間を通って池に入る水路（横の位置と、奥行き方向の範囲）
+{-| 里の池：堤の下から、田んぼの間を通って下の大きな池へ向かう水路。
+`x` は横の位置、`mouth` は堤の下の水路口、`sump` は途中の集水ます、`front` は手前の端、`level` は水面の高さ
 -}
-canal : { x : Float, mouth : Float, back : Float }
+canal : { x : Float, mouth : Float, sump : Float, front : Float, level : Float }
 canal =
-    { x = -3.5, mouth = shoreAt VillagePond -3.5, back = 15 }
+    { x = 3.5, mouth = -7.5, sump = -10.6, front = -19, level = -0.16 }
+
+
+{-| 水路のきわか（田んぼ・草・花・人を置かない所）
+-}
+besideCanal : Site -> Float -> Float -> Bool
+besideCanal site x y =
+    Pond.climbable site
+        && y < canal.mouth
+        + 0.6
+        && (abs (x - canal.x) < 0.95 || (abs (x - canal.x) < 1.25 && abs (y - canal.sump) < 1.1))
 
 
 {-| 横の位置 `x` での、奥の岸の奥行き方向の位置
@@ -222,7 +233,7 @@ outside site x y =
         -0.35
 
     else
-        0.44 + lift site y + (if Pond.downstream site then 2.6 * rise 15 27 y + 0.5 * rise 16 26 (abs x) else 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x)) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
+        0.44 + lift site y + (if Pond.climbable site then 2.6 * rise 15 27 y + 0.5 * rise 16 26 (abs x) else 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x)) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
 
 
 height : Site -> Float -> Float -> Float
@@ -427,12 +438,7 @@ image site season =
             bands site
                 |> List.concatMap
                     (\( from, to ) ->
-                        (if Pond.downstream site then
-                            -- 平地の田んぼ：石垣はなく、あぜで区切る
-                            [ rect c.ridge ( -13.3, from - 0.3 ) ( 13.3, to + 0.3 ) ]
-
-                         else
-                         rect "#8f8877" ( -34, from - 1.0 ) ( 34, from - 0.25 )
+                        (rect "#8f8877" ( -34, from - 1.0 ) ( 34, from - 0.25 )
                             :: (List.range 0 259
                                     |> List.map
                                         (\k ->
@@ -499,6 +505,12 @@ image site season =
             -- 堤の上の道
             ++ [ "<g filter='url(#soft)'>", rect c.path ( -34, -6.85 ) ( 34, -6.25 ), "</g>" ]
             ++ paddies
+            ++ (if Pond.climbable site then
+                    [ rect c.ridge ( canal.x - 1, extent.south ) ( canal.x + 1, -8.1 ) ]
+
+                else
+                    []
+               )
             ++ terraces
             ++ [ "<g filter='url(#soft)'>" ]
             ++ shore c.sand 0.55 1.15

@@ -125,11 +125,11 @@ stage site area =
 
                 _ ->
                     if area.width < area.height then
-                        ( 1.28, 11.5, -8.2 )
+                        ( 1.28, 12, -9.8 )
 
                     else
-                        -- 奥の集水ますまで入れる
-                        ( 0.92, 11.5, -8.2 )
+                        -- 堤の下の集水ますまで入れる
+                        ( 1.02, 3.4, -12.6 )
 
         -- 縦長の画面ほど上から見下ろし、池を縦に大きく見せる
         pitch =
@@ -329,7 +329,7 @@ view scene config world =
         creatures =
             Lens.backdrop sceneBounds
                 :: crayfish frame unit world
-                ++ drifters frame config.dayProgress world
+                ++ climbers frame config.dayProgress world
                 ++ plants frame world
                 ++ natives frame world
 
@@ -942,11 +942,19 @@ volunteers frame world =
         |> List.map
             (\k ->
                 let
-                    x =
-                        west + gap * toFloat k + 0.25 * (hash (k * 5) - 0.5)
-
                     y =
                         -7.75 + 0.3 * (hash (k * 7) - 0.5)
+
+                    along =
+                        west + gap * toFloat k + 0.25 * (hash (k * 5) - 0.5)
+
+                    -- 水路の上には立たない
+                    x =
+                        if Ground.besideCanal world.site along y then
+                            Ground.canal.x - 1.2
+
+                        else
+                            along
                 in
                 put frame
                     (someone k)
@@ -964,8 +972,8 @@ volunteers frame world =
 postAt : Post -> { x : Float, y : Float }
 postAt post =
     case post of
-        Inlet ->
-            { x = Ground.canal.x, y = Ground.canal.mouth + 0.5 }
+        Mouth ->
+            { x = Ground.canal.x, y = Ground.canal.mouth - 0.3 }
 
         Basin ->
             Models.sump
@@ -1074,35 +1082,34 @@ channelGear frame world =
             World.works world
 
         cage y =
-            put frame Models.cage { x = Ground.canal.x, y = y, z = canalLevel, heading = pi / 2, size = 0.8 }
+            put frame Models.cage { x = Ground.canal.x, y = y, z = Ground.canal.level - 0.1, heading = pi / 2, size = 0.8 }
+
+        fixture yes model =
+            if yes then
+                [ put frame model { x = 0, y = 0, z = 0, heading = 0, size = 1 } ]
+
+            else
+                []
     in
     if world.waterway == Nothing then
         []
 
     else
-        (if works.net then
-            [ put frame Models.inletNet { x = 0, y = 0, z = 0, heading = 0, size = 1 } ]
-
-         else
-            []
-        )
-            ++ (if works.cages && Waterway.season (Calendar.dayOfYear world.date) == Waterway.Irrigating then
-                    List.map cage [ 7.8, 9.3, 10.8 ]
+        fixture works.net Models.mouthNet
+            ++ fixture works.step Models.sumpStep
+            ++ (if works.cages && Waterway.season (Calendar.dayOfYear world.date) == Waterway.Early then
+                    List.map cage [ -9, -12.2, -13.6 ]
 
                 else
                     []
                )
 
 
-canalLevel : Float
-canalLevel =
-    0.56
-
-
-{-| 水路を流れてくるザリガニ。記録した日から数日かけて、行き着いた所まで進む。画面に描くのは1日に行き先ごと4匹まで
+{-| 水路を上ってくるザリガニ。記録した日から数日かけて、行き着いた所まで進む。段差で引き返すものは、来た道を戻る。
+画面に描くのは1日に行き先ごと4匹まで
 -}
-type alias Drifter =
-    { from : Float, to : Float, k : Float, seed : Int }
+type alias Climber =
+    { to : Float, back : Bool, k : Float, seed : Int }
 
 
 journeys : World -> Float -> List { flow : Waterway.Flow, age : Float }
@@ -1118,31 +1125,34 @@ travel post =
         Basin ->
             1.6
 
-        Inlet ->
-            3
+        Mouth ->
+            2.8
 
         InPond ->
             3.6
 
 
-drifters : Frame -> Float -> World -> List (Entity Space)
-drifters frame dayProgress world =
+climbers : Frame -> Float -> World -> List (Entity Space)
+climbers frame dayProgress world =
     let
         reach post =
             case post of
                 Basin ->
                     Models.sump.y
 
-                Inlet ->
-                    Ground.canal.mouth + 0.55
+                Mouth ->
+                    Ground.canal.mouth - 0.6
 
                 InPond ->
-                    Ground.canal.mouth - 1.6
+                    -5
+
+        bottom =
+            -15.5
 
         swimmers { flow, age } =
-            [ ( Basin, flow.basin ), ( Inlet, flow.inlet ), ( InPond, flow.entered ) ]
+            [ ( Basin, False, flow.basin ), ( Basin, True, flow.turned ), ( Mouth, False, flow.mouth ), ( InPond, False, flow.entered ) ]
                 |> List.concatMap
-                    (\( post, n ) ->
+                    (\( post, back, n ) ->
                         List.range 1 (min 4 n)
                             |> List.filterMap
                                 (\i ->
@@ -1151,23 +1161,56 @@ drifters frame dayProgress world =
                                             flow.day * 13 + i * 5 + round (reach post * 10)
 
                                         k =
-                                            (age - 0.18 * toFloat (i - 1)) / travel post
+                                            (age - 0.18 * toFloat (i - 1))
+                                                / (travel post
+                                                    * (if back then
+                                                        2
+
+                                                       else
+                                                        1
+                                                      )
+                                                  )
                                     in
                                     if k > 0 && k < 1 then
-                                        Just { from = Ground.canal.back - 1.5, to = reach post, k = k, seed = seed }
+                                        Just { to = reach post, back = back, k = k, seed = seed }
 
                                     else
                                         Nothing
                                 )
                     )
 
+        -- 水路の水面から、堤を越えて、池の水面へ
+        surface y =
+            if y < Ground.canal.mouth then
+                Ground.canal.level
+
+            else if y < -5.8 then
+                Ground.canal.level + (0.55 - Ground.canal.level) * min 1 ((y - Ground.canal.mouth) / 0.9)
+
+            else
+                frame.level
+
         draw d =
+            let
+                ( share, facing ) =
+                    if not d.back then
+                        ( d.k, pi / 2 )
+
+                    else if d.k < 0.5 then
+                        ( 2 * d.k, pi / 2 )
+
+                    else
+                        ( 2 - 2 * d.k, -(pi / 2) )
+
+                y =
+                    bottom + (d.to - bottom) * share
+            in
             put frame
                 Models.crayfish
-                { x = Ground.canal.x + 0.22 * sin (frame.time * 1.1 + toFloat d.seed)
-                , y = d.from + (d.to - d.from) * d.k
-                , z = canalLevel
-                , heading = -(pi / 2) + 0.35 * sin (frame.time * 2.2 + toFloat d.seed)
+                { x = Ground.canal.x + 0.2 * sin (frame.time * 1.1 + toFloat d.seed)
+                , y = y
+                , z = surface y
+                , heading = facing + 0.35 * sin (frame.time * 2.2 + toFloat d.seed)
                 , size = 0.95
                 }
     in
@@ -1206,8 +1249,8 @@ tallies frame dayProgress world =
         day { flow, age } =
             List.filterMap identity
                 [ tally age Basin "stopped" plus (spot Basin) flow.basin
-                , tally age Inlet "stopped" plus ( Ground.canal.x - 0.6, Ground.canal.mouth + 0.9 ) flow.inlet
-                , tally age InPond "entered" (\n -> n ++ "匹が池へ") ( Ground.canal.x + 0.9, Ground.canal.mouth - 1.2 ) flow.entered
+                , tally age Mouth "stopped" plus ( Ground.canal.x + 1.5, Ground.canal.mouth - 0.9 ) flow.mouth
+                , tally age InPond "entered" (\n -> n ++ "匹が池へ") ( Ground.canal.x, -4.8 ) flow.entered
                 , tally (age + travel InPond) InPond "stopped" plus (spot InPond) flow.pond
                 ]
     in

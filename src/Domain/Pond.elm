@@ -2,7 +2,7 @@ module Domain.Pond exposing
     ( Site(..)
     , sites
     , firstSite
-    , nextSites, downstream
+    , nextSites, climbable, outfall
     , siteName
     , roominess
     , squareMeters
@@ -45,8 +45,8 @@ module Domain.Pond exposing
 
   - `ValleyPond`：谷をせき止めて造られた「谷池」。約1600m²、いちばん深い所で約1.5m。
   - `TerracePond`：棚田に水を送る小さな池。約210m²、いちばん深い所で約0.65m。
-  - `VillagePond`：里の田んぼの中にある浅い池。上の2つの池と、水路でつながっている。約900m²、いちばん深い所で約1m。
-  - `FringePond`：里の池のさらに下流。比べるために作った、結びの章の案の池。
+  - `VillagePond`：山すその湧き水をためる浅い池。下の田んぼへ水を送る水路が、その先の大きな池までつながっている。約900m²、いちばん深い所で約1m。
+  - `FringePond`：同じ大きな池につながる、里のはずれの池。比べるために作った、結びの章の案。
 
 どちらも、下流側（画面下）に土の堤（堤体）、上流側（画面上）に浅い所があり、堤の近くがいちばん深い。
 1マス = 2.5m × 2.5m。
@@ -129,10 +129,10 @@ nextSites site =
             []
 
 
-{-| 上の池から、田んぼと水路を通ってザリガニが入ってくる池か
+{-| 下の大きな池から、水路を遡上してザリガニが入ってくる池か
 -}
-downstream : Site -> Bool
-downstream site =
+climbable : Site -> Bool
+climbable site =
     site == VillagePond || site == FringePond
 
 
@@ -352,6 +352,16 @@ waterCells =
 anyWaterCell : Site -> WaterCell
 anyWaterCell site =
     WaterCell site 0
+
+
+{-| 水路口のある所：堤のきわの、中央から少し右のマス。水路を上ってきたザリガニは、ここから入る
+-}
+outfall : Site -> WaterCell
+outfall site =
+    waterCells site
+        |> List.sortBy (\wc -> waterTile wc |> (\t -> 100 * (rows - t.y) + abs (t.x - 15)))
+        |> List.head
+        |> Maybe.withDefault (anyWaterCell site)
 
 
 {-| 池の中の通し番号（入れ物の実装用。番号から `WaterCell` を作り直すには `waterCellAt`）

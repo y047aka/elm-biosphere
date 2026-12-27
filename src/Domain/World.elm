@@ -224,7 +224,7 @@ newcomers =
 自然な分布・季節状態（=5月1日）にしてから在来種を初期値に置く。
 
 里の池だけは、ザリガニが入り始めたばかりの、水草と生きもののいる状態から始める。
-`upstream` は、上の池に残っているザリガニの割合（里の池に流れてくる数が変わる）。
+`upstream` は、上の池に残っているザリガニの割合（里の池に上ってくる数が変わる）。
 -}
 init : Site -> Date -> Float -> Skill.Kit -> Int -> World
 init site opening upstream carried seedValue =
@@ -277,7 +277,7 @@ init site opening upstream carried seedValue =
             List.foldl (\_ w -> Tuple.first (stepEcology w)) w0 (List.range 1 days)
 
         spunUp =
-            if Pond.downstream site then
+            if Pond.climbable site then
                 pass (365 * 2) blank |> settled |> pass 365 |> thinned
 
             else
@@ -295,7 +295,7 @@ init site opening upstream carried seedValue =
         adults =
             (crayfishTotals spunUp).adults
     in
-    (if Pond.downstream site then
+    (if Pond.climbable site then
         { spunUp
             | date = opening
             , initialAdults = adults
@@ -555,22 +555,22 @@ stepEcology world =
         ( trapped, landed ) =
             runTraps act dd sunk moved
 
-        -- 3b. 水路から入ってくるザリガニ（里の池だけ。空回しの間は来ない）
+        -- 3b. 水路を上って入ってくるザリガニ（里の池だけ。空回しの間は来ない）
         ( waterway, flow, joined ) =
             case world.waterway of
                 Just way ->
                     let
                         day =
-                            Waterway.advance { dayOfYear = doy, activity = act, yearly = Waterway.supply world.site world.upstream, works = works world } way
+                            Waterway.advance { dayOfYear = doy, activity = act, yearly = Waterway.supply world.upstream, works = works world } way
 
                         head =
-                            Pond.anyWaterCell world.site
+                            Pond.outfall world.site
 
                         entering =
-                            Waterway.census (Waterway.season doy) (Waterway.enteredSoFar way) day.entered
+                            Waterway.census doy (Waterway.enteredSoFar way) day.entered
                     in
                     ( Just day.waterway
-                    , [ { day = Calendar.daysElapsed date, basin = day.basin, inlet = day.inlet, entered = day.entered, pond = 0 } ]
+                    , [ { day = Calendar.daysElapsed date, basin = day.basin, turned = day.turned, mouth = day.mouth, entered = day.entered, pond = 0 } ]
                     , WaterMap.update head (\p -> { p | crayfish = Crayfish.add entering p.crayfish }) trapped
                     )
 
@@ -579,8 +579,8 @@ stepEcology world =
 
         -- 水路で捕った分
         stopped =
-            List.filter (\f -> f.basin + f.inlet > 0) flow
-                |> List.map (\f -> Waterway.census (Waterway.season doy) f.day (f.basin + f.inlet))
+            List.filter (\f -> f.basin + f.mouth > 0) flow
+                |> List.map (\f -> Waterway.census doy f.day (f.basin + f.mouth))
 
         -- 4. 池干しの一斉捕獲など
         w0 =
@@ -1334,7 +1334,7 @@ narrate before w extra =
                         when (after.phase == Progress.Eradicated) EradicationAchieved ++ when after.recovered EcosystemRecovered
 
                     Protect ->
-                        when (doy == Waterway.drainingStarts) FieldsDrained
+                        when (doy == Waterway.climbingStarts) ClimbersCome
 
                     Eradicate ->
                         if w.quiet.days < Progress.quietDays || eradicated w then
@@ -1695,7 +1695,7 @@ gear w =
 -}
 trapsOwned : World -> Int
 trapsOwned w =
-    if Pond.downstream w.site then
+    if Pond.climbable w.site then
         -- 生きもののいる池なので、ほかの生きものもかかる罠は沈めない
         0
 
@@ -1785,12 +1785,12 @@ noteHelpers before after =
 -}
 works : World -> Waterway.Works
 works w =
-    { net = knows InletNet w
+    { net = knows MouthNet w
     , patrol = knows NetPatrol w
     , cages = knows ChannelCages w
     , mud = knows MudRaking w
     , sump = knows SumpCatch w
-    , outlets = knows PaddyNets w
+    , step = knows SumpStep w
     }
 
 

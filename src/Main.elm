@@ -316,7 +316,7 @@ arrive journey model =
         enter journey.greeting journey.opening journey.kit journey.to there
 
 
-{-| 里の池に流れてくるザリガニのもと：上の2つの池に残っている割合（池の広さで重みを付ける。活動していない池は手つかずのまま）
+{-| 里の池へ上ってくる数を決めるもと：上の2つの池に残っている割合（池の広さで重みを付ける。活動していない池は手つかずのまま）
 -}
 upstream : Map -> Float
 upstream map =
@@ -325,7 +325,7 @@ upstream map =
             recordOf site map |> Maybe.map (.condition >> .crayfish) |> Maybe.withDefault 1 |> clamp 0 1
 
         above =
-            List.filter (not << Pond.downstream) Pond.sites
+            List.filter (not << Pond.climbable) Pond.sites
     in
     List.sum (List.map (\site -> Pond.squareMeters site * left site) above) / List.sum (List.map Pond.squareMeters above)
 
@@ -348,7 +348,7 @@ recorded model =
                     -- 手つかずの池の濁りは約0.7。地図では、それを始めの色に揃える
                     0.95 * min 1 (World.turbidity w / 0.7)
                 , plants = World.plantCover w
-                , crayfish = (if Pond.downstream w.site then
+                , crayfish = (if Pond.climbable w.site then
                         -- 始めはほとんどいないので、この広さの池が増えきったときと比べる
                         (World.crayfishTotals w).adults / 800
 
@@ -1378,16 +1378,16 @@ mapCard map =
         character =
             case site of
                 Pond.TerracePond ->
-                    "上の棚田に水を送る池です。はじめは手づかみだけ。捕まえた数でスキルを選び、自分の腕を磨きます。習得したスキルは、次の池でも使えます。"
+                    "下の棚田に水を送る池です。はじめは手づかみだけ。捕まえた数でスキルを選び、自分の腕を磨きます。習得したスキルは、次の池でも使えます。"
 
                 Pond.ValleyPond ->
                     "谷をせき止めた、大きなため池です。仲間を集め、罠を増やし、水辺を育てます。ここから始めるときは、スキルポイントを" ++ String.fromInt (Skill.starter site).points ++ "持って始めます。"
 
                 Pond.VillagePond ->
-                    "田んぼの中の、水草と生きものが残る池です。上の池から水路を通って、毎年ザリガニが入ってきます。水路の対策を、1つの季節に1つずつ選んで整え、3回の春を守ります。（試作：歯ごたえのある最終章の案）"
+                    "下の田んぼへ水を送る、水草と生きものが残る池です。その水路を、下の大きな池からザリガニがさかのぼってきます。水路の対策を、1つの季節に1つずつ選んで整え、3回の春を守ります。（試作：歯ごたえのある最終章の案）"
 
                 Pond.FringePond ->
-                    "里のはずれの、水草の茂る池です。仲間と取り組むことを季節ごとに選び、1年を見届けます。各地で実際に行われている活動も紹介します。（試作：短い結びの章の案）"
+                    "里のはずれの、水草の茂る池です。ここにも、水路を上ってザリガニが入ってきます。仲間と取り組むことを季節ごとに選び、1年を見届けます。各地で実際に行われている活動も紹介します。（試作：短い結びの章の案）"
     in
     div [ class "map-card" ]
         [ p [ class "map-intro" ] [ text "里山のため池でアメリカザリガニが大繁殖し、水草も、メダカやトンボのヤゴも姿を消しつつあります。地域の仲間と、池の生きものを取り戻しましょう。" ]
@@ -2169,9 +2169,9 @@ reportTable w r =
 
           else
             text ""
-        , if Pond.downstream w.site then
+        , if Pond.climbable w.site then
             p [ class "report-caught" ]
-                [ text "🌾 水路から池に入った "
+                [ text "🌾 水路を上って池に入った "
                 , Html.strong [] [ text (String.fromInt (r.end.entered - r.start.entered) ++ "匹") ]
                 , text "　水路で止めた "
                 , Html.strong [] [ text (int (Crayfish.total (Catches.got ByWaterway r.caught)) ++ "匹") ]
@@ -2423,7 +2423,7 @@ closingView w =
     in
     div [ class "closing" ]
         [ p []
-            [ text ("この1年に、水路から" ++ String.fromInt entered ++ "匹のザリガニが池に入り、" ++ got ByWaterway ++ "を水路で止めました。池の中では、仲間が" ++ got ByClub ++ "を捕まえました。") ]
+            [ text ("この1年に、" ++ String.fromInt entered ++ "匹のザリガニが水路を上って池に入り、" ++ got ByWaterway ++ "を水路で止めました。池の中では、仲間が" ++ got ByClub ++ "を捕まえました。") ]
         , p []
             [ text
                 (if List.isEmpty remaining then
@@ -2439,7 +2439,7 @@ closingView w =
                                 String.join "・" short ++ "は、目安を下回りました。"
                            )
                 )
-            , text "次の年も、ザリガニはまた流れてきます。"
+            , text "次の年も、ザリガニはまた上ってきます。"
             ]
         , activityView Activity.closing
         , h3 [] [ text "参加してみたいと思ったら" ]
@@ -2498,7 +2498,7 @@ finalEvaluation w =
                     "すばらしい！3回の春とも、水草と生きものがそろいました。"
 
                 ( 0, Protect ) ->
-                    "生きものがそろった春は、ありませんでした。田んぼの水を落とす9月と、池の中で増える夏が分かれ目です。上の池に残るザリガニが少ないほど、流れてくる数は減ります。"
+                    "生きものがそろった春は、ありませんでした。上ってくる数の多い8〜10月と、池の中で増える夏が分かれ目です。上の2つの池に残るザリガニが少ないほど、上ってくる数は減ります。"
 
                 ( _, Protect ) ->
                     "3回の春のうち、" ++ String.fromInt stars ++ "回は水草と生きものがそろいました。ザリガニはこれからも入ってきます。"

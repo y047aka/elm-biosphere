@@ -52,12 +52,12 @@ type Skill
     | MoreCarp -- 2段目
     | ManyCarp -- 3段目
     | CrowdedCarp -- 4段目
-    | InletNet -- 水路の入口に網を張る
-    | NetPatrol -- 網を見回り、落水のときも詰まらせない
+    | MouthNet -- 堤の下の水路口に網を張る
+    | NetPatrol -- 網を見回り、数の多い8〜10月もいっぱいにしない
     | ChannelCages -- 春〜夏に、水路へかご網を置く
-    | MudRaking -- 秋〜春の泥上げ
-    | SumpCatch -- 落水のとき、集水ますで一斉に捕る
-    | PaddyNets -- 落水のとき、田んぼの排水口に網を張る
+    | MudRaking -- 11〜3月の泥上げ
+    | SumpCatch -- 8〜10月に、集水ますでまとめて捕る
+    | SumpStep -- 集水ますに段差をつくり、遡上を妨げる
 
 
 type Branch
@@ -112,16 +112,16 @@ all site =
             basics ++ advanced
 
         VillagePond ->
-            downstream
+            channelled
 
         FringePond ->
-            downstream
+            channelled
 
 
 {-| 水路でつながる池のスキル。生きもののいる池なので、ほかの生きものもかかる罠と、コイの放流は使わない
 -}
-downstream : List Skill
-downstream =
+channelled : List Skill
+channelled =
     List.filter (\s -> branch s /= Trapping && carp s == 0) (basics ++ advanced) ++ channel
 
 
@@ -129,14 +129,14 @@ downstream =
 -}
 channel : List Skill
 channel =
-    [ InletNet, NetPatrol, ChannelCages, MudRaking, SumpCatch, PaddyNets ]
+    [ MouthNet, NetPatrol, ChannelCages, MudRaking, SumpCatch, SumpStep ]
 
 
 {-| 次の池へ持っていけるスキルか
 -}
 portable : Site -> Skill -> Bool
 portable to s =
-    branch s /= Channel && not (Pond.downstream to && carp s > 0)
+    branch s /= Channel && not (Pond.climbable to && carp s > 0)
 
 
 {-| その池のツリーの枝
@@ -245,23 +245,23 @@ node skill =
         RefugeTub ->
             Node Restoring (Just WeedFence) 2 "🪣" "避難ビオトープ" ("池のそばに、水草を植えた容器を" ++ String.fromInt Restoring.tubs ++ "つ置き、ザリガニを抑えきれない間の避難先にする。春〜夏に、ヤゴとミズカマキリが少しずつ増える。")
 
-        InletNet ->
-            Node Channel Nothing 3 "🥅" "入口の網" "水路が池に入る所に、仲間が網を張る。春〜夏と冬は、来たザリガニの7割を止める。9月の落水のときは、水と落ち葉で詰まり、2割しか止まらない。"
+        MouthNet ->
+            Node Channel Nothing 3 "🥅" "水路口の網" "堤の下の水路口に、仲間が網を張る。上ってきたザリガニの7割を止める。数の多い8〜10月は網がすぐいっぱいになり、3割半しか止まらない。"
 
         NetPatrol ->
-            Node Channel (Just InletNet) 2 "🔦" "網の見回り" "9月の落水の間、仲間が網のごみを取り除く。詰まらなくなり、落水のときも6割半を止める。"
+            Node Channel (Just MouthNet) 2 "🔦" "網の見回り" "8〜10月の間、仲間が網をたびたび空にして、ごみを取り除く。この時期も6割半を止める。"
 
         ChannelCages ->
-            Node Channel Nothing 3 "🧺" "水路のかご網" "田んぼに水のある春〜夏に、仲間が水路へかご網を置く。池に近づく前に、少しずつ減らす。"
+            Node Channel Nothing 3 "🧺" "水路のかご網" "4〜7月に、仲間が水路へかご網を置く。池に着く前に、少しずつ減らす。"
 
         MudRaking ->
-            Node Channel (Just ChannelCages) 3 "🪏" "水路の泥上げ" "水の少ない10月〜4月に、仲間が水路の泥を上げ、中に隠れたザリガニを拾う。次の春に動き出す数が減る。"
+            Node Channel (Just ChannelCages) 3 "🪏" "水路の泥上げ" "水の少ない11〜3月に、仲間が水路の泥を上げ、中に隠れたザリガニを拾う。次の春に上り始める数が減る。"
 
         SumpCatch ->
-            Node Channel Nothing 3 "🧑‍🌾" "集水ますの一斉捕獲" "9月に田んぼの水を落とすと、ザリガニが集水ますに集まる。そこを仲間がまとめて捕る。働くのは、落水の間だけ。"
+            Node Channel Nothing 3 "🧑‍🌾" "集水ますの捕獲" "8〜10月に、水路の途中の集水ますにたまったザリガニを、仲間がまとめて捕る。"
 
-        PaddyNets ->
-            Node Channel (Just SumpCatch) 3 "🌾" "排水口の網" "農家の人たちと、田んぼの排水口に網を張る。落水で水路へ出てくる数が半分になる。"
+        SumpStep ->
+            Node Channel (Just SumpCatch) 4 "🧱" "集水ますの段差" "農家の人たちと相談し、集水ますを板でせき止めて、水が落ちる段差をつくる。上ってきたザリガニの7割が、ここで引き返す。人手は要らず、一年じゅう働く。"
 
         CarpRelease ->
             Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ String.fromInt Restoring.carpReleased ++ "匹放す。稚ザリを食べるのでザリガニは減るが、コイも国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
@@ -391,11 +391,11 @@ evidence skill =
         RefugeTub ->
             Just "環境省の手引きに、池の隣の容器をトンボ類が使った例があります。どれだけ増えるかは分かっていません。"
 
-        InletNet ->
-            Just "農林水産省の手引きは、池の水を抜くときに、吐き出し口へ網を張って下流への広がりを防ぐよう勧めています。入口に張る形と、止まる割合は、このゲームの仮定です。"
+        MouthNet ->
+            Just "宮城県大崎市では、上の池でいくら捕っても減らず、水路に網を置くと、下の大きな池から多くのザリガニが上ってきていました。網で止めながら池の中でも捕り続けた翌年は、上の池で捕れる数が減りました。止まる割合は仮定です。"
 
         NetPatrol ->
-            Just "手引きも、網にごみが詰まり、水があふれていないかを、たびたび確かめるよう求めています。"
+            Just "大崎市の網では、週1回の見回りで捕れる数が、7月までは40匹以下、8〜10月は120〜220匹でした（2018年）。止まる割合は仮定です。"
 
         ChannelCages ->
             Just "愛知県安城市では、約600mの水路に48〜54個のかご網を置いて試しました（2024年度）。減る割合は仮定です。"
@@ -404,10 +404,10 @@ evidence skill =
             Just "手引きにある方法です。上げた泥は薄く広げ、隠れているザリガニを拾います。減る割合は仮定です。"
 
         SumpCatch ->
-            Just "落水のとき、排水路や集水ますに集まったところを一斉に駆除する方法が、手引きにあります。捕れる割合は仮定です。"
+            Just "農林水産省の手引きは、集水ますなど、ザリガニの集まりやすい所を選んで捕るよう勧めています。捕れる割合は仮定です。"
 
-        PaddyNets ->
-            Just "落水のとき、排水部に網を仕掛ける方法が、手引きにあります。半分という割合は仮定です。"
+        SumpStep ->
+            Just "宮城県の別のため池は、水が高さ55cmの板を越えて落ちるつくりで、下流からは上れないと報告されています。段差は、魚の行き来も妨げます。このゲームでは、陸を歩くなどして越えるものもいると仮定しました。"
 
         PopulationSurvey ->
             Just "捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、実際の推定は大きく外れることもあります。"
@@ -471,7 +471,7 @@ place skill =
         StrongerBait ->
             3
 
-        InletNet ->
+        MouthNet ->
             2
 
         ChannelCages ->

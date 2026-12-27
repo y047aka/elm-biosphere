@@ -41,7 +41,7 @@ import WebGL.Texture
 type alias Atlas =
     { terrain : Mesh.Textured Space
     , scenery : Model
-    , pools : List ( Site, WebGL.Mesh Water.Ground )
+    , pools : List { spot : Region.Spot, site : Maybe Site, mesh : WebGL.Mesh Water.Ground }
     , trails : List ( ( Site, Site ), Array ( Float, Float ) ) -- 池から池へ歩く道
     }
 
@@ -50,7 +50,10 @@ prepare : () -> Atlas
 prepare () =
     { terrain = Region.terrain
     , scenery = Region.scenery
-    , pools = List.map (\site -> ( site, Water.meshOf (Region.poolVertices site) )) Pond.sites
+    , pools =
+        ( Nothing, Region.lowerPond )
+            :: List.map (\site -> ( Just site, Region.spotOf site )) Pond.sites
+            |> List.map (\( site, spot ) -> { spot = spot, site = site, mesh = Water.meshOf (Region.poolVertices spot) })
     , trails = List.map (\( from, to ) -> ( ( from, to ), Array.fromList (Region.trail from to) )) [ ( TerracePond, ValleyPond ), ( ValleyPond, VillagePond ), ( ValleyPond, FringePond ), ( VillagePond, FringePond ) ]
     }
 
@@ -129,7 +132,7 @@ stage area focus =
         lens =
             tan (degrees 13)
 
-        -- 収めたい範囲：横は池と道、縦は上の池から里の池の堤まで
+        -- 収めたい範囲：横は池と道、縦は上の池から、いちばん下の大きな池まで
         far =
             max (6.9 / (lens * (area.width - area.left) / area.height)) (8.1 / (lens * clear / area.height))
 
@@ -153,7 +156,7 @@ stage area focus =
 
         -- 空いている帯のまんなかに谷の中心が来るように、見る点をずらす
         home =
-            { x = -0.4 - area.left / area.height * far * lens, y = -1.75 + (area.top - area.bottom) / area.height * far * lens / sin (degrees pitch), z = 1.3 }
+            { x = -0.4 - 0.8 * area.left / area.height * far * lens, y = -2.8 + (area.top - area.bottom) / area.height * far * lens / sin (degrees pitch), z = 1.3 }
 
         camera =
             Camera3d.lookAt
@@ -224,15 +227,16 @@ view scene =
 
         creatures =
             Lens.backdrop bounds
-                :: List.concatMap (\site -> pondLife scene.time site (scene.condition site) put) Pond.sites
+                :: source scene.time put
+                ++ List.concatMap (\site -> pondLife scene.time site (scene.condition site) put) Pond.sites
 
         eye =
             Vec3.fromRecord (Point3d.toMeters (Camera3d.eyePoint st.camera))
 
-        water layer ( site, mesh ) =
+        water layer { spot, site, mesh } =
             let
                 s =
-                    Region.spotOf site
+                    spot
 
                 centre =
                     vec3 s.x s.y s.level
@@ -242,7 +246,7 @@ view scene =
                 { view = st.projection |> Mat4.translate centre |> Mat4.scale3 (1 / Region.poolScale) (1 / Region.poolScale) (1 / Region.poolScale)
                 , eye = Vec3.scale Region.poolScale (Vec3.sub eye centre)
                 , level = 0
-                , murk = (scene.condition site).murk
+                , murk = Maybe.map (scene.condition >> .murk) site |> Maybe.withDefault 0.8
                 , time = scene.time
                 , season = scene.season
                 }
@@ -267,6 +271,33 @@ view scene =
 
 type alias Pose =
     { x : Float, y : Float, z : Float, heading : Float, size : Float }
+
+
+{-| 下の大きな池にいるザリガニ
+-}
+source : Float -> (Model -> Pose -> Entity Space) -> List (Entity Space)
+source time put =
+    let
+        s =
+            Region.lowerPond
+
+        one k =
+            let
+                a =
+                    2.4 * toFloat k
+
+                r =
+                    0.45 + 0.4 * hash (k * 7)
+            in
+            put Models.crayfish
+                { x = s.x + r * s.rx * cos a + 0.05 * sin (time * 0.5 + toFloat k)
+                , y = s.y + r * s.ry * sin a
+                , z = s.level - 0.06
+                , heading = 6 * hash (k * 13) + 0.35 * sin (time * 0.4 + toFloat (k * 3))
+                , size = 0.42
+                }
+    in
+    List.map one (List.range 1 14)
 
 
 {-| 池の様子を、少ない数の大きめの模型で表す
