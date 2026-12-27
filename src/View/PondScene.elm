@@ -104,16 +104,23 @@ type alias Stage =
 
 
 {-| 画面いっぱいに風景を描き、上下に重ねるパネル（`top`・`bottom`）の間に池と堤の人が収まるように、
-カメラの画角・角度・位置を決める。大きさは CSS のピクセル
+カメラの画角・角度・位置を決める。大きさは CSS のピクセル。`linked` は、下の池とつながる水路まで見せるか
 -}
-stage : Site -> { width : Float, height : Float, top : Float, bottom : Float, pixelRatio : Float } -> Stage
-stage site area =
+stage : Site -> Bool -> { width : Float, height : Float, top : Float, bottom : Float, pixelRatio : Float } -> Stage
+stage site linked area =
     let
         -- 小さな池は、画面いっぱいになるまで大きく写す。`far`〜`near` は収めたい奥行きの範囲（堤の下の人まで）
         ( zoom, far, near ) =
             case site of
                 TerracePond ->
-                    if area.width < area.height then
+                    if linked then
+                        if area.width < area.height then
+                            ( 1.75, -0.6, -11.6 )
+
+                        else
+                            ( 1.25, 1.2, -11.6 )
+
+                    else if area.width < area.height then
                         ( 2.2, -0.6, -8.2 )
 
                     else
@@ -122,14 +129,6 @@ stage site area =
 
                 ValleyPond ->
                     ( 1, 8.2, -8.2 )
-
-                _ ->
-                    if area.width < area.height then
-                        ( 1.28, 12, -9.8 )
-
-                    else
-                        -- 堤の下の集水ますまで入れる
-                        ( 1.02, 3.4, -12.6 )
 
         -- 縦長の画面ほど上から見下ろし、池を縦に大きく見せる
         pitch =
@@ -917,8 +916,23 @@ volunteers : Frame -> World -> List (Entity Space)
 volunteers frame world =
     let
         n =
-            -- 里はずれの池では、3人が持ち場に出ている
-            world.crew.volunteers - (if world.waterway == Nothing then 0 else Waterway.crew)
+            case ( world.shared, world.helpers ) of
+                ( Nothing, _ ) ->
+                    world.crew.volunteers
+
+                ( _, World.Here ) ->
+                    max Waterway.crew world.crew.volunteers
+
+                ( _, World.OnChannel ) ->
+                    -- 3人は水路の持ち場に出ている
+                    if world.waterway == Nothing then
+                        0
+
+                    else
+                        world.crew.volunteers - Waterway.crew
+
+                ( _, World.Elsewhere ) ->
+                    0
 
         -- 並び始めの位置と、並べる幅。小さな池では、堤のまんなかに寄せる
         ( west, breadth ) =
@@ -928,9 +942,6 @@ volunteers frame world =
 
                 TerracePond ->
                     ( -3.9, 7.8 )
-
-                FringePond ->
-                    ( -8, 16 )
 
         gap =
             min 1.5 (breadth / toFloat (max 1 (n - 1)))
@@ -964,7 +975,7 @@ volunteers frame world =
             )
 
 
-{-| 里はずれの池の持ち場：立つ所の中心
+{-| 水路の持ち場：立つ所の中心
 -}
 postAt : Post -> { x : Float, y : Float }
 postAt post =
@@ -976,10 +987,10 @@ postAt post =
             Models.sump
 
         InPond ->
-            { x = 3.6, y = Ground.shoreAt FringePond 3.6 - 0.7 }
+            { x = 1, y = Ground.shoreAt TerracePond 1 - 0.7 }
 
 
-{-| 里はずれの池：仲間の、その日の立ち位置。季節と対策に合わせて決まる
+{-| 水路：仲間の、その日の立ち位置。季節に合わせて決まる
 -}
 standing : World -> Int -> List { x : Float, y : Float, facing : Float }
 standing world daysAgo =
@@ -1003,10 +1014,10 @@ standing world daysAgo =
                     { x = spot.x - 1.25, y = spot.y, facing = 0 }
     in
     Waterway.posts
-        |> List.concatMap (\post -> List.range 0 (Waterway.count season (World.works world) post - 1) |> List.map (spotOf post))
+        |> List.concatMap (\post -> List.range 0 (Waterway.count season post - 1) |> List.map (spotOf post))
 
 
-{-| 里はずれの池：仲間。季節が変わると、次の持ち場へ数日かけて歩いていく
+{-| 水路：仲間。季節が変わると、次の持ち場へ数日かけて歩いていく
 -}
 posted : Frame -> Float -> World -> List (Entity Space)
 posted frame dayProgress world =
@@ -1063,38 +1074,35 @@ posted frame dayProgress world =
                 , size = 1
                 }
     in
-    if world.waterway == Nothing then
+    if world.waterway == Nothing || world.helpers /= World.OnChannel then
         []
 
     else
         List.indexedMap one (standing world 0)
 
 
-{-| 里はずれの池：始めた対策の道具
+{-| 水路：仲間が水路を受け持つ間の道具：網と、春〜夏のかご網
 -}
 channelGear : Frame -> World -> List (Entity Space)
 channelGear frame world =
     let
-        works =
-            World.works world
-
         cage y =
             put frame Models.cage { x = Ground.canal.x, y = y, z = Ground.canal.level - 0.1, heading = pi / 2, size = 0.8 }
 
-        fixture yes model =
-            if yes then
-                [ put frame model { x = 0, y = 0, z = 0, heading = 0, size = 1 } ]
-
-            else
-                []
+        now =
+            Waterway.season (Calendar.dayOfYear world.date)
     in
-    if world.waterway == Nothing then
+    if world.waterway == Nothing || world.helpers /= World.OnChannel then
         []
 
     else
-        fixture works.net Models.mouthNet
-            ++ fixture works.step Models.sumpStep
-            ++ (if works.cages && Waterway.season (Calendar.dayOfYear world.date) == Waterway.Early then
+        (if now == Waterway.Low then
+            []
+
+         else
+            [ put frame Models.mouthNet { x = 0, y = 0, z = 0, heading = 0, size = 1 } ]
+        )
+            ++ (if now == Waterway.Early then
                     List.map cage [ -9, -12.2, -13.6 ]
 
                 else
@@ -1102,11 +1110,11 @@ channelGear frame world =
                )
 
 
-{-| 水路を上ってくるザリガニ。記録した日から数日かけて、行き着いた所まで進む。段差で引き返すものは、来た道を戻る。
+{-| 水路を上ってくるザリガニ。記録した日から数日かけて、行き着いた所まで進む。
 画面に描くのは1日に行き先ごと4匹まで
 -}
 type alias Climber =
-    { to : Float, back : Bool, k : Float, seed : Int }
+    { to : Float, k : Float, seed : Int }
 
 
 journeys : World -> Float -> List { flow : Waterway.Flow, age : Float }
@@ -1147,9 +1155,9 @@ climbers frame dayProgress world =
             -15.5
 
         swimmers { flow, age } =
-            [ ( Basin, False, flow.basin ), ( Basin, True, flow.turned ), ( Mouth, False, flow.mouth ), ( InPond, False, flow.entered ) ]
+            [ ( Basin, flow.basin ), ( Mouth, flow.mouth ), ( InPond, flow.entered ) ]
                 |> List.concatMap
-                    (\( post, back, n ) ->
+                    (\( post, n ) ->
                         List.range 1 (min 4 n)
                             |> List.filterMap
                                 (\i ->
@@ -1159,17 +1167,10 @@ climbers frame dayProgress world =
 
                                         k =
                                             (age - 0.18 * toFloat (i - 1))
-                                                / (travel post
-                                                    * (if back then
-                                                        2
-
-                                                       else
-                                                        1
-                                                      )
-                                                  )
+                                                / travel post
                                     in
                                     if k > 0 && k < 1 then
-                                        Just { to = reach post, back = back, k = k, seed = seed }
+                                        Just { to = reach post, k = k, seed = seed }
 
                                     else
                                         Nothing
@@ -1189,32 +1190,22 @@ climbers frame dayProgress world =
 
         draw d =
             let
-                ( share, facing ) =
-                    if not d.back then
-                        ( d.k, pi / 2 )
-
-                    else if d.k < 0.5 then
-                        ( 2 * d.k, pi / 2 )
-
-                    else
-                        ( 2 - 2 * d.k, -(pi / 2) )
-
                 y =
-                    bottom + (d.to - bottom) * share
+                    bottom + (d.to - bottom) * d.k
             in
             put frame
                 Models.crayfish
                 { x = Ground.canal.x + 0.2 * sin (frame.time * 1.1 + toFloat d.seed)
                 , y = y
                 , z = surface y
-                , heading = facing + 0.35 * sin (frame.time * 2.2 + toFloat d.seed)
+                , heading = pi / 2 + 0.35 * sin (frame.time * 2.2 + toFloat d.seed)
                 , size = 0.95
                 }
     in
     List.concatMap swimmers (journeys world dayProgress) |> List.map draw
 
 
-{-| 里はずれの池：捕った数・池に入った数を、その場に浮かべる
+{-| 水路：捕った数・池に入った数を、その場に浮かべる
 -}
 tallies : Frame -> Float -> World -> List (Svg msg)
 tallies frame dayProgress world =

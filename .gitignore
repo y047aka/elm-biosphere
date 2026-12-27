@@ -2,3 +2,4 @@ elm-stuff/
 node_modules/
 tools/headless.js
 tools/tempo.js
+tools/linked.js

@@ -32,7 +32,7 @@ type Means
     | ByTrap
     | ByDerby
     | ByDraining
-    | ByWaterway -- 里はずれの池：水路口と集水ます
+    | ByWaterway -- 2つの池をつなぐ水路：水路口と集水ます
 
 
 allMeans : List Means

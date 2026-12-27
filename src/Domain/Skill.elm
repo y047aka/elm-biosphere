@@ -1,6 +1,6 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
-    , Kit, starter, all, channel, portable, branches, branch, parent, cost, tier, column, columns, rows
+    , Kit, all, branches, branch, parent, cost, tier, column, columns, rows
     , label, icon, description, cages, people, carp
     , Deed(..), deed, evidence
     , pointsFrom, caughtFor
@@ -10,7 +10,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, Kit, starter, all, channel, portable, branches, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people, carp
+@docs Skill, Branch, Kit, all, branches, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people, carp
 
 
 # 1度だけのこと
@@ -52,18 +52,11 @@ type Skill
     | MoreCarp -- 2段目
     | ManyCarp -- 3段目
     | CrowdedCarp -- 4段目
-    | MouthNet -- 堤の下の水路口に網を張る
-    | NetPatrol -- 網を見回り、数の多い8〜10月もいっぱいにしない
-    | ChannelCages -- 春〜夏に、水路へかご網を置く
-    | MudRaking -- 11〜3月の泥上げ
-    | SumpCatch -- 8〜10月に、集水ますでまとめて捕る
-    | SumpStep -- 集水ますに段差をつくり、遡上を妨げる
 
 
 type Branch
     = Searching
     | Trapping
-    | Channel
     | Community
     | Restoring
 
@@ -74,30 +67,8 @@ type alias Kit =
     { skills : List Skill, points : Int }
 
 
-{-| その池から直接始めるときの持ちもの。谷あいのため池では、小さな池で得るくらいのポイントを持って始める
--}
-starter : Site -> Kit
-starter site =
-    case site of
-        TerracePond ->
-            { skills = [], points = 0 }
-
-        ValleyPond ->
-            { skills = [], points = 12 }
-
-        FringePond ->
-            graduate
-
-
-{-| 谷あいのため池を終えるころの持ちもの
--}
-graduate : Kit
-graduate =
-    { skills = [ RefugeTub, WeedFence, RemovalClub, FishingDay, DipNetting, SureHands, QuickHands ], points = 28 }
-
-
 {-| その池で習得できるスキル。ツリーに並べる順（枝ごとに、上の段から）。
-1つ目の小さな池では自分の腕を磨き、2つ目の谷あいの池では、それに加えて仲間・罠・水辺を育てる。3つ目の里はずれの池では、罠を使わない
+1つ目の小さな池では自分の腕を磨き、2つ目の谷あいの池では、それに加えて仲間・罠・水辺を育てる
 -}
 all : Site -> List Skill
 all site =
@@ -108,36 +79,12 @@ all site =
         ValleyPond ->
             basics ++ advanced
 
-        FringePond ->
-            channelled
-
-
-{-| 水路でつながる池のスキル。生きもののいる池なので、ほかの生きものもかかる罠と、コイの放流は使わない
--}
-channelled : List Skill
-channelled =
-    List.filter (\s -> branch s /= Trapping && carp s == 0) (basics ++ advanced) ++ channel
-
-
-{-| 水路の対策。池ごとに整えるもので、次の池へは持っていかない
--}
-channel : List Skill
-channel =
-    [ MouthNet, NetPatrol, ChannelCages, MudRaking, SumpCatch, SumpStep ]
-
-
-{-| 次の池へ持っていけるスキルか
--}
-portable : Site -> Skill -> Bool
-portable to s =
-    branch s /= Channel && not (Pond.climbable to && carp s > 0)
-
 
 {-| その池のツリーの枝
 -}
 branches : Site -> List Branch
 branches site =
-    List.filter (\b -> List.any (\s -> branch s == b) (all site)) [ Searching, Trapping, Channel, Community, Restoring ]
+    List.filter (\b -> List.any (\s -> branch s == b) (all site)) [ Searching, Trapping, Community, Restoring ]
 
 
 basics : List Skill
@@ -238,24 +185,6 @@ node skill =
 
         RefugeTub ->
             Node Restoring (Just WeedFence) 2 "🪣" "避難ビオトープ" ("池のそばに、水草を植えた容器を" ++ String.fromInt Restoring.tubs ++ "つ置き、ザリガニを抑えきれない間の避難先にする。春〜夏に、ヤゴとミズカマキリが少しずつ増える。")
-
-        MouthNet ->
-            Node Channel Nothing 3 "🥅" "水路口の網" "堤の下の水路口に、仲間が網を張る。上ってきたザリガニの7割を止める。数の多い8〜10月は網がすぐいっぱいになり、3割半しか止まらない。"
-
-        NetPatrol ->
-            Node Channel (Just MouthNet) 2 "🔦" "網の見回り" "8〜10月の間、仲間が網をたびたび空にして、ごみを取り除く。この時期も6割半を止める。"
-
-        ChannelCages ->
-            Node Channel Nothing 3 "🧺" "水路のかご網" "4〜7月に、仲間が水路へかご網を置く。池に着く前に、少しずつ減らす。"
-
-        MudRaking ->
-            Node Channel (Just ChannelCages) 3 "🪏" "水路の泥上げ" "水の少ない11〜3月に、仲間が水路の泥を上げ、中に隠れたザリガニを拾う。次の春に上り始める数が減る。"
-
-        SumpCatch ->
-            Node Channel Nothing 3 "🧑‍🌾" "集水ますの捕獲" "8〜10月に、水路の途中の集水ますにたまったザリガニを、仲間がまとめて捕る。"
-
-        SumpStep ->
-            Node Channel (Just SumpCatch) 4 "🧱" "集水ますの段差" "農家の人たちと相談し、集水ますを板でせき止めて、水が落ちる段差をつくる。上ってきたザリガニの7割が、ここで引き返す。人手は要らず、一年じゅう働く。"
 
         CarpRelease ->
             Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ String.fromInt Restoring.carpReleased ++ "匹放す。稚ザリを食べるのでザリガニは減るが、コイも国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
@@ -385,24 +314,6 @@ evidence skill =
         RefugeTub ->
             Just "環境省の手引きに、池の隣の容器をトンボ類が使った例があります。どれだけ増えるかは分かっていません。"
 
-        MouthNet ->
-            Just "宮城県大崎市では、上の池でいくら捕っても減らず、水路に網を置くと、下の大きな池から多くのザリガニが上ってきていました。網で止めながら池の中でも捕り続けた翌年は、上の池で捕れる数が減りました。止まる割合は仮定です。"
-
-        NetPatrol ->
-            Just "大崎市の網では、週1回の見回りで捕れる数が、7月までは40匹以下、8〜10月は120〜220匹でした（2018年）。止まる割合は仮定です。"
-
-        ChannelCages ->
-            Just "愛知県安城市では、約600mの水路に48〜54個のかご網を置いて試しました（2024年度）。減る割合は仮定です。"
-
-        MudRaking ->
-            Just "手引きにある方法です。上げた泥は薄く広げ、隠れているザリガニを拾います。減る割合は仮定です。"
-
-        SumpCatch ->
-            Just "農林水産省の手引きは、集水ますなど、ザリガニの集まりやすい所を選んで捕るよう勧めています。捕れる割合は仮定です。"
-
-        SumpStep ->
-            Just "宮城県の別のため池は、水が高さ55cmの板を越えて落ちるつくりで、下流からは上れないと報告されています。段差は、魚の行き来も妨げます。このゲームでは、陸を歩くなどして越えるものもいると仮定しました。"
-
         PopulationSurvey ->
             Just "捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、実際の推定は大きく外れることもあります。"
 
@@ -437,15 +348,6 @@ column site skill =
         ( ValleyPond, _ ) ->
             place skill
 
-        ( _, Community ) ->
-            place skill + 1
-
-        ( _, Restoring ) ->
-            place skill + 1
-
-        _ ->
-            place skill
-
 
 place : Skill -> Float
 place skill =
@@ -464,15 +366,6 @@ place skill =
 
         StrongerBait ->
             3
-
-        MouthNet ->
-            2
-
-        ChannelCages ->
-            3
-
-        SumpCatch ->
-            4
 
         FishingDay ->
             4
@@ -559,7 +452,6 @@ pointsFrom site caught =
 
   - 小さな池：15・38・69・108…（間隔は8ずつ広がる）。始めは次々に習得し、だんだんゆっくりになる
   - 谷あいの池：いつも同じ間隔。始めから多く捕れるので、広くとる。後半は捕れる数が減るので、間隔は広げない
-  - 里はずれの池：始めからザリガニが少ないので、少ない数で得られる（100匹ずつ）
 
 -}
 caughtFor : Site -> Int -> Int
@@ -571,5 +463,3 @@ caughtFor site n =
         ValleyPond ->
             200 * n
 
-        FringePond ->
-            100 * n

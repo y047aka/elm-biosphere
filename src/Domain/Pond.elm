@@ -2,7 +2,7 @@ module Domain.Pond exposing
     ( Site(..)
     , sites
     , firstSite
-    , nextSite, climbable, outfall
+    , nextSite, outfall
     , siteName
     , roominess
     , squareMeters
@@ -45,7 +45,6 @@ module Domain.Pond exposing
 
   - `ValleyPond`：谷をせき止めて造られた「谷池」。約1600m²、いちばん深い所で約1.5m。
   - `TerracePond`：棚田に水を送る小さな池。約210m²、いちばん深い所で約0.65m。
-  - `FringePond`：里のはずれの、山すその湧き水をためる浅い池。下の田んぼへ水を送る水路が、その先の大きな池までつながっている。約900m²、いちばん深い所で約1m。
 
 どちらも、下流側（画面下）に土の堤（堤体）、上流側（画面上）に浅い所があり、堤の近くがいちばん深い。
 1マス = 2.5m × 2.5m。
@@ -94,14 +93,13 @@ cellArea =
 type Site
     = ValleyPond
     | TerracePond
-    | FringePond
 
 
-{-| ステージの順。最後の1匹まで追える小さな池から、根絶のむずかしい広い池へ、さらに水路でつながる池へ進む
+{-| ステージの順。最後の1匹まで追える小さな池から、根絶のむずかしい広い池へ進む
 -}
 sites : List Site
 sites =
-    [ TerracePond, ValleyPond, FringePond ]
+    [ TerracePond, ValleyPond ]
 
 
 firstSite : Site
@@ -118,17 +116,7 @@ nextSite site =
             Just ValleyPond
 
         ValleyPond ->
-            Just FringePond
-
-        FringePond ->
             Nothing
-
-
-{-| 下の大きな池から、水路を遡上してザリガニが入ってくる池か
--}
-climbable : Site -> Bool
-climbable site =
-    site == FringePond
 
 
 siteName : Site -> String
@@ -139,9 +127,6 @@ siteName site =
 
         TerracePond ->
             "棚田の小さな池"
-
-        FringePond ->
-            "里はずれの池"
 
 
 type Terrain
@@ -221,9 +206,6 @@ chartOf site =
         TerracePond ->
             terrace
 
-        FringePond ->
-            fringe
-
 
 valley : Chart
 valley =
@@ -233,11 +215,6 @@ valley =
 terrace : Chart
 terrace =
     survey TerracePond
-
-
-fringe : Chart
-fringe =
-    survey FringePond
 
 
 survey : Site -> Chart
@@ -440,9 +417,6 @@ maxDrawdown site =
         TerracePond ->
             0.6
 
-        FringePond ->
-            1
-
 
 
 -- GEOMETRY
@@ -458,9 +432,6 @@ basin site =
 
         TerracePond ->
             { halfWidth = 4.4, length = 5, shoal = 0.1, slope = 0.62 }
-
-        FringePond ->
-            { halfWidth = 9.2, length = 9.2, shoal = 0.12, slope = 1.0 }
 
 
 normalizedRadius : Site -> Int -> Int -> Float

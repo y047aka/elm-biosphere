@@ -60,9 +60,6 @@ branchLabel b =
         Trapping ->
             "罠"
 
-        Channel ->
-            "水路"
-
         Community ->
             "仲間"
 
@@ -79,9 +76,6 @@ branchClass b =
         Trapping ->
             "branch-traps"
 
-        Channel ->
-            "branch-channel"
-
         Community ->
             "branch-people"
 
@@ -96,7 +90,7 @@ view config w =
             World.pointsLeft w
 
         site =
-            w.site
+            (World.treeOf w)
     in
     div [ class "tree" ]
         [ div [ class "tree-head" ]
@@ -153,7 +147,7 @@ nodeView config w skill =
             , ( branchClass (Skill.branch skill), True )
             , ( "selected", config.selected == Just skill )
             ]
-        , across (Skill.column w.site skill)
+        , across (Skill.column (World.treeOf w) skill)
         , style "grid-row" (String.fromInt (Skill.tier skill + 2))
         , attribute "aria-label" (Skill.label skill)
         , onClick (config.onSelect skill)
@@ -187,7 +181,7 @@ edges w =
         edge skill =
             let
                 x =
-                    Skill.column w.site skill + 0.5
+                    Skill.column (World.treeOf w) skill + 0.5
 
                 t =
                     toFloat (Skill.tier skill)
@@ -210,10 +204,10 @@ edges w =
                     line ( toFloat Skill.columns / 2, 0.2 ) ( x, 1.4 ) cls
 
                 Just p ->
-                    line ( Skill.column w.site p + 0.5, t + 0.4 ) ( x, t + 1.4 ) cls
+                    line ( Skill.column (World.treeOf w) p + 0.5, t + 0.4 ) ( x, t + 1.4 ) cls
     in
     Svg.svg [ A.class "tree-edges", A.viewBox ("0 0 " ++ String.fromInt Skill.columns ++ " " ++ String.fromInt (Skill.rows + 1)), A.preserveAspectRatio "none" ]
-        (List.map edge (Skill.all w.site))
+        (List.map edge (Skill.all (World.treeOf w)))
 
 
 detail : Config msg -> World -> Html msg
@@ -223,7 +217,7 @@ detail config w =
             div [ class "tree-detail" ]
                 [ p [] [ text
                         ("気になるスキルを押すと、説明が出ます。どの枝から伸ばしてもかまいません。"
-                            ++ (if w.site == TerracePond then
+                            ++ (if (World.treeOf w) == TerracePond then
                                     "罠の増設や改良、仲間と水辺の枝は、次の池で選べるようになります。"
 
                                 else

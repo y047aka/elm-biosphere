@@ -1,4 +1,4 @@
-module View.Scene.Ground exposing (Look, besideCanal, canal, bedOf, centerOf, extent, height, image, inPaddy, levelAt, riceRow, shoreAt, terraceRows, terrain, waterVertices)
+module View.Scene.Ground exposing (Look, besideCanal, hasCanal, canal, bedOf, centerOf, extent, height, image, inPaddy, levelAt, riceRow, shoreAt, terraceRows, terrain, waterVertices)
 
 {-| 立体の池の地形。
 
@@ -74,9 +74,6 @@ cellHeights site =
         TerracePond ->
             terraceHeights
 
-        FringePond ->
-            fringeHeights
-
 
 valleyHeights : Array Float
 valleyHeights =
@@ -86,11 +83,6 @@ valleyHeights =
 terraceHeights : Array Float
 terraceHeights =
     survey TerracePond
-
-
-fringeHeights : Array Float
-fringeHeights =
-    survey FringePond
 
 
 {-| 棚田の段の高さ。`y` は奥行き方向の位置（マスの中心）。石垣は段の手前の1マスに立つ
@@ -114,9 +106,6 @@ lift site y =
             else
                 1.8
 
-        FringePond ->
-            0
-
 
 {-| 棚田の田んぼがある帯（奥行き方向の範囲）
 -}
@@ -129,11 +118,8 @@ bands site =
         TerracePond ->
             [ ( 3.6, 5.45 ), ( 6.6, 8.45 ) ]
 
-        FringePond ->
-            []
 
-
-{-| 里はずれの池：堤の下から、田んぼの間を通って下の大きな池へ向かう水路。
+{-| 棚田の小さな池：堤の下から、田んぼの間を通って谷あいのため池へ向かう水路。
 `x` は横の位置、`mouth` は堤の下の水路口、`sump` は途中の集水ます、`front` は手前の端、`level` は水面の高さ
 -}
 canal : { x : Float, mouth : Float, sump : Float, front : Float, level : Float }
@@ -141,11 +127,18 @@ canal =
     { x = 3.5, mouth = -7.5, sump = -10.6, front = -19, level = -0.16 }
 
 
+{-| 水路のある池か
+-}
+hasCanal : Site -> Bool
+hasCanal site =
+    site == TerracePond
+
+
 {-| 水路のきわか（田んぼ・草・花・人を置かない所）
 -}
 besideCanal : Site -> Float -> Float -> Bool
 besideCanal site x y =
-    Pond.climbable site
+    hasCanal site
         && y < canal.mouth
         + 0.6
         && (abs (x - canal.x) < 0.95 || (abs (x - canal.x) < 1.25 && abs (y - canal.sump) < 1.1))
@@ -224,7 +217,7 @@ outside site x y =
         -0.35
 
     else
-        0.44 + lift site y + (if Pond.climbable site then 2.6 * rise 15 27 y + 0.5 * rise 16 26 (abs x) else 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x)) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
+        0.44 + lift site y + 4.2 * rise 9 21 y + 1.5 * rise 21 32 y + 1.6 * rise 14 24 (abs x) + 0.12 * sin (x * 1.3) * cos (y * 0.9)
 
 
 height : Site -> Float -> Float -> Float
@@ -496,7 +489,7 @@ image site season =
             -- 堤の上の道
             ++ [ "<g filter='url(#soft)'>", rect c.path ( -34, -6.85 ) ( 34, -6.25 ), "</g>" ]
             ++ paddies
-            ++ (if Pond.climbable site then
+            ++ (if hasCanal site then
                     [ rect c.ridge ( canal.x - 1, extent.south ) ( canal.x + 1, -8.1 ) ]
 
                 else

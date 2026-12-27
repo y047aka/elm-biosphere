@@ -1,25 +1,24 @@
 module Domain.Waterway exposing
-    ( Waterway, quiet, supply, enteredSoFar
-    , Post(..), posts, label, Works, count, crew
+    ( Waterway, quiet, enteredSoFar, cameSoFar
+    , Post(..), posts, count, crew
     , Season(..), season, climbingStarts
-    , Flow, waiting, advance, census
+    , Flow, advance, census
     )
 
-{-| 池の水を下の田んぼへ流す水路と、そこを上ってくるザリガニ。
+{-| 谷あいのため池と、その上の棚田の小さな池をつなぐ水路と、そこを上ってくるザリガニ。
 
-下の大きな池にいるザリガニが、水路を遡上して、堤の下の水路口から池へ入る。
-上の池の水も下の大きな池へ流れこむので、上の池に残したザリガニが多いほど、上ってくる数も増える（仮定）。
+下の池にいるザリガニが、水路を遡上して、堤の下の水路口から上の池へ入る。下の池の成体が多いほど、上ってくる数も増える（仮定）。
 
 季節の波は、宮城県のため池の水路に置いた定置網の記録に合わせた：7月までは少なく、8〜10月に急に増え、
 9〜11月は子を抱えたメスが多い（docs/research/09-ponds-and-paddies.md）。
-数・割合・仲間の効き目は、どれも仮定。上流から流れて入る分は省いている。
+数・割合・仲間の効き目は、どれも仮定。上の池から下の池へ流される分は省いている。
 
-@docs Waterway, quiet, supply, enteredSoFar
+@docs Waterway, quiet, enteredSoFar, cameSoFar
 
 
-# 仲間の持ち場と、水路の対策
+# 仲間の持ち場
 
-@docs Post, posts, label, Works, count, crew
+@docs Post, posts, count, crew
 
 
 # 季節
@@ -29,7 +28,7 @@ module Domain.Waterway exposing
 
 # 1日ごと
 
-@docs Flow, waiting, advance, census
+@docs Flow, advance, census
 
 -}
 
@@ -40,31 +39,23 @@ type Waterway
     = Waterway
         { stock : Float -- 水路にいる成体
         , basin : Float -- 水路で捕れた分の端数
-        , turned : Float -- 段差で引き返した分の端数
         , mouth : Float -- 網で止まった分の端数
         , arriving : Float -- 池へ向かっている分の端数（1匹に満ちたら池に入る）
         , entered : Int -- これまでに池へ入った数
+        , came : Float -- これまでに下の池を出た数
         }
 
 
 quiet : Waterway
 quiet =
-    Waterway { stock = 30, basin = 0, turned = 0, mouth = 0, arriving = 0, entered = 0 }
+    Waterway { stock = 0, basin = 0, mouth = 0, arriving = 0, entered = 0, came = 0 }
 
 
-{-| 1年に下の大きな池から水路へ上ってくる成体の数。`left` は、上の2つの池に残っているザリガニの割合（始めを1とする。池の広さで重みを付ける）。
-上の池を片付けても、下の大きな池にすみついている分は残る（どの数も仮定）
+{-| 下の池の成体のうち、1年に水路へ上る割合（仮定）
 -}
-supply : Float -> Float
-supply left =
-    100 + 500 * clamp 0 1 left
-
-
-{-| 水路にいる成体の数
--}
-waiting : Waterway -> Float
-waiting (Waterway w) =
-    w.stock
+climbing : Float
+climbing =
+    0.1
 
 
 
@@ -73,38 +64,13 @@ waiting (Waterway w) =
 
 type Post
     = Mouth -- 堤の下の水路口：網を見る
-    | Basin -- 集水ますと、その下の水路
+    | Basin -- 途中の集水ますと、その下の水路
     | InPond -- 池の中を探る
 
 
 posts : List Post
 posts =
     [ Mouth, Basin, InPond ]
-
-
-label : Post -> String
-label post =
-    case post of
-        Mouth ->
-            "水路口"
-
-        Basin ->
-            "集水ます"
-
-        InPond ->
-            "池の中"
-
-
-{-| 行っている水路の対策（スキルで増える）
--}
-type alias Works =
-    { net : Bool -- 水路口の網
-    , patrol : Bool -- 網の見回り：数の多い8〜10月も、いっぱいにしない
-    , cages : Bool -- 春〜夏に、水路へかご網を置く
-    , mud : Bool -- 11月〜3月の泥上げ
-    , sump : Bool -- 8〜10月に、集水ますでまとめて捕る
-    , step : Bool -- 集水ますに段差をつくり、遡上を妨げる
-    }
 
 
 {-| 水路の仕事をする人数
@@ -114,38 +80,28 @@ crew =
     3
 
 
-{-| 仲間の持ち場ごとの人数。季節と、行っている対策に合わせて、自分たちで移る。水路にすることがなければ、池の中を探る
+{-| 水路を受け持つ仲間の、持ち場ごとの人数。季節に合わせて、自分たちで移る
 -}
-count : Season -> Works -> Post -> Int
-count s works post =
-    let
-        one yes =
-            if yes then
-                1
+count : Season -> Post -> Int
+count s post =
+    case ( s, post ) of
+        ( Early, Mouth ) ->
+            1
 
-            else
-                0
+        ( Early, Basin ) ->
+            2
 
-        ( mouth, basin ) =
-            case s of
-                Early ->
-                    ( one works.net, one works.cages )
+        ( Climbing, Mouth ) ->
+            2
 
-                Climbing ->
-                    ( one (works.net && works.patrol), one works.sump )
+        ( Climbing, Basin ) ->
+            1
 
-                Low ->
-                    ( 0, 2 * one works.mud )
-    in
-    case post of
-        Mouth ->
-            mouth
+        ( Low, Basin ) ->
+            3
 
-        Basin ->
-            basin
-
-        InPond ->
-            crew - mouth - basin
+        _ ->
+            0
 
 
 
@@ -193,27 +149,27 @@ carrying doy =
 type alias Flow =
     { day : Int -- 通算の日
     , basin : Int -- 集水ますや水路で捕った
-    , turned : Int -- 段差の手前で引き返した
     , mouth : Int -- 水路口の網で止めた
     , entered : Int -- 池に入った
     , pond : Int -- 仲間が池の中で捕った
     }
 
 
-{-| 1日分。`activity` はザリガニの活動度（0〜1）、`yearly` は1年に上ってくる数。
+{-| 1日分。`activity` はザリガニの活動度（0〜1）、`below` は下の池にいる成体の数、`staffed` は仲間が水路を受け持っているか。
+仲間は、春〜夏は水路口の網とかご網、8〜10月は網の見回りと集水ます、冬は泥上げをする。
 捕った分と、池へ入る分を返す。どれも1匹に満ちるまで持ち越す
 -}
 advance :
-    { dayOfYear : Int, activity : Float, yearly : Float, works : Works }
+    { dayOfYear : Int, activity : Float, below : Float, staffed : Bool }
     -> Waterway
-    -> { waterway : Waterway, basin : Int, turned : Int, mouth : Int, entered : Int }
+    -> { waterway : Waterway, basin : Int, mouth : Int, entered : Int }
 advance day (Waterway w) =
     let
-        works =
-            day.works
+        yearly =
+            climbing * day.below
 
-        only yes rate =
-            if yes then
+        helped rate =
+            if day.staffed then
                 rate
 
             else
@@ -223,23 +179,13 @@ advance day (Waterway w) =
         rates =
             case season day.dayOfYear of
                 Early ->
-                    { coming = 0.2 * day.yearly / 122, leaving = 0.01 * day.activity, reach = only works.cages 0.01, net = only works.net 0.7 }
+                    { coming = 0.2 * yearly / 122, leaving = 0.01 * day.activity, reach = helped 0.01, net = helped 0.7 }
 
                 Climbing ->
-                    -- 数が多く、見回らない網はすぐにいっぱいになる
-                    { coming = 0.75 * day.yearly / 92
-                    , leaving = 0.07
-                    , reach = only works.sump 0.05
-                    , net =
-                        if works.patrol then
-                            only works.net 0.65
-
-                        else
-                            only works.net 0.35
-                    }
+                    { coming = 0.75 * yearly / 92, leaving = 0.07, reach = helped 0.05, net = helped 0.65 }
 
                 Low ->
-                    { coming = 0.05 * day.yearly / 151, leaving = 0.002 * day.activity, reach = only works.mud 0.03, net = only works.net 0.7 }
+                    { coming = 0.05 * yearly / 151, leaving = 0.002 * day.activity, reach = helped 0.03, net = helped 0.7 }
 
         there =
             w.stock * 0.998 + rates.coming
@@ -250,35 +196,28 @@ advance day (Waterway w) =
         moving =
             (there - caught) * rates.leaving
 
-        returning =
-            moving * only works.step 0.7
-
         stopped =
-            (moving - returning) * rates.net
+            moving * rates.net
 
         ( basin, basinLeft ) =
             whole (w.basin + caught)
-
-        ( turned, turnedLeft ) =
-            whole (w.turned + returning)
 
         ( mouth, mouthLeft ) =
             whole (w.mouth + stopped)
 
         ( entered, arriving ) =
-            whole (w.arriving + moving - returning - stopped)
+            whole (w.arriving + moving - stopped)
     in
     { waterway =
         Waterway
             { stock = there - caught - moving
             , basin = basinLeft
-            , turned = turnedLeft
             , mouth = mouthLeft
             , arriving = arriving
             , entered = w.entered + entered
+            , came = w.came + rates.coming
             }
     , basin = basin
-    , turned = turned
     , mouth = mouth
     , entered = entered
     }
@@ -294,6 +233,13 @@ whole x =
 enteredSoFar : Waterway -> Int
 enteredSoFar (Waterway w) =
     w.entered
+
+
+{-| これまでに下の池を出て、水路を上り始めた数
+-}
+cameSoFar : Waterway -> Float
+cameSoFar (Waterway w) =
+    w.came
 
 
 {-| `n` 匹の内訳（大きさは半々）。`doy` は通日。9〜11月は、3匹に1匹が卵や子を抱えたメス。`from` は通し番号

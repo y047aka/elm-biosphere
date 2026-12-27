@@ -3,7 +3,7 @@
 // 引数の JSON で設定を上書きする。種ごとに別プロセスで並べて走らせる。
 const path = require("path");
 const { fork } = require("child_process");
-const base = { seed: 1, terrace: false, days: 640, clicks: 10, aids: true, farm: 0, order: "mixed", skip: "", carried: [], points: -1, upstream: 1, closing: false, works: [] };
+const base = { seed: 1, terrace: false, days: 640, clicks: 10, aids: true, farm: 0, order: "mixed", skip: "", carried: [] };
 
 if (process.send) {
   process.on("message", (c) => {
@@ -15,7 +15,7 @@ if (process.send) {
   const seeds = Number(process.argv[3] || 3);
   const from = Number(process.argv[4] || 1);
   const one = (c) => new Promise((ok) => { const p = fork(__filename); p.on("message", ok); p.send(c); });
-  Promise.all(Array.from({ length: seeds }, (_, i) => one({ ...base, ...over, seed: i + from }))).then((rs) => {
+  Promise.all(Array.from({ length: seeds }, (_, i) => one({ points: over.terrace ? 0 : 12, ...base, ...over, seed: i + from }))).then((rs) => {
     console.log("## " + JSON.stringify(over));
     rs.forEach((r, i) => report(i + from, r));
   });

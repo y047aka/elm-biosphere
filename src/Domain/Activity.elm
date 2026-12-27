@@ -1,6 +1,6 @@
 module Domain.Activity exposing (Activity, forSeason, closing, source)
 
-{-| 結びの章（里はずれの池）で、季節の変わり目に紹介する、各地の実際の活動。
+{-| 2つの池を合わせて手入れする間、季節の変わり目に紹介する、各地の実際の活動。
 
 内容は、農林水産省「農村地域におけるアメリカザリガニ防除の手引」（2026年3月）の6.2節・3.3節・3.4節による
 （docs/research/07-recovery-cases.md「地域の活動の事例」）。手引きが書かれた時点の話で、いまも続いているかは確かめていない。
@@ -46,7 +46,7 @@ forSeason season =
             }
 
 
-{-| 章の終わりに紹介する活動
+{-| 終わりに紹介する活動
 -}
 closing : Activity
 closing =

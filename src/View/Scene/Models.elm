@@ -4,7 +4,7 @@ module View.Scene.Models exposing
     , pads, weeds
     , fence, tub, tubSpots
     , damFlowers, person, landscape, rice
-    , bush, hut, shaded, sump, sumpStep
+    , bush, hut, shaded, sump
     )
 
 {-| 立体の模型。動物と人は +x の方を向いている。
@@ -392,11 +392,8 @@ tubSpots site =
         ValleyPond ->
             [ ( 4.3, -6.95 ), ( 5.5, -7.05 ), ( 8.7, -6.95 ) ]
 
-        FringePond ->
-            [ ( 5.2, -6.95 ), ( 6.4, -7.05 ), ( 8.7, -6.95 ) ]
-
         TerracePond ->
-            [ ( 4.3, -6.95 ), ( 5.5, -7.05 ), ( 6.7, -6.95 ) ]
+            [ ( 5.1, -6.95 ), ( 6.1, -7.05 ), ( 7.1, -6.95 ) ]
 
 
 -- PEOPLE
@@ -643,9 +640,6 @@ hutSpot site =
         TerracePond ->
             { x = -7, y = 0.2 }
 
-        FringePond ->
-            { x = -9.6, y = 3.4 }
-
 
 {-| 道具をしまう茅葺きの小屋
 -}
@@ -778,7 +772,7 @@ damWorks site =
             0.45
 
         posts =
-            List.range -11 11 |> List.filter (\i -> abs (toFloat i - 2.6) > 1 && not (Pond.climbable site && abs (toFloat i - Ground.canal.x) < 0.8)) |> List.map toFloat
+            List.range -11 11 |> List.filter (\i -> abs (toFloat i - 2.6) > 1 && not (Ground.hasCanal site && abs (toFloat i - Ground.canal.x) < 0.8)) |> List.map toFloat
     in
     List.concat
         [ box Stone ( 0.75, 0.55, 0.75 ) |> move 2.6 -6.05 0.1
@@ -789,7 +783,7 @@ damWorks site =
         ]
 
 
-{-| 里はずれの池の水路：堤を越える水の道、石の岸と水、途中の集水ます
+{-| 棚田の小さな池の水路：堤を越える水の道、石の岸と水、途中の集水ます
 -}
 canalWorks : Shape
 canalWorks =
@@ -823,7 +817,7 @@ canalWorks =
         ]
 
 
-{-| 里はずれの池：水路口の網（対策を始めてから張る）
+{-| 水路口の網（仲間が水路を受け持つ間だけ張る）
 -}
 mouthNet : Model
 mouthNet =
@@ -841,24 +835,6 @@ mouthNet =
         [ both (\s -> stick 6 Wood ( 0.05, 0.05 ) ( x + 0.55 * s, y, level - 0.4 ) ( x + 0.55 * s, y, high + 0.1 ))
         , List.range -3 3 |> List.concatMap (\k -> stick 4 Cage ( 0.018, 0.018 ) ( x + 0.17 * toFloat k, y, low ) ( x + 0.17 * toFloat k, y, high ))
         , List.range 0 4 |> List.concatMap (\k -> stick 4 Cage ( 0.018, 0.018 ) ( x - 0.55, y, low + 0.18 * toFloat k ) ( x + 0.55, y, low + 0.18 * toFloat k ))
-        ]
-
-
-{-| 里はずれの池：集水ますをせき止める板と、そこから落ちる水（対策を始めてから置く）
--}
-sumpStep : Model
-sumpStep =
-    let
-        { x, level } =
-            Ground.canal
-
-        y =
-            sump.y + 0.45
-    in
-    unshaded
-        [ box WoodDark ( 1.7, 0.14, 0.95 ) |> move x y (level - 0.3)
-        , box Stream ( 0.7, 0.05, 0.75 ) |> move x (y - 0.1) (level - 0.1)
-        , both (\s -> box Stone ( 0.2, 0.3, 1.0 ) |> move (x + 0.88 * s) y (level - 0.3))
         ]
 
 
@@ -999,7 +975,7 @@ landscape site =
 
 alwaysThere : Site -> Shape
 alwaysThere site =
-    List.concat [ List.concat (reeds site), List.concat (rocks site), if site == ValleyPond then pier else [], if Pond.climbable site then canalWorks else [], damWorks site, planted site (hutSpot site).x (hutSpot site).y hut ]
+    List.concat [ List.concat (reeds site), List.concat (rocks site), if site == ValleyPond then pier else [], if Ground.hasCanal site then canalWorks else [], damWorks site, planted site (hutSpot site).x (hutSpot site).y hut ]
 
 
 buildingShadows : Site -> Shape

@@ -21,7 +21,6 @@ import Domain.Pond as Pond exposing (Site(..))
 -}
 type Aim
     = Recover -- 低密度に抑えて、生態系を回復させる（根絶でも達成）
-    | Protect -- 入ってくるザリガニから、いまいる生きものを守る
     | Eradicate -- 根絶し、いなくなったことを確かめる
 
 
@@ -34,9 +33,6 @@ aim site =
         TerracePond ->
             Eradicate
 
-        FringePond ->
-            Protect
-
 
 {-| 総合評価までの年数
 -}
@@ -48,9 +44,6 @@ years site =
 
         TerracePond ->
             3
-
-        FringePond ->
-            1
 
 
 {-| 根絶したかを一斉に調べるまでに要る、1匹も捕れない日の数（ザリガニの動く季節だけ数える。日数は仮定）

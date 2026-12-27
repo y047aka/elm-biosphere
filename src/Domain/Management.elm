@@ -551,7 +551,6 @@ type Refusal
     | TrapAlreadyThere
     | NotShallow -- 囲いができる広い浅場ではない
     | InsideFence -- 囲いの中
-    | HandsFull -- 水路の対策は、1つの季節に1つだけ
 
 
 refusalText : Refusal -> String
@@ -559,9 +558,6 @@ refusalText r =
     case r of
         AlreadyLearned ->
             "もう習得しています"
-
-        HandsFull ->
-            "水路の対策は、1つの季節に1つだけです。次の季節にまた選べます"
 
         NotTaughtHere ->
             "次の池で習得できます"
