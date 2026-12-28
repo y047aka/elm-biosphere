@@ -1,6 +1,6 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
-    , Kit, locals, all, branches, branch, parent, cost, tier, column, columns, rows
+    , Kit, locals, starting, all, branches, branch, parent, cost, tier, column, columns, rows
     , label, icon, description, cages, people, carp, stopping
     , Deed(..), deed, evidence
     , pointsFrom, caughtFor
@@ -10,7 +10,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, Kit, locals, all, branches, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people, carp, stopping
+@docs Skill, Branch, Kit, locals, starting, all, branches, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people, carp, stopping
 
 
 # 1度だけのこと
@@ -80,6 +80,25 @@ locals =
             [ CageTrapping, RemovalClub, FishingDay ]
     in
     { skills = ready, points = List.sum (List.map cost ready) }
+
+
+{-| 地図から、その池をいきなり始めるときの状態。谷あいのため池では、棚田の小さな池のスキルをすべて習得し、
+ポイントは使い切ったものとする
+-}
+starting : Site -> Kit
+starting site =
+    case site of
+        TerracePond ->
+            { skills = [], points = 0 }
+
+        ValleyPond ->
+            { skills = List.reverse basics, points = List.sum (List.map cost basics) }
+
+        FringePond ->
+            locals
+
+        LakePond ->
+            locals
 
 
 {-| その池で習得できるスキル。ツリーに並べる順（枝ごとに、上の段から）。

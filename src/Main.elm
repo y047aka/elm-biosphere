@@ -199,20 +199,13 @@ init flags =
             }
     in
     -- まず春の地図だけを見せ、残りは地図が出てから順に準備する
-    ( titled map Calendar.start Nothing Pond.firstSite newcomer flags
+    ( titled map Calendar.start Nothing Pond.firstSite (Skill.starting Pond.firstSite) flags
     , if flags.webgl then
         Task.attempt GotFirstMap (MapScene.load Spring)
 
       else
         Cmd.none
     )
-
-
-{-| 始めに持っているもの：手づかみだけ
--}
-newcomer : Skill.Kit
-newcomer =
-    { skills = [], points = 0 }
 
 
 {-| 地図の画面。`place` は、作ってあればその池の風景
@@ -517,15 +510,15 @@ update msg model =
     case msg of
         StartGame ->
             let
-                site =
-                    Pond.firstSite
-
                 map =
                     model.map
+
+                site =
+                    map.selected
             in
-            -- 新しく始めると、地域は始めの様子に戻る
+            -- 選んだ池から始める。新しく始めると、地域は始めの様子に戻る
             depart
-                { from = site, to = site, greeting = Welcome site, kit = newcomer, leaving = Calendar.start, opening = Calendar.start, walk = 0, clock = 0 }
+                { from = site, to = site, greeting = Welcome site, kit = Skill.starting site, leaving = Calendar.start, opening = Calendar.start, walk = 0, clock = 0 }
                 { model | map = { map | records = [] } }
 
         SelectPond site ->
@@ -797,7 +790,7 @@ update msg model =
                 map =
                     model.map
             in
-            enter (Welcome Pond.firstSite) Calendar.start newcomer Pond.firstSite { model | map = { map | records = [] } }
+            enter (Welcome Pond.firstSite) Calendar.start (Skill.starting Pond.firstSite) Pond.firstSite { model | map = { map | records = [] } }
 
         MoveOn site ->
             depart
@@ -817,7 +810,7 @@ update msg model =
                 map =
                     recorded model
             in
-            ( { model | screen = MapScreen, panel = NoPanel, dialog = [], carrying = Nothing, map = { map | selected = Pond.firstSite } }, Cmd.none )
+            ( { model | screen = MapScreen, panel = NoPanel, dialog = [], carrying = Nothing, map = { map | selected = model.world.site } }, Cmd.none )
 
 
 {-| 池を押したとき：そこを探る
@@ -1764,10 +1757,10 @@ mapCard map =
                     "下の棚田に水を送る池です。はじめは手づかみだけ。捕まえた数でスキルを選び、自分の腕を磨きます。習得したスキルは、次の池でも使えます。"
 
                 Pond.ValleyPond ->
-                    "谷をせき止めた、大きなため池です。仲間を集め、罠を増やし、水辺を育てます。棚田の小さな池の次に向かいます。"
+                    "谷をせき止めた、大きなため池です。仲間を集め、罠を増やし、水辺を育てます。ここから始めると、棚田の小さな池のスキルは習得ずみです。"
 
                 Pond.FringePond ->
-                    "水路でつながった、小さな池と大きな池です。捕獲は地元の人たちに任せ、仲間と罠を2つの池にどう分けるかを決めます。谷あいのため池の次に向かいます。"
+                    "水路でつながった、小さな池と大きな池です。捕獲は地元の人たちに任せ、仲間と罠を2つの池にどう分けるかを決めます。"
 
                 Pond.LakePond ->
                     ""
@@ -1787,7 +1780,7 @@ mapCard map =
 
             Nothing ->
                 text ""
-        , button [ class "start", onClick StartGame ] [ text "はじめる" ]
+        , button [ class "start", onClick StartGame ] [ text "この池からはじめる" ]
         , if List.isEmpty map.records then
             text ""
 
