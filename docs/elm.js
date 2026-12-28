@@ -10426,7 +10426,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 				return A6(
 					$author$project$Domain$Skill$Node,
 					1,
-					$elm$core$Maybe$Just(5),
+					$elm$core$Maybe$Just(9),
 					3,
 					'➕',
 					'罠を増やす I',
@@ -10454,7 +10454,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					$author$project$Domain$Skill$Node,
 					1,
 					$elm$core$Maybe$Just(5),
-					4,
+					3,
 					'🧺',
 					'罠を任せる',
 					'罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。');
@@ -10471,7 +10471,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 				return A6(
 					$author$project$Domain$Skill$Node,
 					1,
-					$elm$core$Maybe$Just(5),
+					$elm$core$Maybe$Just(9),
 					3,
 					'🔧',
 					'罠の改良 I',
@@ -10629,7 +10629,7 @@ var $author$project$Domain$Skill$starting = function (site) {
 					[0, 1, 2, 3, 5]);
 			default:
 				return _List_fromArray(
-					[0, 1, 2, 5, 6, 9, 7, 10, 11, 13, 15, 19, 20, 16, 17]);
+					[0, 1, 2, 5, 9, 6, 7, 10, 11, 13, 15, 19, 20, 16, 17]);
 		}
 	}();
 	return {
@@ -32047,7 +32047,7 @@ var $author$project$View$SkillTree$detail = F2(
 	});
 var $author$project$Domain$Skill$CageNetwork = 8;
 var $author$project$Domain$Skill$all = _List_fromArray(
-	[0, 1, 2, 3, 4, 5, 6, 9, 10, 7, 11, 8, 12, 13, 17, 15, 14, 16, 18, 19, 20, 23, 24, 25, 26, 21, 22]);
+	[0, 1, 2, 3, 4, 5, 9, 6, 10, 7, 11, 8, 12, 13, 17, 15, 14, 16, 18, 19, 20, 23, 24, 25, 26, 21, 22]);
 var $author$project$View$SkillTree$across = function (x) {
 	return A2(
 		$elm$html$Html$Attributes$style,
