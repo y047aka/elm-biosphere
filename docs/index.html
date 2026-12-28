@@ -336,7 +336,7 @@
     .winter-name { display: block; font-weight: bold; font-size: 15px; }
     .winter-words { display: block; margin-top: 2px; font-size: 13px; line-height: 1.6; }
     .tree-maps { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
-    .tree-map { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(6, var(--step)); }
+    .tree-map { position: relative; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(5, var(--step)); }
     .tree-edges { position: absolute; inset: 0; width: 100%; height: 100%; }
     .edge { stroke: #cfc6b2; stroke-width: 3px; stroke-dasharray: 3 6; vector-effect: non-scaling-stroke; }
     .edge.open { stroke: #a89c83; stroke-dasharray: none; }
@@ -348,7 +348,6 @@
     .node .node-icon { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #cfc6b2; background: #fff; font-size: 23px; }
     .node .node-name { max-width: 100%; font-size: 11px; font-weight: bold; line-height: 1.2; text-align: center; background: var(--bg); border-radius: 4px; padding: 0 2px; }
     /* いちばん下の段は、下に続く行がないので1行で書く */
-    .node.lowest .node-name { max-width: none; white-space: nowrap; }
     .node .node-cost { position: absolute; left: calc(50% + 12px); top: calc(.4 * var(--step) - 28px); min-width: 19px; padding: 0 5px; border-radius: 999px; background: #8f8571; color: #fff; font-size: 12px; font-weight: bold; line-height: 19px; }
     .node.closed .node-icon { background: #ece6d6; filter: grayscale(1); opacity: .6; }
     .node.closed .node-name { color: var(--muted); }
@@ -390,7 +389,7 @@
     @media (max-width: 560px) and (max-height: 760px) {
       .dialog.menu { height: 96vh; }
       .dialog.menu > .tree { padding-top: 6px; }
-      .tree { --step: 68px; }
+      .tree { --step: 78px; }
       .node { padding-top: calc(.4 * var(--step) - 20px); }
       .node .node-icon { width: 40px; height: 40px; font-size: 19px; }
       .tree-detail { padding: 6px 12px; }
@@ -406,7 +405,7 @@
       .tab { padding: 5px 14px; font-size: 13px; }
       .menu-head .menu-close { margin-bottom: 4px; padding: 5px 14px; }
       .dialog.menu > :last-child { padding-top: 4px; }
-      .tree { --step: 46px; }
+      .tree { --step: 51px; }
       .more:not(.shore) { grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
       .tree > * { max-width: 980px; }
       .tree-head { height: 0; overflow: visible; }

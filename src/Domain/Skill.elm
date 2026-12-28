@@ -34,7 +34,6 @@ type Skill
     | DipNetting -- たも網に持ちかえる
     | SkilledNetting -- たも網の2段目：1回にもっと多く捕れる
     | NetSquad -- 仲間も毎日、網で探る
-    | ReadingCover -- 隠れ場所を読む
     | BurrowDigging -- シャベル
     | BurrowSquad -- 仲間も巣穴を掘る
     | CageTrapping -- 最初のかご罠
@@ -94,7 +93,6 @@ starting site =
                     [ QuickHands
                     , DipNetting
                     , SkilledNetting
-                    , ReadingCover
                     , NetSquad
                     , CageTrapping
                     , MoreCages
@@ -121,7 +119,6 @@ all =
     , DipNetting
     , SkilledNetting
     , NetSquad
-    , ReadingCover
     , BurrowDigging
     , BurrowSquad
     , CageTrapping
@@ -233,16 +230,13 @@ nodeAt site skill =
             Node Searching Nothing 1 "✋" "手掴み I" "手際がよくなり、1回に捕れる数の上限が、始めの1.5倍になる。ザリガニが多いほど効く。"
 
         SkilledNetting ->
-            Node Searching (Just DipNetting) 2 "🥅" "たも網 II" "網さばきが上達し、1回に捕れる数の上限が、「たも網 I」の2倍になる。"
+            Node Searching (Just DipNetting) 2 "🥅" "たも網 II" "網さばきが上達し、1回に捕れる数の上限が、「たも網 I」の2倍になる。石や水草の陰など、ザリガニのいそうな所も分かり、1.5倍見つけやすくなる。"
 
         DipNetting ->
             Node Searching (Just QuickHands) 2 "🥅" "たも網 I" "手掴みの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。"
 
-        ReadingCover ->
-            Node Searching (Just DipNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。"
-
         BurrowDigging ->
-            Node Searching (Just ReadingCover) 3 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
+            Node Searching (Just DipNetting) 3 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
 
         BurrowSquad ->
             Node Searching (Just BurrowDigging) 3 "🧑‍🌾" "巣穴掘りを任せる" ("掘り方を仲間に教える。9月〜2月に、協力者" ++ String.fromInt squadSize ++ "人に1回ぶん、巣穴の多い所を毎日掘ってくれる。冬ごもりの個体や、巣穴にいる抱卵メスが捕れる。")
@@ -538,7 +532,7 @@ column skill =
         SkilledNetting ->
             0
 
-        ReadingCover ->
+        BurrowDigging ->
             1
 
         CageTrapping ->

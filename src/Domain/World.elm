@@ -2881,9 +2881,9 @@ catchAround means tool center w =
         act =
             Crayfish.activity (waterTemperature w)
 
-        -- 隠れ場所を読めると、見つけやすい
+        -- たも網に慣れると、石や水草の陰の個体も見つけやすい
         insight =
-            if knows ReadingCover w then
+            if knows SkilledNetting w then
                 1.5
 
             else

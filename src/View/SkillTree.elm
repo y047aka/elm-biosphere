@@ -178,7 +178,6 @@ nodeView config w skill =
             , ( "later", state == Later )
             , ( branchClass (Skill.branch skill), True )
             , ( "selected", config.selected == Just skill )
-            , ( "lowest", Skill.tier skill + 1 == Skill.rows )
             ]
         , across (Skill.column skill)
         , style "grid-row" (String.fromInt (Skill.tier skill + 2))

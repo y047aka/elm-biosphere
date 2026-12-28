@@ -57,7 +57,7 @@ order name =
         -- 罠の1つ目・2つ目…の間に、ほかの枝を1つずつはさむ
         mixed =
             [ QuickHands, DipNetting, CageTrapping, WeedFence, SundayClass, SkilledNetting, RefugeTub ]
-                ++ interleave traps [ ReadingCover, NetSquad, WinterLowering, DrainingTogether, BurrowDigging ]
+                ++ interleave traps [ NetSquad, WinterLowering, DrainingTogether, BurrowDigging ]
                 ++ [ BurrowSquad, SummerLevel, SheetFence, CanalNet, CanalWatch ]
 
         first some =
@@ -75,10 +75,10 @@ order name =
     in
     release ++ (case name |> String.replace "+gear" "" |> String.replace "+carp4" "" |> String.replace "+carp" "" of
         "search" ->
-            first [ QuickHands, DipNetting, SkilledNetting, ReadingCover, NetSquad ]
+            first [ QuickHands, DipNetting, SkilledNetting, NetSquad ]
 
         "burrows" ->
-            first [ QuickHands, DipNetting, ReadingCover, BurrowDigging, BurrowSquad ]
+            first [ QuickHands, DipNetting, BurrowDigging, BurrowSquad ]
 
         "traps" ->
             first (CageTrapping :: traps)
