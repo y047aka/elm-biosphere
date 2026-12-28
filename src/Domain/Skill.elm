@@ -254,7 +254,7 @@ nodeAt site skill =
             Node Trapping (Just CageTrapping) 3 "➕" "罠を増やす I" (moreCages site skill ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
 
         ManyCages ->
-            Node Trapping (Just MoreCages) 3 "➕" "罠を増やす II" (moreCages site skill ++ "岸のすき間が、さらに埋まる。")
+            Node Trapping (Just MoreCages) 4 "➕" "罠を増やす II" (moreCages site skill ++ "岸のすき間が、さらに埋まる。")
 
         CageNetwork ->
             Node Trapping (Just ManyCages) 5 "➕" "罠を増やす III" (moreCages site skill
@@ -268,7 +268,7 @@ nodeAt site skill =
                 )
 
         TrapSquad ->
-            Node Trapping (Just MoreCages) 3 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。"
+            Node Trapping (Just MoreCages) 4 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。"
 
         TrapScouts ->
             Node Trapping (Just TrapSquad) 3 "🧭" "罠の移動を任せる" "仲間が週に1度、協力者1人につき1個まで、入りの悪い罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。"
@@ -277,7 +277,7 @@ nodeAt site skill =
             Node Trapping (Just CageTrapping) 3 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。中も広げ、30匹まで入る。"
 
         FinerMesh ->
-            Node Trapping (Just StrongerBait) 3 "🔧" "罠の改良 II" "すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
+            Node Trapping (Just StrongerBait) 4 "🔧" "罠の改良 II" "すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
 
         TwinRooms ->
             Node Trapping (Just FinerMesh) 5 "🔧" "罠の改良 III" ("まわりにザリガニが多い罠" ++ String.fromInt (conversions site) ++ "個を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）")
