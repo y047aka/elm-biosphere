@@ -2,7 +2,7 @@ module Domain.Pond exposing
     ( Site(..)
     , sites
     , firstSite
-    , nextSite, climbable, outfall
+    , nextSite, partner, paired, climbable, outfall
     , siteName
     , roominess
     , squareMeters
@@ -95,6 +95,7 @@ type Site
     = ValleyPond
     | TerracePond
     | FringePond
+    | LakePond -- 里はずれの池と水路でつながる、下の大きな池
 
 
 {-| ステージの順。最後の1匹まで追える小さな池から、根絶のむずかしい広い池へ、さらにザリガニが入り続ける池へ進む
@@ -123,8 +124,33 @@ nextSite site =
         FringePond ->
             Nothing
 
+        LakePond ->
+            Nothing
 
-{-| 下の大きな池から、水路を上ってザリガニが入り続ける池か。根絶はできないので、目標にしない
+
+{-| 一緒に手入れする、もう1つの池。3つ目のステージでは、里はずれの池と下の大きな池の両方を手入れする
+-}
+partner : Site -> Maybe Site
+partner site =
+    case site of
+        FringePond ->
+            Just LakePond
+
+        LakePond ->
+            Just FringePond
+
+        _ ->
+            Nothing
+
+
+{-| 2つで1組の池か
+-}
+paired : Site -> Bool
+paired site =
+    partner site /= Nothing
+
+
+{-| 下の大きな池から、水路を上ってザリガニが入り続ける池か。いなくなっても、根絶とは言えない
 -}
 climbable : Site -> Bool
 climbable site =
@@ -142,6 +168,9 @@ siteName site =
 
         FringePond ->
             "里はずれの池"
+
+        LakePond ->
+            "下の大きな池"
 
 
 type Terrain
@@ -224,6 +253,9 @@ chartOf site =
         FringePond ->
             fringe
 
+        LakePond ->
+            lake
+
 
 valley : Chart
 valley =
@@ -238,6 +270,11 @@ terrace =
 fringe : Chart
 fringe =
     survey FringePond
+
+
+lake : Chart
+lake =
+    survey LakePond
 
 
 survey : Site -> Chart
@@ -450,6 +487,9 @@ maxDrawdown site =
         FringePond ->
             0.8
 
+        LakePond ->
+            1.4
+
 
 
 -- GEOMETRY
@@ -469,6 +509,9 @@ basin site =
         FringePond ->
             { halfWidth = 6.2, length = 6.4, shoal = 0.1, slope = 0.85 }
 
+        LakePond ->
+            { halfWidth = 11.8, length = 13.6, shoal = 0.1, slope = 1.45 }
+
 
 normalizedRadius : Site -> Int -> Int -> Float
 normalizedRadius site x y =
@@ -482,8 +525,13 @@ normalizedRadius site x y =
         fy =
             (toFloat y + 0.5 - 14) / shape.length
 
+        -- 下の大きな池の岸は、谷あいのため池と左右が逆
         theta =
-            atan2 fy fx
+            if site == LakePond then
+                atan2 fy -fx
+
+            else
+                atan2 fy fx
 
         wobble =
             1 + 0.07 * sin (3 * theta + 0.4) + 0.05 * sin (7 * theta + 1.3)

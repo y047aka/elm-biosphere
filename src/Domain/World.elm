@@ -30,6 +30,8 @@ module Domain.World exposing
     , room
     , untouched
     , init
+    , allot
+    , workers
     , patchAt
     , wariness
     , transparency
@@ -132,8 +134,18 @@ type alias World =
     , kaiboriStranded : Float -- 今回の池干しで干上がって死んだ数
     , quiet : Quiet
     , waterway : Maybe Waterway -- 下の池からザリガニが上ってくる水路（なければ Nothing）
-    , entering : List { day : Int, count : Int } -- この数日に、水路から池へ入った数（新しい順。画面の表示用）
+    , entering : List { day : Int, count : Int, netted : Int } -- この数日に、水路から池へ入った数と、網で捕れた数（新しい順。画面の表示用）
+    , allied : Float -- 一緒に手入れする、もう1つの池で捕った数（ポイントは合わせて数える）
+    , share : Share -- 仲間と罠のうち、この池に回す分
+    , nearby : Maybe Natives -- もう1つの池の在来種（虫はそこからも飛んでくる）
+    , source : Float -- 下の池の成体の多さ（始めを1とした割合）。水路を上ってくる数を決める
     }
+
+
+{-| 仲間と罠の分け方：4つ分のうちいくつを回すか。端数で合計が変わらないよう、`rest` の池は、もう一方の残りをもらう
+-}
+type alias Share =
+    { quarters : Int, rest : Bool }
 
 
 {-| 1匹も捕れない日が続いているか。
@@ -332,6 +344,10 @@ init site opening carried seedValue =
                 else
                     Nothing
             , entering = []
+            , allied = 0
+            , share = { quarters = 4, rest = False }
+            , nearby = Nothing
+            , source = 1
             }
 
         pass days w0 =
@@ -601,38 +617,46 @@ stepEcology world =
             runTraps act dd sunk moved
 
         -- 3b. 水路を上って入ってくるザリガニ
-        ( waterway, entering, joined ) =
+        canal =
             case world.waterway of
                 Just way ->
                     let
-                        ( after, climbed ) =
-                            Waterway.advance { dayOfYear = doy, activity = act } way
+                        { climbed, netted, waterway } =
+                            Waterway.advance
+                                { dayOfYear = doy
+                                , activity = act
+                                , crowd = world.source
+                                , stopping = List.map Skill.stopping world.learned |> List.maximum |> Maybe.withDefault 0
+                                }
+                                way
 
                         add p =
                             { p | crayfish = Crayfish.add (Waterway.census doy climbed) p.crayfish }
                     in
-                    ( Just after
-                    , if List.isEmpty climbed then
-                        []
+                    { waterway = Just waterway
+                    , entering =
+                        if List.isEmpty climbed && List.isEmpty netted then
+                            []
 
-                      else
-                        [ { day = Calendar.daysElapsed date, count = List.length climbed } ]
-                    , WaterMap.update (Pond.outfall world.site) add trapped
-                    )
+                        else
+                            [ { day = Calendar.daysElapsed date, count = List.length climbed, netted = List.length netted } ]
+                    , patches = WaterMap.update (Pond.outfall world.site) add trapped
+                    , caught = Catches.record ByWaterway (Waterway.census doy netted) world.caught
+                    }
 
                 Nothing ->
-                    ( Nothing, [], trapped )
+                    { waterway = Nothing, entering = [], patches = trapped, caught = world.caught }
 
         -- 4. 池干しの一斉捕獲など
         w0 =
             { world
                 | date = date
                 , water = water
-                , patches = joined
-                , waterway = waterway
-                , entering = entering ++ List.take 6 world.entering
+                , patches = canal.patches
+                , waterway = canal.waterway
+                , entering = canal.entering ++ List.take 6 world.entering
                 , caught =
-                    List.foldl (Tuple.second >> Catches.record ByTrap) world.caught landed
+                    List.foldl (Tuple.second >> Catches.record ByTrap) canal.caught landed
                 , landed = landed |> List.map (Tuple.mapSecond Crayfish.total) |> List.sortBy (Tuple.first >> Pond.bearing)
             }
 
@@ -754,6 +778,7 @@ stepEcology world =
                 , carp = carpCrowd w3
                 , plantCover = plantCover w3
                 , waterPresent = not draining
+                , nearby = world.nearby
                 }
                 w3.natives
                 w3.seed
@@ -1386,7 +1411,12 @@ narrate before w extra =
                 , when (w.waterway /= Nothing && doy == Waterway.climbingStarts) ClimbersCome
                 , case aim w of
                     Recover ->
-                        when (after.phase == Progress.Eradicated) EradicationAchieved ++ when after.recovered (EcosystemRecovered w.site)
+                        if Pond.paired w.site then
+                            -- 区切りになるのは、2つの池の両方が届いたとき（`Domain.Pair`）
+                            when (settled w) PondRecovered
+
+                        else
+                            when (after.phase == Progress.Eradicated) EradicationAchieved ++ when after.recovered (EcosystemRecovered w.site)
 
                     Eradicate ->
                         if w.quiet.days < Progress.quietDays || eradicated w then
@@ -1589,7 +1619,7 @@ knows s w =
 
 pointsEarned : World -> Int
 pointsEarned w =
-    w.brought + Skill.pointsFrom w.site (totalCaught w)
+    w.brought + Skill.pointsFrom w.site (totalCaught w + w.allied)
 
 
 {-| 次の1ポイントまでの進み具合（0〜1）と、あと何匹か
@@ -1598,7 +1628,7 @@ nextPoint : World -> { progress : Float, remaining : Int }
 nextPoint w =
     let
         caught =
-            totalCaught w
+            totalCaught w + w.allied
 
         n =
             Skill.pointsFrom w.site caught
@@ -1737,7 +1767,49 @@ gear w =
 -}
 trapsOwned : World -> Int
 trapsOwned w =
-    List.map Skill.cages w.learned |> List.maximum |> Maybe.withDefault 0
+    List.map Skill.cages w.learned |> List.maximum |> Maybe.withDefault 0 |> portion w
+
+
+{-| 仲間や罠の数のうち、この池に回す分
+-}
+portion : World -> Int -> Int
+portion w n =
+    let
+        part quarters =
+            round (toFloat (n * quarters) / 4)
+    in
+    if w.share.rest then
+        n - part (4 - w.share.quarters)
+
+    else
+        part w.share.quarters
+
+
+{-| この池に来ている協力者の数
+-}
+workers : World -> Int
+workers w =
+    portion w w.crew.volunteers
+
+
+{-| 分け方を変える。多すぎる罠は、まわりにザリガニの少ないものから引き上げる
+-}
+allot : Share -> World -> World
+allot share w0 =
+    let
+        w =
+            { w0 | share = share }
+
+        ( twins, single ) =
+            WaterDict.toList w.traps
+                |> List.sortBy (\( c, _ ) -> negate (Crayfish.total (patchAt c w).crayfish))
+                |> List.partition (\( _, t ) -> Trap.kind t == ContinuousTrap)
+
+        kept =
+            List.take (portion w M.conversionSet) twins
+                |> (\ts -> ts ++ List.take (trapsOwned w - List.length ts) single)
+    in
+    readyTraps { w | traps = List.foldl (\( c, t ) -> WaterDict.insert c t) WaterDict.empty kept }
 
 
 {-| 罠を、習得したスキルに合わせる：足りない数を協力者が良い場所に置き、改良を反映し、習得していれば改造する。
@@ -1781,7 +1853,7 @@ handiness tool w =
 clubSearch : World -> World
 clubSearch w =
     if knows RemovalClub w && w.water == Full then
-        searchShallows (w.crew.volunteers // 2) (Calendar.daysElapsed w.date * 11) w
+        searchShallows (portion w (w.crew.volunteers // 2)) (Calendar.daysElapsed w.date * 11) w
 
     else
         w
@@ -1877,6 +1949,9 @@ plots site =
         Pond.FringePond ->
             fringePlots
 
+        Pond.LakePond ->
+            lakePlots
+
 
 valleyPlots : List Plot
 valleyPlots =
@@ -1891,6 +1966,11 @@ terracePlots =
 fringePlots : List Plot
 fringePlots =
     surveyPlots Pond.FringePond
+
+
+lakePlots : List Plot
+lakePlots =
+    surveyPlots Pond.LakePond
 
 
 surveyPlots : Site -> List Plot
@@ -2062,7 +2142,7 @@ conversionTargets w =
     WaterDict.toList w.traps
         |> List.filter (\( _, t ) -> Trap.kind t == CageTrap)
         |> List.sortBy (\( c, _ ) -> negate (Crayfish.adultsTotal (patchAt c w).crayfish))
-        |> List.take (M.conversionSet * (if knows TwinRooms w then 1 else 0) - trapsPlaced ContinuousTrap w)
+        |> List.take (portion w M.conversionSet * (if knows TwinRooms w then 1 else 0) - trapsPlaced ContinuousTrap w)
 
 
 {-| 罠を置く場所：水があって罠のない岸辺のマスのうち、置いてある罠からいちばん離れた所。
@@ -2225,24 +2305,9 @@ applyCommand cmd w =
                                 ( learn s w, when (Skill.carp s > 0 && not (List.member CarpReleased w.told)) CarpReleased )
                     )
 
-        Scoop at ->
-            case w.waterway of
-                Just way ->
-                    let
-                        ( got, rest ) =
-                            Waterway.scoop at way
-
-                        after =
-                            { w | waterway = Just rest }
-                    in
-                    if List.isEmpty got then
-                        Ok ( after, [] )
-
-                    else
-                        Ok ( { after | caught = Catches.record ByWaterway (Waterway.census (Calendar.dayOfYear w.date) got) w.caught }, [] )
-
-                Nothing ->
-                    Ok ( w, [] )
+        Allot _ ->
+            -- 2つの池にまたがるので、`Domain.Pair` が扱う
+            Ok ( w, [] )
 
         MoveFence from to ->
             requireWaterFull w

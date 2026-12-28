@@ -1,4 +1,4 @@
-module View.Scene.Ground exposing (Look, Valley(..), valleyOf, pondsIn, besideCanal, canal, canalLevel, bedOf, centerOf, extent, height, image, inPaddy, lakeShore, lakeVertices, lay, levelAt, origin, riceRow, shoreAt, terraceRows, terrain, waterVertices)
+module View.Scene.Ground exposing (Look, Valley(..), valleyOf, pondsIn, isUpper, upperOf, lowerOf, besideCanal, canal, canalLevel, bedOf, centerOf, extent, height, image, inPaddy, lay, levelAt, origin, riceRow, shoreAt, terraceRows, terrain, waterVertices)
 
 {-| 立体の池の地形。
 
@@ -7,7 +7,7 @@ module View.Scene.Ground exposing (Look, Valley(..), valleyOf, pondsIn, besideCa
 谷は2つある。1つ目の谷には2つの池が並ぶ。手前に谷あいのため池、その奥の一段高い所に棚田の小さな池。
 谷ぜんぶの座標は、谷あいのため池の座標と同じ。棚田の小さな池は、`origin` だけずらした自分の座標を持つ。
 いちばん奥は里山の斜面、いちばん手前は堤の下の田んぼ。棚田の池の前後には、石垣で区切った田んぼが段々に続く。
-2つ目の谷は、里はずれの池と、水路でつながった下の大きな池。里はずれの池の `origin` は、棚田の小さな池と同じ。
+2つ目の谷は、里はずれの池と、水路でつながった下の大きな池。並びと `origin` は、1つ目の谷と同じ。
 
 -}
 
@@ -36,18 +36,45 @@ type Valley
 
 valleyOf : Site -> Valley
 valleyOf site =
-    if site == FringePond then
+    if site == FringePond || site == LakePond then
         Lakeside
 
     else
         Hillside
 
 
-{-| その谷にある、手入れする池
+{-| その谷にある池。奥の一段高い所の小さな池から順に
 -}
 pondsIn : Valley -> List Site
 pondsIn valley =
-    List.filter (\site -> valleyOf site == valley) Pond.sites
+    [ upperOf valley, lowerOf valley ]
+
+
+upperOf : Valley -> Site
+upperOf valley =
+    case valley of
+        Hillside ->
+            TerracePond
+
+        Lakeside ->
+            FringePond
+
+
+lowerOf : Valley -> Site
+lowerOf valley =
+    case valley of
+        Hillside ->
+            ValleyPond
+
+        Lakeside ->
+            LakePond
+
+
+{-| 奥の一段高い所にある池か
+-}
+isUpper : Site -> Bool
+isUpper site =
+    upperOf (valleyOf site) == site
 
 
 {-| 地形の広がり
@@ -70,6 +97,9 @@ origin site =
 
         FringePond ->
             { x = -1.5, y = 19, z = 1.85 }
+
+        LakePond ->
+            { x = 0, y = 0, z = 0 }
 
 
 {-| マスの中心の位置（その池の座標）
@@ -117,6 +147,9 @@ cellHeights site =
         FringePond ->
             fringeHeights
 
+        LakePond ->
+            lakeHeights
+
 
 valleyHeights : Array Float
 valleyHeights =
@@ -131,6 +164,11 @@ terraceHeights =
 fringeHeights : Array Float
 fringeHeights =
     survey FringePond
+
+
+lakeHeights : Array Float
+lakeHeights =
+    survey LakePond
 
 
 {-| 棚田の段の高さ。`y` は奥行き方向の位置（マスの中心）。石垣は段の手前の1マスに立つ
@@ -154,7 +192,7 @@ lift site y =
             else
                 1.8
 
-        FringePond ->
+        _ ->
             0
 
 
@@ -172,13 +210,16 @@ bands site =
         FringePond ->
             [ ( -10.65, -8.85 ) ]
 
+        LakePond ->
+            []
+
 
 {-| 棚田の小さな池：堤の下から、田んぼの間を通って谷あいのため池へ向かう水路。棚田の池の座標で、
-`x` は横の位置、`mouth` は堤の下の水路口、`sump` は途中の集水ます、`front` は手前の端
+`x` は横の位置、`mouth` は堤の下の水路口、`sump` は途中の集水ます、`net` は網を張る所、`front` は手前の端
 -}
-canal : { x : Float, mouth : Float, sump : Float, front : Float }
+canal : { x : Float, mouth : Float, net : Float, sump : Float, front : Float }
 canal =
-    { x = 3.5, mouth = -7.5, sump = -9.7, front = foot - (origin TerracePond).y - 0.2 }
+    { x = 3.5, mouth = -7.5, net = -8.1, sump = -9.7, front = foot - (origin TerracePond).y - 0.2 }
 
 
 {-| 水路が谷あいのため池に入る所の、奥行き方向の位置（谷の座標）
@@ -291,27 +332,11 @@ outside site x y =
 -}
 height : Site -> Float -> Float -> Float
 height site x y =
-    case site of
-        ValleyPond ->
-            lay Hillside x y
-
-        _ ->
-            let
-                o =
-                    origin site
-            in
-            lay (valleyOf site) (x + o.x) (y + o.y) - o.z
-
-
-{-| 下の大きな池の、奥の岸の奥行き方向の位置（谷の座標）。水路の入る所は、ちょうど `foot`
--}
-lakeShore : Float -> Float
-lakeShore x =
     let
-        across =
-            x - (origin FringePond).x - canal.x
+        o =
+            origin site
     in
-    foot - 0.9 * sin (across * 0.23) ^ 2 - 0.45 * sin (across * 0.61) ^ 2 + 0.25 * sin (across * 1.1)
+    lay (valleyOf site) (x + o.x) (y + o.y) - o.z
 
 
 {-| 上の池の地形と、下の池の地形を、段々の田んぼを挟んでつないだ、谷ぜんぶの地面の高さ
@@ -319,28 +344,14 @@ lakeShore x =
 lay : Valley -> Float -> Float -> Float
 lay valley x y =
     let
-        -- 下の大きな池は、岸からゆっくり深くなる
         lower v =
-            case valley of
-                Hillside ->
-                    own ValleyPond x v
-
-                Lakeside ->
-                    let
-                        d =
-                            v - lakeShore x
-                    in
-                    if d < 0 then
-                        max -2.2 (0.45 * d)
-
-                    else
-                        0.46 * min 1 (d / 0.8)
+            own (lowerOf valley) x v
 
         o =
             origin TerracePond
 
         upper v =
-            o.z + own (if valley == Lakeside then FringePond else TerracePond) (x - o.x) (v - o.y)
+            o.z + own (upperOf valley) (x - o.x) (v - o.y)
 
         k from to =
             clamp 0 1 ((y - from) / (to - from)) |> (\v -> v * v * (3 - 2 * v))
@@ -447,13 +458,6 @@ terrain valley =
 waterVertices : Site -> TriangularMesh.TriangularMesh { x : Float, y : Float, ground : Float }
 waterVertices site =
     grid (\x y -> { x = x, y = y, ground = height site x y }) { west = -12.8, east = 12.8, south = -6.6, north = 9 }
-
-
-{-| 下の大きな池の水面の格子（谷の座標）
--}
-lakeVertices : () -> TriangularMesh.TriangularMesh { x : Float, y : Float, ground : Float }
-lakeVertices () =
-    grid (\x y -> { x = x, y = y, ground = lay Lakeside x y }) { west = extent.west, east = extent.east, south = extent.south, north = 8.6 }
 
 
 
@@ -579,7 +583,7 @@ image valley season =
 
         -- 棚田：奥の段の田んぼと、手前の石垣
         terraces =
-            bands (if valley == Lakeside then FringePond else TerracePond)
+            bands (upperOf valley)
                 |> List.concatMap
                     (\( from0, to0 ) ->
                         let
@@ -617,20 +621,6 @@ image valley season =
                                )
                     )
 
-        -- 下の大きな池の底と、岸の砂
-        lake =
-            let
-                edge offset =
-                    List.range 0 170
-                        |> List.map (\k -> extent.west + 0.4 * toFloat k)
-                        |> List.map (\x -> n (x - extent.west) ++ "," ++ n (extent.north - lakeShore x - offset))
-                        |> String.join " "
-
-                area color offset =
-                    "<polygon fill='" ++ color ++ "' points='" ++ edge offset ++ " " ++ n (extent.east - extent.west) ++ "," ++ n (extent.north - extent.south) ++ " 0," ++ n (extent.north - extent.south) ++ "'/>"
-            in
-            [ area c.sand 0.55, area "#6f5638" 0.05, area "#3f3022" -1.6 ]
-
         paddies =
             rect c.ridge ( -34, -19 ) ( 34, -8.1 )
                 :: (List.range -2 8
@@ -666,13 +656,8 @@ image valley season =
             ++ flowers
             -- 堤の上の道
             ++ [ "<g filter='url(#soft)'>", rect c.path ( -34, upper.y - 6.85 ) ( 34, upper.y - 6.25 ), "</g>" ]
-            ++ (case valley of
-                    Hillside ->
-                        "<g filter='url(#soft)'>" :: rect c.path ( -34, -6.85 ) ( 34, -6.25 ) :: "</g>" :: paddies
-
-                    Lakeside ->
-                        "<g filter='url(#soft)'>" :: lake ++ [ "</g>" ]
-               )
+            ++ [ "<g filter='url(#soft)'>", rect c.path ( -34, -6.85 ) ( 34, -6.25 ), "</g>" ]
+            ++ paddies
             ++ footing
             ++ terraces
             ++ [ rect c.ridge ( upper.x + canal.x - 1, upper.y - 10.65 ) ( upper.x + canal.x + 1, upper.y - 8.85 ) ]

@@ -1,6 +1,6 @@
 port module Linked exposing (main)
 
-{-| 3つのステージを続けて自動プレイし、ザリガニが上ってくる3つ目の池の様子を測る。
+{-| 3つ目のステージ（水路でつながった2つの池）を自動プレイして、両方の池が目標に届くまでを測る。
 
     tools/build-linked.sh && node tools/run-linked.js
 
@@ -8,12 +8,11 @@ port module Linked exposing (main)
 
 import Domain.Calendar as Calendar
 import Domain.Command exposing (Command(..))
-import Domain.Pond as Pond exposing (Site(..))
-import Domain.Skill as Skill
-import Domain.Story exposing (Story(..))
+import Domain.Management exposing (Refusal(..))
+import Domain.Pair as Pair exposing (Pair)
+import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Waterway as Waterway
 import Domain.World as World exposing (World)
-import Learner exposing (try)
 
 
 port linkedOut : { marks : List Mark, notes : List String } -> Cmd msg
@@ -21,19 +20,18 @@ port linkedOut : { marks : List Mark, notes : List String } -> Cmd msg
 
 type alias Config =
     { seed : Int
-    , clicks : List Int -- ステージごとの、1日に池を探る回数
-    , order : String
-    , plan : String -- 3つ目のステージで、水路のザリガニをどれだけ捕るか（0〜100。パーセント）
-    , days : Int -- 3つ目のステージを続ける日数の上限
+    , order : String -- スキルを習得する順（`wanted`）
+    , plan : String -- 仲間と罠の分け方（`split`）
+    , days : Int -- 続ける日数の上限
     }
 
 
 type alias Mark =
-    { day : Int, pond : Pool, entered : Int }
+    { day : Int, upper : Pool, lower : Pool, entered : Int, split : Int }
 
 
 type alias Pool =
-    { adults : Float, total : Float, goals : List Float, settled : Bool }
+    { adults : Float, goals : List Float, settled : Bool }
 
 
 main : Program Config () ()
@@ -44,103 +42,185 @@ main =
 pool : World -> Pool
 pool w =
     { adults = (World.crayfishTotals w).adults
-    , total = (World.crayfishTotals w).total
     , goals = World.goals w |> List.map (\g -> g.current / g.target)
     , settled = World.settled w
     }
 
 
-mark : World -> Mark
-mark w =
-    { day = Calendar.daysElapsed w.date, pond = pool w, entered = Maybe.map Waterway.enteredSoFar w.waterway |> Maybe.withDefault 0 }
+mark : Int -> Pair -> Mark
+mark day pair =
+    { day = day
+    , upper = pool pair.upper
+    , lower = pool pair.lower
+    , entered = Maybe.map Waterway.enteredSoFar pair.upper.waterway |> Maybe.withDefault 0
+    , split = Pair.quarters pair
+    }
+
+
+{-| 習得する順。名前のスキルを先に、残りはどれも同じ順
+-}
+wanted : String -> List Skill
+wanted name =
+    let
+        mixed =
+            [ MoreCages, StrongerBait, WeedFence, DrainingTogether, ManyCages, FinerMesh, RefugeTub, CageNetwork, TwinRooms ]
+
+        first some =
+            some ++ List.filter (\s -> not (List.member s some)) mixed
+    in
+    case name of
+        "net" ->
+            first [ CanalNet, CanalWatch ]
+
+        "half" ->
+            -- 網は、罠をひととおりそろえてから
+            first [ MoreCages, StrongerBait, ManyCages, CanalNet, CanalWatch ]
+
+        "gear" ->
+            first [ StrongerBait, FinerMesh, TwinRooms ] ++ [ CanalNet, CanalWatch ]
+
+        "traps" ->
+            first [ MoreCages, ManyCages, CageNetwork ] ++ [ CanalNet, CanalWatch ]
+
+        "people" ->
+            first [ DrainingTogether ] ++ [ CanalNet, CanalWatch ]
+
+        "restore" ->
+            first [ WeedFence, RefugeTub ] ++ [ CanalNet, CanalWatch ]
+
+        _ ->
+            -- 網を習得しない
+            mixed
+
+
+{-| 仲間と罠の分け方：数字ならずっと同じ。ほかは、月のはじめに見直す
+-}
+split : String -> Int -> Pair -> Int
+split plan day pair =
+    let
+        now =
+            Pair.quarters pair
+
+        month =
+            Calendar.month pair.upper.date
+
+        near w =
+            World.goals w |> List.map (\g -> min 1 (g.current / g.target)) |> List.sum
+    in
+    case ( String.toInt plan, plan ) of
+        ( Just n, _ ) ->
+            n
+
+        ( _, "season" ) ->
+            -- 上ってくる数の多い時期だけ、小さな池を厚くする
+            if month >= 8 && month <= 10 then
+                2
+
+            else
+                1
+
+        ( _, "need" ) ->
+            -- 目標に遠いほうへ、月に1つ分ずつ寄せる
+            if modBy 30 day /= 0 then
+                now
+
+            else if near pair.upper < near pair.lower then
+                min 3 (now + 1)
+
+            else
+                max 0 (now - 1)
+
+        _ ->
+            -- 大きな池を先に、そのあと半分ずつ
+            if day < 180 then
+                0
+
+            else
+                2
+
+
+try : Command -> Pair -> Pair
+try cmd pair =
+    Pair.apply cmd pair |> Result.map Tuple.first |> Result.withDefault pair
+
+
+learn : List Skill -> Pair -> Pair
+learn skills pair =
+    case List.filter (\s -> not (World.knows s pair.upper)) skills of
+        next :: rest ->
+            case Pair.apply (Learn next) pair of
+                Ok ( after, _ ) ->
+                    learn skills after
+
+                Err (NotEnoughPoints _) ->
+                    pair
+
+                Err _ ->
+                    learn rest pair
+
+        [] ->
+            pair
 
 
 run : Config -> { marks : List Mark, notes : List String }
 run c =
     let
-        clicks n =
-            List.drop n c.clicks |> List.head |> Maybe.withDefault 0
-
-        act site n w =
-            w |> Learner.learn (List.filter (\s -> List.member s (Skill.all site)) (Learner.order c.order)) |> search n
-
-        -- 1つ目：根絶を確かめるか、3年まで
-        first n w =
-            if World.eradicated w || n >= 1095 then
-                w
-
-            else
-                first (n + 1) (act TerracePond (clicks 0) w |> World.step |> Tuple.first)
-
-        one =
-            first 0 (World.init TerracePond Calendar.start { skills = [], points = 0 } c.seed)
-
-        -- 2つ目：目標に届くか、5年まで
-        second n v =
-            if World.settled v || n >= 1826 then
-                v
-
-            else
-                second (n + 1) (act ValleyPond (clicks 1) v |> World.step |> Tuple.first |> try (DecideKaibori True))
-
-        two =
-            second 0 (World.init ValleyPond (Calendar.nextSpring one.date) (World.kit one) (c.seed + 1))
-
-        -- 水路のザリガニのうち、決めた割合だけを、上りきる直前にすくう
-        guard w =
-            Maybe.map Waterway.climbers w.waterway
-                |> Maybe.withDefault []
-                |> List.filter (\i -> i.at > 0.6 && modBy 100 (i.id * 37) < (String.toInt c.plan |> Maybe.withDefault 100))
-                |> List.foldl (\i -> try (Scoop i.at)) w
-
-        -- 3つ目
-        third n w marks clears =
-            if n >= c.days then
-                ( marks, clears )
+        play n pair marks state =
+            if n >= c.days || state.both >= 0 then
+                ( marks, state )
 
             else
                 let
+                    want =
+                        split c.plan n pair
+
+                    placed =
+                        if want /= Pair.quarters pair then
+                            try (Allot want) pair
+
+                        else
+                            pair
+
                     after =
-                        act FringePond (clicks 2) w |> guard |> World.step |> Tuple.first |> try (DecideKaibori True)
+                        placed |> learn (wanted c.order) |> Pair.step |> Tuple.first |> try (DecideKaibori True)
+
+                    since was now =
+                        if was < 0 && now then
+                            n
+
+                        else
+                            was
                 in
-                third (n + 1)
+                play (n + 1)
                     after
-                    (if modBy 60 n == 0 then
-                        mark after :: marks
+                    (if modBy 90 n == 0 then
+                        mark n after :: marks
 
                      else
                         marks
                     )
-                    (if World.settled after then
-                        n :: clears
+                    { learned =
+                        case List.length after.upper.learned - List.length pair.upper.learned of
+                            0 ->
+                                state.learned
 
-                     else
-                        clears
-                    )
+                            _ ->
+                                n :: state.learned
+                    , upper = since state.upper (World.settled after.upper)
+                    , lower = since state.lower (World.settled after.lower)
+                    , both = since state.both (Pair.settled after)
+                    }
 
-        ( marks3, cleared ) =
-            third 0 (World.init FringePond (Calendar.nextSpring two.date) (World.kit two) (c.seed + 2)) [] []
+        ( marks3, reached ) =
+            play 0 (Pair.begin (Calendar.nextSpring Calendar.start) c.seed) [] { learned = [], upper = -1, lower = -1, both = -1 }
+
+        day n =
+            if n < 0 then
+                "なし"
+
+            else
+                String.fromInt n
     in
     { marks = List.reverse marks3
-    , notes =
-        [ "1つ目を終えた日 " ++ String.fromInt (Calendar.daysElapsed one.date)
-            ++ (if World.eradicated one then "（根絶）" else "（未達）")
-        , "2つ目にかかった日 " ++ String.fromInt (Calendar.daysElapsed two.date - Calendar.daysElapsed (Calendar.nextSpring one.date))
-            ++ (if World.settled two then "（達成）" else "（未達）")
-        , "3つ目の目標に届いた日 " ++ (List.reverse cleared |> List.head |> Maybe.map String.fromInt |> Maybe.withDefault "なし") ++ "、届いていた日数 " ++ String.fromInt (List.length cleared)
-        ]
+    , notes = [ "両方 " ++ day reached.both ++ "　小さな池 " ++ day reached.upper ++ "　大きな池 " ++ day reached.lower, "習得した日 " ++ String.join "," (List.reverse reached.learned |> List.map String.fromInt) ]
     }
-
-
-search : Int -> World -> World
-search n w0 =
-    let
-        spots =
-            Pond.waterCells w0.site |> List.filter (\i -> (Pond.waterTile i).baseDepth < 0.5 && not (World.insideFence i w0))
-
-        spot k =
-            List.drop (modBy (max 1 (List.length spots)) (Calendar.daysElapsed w0.date * 7 + k * 13)) spots
-                |> List.head
-                |> Maybe.withDefault (Pond.anyWaterCell w0.site)
-    in
-    List.foldl (\k -> try (Gather (spot k))) w0 (List.range 0 (n - 1))

@@ -318,6 +318,7 @@ type alias Pressure =
     , carp : Float -- 谷池の広さあたりに直した数
     , plantCover : Float -- 0〜1
     , waterPresent : Bool
+    , nearby : Maybe Natives -- 水路でつながる隣の池の在来種（一緒に手入れしているときだけ）
     }
 
 
@@ -405,8 +406,16 @@ stepOne p n count seed =
 
                         welcoming =
                             habitat > 0.6 && p.crayfishDensity < 1.5
+
+                        -- 隣の池にいれば、そこから飛んでくるので、来やすい（倍率は仮定）
+                        chance =
+                            if Maybe.withDefault 0 (Maybe.map (get n) p.nearby) >= 2 then
+                                8 * pr.immigration
+
+                            else
+                                pr.immigration
                     in
-                    if welcoming && count < target p.room n && roll < pr.immigration then
+                    if welcoming && count < target p.room n && roll < chance then
                         ( 2, count < 1, s )
 
                     else

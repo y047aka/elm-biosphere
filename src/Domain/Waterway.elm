@@ -1,24 +1,19 @@
 module Domain.Waterway exposing
-    ( Waterway, Climber, quiet, recount, climbers, enteredSoFar
-    , scoop
+    ( Waterway, Climber, quiet, recount, climbers, enteredSoFar, netAt
     , Season(..), season, climbingStarts
     , advance, census
     )
 
 {-| 下の大きな池から里はずれの池へ、水路を1匹ずつ上ってくるザリガニ。
 
-下の大きな池は広すぎて手に負えず、そこから上り続ける。いちばん上まで来ると池に入る。上りきる前なら、水路で捕れる。
+下の大きな池にザリガニが多いほど、多く上ってくる。いちばん上まで来ると池に入る。
+水路に網があれば、その手前で一部が捕れる。
 
 季節の波は、宮城県のため池の水路に置いた定置網の記録に合わせた：7月までは少なく、8〜10月に急に増え、
 9〜11月は子を抱えたメスが多い（docs/research/09-ponds-and-paddies.md）。
 上ってくる数と速さは、どれも仮定。池から下の池へ流される分は省いている。
 
-@docs Waterway, Climber, quiet, recount, climbers, enteredSoFar
-
-
-# 捕る
-
-@docs scoop
+@docs Waterway, Climber, quiet, recount, climbers, enteredSoFar, netAt
 
 
 # 季節
@@ -70,11 +65,11 @@ climbers (Waterway w) =
     w.climbers
 
 
-{-| 下の大きな池から、1年に上ってくる数（仮定。宮城県の水路の網で、8〜10月に1回120〜220匹が捕れたことを目安にした）
+{-| 下の大きな池が手つかずのとき、1年に上ってくる数（仮定。宮城県の水路の網で、8〜10月に1回120〜220匹が捕れたことを目安にした）
 -}
 fromBelow : Float
 fromBelow =
-    1000
+    2000
 
 
 
@@ -117,9 +112,17 @@ carrying doy =
 -- DAY
 
 
-{-| 1日分。`activity` はザリガニの活動度（0〜1）。池に入ったものも返す
+{-| 網のある位置（下の端が0、上の端が1）
 -}
-advance : { dayOfYear : Int, activity : Float } -> Waterway -> ( Waterway, List Climber )
+netAt : Float
+netAt =
+    0.6
+
+
+{-| 1日分。`activity` はザリガニの活動度（0〜1）、`crowd` は下の池の成体の多さ（始めを1とした割合）、
+`stopping` は上りきったもののうち網で捕れる割合。池に入ったものと、網で捕れたものを返す
+-}
+advance : { dayOfYear : Int, activity : Float, crowd : Float, stopping : Float } -> Waterway -> { waterway : Waterway, climbed : List Climber, netted : List Climber }
 advance day (Waterway w) =
     let
         -- その日に来る割合（1年分のうち）と、1日に進む長さ
@@ -139,40 +142,31 @@ advance day (Waterway w) =
 
         due =
             -- 寒くて動かない間は、上り始めるものもいない
-            w.due + fromBelow * share * vigor
+            w.due + fromBelow * share * vigor * day.crowd
 
         new =
             List.range 1 (floor due) |> List.map (\k -> { id = w.count + k, was = 0, at = 0 })
 
-        -- 上りきったものは、次の日に池へ入る
-        ( arrived, still ) =
-            List.partition (\c -> c.at >= 1) w.climbers
+        -- 網に入るものは、網の所で捕れる。上りきったものは、次の日に池へ入る
+        ( netted, free ) =
+            List.partition (\c -> c.at >= netAt && c.was < netAt && toFloat (modBy 100 (c.id * 37)) < 100 * day.stopping) w.climbers
+
+        ( climbed, still ) =
+            List.partition (\c -> c.at >= 1) free
 
         step c =
             { c | was = c.at, at = min 1 (c.at + pace * vigor * (0.75 + 0.5 * toFloat (modBy 5 (c.id * 3)) / 4)) }
     in
-    ( Waterway
-        { climbers = List.map step still ++ new
-        , due = due - toFloat (floor due)
-        , count = w.count + floor due
-        , entered = w.entered + List.length arrived
-        }
-    , arrived
-    )
-
-
-{-| `at` の近くにいるものを、残らずすくう
--}
-scoop : Float -> Waterway -> ( List Climber, Waterway )
-scoop at (Waterway w) =
-    let
-        reach =
-            0.09
-
-        ( got, rest ) =
-            List.partition (\c -> at > c.was - reach && at < c.at + reach) w.climbers
-    in
-    ( got, Waterway { w | climbers = rest } )
+    { waterway =
+        Waterway
+            { climbers = List.map step still ++ new
+            , due = due - toFloat (floor due)
+            , count = w.count + floor due
+            , entered = w.entered + List.length climbed
+            }
+    , climbed = climbed
+    , netted = netted
+    }
 
 
 {-| これまでに池へ入った数

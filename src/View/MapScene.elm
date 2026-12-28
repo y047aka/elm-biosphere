@@ -41,9 +41,16 @@ import WebGL.Texture
 type alias Atlas =
     { terrain : Mesh.Textured Space
     , scenery : Model
-    , pools : List { spot : Region.Spot, site : Maybe Site, mesh : WebGL.Mesh Water.Ground }
+    , pools : List { spot : Region.Spot, site : Site, mesh : WebGL.Mesh Water.Ground }
     , trails : List ( ( Site, Site ), Array ( Float, Float ) ) -- 池から池へ歩く道
     }
+
+
+{-| 地図に描く池。下の大きな池は、里はずれの池と一緒に手入れする
+-}
+mapped : List Site
+mapped =
+    LakePond :: Pond.sites
 
 
 prepare : () -> Atlas
@@ -51,9 +58,7 @@ prepare () =
     { terrain = Region.terrain
     , scenery = Region.scenery
     , pools =
-        ( Nothing, Region.lowerPond )
-            :: List.map (\site -> ( Just site, Region.spotOf site )) Pond.sites
-            |> List.map (\( site, spot ) -> { spot = spot, site = site, mesh = Water.meshOf (Region.poolVertices spot) })
+        List.map (\site -> { spot = Region.spotOf site, site = site, mesh = Water.meshOf (Region.poolVertices (Region.spotOf site)) }) mapped
     , trails = List.map (\( from, to ) -> ( ( from, to ), Array.fromList (Region.trail from to) )) [ ( TerracePond, ValleyPond ), ( ValleyPond, FringePond ) ]
     }
 
@@ -218,8 +223,7 @@ view scene =
 
         creatures =
             Lens.backdrop bounds
-                :: source scene.time put
-                ++ List.concatMap (\site -> pondLife scene.time site (scene.condition site) put) Pond.sites
+                :: List.concatMap (\site -> pondLife scene.time site (scene.condition site) put) mapped
 
         eye =
             Vec3.fromRecord (Point3d.toMeters (Camera3d.eyePoint st.camera))
@@ -237,7 +241,7 @@ view scene =
                 { view = st.projection |> Mat4.translate centre |> Mat4.scale3 (1 / Region.poolScale) (1 / Region.poolScale) (1 / Region.poolScale)
                 , eye = Vec3.scale Region.poolScale (Vec3.sub eye centre)
                 , level = 0
-                , murk = Maybe.map (scene.condition >> .murk) site |> Maybe.withDefault 0.8
+                , murk = (scene.condition site).murk
                 , time = scene.time
                 , season = scene.season
                 }
@@ -264,33 +268,6 @@ type alias Pose =
     { x : Float, y : Float, z : Float, heading : Float, size : Float }
 
 
-{-| 下の大きな池にいるザリガニ
--}
-source : Float -> (Model -> Pose -> Entity Space) -> List (Entity Space)
-source time put =
-    let
-        s =
-            Region.lowerPond
-
-        one k =
-            let
-                a =
-                    2.4 * toFloat k
-
-                r =
-                    0.45 + 0.4 * hash (k * 7)
-            in
-            put Models.crayfish
-                { x = s.x + r * s.rx * cos a + 0.05 * sin (time * 0.5 + toFloat k)
-                , y = s.y + r * s.ry * sin a
-                , z = s.level - 0.06
-                , heading = 6 * hash (k * 13) + 0.35 * sin (time * 0.4 + toFloat (k * 3))
-                , size = 0.42
-                }
-    in
-    List.map one (List.range 1 14)
-
-
 {-| 池の様子を、少ない数の大きめの模型で表す
 -}
 pondLife : Float -> Site -> Condition -> (Model -> Pose -> Entity Space) -> List (Entity Space)
@@ -309,6 +286,9 @@ pondLife time site c put =
 
                 FringePond ->
                     ( 10, 18, 3 )
+
+                LakePond ->
+                    ( 16, 30, 4 )
 
         some most share =
             List.range 1 (round (toFloat most * clamp 0 1 share))
@@ -405,7 +385,7 @@ walkers scene put =
                         ValleyPond ->
                             { x = 1.9, y = -2.75 }
 
-                        FringePond ->
+                        _ ->
                             { x = -3.4, y = -10.45 }
             in
             List.indexedMap

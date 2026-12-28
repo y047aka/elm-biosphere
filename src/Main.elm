@@ -17,6 +17,7 @@ import Domain.Water as Water
 import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.Natives as Natives exposing (Native(..))
+import Domain.Pair as Pair exposing (Pair)
 import Domain.Pond as Pond exposing (Cell, Footing(..), Site, WaterCell)
 import Domain.Progress as Progress exposing (Aim(..), Phase(..))
 import Domain.Report as Report exposing (Report)
@@ -158,11 +159,12 @@ type alias LogEntry =
 
 type alias Model =
     { world : World -- いま手入れしている池
+    , partner : Maybe World -- 一緒に手入れしている、もう1つの池（3つ目のステージの、下の大きな池）
     , other : Maybe World -- 同じ谷に見える、前に手入れした池（離れたときの様子のまま、眺めとして描くだけ）
     , flags : Flags
     , screen : Screen
     , accumulator : Float
-    , dialog : List Story
+    , dialog : List ( Site, Story )
     , log : List LogEntry
     , toast : Maybe { text : String, age : Float }
     , hover : Maybe Cell -- 動かしているものの行き先
@@ -175,6 +177,7 @@ type alias Model =
     , place : Maybe PondScene.Place -- 谷の風景（まだ作っていなければ Nothing）
     , stage : PondScene.Stage
     , panel : Panel -- 開いている画面（開いている間は時間が止まる）
+    , focus : Site -- メニューで見ている池（2つの池を手入れしているとき）
     , scenery : Float -- 眺めの時計（秒）。水面の揺れなどに使う
     }
 
@@ -219,8 +222,16 @@ titled map opening place site kit flags =
     let
         ( layout, stage ) =
             arrange (shotOf site) flags
+
+        ( world, partner ) =
+            if Pond.paired site then
+                Pair.begin opening flags.seed |> (\pair -> ( pair.upper, Just pair.lower ))
+
+            else
+                ( World.init site opening kit flags.seed, Nothing )
     in
-    { world = World.init site opening kit flags.seed
+    { world = world
+    , partner = partner
     , other = Nothing
     , flags = flags
     , screen = MapScreen
@@ -243,8 +254,44 @@ titled map opening place site kit flags =
     , place = place
     , stage = stage
     , panel = NoPanel
+    , focus = site
     , scenery = 0
     }
+
+
+{-| 手入れしている池（1つか、里はずれの池と下の大きな池の2つ）
+-}
+tended : Model -> List World
+tended model =
+    model.world :: (Maybe.map List.singleton model.partner |> Maybe.withDefault [])
+
+
+{-| そのマスのある、手入れしている池
+-}
+worldAt : Cell -> Model -> Maybe World
+worldAt cell model =
+    List.filter (\w -> w.site == Pond.siteOf cell) (tended model) |> List.head
+
+
+{-| メニューで見ている池
+-}
+focused : Model -> World
+focused model =
+    List.filter (\w -> w.site == model.focus) (tended model) |> List.head |> Maybe.withDefault model.world
+
+
+{-| 手入れしている池が、どれも目標に届いているか
+-}
+allSettled : Model -> Bool
+allSettled model =
+    List.all World.settled (tended model)
+
+
+{-| これまでに捕獲した数（2つの池と水路の合計）
+-}
+caughtInAll : Model -> Float
+caughtInAll model =
+    List.sum (List.map World.totalCaught (tended model))
 
 
 {-| 選んだ池で始める。`greeting` は始めの説明、`kit` は前の池から持ってきたもの、`opening` は始める日。風景の準備ができていれば、そのまま使う
@@ -276,7 +323,7 @@ enter greeting opening kit site model =
         fresh =
             titled model.map opening (Just place) site kit next
     in
-    ( receive [ greeting ] { fresh
+    ( receive [ ( site, greeting ) ] { fresh
             | screen = Playing
             , looks =
                 if ready then
@@ -323,7 +370,7 @@ arrive journey model =
     in
     if journey.walk <= 0 && model.world.site == journey.to && Maybe.map .valley model.place == Just (Ground.valleyOf journey.to) && World.untouched model.world && Calendar.firstYear model.world.date == 1 then
         -- 先に準備しておいた池
-        ( receive [ journey.greeting ] { there | screen = Playing }, Cmd.none )
+        ( receive [ ( journey.to, journey.greeting ) ] { there | screen = Playing }, Cmd.none )
 
     else
         enter journey.greeting journey.opening journey.kit journey.to there
@@ -366,10 +413,10 @@ recorded model =
 
                 else
                     "ザリガニを" ++ int (World.totalCaught w) ++ "匹捕獲しました"
-            , done = World.settled w
+            , done = allSettled model
             }
     in
-    { map | records = fresh model.world :: List.filter (\old -> old.site /= model.world.site) map.records }
+    { map | records = List.map fresh (tended model) ++ List.filter (\old -> List.all (\w -> w.site /= old.site) (tended model)) map.records }
 
 
 
@@ -385,7 +432,10 @@ shotOf site =
             PondScene.Lower
 
         Pond.FringePond ->
-            PondScene.Canal
+            PondScene.Both
+
+        Pond.LakePond ->
+            PondScene.Both
 
 
 {-| 画面の形に合わせたパネルの置き方。どの形でも、池を画面いっぱいに描き、上端にだけ表示を重ねる
@@ -440,7 +490,7 @@ type Msg
     | GotLooks Ground.Valley (Result WebGL.Texture.Error SeasonLooks)
     | Frame Float
     | ClickCell Cell
-    | ClickCanal Float -- 3つ目のステージ：水路ですくう
+    | Focus Site -- メニューで見る池を選ぶ
     | HoverCell (Maybe Cell)
     | PressCell Cell
     | DropOnCell Cell
@@ -452,7 +502,7 @@ type Msg
     | TouchEndAt Float Float
     | Issue Command
     | CloseDialog
-    | ReadStory Story -- 知らせや履歴を押して、解説を開く
+    | ReadStory Site Story -- 知らせや履歴を押して、解説を開く
     | Open Panel
     | PressPause -- Esc・Pキー：メニューを開け閉めする
     | LearnSkill Skill
@@ -611,12 +661,12 @@ update msg model =
 
         PressCell cell ->
             -- 罠や囲いのあるマスで押したら、ドラッグを始める（そのまま離せば普通のクリック）
-            case ( model.carrying, Pond.water cell ) of
-                ( Nothing, Just c ) ->
-                    if WaterDict.member c model.world.traps then
+            case ( model.carrying, Pond.water cell, worldAt cell model ) of
+                ( Nothing, Just c, Just w ) ->
+                    if WaterDict.member c w.traps then
                         ( { model | carrying = Just (CarryTrap c), hover = Just cell }, Cmd.none )
 
-                    else if World.insideFence c model.world then
+                    else if World.insideFence c w then
                         ( { model | carrying = Just (CarryFence c), hover = Just cell }, Cmd.none )
 
                     else
@@ -629,8 +679,19 @@ update msg model =
             let
                 released =
                     { model | carrying = Nothing }
+
+                home =
+                    case model.carrying of
+                        Just (CarryTrap from) ->
+                            Pond.siteOf (Pond.cellOf from)
+
+                        Just (CarryFence from) ->
+                            Pond.siteOf (Pond.cellOf from)
+
+                        Nothing ->
+                            Pond.siteOf cell
             in
-            if model.carrying /= Nothing && Pond.siteOf cell /= model.world.site then
+            if Pond.siteOf cell /= home then
                 ( { released | toast = Just { text = "動かせるのは、同じ池の中だけです", age = 0 } }, Cmd.none )
 
             else
@@ -722,14 +783,14 @@ update msg model =
         Issue cmd ->
             ( command cmd Nothing model, Cmd.none )
 
-        ReadStory story ->
-            ( { model | dialog = model.dialog ++ [ story ] }, Cmd.none )
+        ReadStory site story ->
+            ( { model | dialog = model.dialog ++ [ ( site, story ) ] }, Cmd.none )
 
         CloseDialog ->
             ( { model | dialog = List.drop 1 model.dialog, accumulator = 0 }, Cmd.none )
 
-        ClickCanal at ->
-            ( command (Scoop at) (Just (PondScene.InCanal at)) model, Cmd.none )
+        Focus site ->
+            ( { model | focus = site }, Cmd.none )
 
         Restart ->
             let
@@ -742,7 +803,7 @@ update msg model =
             depart
                 { from = model.world.site
                 , to = site
-                , greeting = MovedOn { to = site, done = World.settled model.world }
+                , greeting = MovedOn { to = site, done = allSettled model }
                 , kit = World.kit model.world
                 , leaving = model.world.date
                 , opening = Calendar.nextSpring model.world.date
@@ -767,7 +828,31 @@ click cell model =
         site =
             Pond.siteOf cell
     in
-    if model.world.site /= site then
+    if model.partner /= Nothing then
+        ( { model
+            | toast =
+                Just
+                    { text =
+                        case ( Pond.water cell, worldAt cell model ) of
+                            ( Just c, Just w ) ->
+                                if World.insideFence c w then
+                                    "水草の囲いです。ドラッグで動かせます"
+
+                                else if WaterDict.member c w.traps then
+                                    "罠はドラッグで動かせます。別の池へは、名札の「＋」で回します"
+
+                                else
+                                    "ここでは、捕獲は仲間と罠に任せています"
+
+                            _ ->
+                                "ここでは、捕獲は仲間と罠に任せています"
+                    , age = 0
+                    }
+          }
+        , Cmd.none
+        )
+
+    else if model.world.site /= site then
         ( { model
             | toast =
                 Just
@@ -794,16 +879,27 @@ click cell model =
                     ( { model | toast = Just { text = "水草の囲いです。ドラッグで動かせます", age = 0 } }, Cmd.none )
 
                 else
-                    ( command (Gather c) (Just (PondScene.InPond cell)) model, Cmd.none )
+                    ( command (Gather c) (Just cell) model, Cmd.none )
 
 
-command : Command -> Maybe PondScene.Spot -> Model -> Model
+command : Command -> Maybe Cell -> Model -> Model
 command cmd spotted model =
-    case World.apply cmd model.world of
-        Ok ( world, stories ) ->
+    let
+        applied =
+            case model.partner of
+                Just lower ->
+                    Pair.apply cmd { upper = model.world, lower = lower }
+                        |> Result.map (\( pair, stories ) -> ( tending pair model, stories ))
+
+                Nothing ->
+                    World.apply cmd model.world
+                        |> Result.map (\( world, stories ) -> ( { model | world = world }, List.map (Tuple.pair world.site) stories ))
+    in
+    case applied of
+        Ok ( after, stories ) ->
             let
                 gained =
-                    World.totalCaught world - World.totalCaught model.world
+                    caughtInAll after - caughtInAll model
 
                 missed =
                     case cmd of
@@ -815,13 +911,12 @@ command cmd spotted model =
                                 "逃げられた…"
 
                         _ ->
-                            -- 水路の空振りは、波紋だけで伝える
                             ""
 
                 popups =
                     case spotted of
-                        Just spot ->
-                            { spot = spot
+                        Just cell ->
+                            { cell = cell
                             , text =
                                 if gained >= 0.5 then
                                     "+" ++ String.fromInt (round gained) ++ "匹"
@@ -850,15 +945,20 @@ command cmd spotted model =
                             Just { text = "囲いを動かしました", age = 0 }
 
                         MoveTrap _ c ->
-                            Just { text = "罠を動かしました：" ++ sitingAt c model.world, age = 0 }
+                            Just { text = "罠を動かしました：" ++ (worldAt (Pond.cellOf c) model |> Maybe.withDefault model.world |> sitingAt c), age = 0 }
 
                         _ ->
                             model.toast
             in
-            receive stories { model | world = world, popups = popups, toast = toast }
+            receive stories { after | popups = popups, toast = toast }
 
         Err refusal ->
             { model | toast = Just { text = M.refusalText refusal, age = 0 } }
+
+
+tending : Pair -> Model -> Model
+tending pair model =
+    { model | world = pair.upper, partner = Just pair.lower }
 
 
 {-| 習得したときの知らせ
@@ -883,16 +983,31 @@ learnedToast gained skill =
                 "「" ++ Skill.label skill ++ "」を習得しました"
 
 
-receive : List Story -> Model -> Model
+receive : List ( Site, Story ) -> Model -> Model
 receive stories model =
-    noted model.world.site stories { model | dialog = model.dialog ++ List.filter Story.stopsTime stories }
+    noted stories { model | dialog = model.dialog ++ List.filter (Tuple.second >> Story.stopsTime) stories }
 
 
 {-| できごとの記録に加える
 -}
-noted : Site -> List Story -> Model -> Model
-noted site stories model =
-    { model | log = List.take 40 (List.map (LogEntry (today model.world) (Calendar.format model.world.date) site) (List.reverse stories) ++ model.log) }
+noted : List ( Site, Story ) -> Model -> Model
+noted stories model =
+    let
+        entry ( site, story ) =
+            LogEntry (today model.world) (Calendar.format model.world.date) site story
+    in
+    { model | log = List.take 40 (List.map entry (List.reverse stories) ++ model.log) }
+
+
+{-| 2つの池を手入れしているときは、どちらの池のことかを前に付ける
+-}
+about : Model -> Site -> Story -> String -> String
+about model site story words =
+    if model.partner /= Nothing && Story.isLocal story then
+        Pond.siteName site ++ "：" ++ words
+
+    else
+        words
 
 
 {-| 池が変わっても続く、通算の日
@@ -954,11 +1069,20 @@ advance dt model =
 -}
 day : Model -> Model
 day model =
-    let
-        ( world, stories ) =
-            World.step model.world
-    in
-    receive stories { model | world = world }
+    case model.partner of
+        Just lower ->
+            let
+                ( pair, stories ) =
+                    Pair.step { upper = model.world, lower = lower }
+            in
+            receive stories (tending pair model)
+
+        Nothing ->
+            let
+                ( world, stories ) =
+                    World.step model.world
+            in
+            receive (List.map (Tuple.pair world.site) stories) { model | world = world }
 
 
 
@@ -1046,7 +1170,7 @@ view model =
                         , newsView model
                         ]
                     , -- 右：補助の情報
-                      catchesView model.world
+                      catchesView (tended model)
                     ]
                 , menuView model
                 , planView model
@@ -1139,7 +1263,7 @@ menuView model =
                                 model.world
 
                         ShoreTab ->
-                            shoreTab model.world
+                            div [] [ pondPicker model, shoreTab (focused model) ]
 
                         EventTab ->
                             logView model
@@ -1153,7 +1277,10 @@ reportTab : Int -> Model -> Html Msg
 reportTab ago model =
     let
         w =
-            model.world
+            focused model
+
+        both =
+            model.partner /= Nothing
 
         past =
             w.reports |> List.drop (ago - 1) |> List.head
@@ -1182,8 +1309,14 @@ reportTab ago model =
             in
             div []
                 [ heading (Report.icon r ++ " " ++ String.fromInt r.year ++ "年目 " ++ Calendar.seasonLabel r.season ++ "（途中）")
+                , pairPanel (Just << World.reportSoFar) model
+                , pondPicker model
                 , div [ class "more" ]
-                    [ div [ class "panel" ] [ reportTable w r ]
+                    [ if both then
+                        text ""
+
+                      else
+                        div [ class "panel" ] [ reportTable w r ]
                     , harvestNow w
                     , remainingPanel w
                     , goalsPanel model
@@ -1195,9 +1328,17 @@ reportTab ago model =
         ( _, Just r ) ->
             div []
                 [ heading (Report.icon r ++ " " ++ Report.title r)
+                , pairPanel (.reports >> List.drop (ago - 1) >> List.head) model
+                , pondPicker model
                 , div [ class "report-columns" ]
                     [ div [ class "panel past-report" ]
-                        (reportTable w r :: List.map (\t -> p [] [ text t ]) (Report.changes r) ++ reportTroubles r)
+                        ((if both then
+                            text ""
+
+                          else
+                            reportTable w r
+                         )
+                            :: List.map (\t -> p [] [ text t ]) (Report.changes r) ++ reportTroubles r)
                     , harvestAt r w
                     ]
                 ]
@@ -1206,11 +1347,98 @@ reportTab ago model =
             text ""
 
 
+{-| 2つの池を手入れしているとき、くわしく見る池を選ぶ
+-}
+pondPicker : Model -> Html Msg
+pondPicker model =
+    let
+        choice w =
+            button
+                [ classList [ ( "pond-choice", True ), ( "current", w.site == model.focus ) ]
+                , attribute "aria-pressed"
+                    (if w.site == model.focus then
+                        "true"
+
+                     else
+                        "false"
+                    )
+                , onClick (Focus w.site)
+                ]
+                [ text (Pond.siteName w.site) ]
+    in
+    if model.partner == Nothing then
+        text ""
+
+    else
+        div [ class "pond-picker" ] (List.map choice (tended model))
+
+
+{-| 2つの池の、その季節の変わり方を並べた表（1つの池だけのときは出さない）
+-}
+pairPanel : (World -> Maybe Report) -> Model -> Html Msg
+pairPanel reportOf model =
+    if model.partner == Nothing then
+        text ""
+
+    else
+        div [ class "panel pair-panel" ] [ pairTable (List.filterMap (\w -> reportOf w |> Maybe.map (Tuple.pair w)) (tended model)) ]
+
+
+pairTable : List ( World, Report ) -> Html Msg
+pairTable columns =
+    let
+        row label cell =
+            Html.tr [] (Html.th [] [ text label ] :: List.map (\( w, r ) -> Html.td [] [ text (cell w r) ]) columns)
+
+        change unit pick _ r =
+            String.fromInt (pick r.start) ++ " → " ++ String.fromInt (pick r.end) ++ unit
+
+        about_ n =
+            Maybe.map String.fromInt n |> Maybe.withDefault "–"
+
+        climbed =
+            columns
+                |> List.filter (\( w, _ ) -> w.waterway /= Nothing)
+                |> List.map (\( _, r ) -> ( r.end.entered - r.start.entered, Catches.got ByWaterway r.caught |> Crayfish.total ))
+                |> List.head
+
+        season =
+            List.head columns |> Maybe.map (\( _, r ) -> Calendar.seasonLabel r.season) |> Maybe.withDefault ""
+    in
+    div [ class "season-report" ]
+        [ Html.table [ class "pair-table" ]
+            [ Html.thead [] [ Html.tr [] (Html.th [] [] :: List.map (\( w, _ ) -> Html.th [] [ text (Pond.siteName w.site) ]) columns) ]
+            , Html.tbody []
+                [ row "池の回復" (change "%" .recovery)
+                , row "水草" (change "%" .plantCover)
+                , row "透明度" (change "cm" .transparency)
+                , if List.any (\( _, r ) -> r.end.remaining /= Nothing) columns then
+                    row "残りの推定" (\_ r -> about_ r.start.remaining ++ " → " ++ about_ r.end.remaining ++ "匹")
+
+                  else
+                    text ""
+                , row (season ++ "の捕獲") (\_ r -> int (Catches.total r.caught - Crayfish.total (Catches.got ByWaterway r.caught)) ++ "匹")
+                ]
+            ]
+        , case climbed of
+            Just ( entered, netted ) ->
+                p [ class "report-caught" ]
+                    [ text "🌾 水路を上って小さな池に入った "
+                    , Html.strong [] [ text (String.fromInt entered ++ "匹") ]
+                    , text "　網で捕獲した "
+                    , Html.strong [] [ text (int netted ++ "匹") ]
+                    ]
+
+            Nothing ->
+                text ""
+        ]
+
+
 {-| 区切りの知らせを閉じて続けたあとも、レポートから次へ進めるボタン
 -}
 onward : Model -> List (Html Msg)
 onward model =
-    if Pond.nextSite model.world.site /= Nothing && (World.settled model.world || Calendar.daysElapsed model.world.date >= 365 * Progress.years model.world.site) then
+    if Pond.nextSite model.world.site /= Nothing && (allSettled model || Calendar.daysElapsed model.world.date >= 365 * Progress.years model.world.site) then
         [ nextButton model ]
 
     else
@@ -1260,7 +1488,6 @@ pond model =
     let
         config =
             { onClick = ClickCell
-            , onCanal = ClickCanal
             , onHover = HoverCell
             , onPress = PressCell
             , onRelease = DropOnCell
@@ -1271,6 +1498,13 @@ pond model =
             , onTouchCancel = CancelDrag
             , hover = model.hover
             , popups = model.popups
+            , plates =
+                case model.partner of
+                    Just lower ->
+                        [ ( model.world.site, plateView 1 model.world ), ( lower.site, plateView -1 lower ) ]
+
+                    Nothing ->
+                        []
             , dayProgress = model.accumulator
             }
 
@@ -1281,13 +1515,56 @@ pond model =
         ( Just look, Just place, _ ) ->
             PondScene.view { look = look, time = model.scenery, stage = model.stage, place = place, date = model.world.date }
                 config
-                { active = [ model.world ], resting = others }
+                { active = tended model, resting = others }
 
         ( _, _, Unavailable ) ->
             div [ class "pond-note" ] [ text "この池は WebGL で描いています。お使いの環境では WebGL が使えないため、表示できません。別のブラウザか、ブラウザの「ハードウェア アクセラレーション」を有効にしてお試しください。" ]
 
         _ ->
             div [ class "pond-note" ] [ text "池を準備しています…" ]
+
+
+{-| 池の名札：来ている仲間と、置いてある罠の数。「＋」で、もう1つの池から仲間と罠を回す（全体の4分の1ずつ）。
+`toward` は、押したときに里はずれの池の分が増えるか減るか
+-}
+plateView : Int -> World -> Html Msg
+plateView toward w =
+    let
+        share =
+            w.share.quarters
+
+        upper =
+            if w.share.rest then
+                4 - share
+
+            else
+                share
+    in
+    div [ class "pond-plate" ]
+        [ div [ class "plate-words" ]
+            [ span [ class "plate-name" ]
+                [ text
+                    (Pond.siteName w.site
+                        ++ (if World.settled w then
+                                " 🎉"
+
+                            else
+                                ""
+                           )
+                    )
+                ]
+            , span [ class "plate-crew" ]
+                [ text ("👥 " ++ String.fromInt (World.workers w) ++ "人　🪤 " ++ String.fromInt (WaterDict.size w.traps) ++ "個") ]
+            ]
+        , button
+            [ class "plate-more"
+            , title "もう1つの池から、仲間と罠を回す"
+            , attribute "aria-label" (Pond.siteName w.site ++ "に、仲間と罠を回す")
+            , Html.Attributes.disabled (share == 4)
+            , onClick (Issue (Allot (upper + toward)))
+            ]
+            [ text "＋" ]
+        ]
 
 
 {-| いまの季節の見た目
@@ -1460,17 +1737,20 @@ mapCard map =
         site =
             map.selected
 
+        sites =
+            site :: (Pond.partner site |> Maybe.map List.singleton |> Maybe.withDefault [])
+
         size =
-            String.fromInt (10 * round (Pond.squareMeters site / 10))
+            List.map (\s -> String.fromInt (10 * round (Pond.squareMeters s / 10)) ++ "m²") sites |> String.join "と"
 
         depth =
-            String.fromFloat (toFloat (round (Pond.deepest site * 100)) / 100)
+            String.fromFloat (toFloat (round ((List.map Pond.deepest sites |> List.maximum |> Maybe.withDefault 0) * 100)) / 100)
 
         goal =
             case Progress.aim site of
                 Recover ->
-                    if Pond.climbable site then
-                        "生態系の回復"
+                    if Pond.paired site then
+                        "両方の池の、生態系の回復"
 
                     else
                         "生態系の回復（根絶でも達成）"
@@ -1487,14 +1767,17 @@ mapCard map =
                     "谷をせき止めた、大きなため池です。仲間を集め、罠を増やし、水辺を育てます。棚田の小さな池の次に向かいます。"
 
                 Pond.FringePond ->
-                    "下の大きな池と水路でつながった小さな池です。水路を上ってくるザリガニは、水路ですくえます。谷あいのため池の次に向かいます。"
+                    "水路でつながった、小さな池と大きな池です。捕獲は地元の人たちに任せ、仲間と罠を2つの池にどう分けるかを決めます。谷あいのため池の次に向かいます。"
+
+                Pond.LakePond ->
+                    ""
     in
     div [ class "map-card" ]
         [ p [ class "map-intro" ] [ text "里山のため池でアメリカザリガニが大繁殖し、水草も、メダカやトンボのヤゴも姿を消しつつあります。地域の仲間と、池の生きものを取り戻しましょう。" ]
         , h2 [] [ text (Pond.siteName site) ]
         , p [ class "map-facts" ]
             [ span [] [ text ("🏁 " ++ goal) ]
-            , span [] [ text ("広さ 約" ++ size ++ "m²・深さ 最大" ++ depth ++ "m") ]
+            , span [] [ text ("広さ 約" ++ size ++ "・深さ 最大" ++ depth ++ "m") ]
             , span [] [ text ("📅 " ++ String.fromInt (Progress.years site) ++ "年") ]
             ]
         , p [] [ text character ]
@@ -1547,11 +1830,11 @@ dateView w =
 先週の数と棒は、始めの1週が終わってから出し、根絶したらしまう
 
 -}
-catchesView : World -> Html Msg
-catchesView w =
+catchesView : List World -> Html Msg
+catchesView worlds =
     let
         done =
-            World.eradicated w
+            List.all World.eradicated worlds
 
         -- 週ごとの数（新しい順）
         weeks =
@@ -1559,7 +1842,17 @@ catchesView w =
                 []
 
             else
-                World.weeklyCatches 12 w |> List.map (Catches.total >> round)
+                worlds
+                    |> List.map (World.weeklyCatches 12 >> List.map (Catches.total >> round))
+                    |> List.foldl
+                        (\more sofar ->
+                            if List.isEmpty sofar then
+                                more
+
+                            else
+                                List.map2 (+) more sofar
+                        )
+                        []
 
         -- 数匹の週が大きく見えすぎないように、目盛りの上端は10匹より下げない
         top =
@@ -1581,12 +1874,12 @@ catchesView w =
                 [ span [ class "pill-note" ] [ text "🎉 根絶" ] ]
 
             else
-                case World.estimate w of
-                    Nothing ->
+                case List.filterMap World.estimate worlds of
+                    [] ->
                         []
 
-                    Just census ->
-                        [ span [ class "pill-note" ] [ text ("残り約" ++ approx (Crayfish.total census) ++ "匹") ] ]
+                    known ->
+                        [ span [ class "pill-note" ] [ text ("残り約" ++ approx (List.sum (List.map Crayfish.total known)) ++ "匹") ] ]
 
         line name items =
             if List.isEmpty items then
@@ -1602,7 +1895,7 @@ catchesView w =
         ]
         [ div [ class "catches-head" ]
             [ span [] [ text "🦞 捕獲", span [ class "caught-word" ] [ text "したザリガニ" ] ]
-            , span [] [ span [ class "num" ] [ text (int (World.totalCaught w)) ], text "匹", span [ class "pill-more", attribute "aria-hidden" "true" ] [ text " ›" ] ]
+            , span [] [ span [ class "num" ] [ text (int (List.sum (List.map World.totalCaught worlds))) ], text "匹", span [ class "pill-more", attribute "aria-hidden" "true" ] [ text " ›" ] ]
             ]
         , line "catches-sub" (lastWeek ++ remaining)
         , line "weekly-bars" (List.map bar (List.reverse weeks))
@@ -1630,9 +1923,9 @@ newsView model =
 
         item e =
             ( String.fromInt e.day ++ Pond.siteName e.site ++ Story.title e.story
-            , button [ class "pill news", title "押すと解説を読めます（読んでいる間は時間が止まります）", onClick (ReadStory e.story) ]
+            , button [ class "pill news", title "押すと解説を読めます（読んでいる間は時間が止まります）", onClick (ReadStory e.site e.story) ]
                 [ span [] [ text (Story.icon e.story) ]
-                , span [ class "news-text" ] [ text (Story.headline e.story) ]
+                , span [ class "news-text" ] [ text (about model e.site e.story (Story.headline e.story)) ]
                 , span [ class "news-more" ] [ text "›" ]
                 ]
             )
@@ -1687,7 +1980,7 @@ clarityText cm =
 
 touchedCell : Model -> ( Float, Float ) -> Maybe Cell
 touchedCell model point =
-    model.pondRect |> Maybe.andThen (\rect -> PondScene.cellAtPoint model.stage (model.world :: (Maybe.map List.singleton model.other |> Maybe.withDefault [])) rect point)
+    model.pondRect |> Maybe.andThen (\rect -> PondScene.cellAtPoint model.stage (tended model ++ (Maybe.map List.singleton model.other |> Maybe.withDefault [])) rect point)
 
 
 toastView : Model -> Html Msg
@@ -1783,9 +2076,16 @@ belongingsPanel w =
     in
     div [ class "panel belongings" ]
         [ h3 [] [ text "🎒 持ち物と協力者" ]
-        , div [ class "tools" ] [ handChip, spadeChip, trapChip ]
+        , div [ class "tools" ]
+            (if Pond.paired w.site then
+                -- 自分では捕らないステージ
+                [ trapChip ]
+
+             else
+                [ handChip, spadeChip, trapChip ]
+            )
         , div [ class "crew" ]
-            [ text ("👥 協力者 " ++ String.fromInt crew.volunteers ++ "人（「仲間」の枝のスキルで増える）") ]
+            [ text ((if Pond.paired w.site then "👥 この池に来ている協力者 " else "👥 協力者 ") ++ String.fromInt (World.workers w) ++ "人（「仲間」の枝のスキルで増える）") ]
         , PondScene.legend
         ]
 
@@ -2068,7 +2368,7 @@ goalsPanel : Model -> Html Msg
 goalsPanel model =
     let
         w =
-            model.world
+            focused model
 
         goals =
             World.goals w
@@ -2085,8 +2385,8 @@ goalsPanel model =
             case World.aim w of
                 Recover ->
                     ( List.map goalRow goals
-                    , if Pond.climbable w.site then
-                        "すべて達成すると、この池はよみがえります"
+                    , if Pond.paired w.site then
+                        "両方の池ですべて達成すると、2つの池がよみがえります"
 
                       else
                         "すべて達成すると、この池はよみがえります。ザリガニの根絶でもクリア"
@@ -2231,9 +2531,9 @@ logView : Model -> Html Msg
 logView model =
     let
         entry e =
-            button [ class "log-entry", onClick (ReadStory e.story) ]
+            button [ class "log-entry", onClick (ReadStory e.site e.story) ]
                 [ span [ class "log-date" ] [ text e.date ]
-                , text (Story.icon e.story ++ " " ++ Story.title e.story)
+                , text (Story.icon e.story ++ " " ++ about model e.site e.story (Story.title e.story))
                 ]
     in
     div [ class "panel log" ]
@@ -2257,8 +2557,12 @@ planView model =
         ( True, [] ) ->
             div [ class "overlay" ]
                 [ div [ class "dialog plan" ]
-                    [ h2 [] [ text "🚰 この冬、池干しをしますか？"
-                        ]
+                    [ h2 [] [ text "🚰 この冬、池干しをしますか？" ]
+                    , if model.partner /= Nothing then
+                        p [] [ text "里はずれの池と下の大きな池の、両方の水を抜きます。" ]
+
+                      else
+                        text ""
                     , p []
                         [ text ("10月中旬になり、田んぼに水を使わない時期が来ました。" ++ "池干し（かいぼり）は、もともとはため池の底にたまった泥を出して、貯められる水の量を保つための管理作業です。ふだんより多くの人手が要ります。" ++ "池の水を抜いて干すと、浅場のザリガニは干上がり、残った水たまりでまとめて捕れます。コイも回収されます。") ]
                     , p []
@@ -2363,8 +2667,18 @@ reportTroubles r =
 dialogView : Model -> Html Msg
 dialogView model =
     case model.dialog of
-        story :: _ ->
+        ( site, story ) :: _ ->
             let
+                reports =
+                    case story of
+                        SeasonEnded r ->
+                            List.filterMap
+                                (\w -> List.filter (\past -> past.year == r.year && past.season == r.season) w.reports |> List.head |> Maybe.map (Tuple.pair w))
+                                (tended model)
+
+                        _ ->
+                            []
+
                 -- 次のステージがない池か
                 last =
                     Pond.nextSite model.world.site == Nothing
@@ -2378,14 +2692,14 @@ dialogView model =
                     case story of
                         SeasonEnded r ->
                             if r.final then
-                                [ finalEvaluation model.world ]
+                                [ finalEvaluation (tended model) ]
 
                             else
                                 []
 
                         EcosystemRecovered _ ->
                             if last then
-                                [ closingView model.world ]
+                                [ closingView (tended model) ]
 
                             else
                                 []
@@ -2427,7 +2741,7 @@ dialogView model =
                         [ button [ class "start", onClick CloseDialog ] [ text "続ける" ] ]
 
                     else if last then
-                        [ button [ class "start", onClick CloseDialog ] [ text "この池を見守る" ]
+                        [ button [ class "start", onClick CloseDialog ] [ text (if model.partner /= Nothing then "2つの池を見守る" else "この池を見守る") ]
                         , again
                         , button [ class "secondary-button", onClick ChooseAgain ] [ text "地図にもどる" ]
                         ]
@@ -2441,10 +2755,14 @@ dialogView model =
             div [ class "overlay" ]
                 [ div [ class "dialog", classList [ ( "report", isReport ) ] ]
                     ([ div [ class "dialog-icon" ] [ text (Story.icon story) ]
-                     , h2 [] [ text (Story.title story) ]
+                     , h2 [] [ text (about model site story (Story.title story)) ]
                      ]
                         ++ (case story of
                                 SeasonEnded r ->
+                                    if model.partner /= Nothing then
+                                        [ pairTable reports, div [ class "pair-notes" ] (List.map pondNotes reports) ]
+
+                                    else
                                     [ div [ class "report-columns" ]
                                         [ div [] (reportTable model.world r :: paragraphs ++ reportTroubles r)
                                         , harvestAt r model.world
@@ -2470,28 +2788,42 @@ dialogView model =
             text ""
 
 
+{-| 2つの池の季節のレポートで、池ごとに添える文
+-}
+pondNotes : ( World, Report ) -> Html Msg
+pondNotes ( w, r ) =
+    div [ class "pond-notes" ]
+        (h3 [] [ text (Pond.siteName w.site) ]
+            :: List.map (\t -> p [] [ text t ]) (Report.changes r)
+            ++ reportTroubles r
+        )
+
+
 {-| 最後の池が回復したときの終わり：点数は付けず、起きたことと、実際の活動への入り口をまとめる
 -}
-closingView : World -> Html Msg
-closingView w =
+closingView : List World -> Html Msg
+closingView worlds =
     let
+        total each =
+            List.sum (List.map each worlds)
+
         entered =
-            Maybe.map Waterway.enteredSoFar w.waterway |> Maybe.withDefault 0
+            total (.waterway >> Maybe.map Waterway.enteredSoFar >> Maybe.withDefault 0)
 
         stopped =
-            Catches.got ByWaterway w.caught |> Crayfish.total
+            total (.caught >> Catches.got ByWaterway >> Crayfish.total)
     in
     div [ class "closing" ]
         [ p []
             [ text
-                (Pond.siteName w.site
+                (String.join "と" (List.map (.site >> Pond.siteName) worlds)
                     ++ "と水路で、合わせて"
-                    ++ int (World.totalCaught w)
-                    ++ "匹を捕獲しました。水路を上って池に入ったザリガニは"
+                    ++ int (total World.totalCaught)
+                    ++ "匹を捕獲しました。水路を上って小さな池に入ったザリガニは"
                     ++ String.fromInt entered
                     ++ "匹"
                     ++ (if stopped >= 1 then
-                            "、水路で捕ったザリガニは" ++ int stopped ++ "匹です。"
+                            "、水路の網で捕獲したザリガニは" ++ int stopped ++ "匹です。"
 
                         else
                             "です。"
@@ -2505,27 +2837,31 @@ closingView w =
         ]
 
 
-finalEvaluation : World -> Html Msg
-finalEvaluation w =
+finalEvaluation : List World -> Html Msg
+finalEvaluation worlds =
     let
         goals =
-            World.goals w
+            List.concatMap World.goals worlds
 
-        met =
-            List.length (List.filter (\g -> g.current >= g.target) goals)
+        metIn =
+            List.filter (\g -> g.current >= g.target) >> List.length
 
-        phase =
-            World.currentPhase w
+        site =
+            List.head worlds |> Maybe.map .site |> Maybe.withDefault Pond.firstSite
 
         aim =
-            Progress.aim w.site
+            Progress.aim site
 
+        -- 2つの池を手入れするステージでは、進みの遅いほうの池で決める
         stars =
+            List.map starsOf worlds |> List.minimum |> Maybe.withDefault 0
+
+        starsOf w =
             if World.eradicated w then
                 3
 
             else
-                case ( aim, phase ) of
+                case ( aim, World.currentPhase w ) of
                     ( _, Declining ) ->
                         1
 
@@ -2534,7 +2870,7 @@ finalEvaluation w =
 
                     _ ->
                         -- 低密度。根絶が目標の池では、確かめていなければここまで
-                        if aim == Recover && met >= 4 then
+                        if aim == Recover && metIn (World.goals w) >= 4 then
                             3
 
                         else
@@ -2562,10 +2898,10 @@ finalEvaluation w =
     in
     div [ class "evaluation" ]
         [ div [ class "stars" ] [ text (String.repeat stars "★" ++ String.repeat (3 - stars) "☆") ]
-        , p [] [ text (String.fromInt (Progress.years w.site) ++ "年間の活動お疲れさまでした。" ++ message) ]
-        , p [] [ text ("捕獲したザリガニ " ++ int (World.totalCaught w) ++ "匹"
+        , p [] [ text (String.fromInt (Progress.years site) ++ "年間の活動お疲れさまでした。" ++ message) ]
+        , p [] [ text ("捕獲したザリガニ " ++ int (List.sum (List.map World.totalCaught worlds)) ++ "匹"
                     ++ (if aim == Recover then
-                            " ／ 回復目標 " ++ String.fromInt met ++ "/" ++ String.fromInt (List.length goals) ++ " 達成"
+                            " ／ 回復目標 " ++ String.fromInt (metIn goals) ++ "/" ++ String.fromInt (List.length goals) ++ " 達成"
 
                         else
                             ""
@@ -2574,11 +2910,15 @@ finalEvaluation w =
             ]
         , p [ class "hint" ]
             [ text
-                (if Pond.nextSite w.site == Nothing then
+                (if Pond.nextSite site == Nothing then
                     "このまま、池の手入れを続けることもできます。"
 
                  else
-                    "いまの結果のままで、次へ進めます。習得したスキルと、残ったポイントも持っていきます。"
+                    if Maybe.map Pond.paired (Pond.nextSite site) == Just True then
+                        "いまの結果のままで、次へ進めます。"
+
+                    else
+                        "いまの結果のままで、次へ進めます。習得したスキルと、残ったポイントも持っていきます。"
                 )
             ]
         ]

@@ -1,6 +1,6 @@
 module View.SkillTree exposing (Config, view)
 
-{-| スキルツリーの絵（ポーズメニューのタブの中身）：上の根から4本の枝（技・罠・仲間・水辺）が下へ伸びる。押すと下に説明が出て、そこで習得する
+{-| スキルツリーの絵（ポーズメニューのタブの中身）：上の根から枝（技・罠・仲間・水辺・水路。池によって違う）が下へ伸びる。押すと下に説明が出て、そこで習得する
 （押しただけでは習得しないので、指で押しまちがえてもポイントは減らない）
 -}
 
@@ -63,6 +63,9 @@ branchLabel b =
         Community ->
             "仲間"
 
+        Channel ->
+            "水路"
+
         Restoring ->
             "水辺"
 
@@ -78,6 +81,9 @@ branchClass b =
 
         Community ->
             "branch-people"
+
+        Channel ->
+            "branch-canal"
 
         Restoring ->
             "branch-restore"
@@ -267,7 +273,13 @@ detail config w =
                                     M.AlreadyLearned ->
                                         case Skill.deed skill of
                                             Just Hold ->
-                                                "開催ずみ・" ++ String.fromInt (round (Crayfish.total (Catches.got Catches.ByDerby w.caught))) ++ "匹"
+                                                case round (Crayfish.total (Catches.got Catches.ByDerby w.caught)) of
+                                                    0 ->
+                                                        -- 始めから仲間がそろっているステージ
+                                                        "開催ずみ"
+
+                                                    n ->
+                                                        "開催ずみ・" ++ String.fromInt n ++ "匹"
 
                                             Just Build ->
                                                 "作りました"

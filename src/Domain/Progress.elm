@@ -36,6 +36,9 @@ aim site =
         FringePond ->
             Recover
 
+        LakePond ->
+            Recover
+
 
 {-| 総合評価までの年数
 -}
@@ -49,7 +52,10 @@ years site =
             3
 
         FringePond ->
-            3
+            5
+
+        LakePond ->
+            5
 
 
 {-| 根絶したかを一斉に調べるまでに要る、1匹も捕れない日の数（ザリガニの動く季節だけ数える。日数は仮定）

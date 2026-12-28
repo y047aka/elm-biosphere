@@ -1,7 +1,7 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
-    , Kit, all, branches, branch, parent, cost, tier, column, columns, rows
-    , label, icon, description, cages, people, carp
+    , Kit, locals, all, branches, branch, parent, cost, tier, column, columns, rows
+    , label, icon, description, cages, people, carp, stopping
     , Deed(..), deed, evidence
     , pointsFrom, caughtFor
     )
@@ -10,7 +10,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, Kit, all, branches, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people, carp
+@docs Skill, Branch, Kit, locals, all, branches, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people, carp, stopping
 
 
 # 1度だけのこと
@@ -48,6 +48,8 @@ type Skill
     | DrainingTogether -- 池干しに合わせて捕獲する
     | WeedFence -- 水草の囲いを1か所に作る
     | RefugeTub -- 避難ビオトープの容器を置く
+    | CanalNet -- 水路の網
+    | CanalWatch -- 2段目：毎日見回って、すき間をふさぐ
     | CarpRelease -- コイを放す（取り消せない）。段ごとに同じ数ずつ
     | MoreCarp -- 2段目
     | ManyCarp -- 3段目
@@ -58,6 +60,7 @@ type Branch
     = Searching
     | Trapping
     | Community
+    | Channel -- 水路
     | Restoring
 
 
@@ -67,8 +70,21 @@ type alias Kit =
     { skills : List Skill, points : Int }
 
 
+{-| 2つの池を一緒に手入れするステージの、始めの状態。捕獲は地元の人たちが担うので、
+それまでの池で磨いた技は使わず、罠と仲間だけがそろったところから始める
+-}
+locals : Kit
+locals =
+    let
+        ready =
+            [ CageTrapping, RemovalClub, FishingDay ]
+    in
+    { skills = ready, points = List.sum (List.map cost ready) }
+
+
 {-| その池で習得できるスキル。ツリーに並べる順（枝ごとに、上の段から）。
-1つ目の小さな池では自分の腕を磨き、2つ目の谷あいの池では、それに加えて仲間・罠・水辺を育てる
+1つ目の小さな池では自分の腕を磨き、2つ目の谷あいの池では、それに加えて仲間・罠・水辺を育てる。
+3つ目のステージでは自分では捕らないので、技の代わりに、水路の網がある
 -}
 all : Site -> List Skill
 all site =
@@ -80,14 +96,17 @@ all site =
             basics ++ advanced
 
         FringePond ->
-            basics ++ advanced
+            entrusted
+
+        LakePond ->
+            entrusted
 
 
 {-| その池のツリーの枝
 -}
 branches : Site -> List Branch
 branches site =
-    List.filter (\b -> List.any (\s -> branch s == b) (all site)) [ Searching, Trapping, Community, Restoring ]
+    List.filter (\b -> List.any (\s -> branch s == b) (all site)) [ Searching, Trapping, Community, Channel, Restoring ]
 
 
 basics : List Skill
@@ -119,6 +138,26 @@ advanced =
     , MoreCarp
     , ManyCarp
     , CrowdedCarp
+    ]
+
+
+entrusted : List Skill
+entrusted =
+    [ CageTrapping
+    , MoreCages
+    , StrongerBait
+    , ManyCages
+    , FinerMesh
+    , CageNetwork
+    , TwinRooms
+    , FishingDay
+    , RemovalClub
+    , PopulationSurvey
+    , DrainingTogether
+    , CanalNet
+    , CanalWatch
+    , WeedFence
+    , RefugeTub
     ]
 
 
@@ -189,6 +228,12 @@ node skill =
         RefugeTub ->
             Node Restoring (Just WeedFence) 2 "🪣" "避難ビオトープ" ("池のそばに、水草を植えた容器を" ++ String.fromInt Restoring.tubs ++ "つ置き、ザリガニを抑えきれない間の避難先にする。春〜夏に、ヤゴとミズカマキリが少しずつ増える。")
 
+        CanalNet ->
+            Node Channel Nothing 3 "🌾" "水路の網 I" ("水路の、池に入る手前に網を仕掛ける。上ってくるザリガニの" ++ caughtShare CanalNet ++ "が網に入り、協力者が回収する。")
+
+        CanalWatch ->
+            Node Channel (Just CanalNet) 4 "🌾" "水路の網 II" ("協力者が水路をこまめに見回り、網のすき間や脇をふさぐ。網に入る割合が、" ++ caughtShare CanalWatch ++ "に上がる。")
+
         CarpRelease ->
             Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ String.fromInt Restoring.carpReleased ++ "匹放す。稚ザリを食べるのでザリガニは減るが、コイも国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
 
@@ -212,6 +257,26 @@ moreCarp step =
 metres : Int -> String
 metres squares =
     String.fromInt (round (2.5 * toFloat squares))
+
+
+{-| 水路の網で捕れる割合（仮定）
+-}
+stopping : Skill -> Float
+stopping skill =
+    case skill of
+        CanalNet ->
+            0.5
+
+        CanalWatch ->
+            0.9
+
+        _ ->
+            0
+
+
+caughtShare : Skill -> String
+caughtShare skill =
+    String.fromInt (round (10 * stopping skill)) ++ "割"
 
 
 {-| 協力者の増え方の説明
@@ -317,6 +382,9 @@ evidence skill =
         RefugeTub ->
             Just "環境省の手引きに、池の隣の容器をトンボ類が使った例があります。どれだけ増えるかは分かっていません。"
 
+        CanalNet ->
+            Just "宮城県の、2つのため池をつなぐ水路では、網で1年に約1,500匹が捕れた年があります。すり抜けた数は分かっていません。"
+
         PopulationSurvey ->
             Just "捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、実際の推定は大きく外れることもあります。"
 
@@ -347,6 +415,12 @@ column site skill =
 
         ( TerracePond, _ ) ->
             place skill + 2
+
+        ( FringePond, _ ) ->
+            place skill - 1
+
+        ( LakePond, _ ) ->
+            place skill - 1
 
         _ ->
             place skill
@@ -379,6 +453,9 @@ place skill =
 
         WeedFence ->
             5
+
+        CanalNet ->
+            6
 
         CarpRelease ->
             6
@@ -455,7 +532,7 @@ pointsFrom site caught =
 
   - 小さな池：15・38・69・108…（間隔は8ずつ広がる）。始めは次々に習得し、だんだんゆっくりになる
   - 谷あいの池：いつも同じ間隔。始めから多く捕れるので、広くとる。後半は捕れる数が減るので、間隔は広げない
-  - 里はずれの池：いる数が少ないので、谷あいの池の半分の間隔
+  - 里はずれの池と下の大きな池：2つの池と水路で捕った数を合わせて数える。100匹から始めて、6匹ずつ間隔が広がる
 
 -}
 caughtFor : Site -> Int -> Int
@@ -468,4 +545,7 @@ caughtFor site n =
             200 * n
 
         FringePond ->
-            100 * n
+            100 * n + 3 * n * (n - 1)
+
+        LakePond ->
+            100 * n + 3 * n * (n - 1)

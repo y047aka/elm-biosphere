@@ -7,6 +7,7 @@ module Domain.Story exposing
     , stopsTime
     , headline
     , isMinor
+    , isLocal
     , title
     )
 
@@ -47,6 +48,7 @@ type Story
     | StragglersFound -- 一斉に調べたら、まだ残っていた
     | EradicationConfirmed -- 一斉に調べても、見つからなかった
     | EcosystemRecovered Site
+    | PondRecovered -- 2つの池のうち、1つが目標に届いた
     | ClimbersCome -- 水路を上ってくるザリガニが急に増える時期が来た
     | SeasonEnded Report -- 季節のレポート（年に4回）
 
@@ -139,6 +141,51 @@ headline story =
             title story
 
 
+{-| どの池のことかを添えて伝えるもの（2つの池を一緒に手入れしているとき）。ほかは、季節や地域のこと
+-}
+isLocal : Story -> Bool
+isLocal story =
+    case story of
+        BroodReleased ->
+            True
+
+        Compensation ->
+            True
+
+        LowDensityReached ->
+            True
+
+        KaiboriHarvest _ ->
+            True
+
+        SeedBankSprouts ->
+            True
+
+        PlantsReturning ->
+            True
+
+        MurkyWater ->
+            True
+
+        WaterClearing ->
+            True
+
+        DragonflyBoom ->
+            True
+
+        NativeReturned _ ->
+            True
+
+        NativeLost _ ->
+            True
+
+        PondRecovered ->
+            True
+
+        _ ->
+            False
+
+
 icon : Story -> String
 icon story =
     case story of
@@ -220,6 +267,9 @@ icon story =
         EcosystemRecovered _ ->
             "🎉"
 
+        PondRecovered ->
+            "🎉"
+
         ClimbersCome ->
             "🌾"
 
@@ -236,11 +286,17 @@ title story =
         MovedOn { to } ->
             "次は、" ++ Pond.siteName to ++ "へ"
 
+        PondRecovered ->
+            "回復の目標に届いた"
+
         ClimbersCome ->
             "水路を上ってくるザリガニが増えてきた"
 
         Welcome FringePond ->
             "里はずれの池へ"
+
+        Welcome LakePond ->
+            "下の大きな池へ"
 
         Welcome TerracePond ->
             "棚田の小さな池にもアメリカザリガニが！"
@@ -314,6 +370,9 @@ title story =
         EradicationConfirmed ->
             "根絶を確認しました！"
 
+        EcosystemRecovered FringePond ->
+            "2つの池がよみがえりました！"
+
         EcosystemRecovered _ ->
             "この池はよみがえりました！"
 
@@ -335,9 +394,11 @@ body story =
                  else
                     "谷あいのため池の手入れは、まだ途中です。そこで学んだことを持って、里はずれの池へ向かいます。"
                 )
-                    ++ "\n\n季節がめぐり、次の春が来ました。里はずれの池は、約"
+                    ++ "\n\n季節がめぐり、次の春が来ました。里はずれの小さな池（約"
                     ++ String.fromInt (10 * round (Pond.squareMeters FringePond / 10))
-                    ++ "m²の小さな池です。水路で、下の大きな池につながっています。大きな池にはアメリカザリガニがたくさんいて、水路をさかのぼってきます。広すぎて、下の池で捕りきることはできません。\n\n水路を上ってくるザリガニは、押せばすくえます。水路で減らすか、池の中で捕るか、水辺を育てるか。力の配り方は自由です。\n\nザリガニは入り続けるので、根絶はできません。目標は、低密度に抑えて、水草と在来の生きものを取り戻すことです。\n\nこれまでに習得したスキルと、残ったポイントはそのまま使えます。"
+                    ++ "m²）は、水路で下の大きな池（約"
+                    ++ String.fromInt (10 * round (Pond.squareMeters LakePond / 10))
+                    ++ "m²）につながっています。大きな池のアメリカザリガニが、水路をさかのぼって小さな池へ入ってきます。\n\nここで捕獲するのは、地元の人たちです。あなたの役目は、仲間と罠を2つの池にどう分けるかと、どのスキルから習得するかを決めること。分け方は、池の名札の「＋」でいつでも変えられます。2つの池と水路で捕った数を合わせて、スキルポイントになります。\n\n目標は、両方の池に、水草と在来の生きものを取り戻すことです。\n\n始めにあるのは、かご罠と捕獲の会だけです。前の池までのスキルは、ここでは使いません。"
 
             else
                 (if done then
@@ -351,8 +412,11 @@ body story =
         ClimbersCome ->
             "池の水は、堤の下の水路を通って、下の大きな池へ流れています。その水路を、大きな池のザリガニが逆にさかのぼってきます。\n\n宮城県のため池では、水路の網で1回に捕れる数が、7月までは40匹以下だったのに、8〜10月は120〜220匹に増えました。9〜11月には、子を抱えたメスも多く入りました。"
 
+        Welcome LakePond ->
+            body (Welcome FringePond)
+
         Welcome FringePond ->
-            "下の大きな池と、水路でつながった小さな池です。水路を、アメリカザリガニが上ってきます。目標は、水草と在来の生きものを取り戻すことです。"
+            "水路でつながった、小さな池と大きな池です。水路を、アメリカザリガニが上ってきます。目標は、両方の池に、水草と在来の生きものを取り戻すことです。"
 
         Welcome TerracePond ->
             "棚田に水を送る、約" ++ String.fromInt (10 * round (Pond.squareMeters TerracePond / 10)) ++ "m²の小さな池です。ここでもアメリカザリガニが増え、水草がすっかりなくなりました。\n\nこの池の目標は根絶です。最後の1匹まで捕りきりましょう。捕まえた数が「スキルポイント」になります。まずは自分の腕を磨く池です。ここで習得したスキルは、次の池でも使えます。\n\nいなくなったことは、目では分かりません。1匹も捕れない日が" ++ String.fromInt Progress.quietDays ++ "日続いたら、みんなで一斉に調べます。\n\n環境省の手引きによると、根絶に至った例はほとんどありません。その数少ない例の1つは、約230m²のため池です。罠を置き続けて見回り、翌年の春から夏には見つからなくなりました。"
@@ -459,10 +523,13 @@ body story =
             "1匹も捕れない日が" ++ String.fromInt Progress.quietDays ++ "日続き、みんなで池じゅうを一斉に調べても、ザリガニは見つかりませんでした。この池のアメリカザリガニは、いなくなりました！\n\nゲームでは短くしていますが、実際には、いないことを確かめるのに長い時間がかかります。水路を通ったり、陸を歩いたりして、よその池からまた入ってくることもあるので、見回りは続きます。\n\nザリガニのいなくなった池では、水草や在来の生きものが戻っていきます。このまま続けて、見守ることもできます。"
 
         EcosystemRecovered FringePond ->
-            "回復の目標をすべて達成しました。下の大きな池からザリガニが上り続けるなかで、水草が茂り、メダカやヤゴ、水生昆虫が戻ってきました。入ってくる数を水路で減らし、池の中でも捕り続けたことが、回復につながりました。\n\n水路を上るザリガニは、これからも来ます。このまま、池を見守り続けることもできます。"
+            "里はずれの池と下の大きな池の両方で、回復の目標をすべて達成しました。水草が茂り、メダカやヤゴ、水生昆虫が戻ってきました。\n\nザリガニは、いなくなったわけではありません。捕る手を止めると、また増えます。このまま、2つの池を見守り続けることもできます。"
 
         EcosystemRecovered _ ->
             "回復の目標をすべて達成しました。水草が茂り、メダカやヤゴ、水生昆虫が戻ってきました。ザリガニを完全にゼロにできなくても、低密度に抑え続けることで生態系は回復できるのです。\n\nこのまま遊び続けて、根絶を目指すこともできます。"
+
+        PondRecovered ->
+            "この池では、回復の目標をすべて達成しました。もう1つの池も目標に届くと、2つの池がよみがえります。\n\n手を離したままにすると、またザリガニが増えることがあります。"
 
         SeasonEnded r ->
             Report.changes r |> String.join "\n\n"

@@ -148,7 +148,7 @@
     .pond-svg .drop-ng { fill: rgba(229,57,53,.15); stroke: #e53935; stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
     .pond-svg .popup { font-size: calc(15px * var(--label)); font-weight: bold; fill: #fff; stroke: #5b1a10; stroke-width: 3px; paint-order: stroke; pointer-events: none; }
     .pond-svg .popup.crew-gain { font-size: calc(11px * var(--label)); stroke-width: 2.4px; }
-    .pond-svg .popup.entered { font-size: calc(17px * var(--label)); fill: #ffe3d6; }
+    .pond-svg .popup.entered { font-size: calc(12px * var(--label)); fill: #ffe3d6; }
     /* 立体の池：WebGL の絵に、レンズのぼけと光を重ね、いちばん上の透明な SVG で操作を受ける */
     .pond-3d, .pond-3d .scene { position: absolute; inset: 0; overflow: hidden; }
     .pond-3d .scene { pointer-events: none; }
@@ -168,6 +168,27 @@
     .pond-svg polygon.hit:hover { fill: rgba(255,255,255,.2); stroke: rgba(255,255,255,.9); stroke-width: 1.4; stroke-linejoin: round; }
     .pond-svg.dragging polygon.hit, .pond-svg.dragging polygon.land { cursor: grabbing; }
     .pond-note { height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; line-height: 1.8; color: var(--muted); }
+    /* 池の名札（3つ目のステージ）：来ている仲間と罠の数、分け方を変えるボタン */
+    .pond-plates { position: absolute; inset: 0; pointer-events: none; }
+    .pond-plate-spot { position: absolute; transform: translate(-50%, -100%); }
+    .pond-plate { display: flex; align-items: center; gap: 8px; padding: 4px 5px 4px 12px; border-radius: 14px; background: rgba(255,253,247,.92); box-shadow: 0 2px 10px rgba(40,34,26,.25); white-space: nowrap; pointer-events: auto; }
+    .plate-words { display: flex; flex-direction: column; line-height: 1.35; }
+    .plate-name { font-size: 13px; font-weight: bold; }
+    .plate-crew { font-size: 12px; font-variant-numeric: tabular-nums; }
+    .plate-more { width: 40px; height: 40px; border: 0; border-radius: 11px; background: var(--accent); color: #fff; font-size: 20px; font-weight: bold; line-height: 1; }
+    .plate-more:hover { filter: brightness(1.08); }
+    .plate-more:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+    .plate-more:disabled { background: #b9b3a5; }
+    .low .plate-more { width: 34px; height: 34px; }
+    .pond-picker { display: flex; justify-content: center; gap: 6px; margin: 0 0 10px; }
+    .pond-choice { border: 1px solid var(--line); border-radius: 999px; padding: 6px 16px; background: #fff; color: var(--ink); font-size: 13px; font-weight: bold; }
+    .pond-choice.current { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .pair-panel { margin-bottom: 10px; }
+    .pair-table { width: 100%; max-width: 620px; margin: 0 auto; }
+    .pair-table td { text-align: center; }
+    .pair-notes { display: grid; grid-template-columns: 1fr 1fr; gap: 0 20px; text-align: left; }
+    @media (max-width: 640px) { .pair-notes { grid-template-columns: 1fr; } }
+
     .toast { position: absolute; left: 50%; top: 56px; z-index: 1; transform: translateX(-50%); background: rgba(40,34,26,.88); color: #fff;
       padding: 6px 14px; border-radius: 999px; font-size: 13px; pointer-events: none; max-width: 92%; text-align: center; }
 
@@ -306,7 +327,7 @@
     .edge.open { stroke: #a89c83; stroke-dasharray: none; }
     .edge.learned { stroke: var(--branch); stroke-width: 6px; stroke-dasharray: none; }
     .tree-root { position: absolute; left: 50%; top: calc(.2 * var(--step)); transform: translate(-50%, -50%); font-size: 28px; }
-    .branch-search { --branch: #b5852a; } .branch-traps { --branch: #a8622d; } .branch-people { --branch: #d0643a; } .branch-restore { --branch: #3f8f3a; }
+    .branch-search { --branch: #b5852a; } .branch-traps { --branch: #a8622d; } .branch-people { --branch: #d0643a; } .branch-restore { --branch: #3f8f3a; } .branch-canal { --branch: #2a7f9c; }
     .branch-name { position: relative; grid-row: 1; align-self: end; justify-self: center; margin-bottom: calc(.08 * var(--step)); padding: 0 8px; border-radius: 999px; background: var(--bg); color: var(--branch); font-size: 12px; font-weight: bold; }
     .node { position: relative; width: 100%; height: var(--step); padding: calc(.4 * var(--step) - 24px) 0 0; border: 0; background: none; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; }
     .node .node-icon { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #cfc6b2; background: #fff; font-size: 23px; }

@@ -1,4 +1,4 @@
-module View.Scene.Region exposing (Spot, extent, height, image, lowerPond, poolScale, poolVertices, scenery, spotOf, streamside, terrain, trail)
+module View.Scene.Region exposing (Spot, extent, height, image, poolScale, poolVertices, scenery, spotOf, streamside, terrain, trail)
 
 {-| 地域の地図の地形と風景：ひとつの谷に、3つのため池と棚田・田んぼ・集落がある。
 
@@ -49,17 +49,13 @@ spotOf site =
         FringePond ->
             { x = -4.1, y = -8.6, rx = 1.65, ry = 1.1, level = 0.16 }
 
-
-{-| いちばん下の大きな池。遊ぶ池ではなく、水路を上ってくるザリガニの出どころ
--}
-lowerPond : Spot
-lowerPond =
-    { x = -0.7, y = -13.2, rx = 5.2, ry = 2.0, level = 0.02 }
+        LakePond ->
+            { x = -0.7, y = -13.2, rx = 5.2, ry = 2.0, level = 0.02 }
 
 
 spots : List Spot
 spots =
-    lowerPond :: List.map spotOf Domain.Pond.sites
+    List.map spotOf (LakePond :: Domain.Pond.sites)
 
 
 {-| 池の中心から見た位置（0が中心、1が岸）
@@ -403,7 +399,7 @@ fields =
             (\( ( x, y ), ( w, h ) ) ->
                 (List.range 0 4 |> List.all (\i -> toStream (x + w * toFloat i / 4) (y + h / 2) > 0.75))
                     && not (inVillage (x + w / 2) (y + h / 2))
-                    && (corners ( ( x, y ), ( w, h ) ) |> List.all (\( cx, cy ) -> within (spotOf FringePond) cx cy > 1.36 && within lowerPond cx cy > 1.25 && distanceTo fringeTrail cx cy > 0.3))
+                    && (corners ( ( x, y ), ( w, h ) ) |> List.all (\( cx, cy ) -> within (spotOf FringePond) cx cy > 1.36 && within (spotOf LakePond) cx cy > 1.25 && distanceTo fringeTrail cx cy > 0.3))
             )
 
 
