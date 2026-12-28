@@ -10486,7 +10486,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					3,
 					'🧭',
 					'罠の移動を任せる',
-					'仲間が週に1度、協力者1人につき1個まで、入りの悪い罠をザリガニの多い所へ移してくれる。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。');
+					'仲間が週に1度、協力者1人につき1個まで、入りの悪い罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。');
 			case 13:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -12057,25 +12057,6 @@ var $author$project$Domain$Trap$siting = function (_v0) {
 	}
 };
 var $elm$core$List$sortWith = _List_sortWith;
-var $author$project$Domain$Pond$NaturalShore = 1;
-var $author$project$Domain$Pond$Offshore = 2;
-var $author$project$Domain$Water$isLowered = function (regime) {
-	switch (regime.$) {
-		case 1:
-			return true;
-		case 2:
-			return true;
-		default:
-			return false;
-	}
-};
-var $author$project$Domain$Water$isDrained = function (regime) {
-	if (regime.$ === 3) {
-		return true;
-	} else {
-		return $author$project$Domain$Water$isLowered(regime);
-	}
-};
 var $author$project$Domain$Pond$Cell = F2(
 	function (a, b) {
 		return {$: 0, a: a, b: b};
@@ -12110,6 +12091,8 @@ var $elm$core$Array$foldl = F3(
 var $author$project$Domain$Pond$DamShore = 0;
 var $author$project$Domain$Pond$Embankment = 1;
 var $author$project$Domain$Pond$Land = 0;
+var $author$project$Domain$Pond$NaturalShore = 1;
+var $author$project$Domain$Pond$Offshore = 2;
 var $author$project$Domain$Pond$basin = function (site) {
 	switch (site) {
 		case 0:
@@ -12393,6 +12376,32 @@ var $author$project$Domain$Pond$neighbors = function (_v0) {
 			k,
 			$author$project$Domain$Pond$chartOf(site).fn));
 };
+var $author$project$Domain$World$standsAlone = F2(
+	function (traps, c) {
+		return !A2(
+			$elm$core$List$any,
+			function (n) {
+				return A2($author$project$Domain$WaterDict$member, n, traps);
+			},
+			$author$project$Domain$Pond$neighbors(c));
+	});
+var $author$project$Domain$Water$isLowered = function (regime) {
+	switch (regime.$) {
+		case 1:
+			return true;
+		case 2:
+			return true;
+		default:
+			return false;
+	}
+};
+var $author$project$Domain$Water$isDrained = function (regime) {
+	if (regime.$ === 3) {
+		return true;
+	} else {
+		return $author$project$Domain$Water$isLowered(regime);
+	}
+};
 var $author$project$Domain$Pond$cellOf = function (_v0) {
 	var site = _v0.a;
 	var k = _v0.b;
@@ -12462,6 +12471,9 @@ var $author$project$Domain$Pond$waterCells = A2(
 		return $.f2;
 	});
 var $author$project$Domain$World$openSpot = function (w) {
+	var spacing = function (c) {
+		return A2($author$project$Domain$World$standsAlone, w.ia, c) ? 1 : 0;
+	};
 	var placed = A2(
 		$elm$core$List$map,
 		A2($elm$core$Basics$composeR, $elm$core$Tuple$first, $author$project$Domain$Pond$waterTile),
@@ -12520,7 +12532,8 @@ var $author$project$Domain$World$openSpot = function (w) {
 					$elm$core$List$map,
 					function (c) {
 						return _Utils_Tuple2(
-							_Utils_Tuple2(
+							_Utils_Tuple3(
+								spacing(c),
 								siting(c),
 								distance(c)),
 							c);
@@ -18670,63 +18683,46 @@ var $author$project$Domain$World$tendTraps = function (w) {
 							c,
 							$author$project$Domain$Pond$neighbors(c))));
 			});
-		var worth = F2(
-			function (c, acc) {
-				var _v7 = A2(
-					$author$project$Domain$Pond$footing,
-					dd,
-					$author$project$Domain$Pond$waterTile(c));
-				if (_v7.$ === 1) {
-					return 0;
-				} else {
-					var depth = _v7.a;
-					return ($author$project$Domain$Trap$siting(
-						{
-							gs: depth,
-							eH: $author$project$Domain$Pond$waterTile(c).eH
-						}) * A2($author$project$Domain$WaterMap$get, c, around)) / (1 + $elm$core$List$length(
-						A2(
-							$elm$core$List$filter,
-							function (n) {
-								return A2($author$project$Domain$WaterDict$member, n, acc.ia);
-							},
-							$author$project$Domain$Pond$neighbors(c))));
-				}
-			});
+		var worth = function (c) {
+			var _v7 = A2(
+				$author$project$Domain$Pond$footing,
+				dd,
+				$author$project$Domain$Pond$waterTile(c));
+			if (_v7.$ === 1) {
+				return 0;
+			} else {
+				var depth = _v7.a;
+				return $author$project$Domain$Trap$siting(
+					{
+						gs: depth,
+						eH: $author$project$Domain$Pond$waterTile(c).eH
+					}) * A2($author$project$Domain$WaterMap$get, c, around);
+			}
+		};
 		var moveOne = F2(
 			function (_v6, acc) {
-				var open = A2(
-					$elm$core$List$filter,
-					function (c) {
-						return (!A2($author$project$Domain$WaterDict$member, c, acc.ia)) && (!A2($author$project$Domain$World$insideFence, c, acc));
-					},
-					$author$project$Domain$Pond$waterCells(acc.c));
-				var from = $elm$core$List$head(
+				var _v0 = $elm$core$List$head(
 					A2(
 						$elm$core$List$sortBy,
 						$elm$core$Tuple$first,
 						A2(
 							$elm$core$List$map,
-							function (_v5) {
-								var c = _v5.a;
-								var t = _v5.b;
+							function (_v1) {
+								var c = _v1.a;
+								var trap = _v1.b;
 								return _Utils_Tuple2(
-									A2(worth, c, acc),
-									_Utils_Tuple2(c, t));
+									worth(c),
+									_Utils_Tuple2(c, trap));
 							},
 							$author$project$Domain$WaterDict$toList(acc.ia))));
-				if (!from.$) {
-					var _v1 = from.a;
-					var poor = _v1.a;
-					var _v2 = _v1.b;
-					var c = _v2.a;
-					var trap = _v2.b;
-					var lifted = _Utils_update(
-						acc,
-						{
-							ia: A2($author$project$Domain$WaterDict$remove, c, acc.ia)
-						});
-					var _v3 = $elm$core$List$head(
+				if (!_v0.$) {
+					var _v2 = _v0.a;
+					var poor = _v2.a;
+					var _v3 = _v2.b;
+					var c = _v3.a;
+					var trap = _v3.b;
+					var others = A2($author$project$Domain$WaterDict$remove, c, acc.ia);
+					var _v4 = $elm$core$List$head(
 						A2(
 							$elm$core$List$sortBy,
 							A2($elm$core$Basics$composeR, $elm$core$Tuple$first, $elm$core$Basics$negate),
@@ -18734,16 +18730,21 @@ var $author$project$Domain$World$tendTraps = function (w) {
 								$elm$core$List$map,
 								function (o) {
 									return _Utils_Tuple2(
-										A2(worth, o, lifted),
+										worth(o),
 										o);
 								},
-								open)));
-					if (!_v3.$) {
-						var _v4 = _v3.a;
-						var rich = _v4.a;
-						var to = _v4.b;
+								A2(
+									$elm$core$List$filter,
+									function (o) {
+										return (!A2($author$project$Domain$WaterDict$member, o, others)) && (A2($author$project$Domain$World$standsAlone, others, o) && (!A2($author$project$Domain$World$insideFence, o, acc)));
+									},
+									$author$project$Domain$Pond$waterCells(acc.c)))));
+					if (!_v4.$) {
+						var _v5 = _v4.a;
+						var rich = _v5.a;
+						var to = _v5.b;
 						return ((_Utils_cmp(rich, $author$project$Domain$World$worthMoving * poor) > 0) && (rich > 0)) ? _Utils_update(
-							lifted,
+							acc,
 							{
 								ap: A2(
 									$elm$core$List$filter,
@@ -18751,7 +18752,7 @@ var $author$project$Domain$World$tendTraps = function (w) {
 										return !_Utils_eq(e.dp, c);
 									},
 									acc.ap),
-								ia: A3($author$project$Domain$WaterDict$insert, to, trap, lifted.ia)
+								ia: A3($author$project$Domain$WaterDict$insert, to, trap, others)
 							}) : acc;
 					} else {
 						return acc;

@@ -2173,7 +2173,8 @@ followWater w =
 
 
 {-| 罠の移動を任せる：週に1度、仲間が、入りの悪い罠をザリガニの多い所へ移す。協力者1人につき1個まで。
-十分に良い所（`worthMoving` 倍）がなければ動かさないので、プレイヤーの置き方が良ければそのまま残る
+十分に良い所（`worthMoving` 倍）がなければ動かさないので、プレイヤーの置き方が良ければそのまま残る。
+ほかの罠と上下左右に並ぶ所へは移さない（プレイヤーがドラッグして並べるのは自由）
 -}
 tendTraps : World -> World
 tendTraps w =
@@ -2190,36 +2191,25 @@ tendTraps w =
                 WaterMap.initialize w.site
                     (\c -> List.sum (List.map (\n -> tempted (patchAt n w).crayfish) (c :: Pond.neighbors c)))
 
-            worth c acc =
+            worth c =
                 case Pond.footing dd (Pond.waterTile c) of
                     Exposed ->
                         0
 
                     Submerged depth ->
-                        -- となりの罠とは分け合う
-                        Trap.siting { shore = (Pond.waterTile c).shore, depth = depth }
-                            * WaterMap.get c around
-                            / toFloat (1 + List.length (List.filter (\n -> WaterDict.member n acc.traps) (Pond.neighbors c)))
+                        Trap.siting { shore = (Pond.waterTile c).shore, depth = depth } * WaterMap.get c around
 
             moveOne _ acc =
-                let
-                    open =
-                        Pond.waterCells acc.site
-                            |> List.filter (\c -> not (WaterDict.member c acc.traps) && not (insideFence c acc))
-
-                    from =
-                        WaterDict.toList acc.traps |> List.map (\( c, t ) -> ( worth c acc, ( c, t ) )) |> List.sortBy Tuple.first |> List.head
-                in
-                case from of
+                case WaterDict.toList acc.traps |> List.map (\( c, trap ) -> ( worth c, ( c, trap ) )) |> List.sortBy Tuple.first |> List.head of
                     Just ( poor, ( c, trap ) ) ->
                         let
-                            lifted =
-                                { acc | traps = WaterDict.remove c acc.traps }
+                            others =
+                                WaterDict.remove c acc.traps
                         in
-                        case open |> List.map (\o -> ( worth o lifted, o )) |> List.sortBy (Tuple.first >> negate) |> List.head of
+                        case Pond.waterCells acc.site |> List.filter (\o -> not (WaterDict.member o others) && standsAlone others o && not (insideFence o acc)) |> List.map (\o -> ( worth o, o )) |> List.sortBy (Tuple.first >> negate) |> List.head of
                             Just ( rich, to ) ->
                                 if rich > worthMoving * poor && rich > 0 then
-                                    { lifted | traps = WaterDict.insert to trap lifted.traps, shifted = List.filter (\e -> e.now /= c) acc.shifted }
+                                    { acc | traps = WaterDict.insert to trap others, shifted = List.filter (\e -> e.now /= c) acc.shifted }
 
                                 else
                                     acc
@@ -2234,6 +2224,13 @@ tendTraps w =
 
     else
         w
+
+
+{-| 上下左右のマスに、罠がないか
+-}
+standsAlone : WaterDict Trap -> WaterCell -> Bool
+standsAlone traps c =
+    not (List.any (\n -> WaterDict.member n traps) (Pond.neighbors c))
 
 
 {-| 仲間が罠を移すのは、いまの場所の何倍入りそうなときか
@@ -2634,7 +2631,7 @@ conversionTargets w =
 
 
 {-| 罠を置く場所：水があって罠のない岸辺のマスのうち、置いてある罠からいちばん離れた所。
-岸辺が埋まっていれば沖の浅場も使う
+ほかの罠と上下左右に並ばない所を優先し、岸辺が埋まっていれば沖の浅場も使う
 -}
 openSpot : World -> Maybe WaterCell
 openSpot w =
@@ -2658,6 +2655,13 @@ openSpot w =
                 |> List.minimum
                 |> Maybe.withDefault 1000
 
+        spacing c =
+            if standsAlone w.traps c then
+                1
+
+            else
+                0
+
         siting c =
             case Pond.footing dd (Pond.waterTile c) of
                 Submerged d ->
@@ -2668,7 +2672,7 @@ openSpot w =
     in
     Pond.waterCells w.site
         |> List.filter free
-        |> List.map (\c -> ( ( siting c, distance c ), c ))
+        |> List.map (\c -> ( ( spacing c, siting c, distance c ), c ))
         |> List.sortWith (\( a, _ ) ( b, _ ) -> compare b a)
         |> List.head
         |> Maybe.map Tuple.second
