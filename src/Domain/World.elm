@@ -49,6 +49,8 @@ module Domain.World exposing
     , trapsPlaced
     , trapsWorking
     , haulsByHand
+    , diggers
+    , haulers
     , netters
     , waterTemperature
     )
@@ -2286,6 +2288,33 @@ netters w =
         0
 
 
+{-| 罠を見て回っている仲間の数（罠を任せる）。協力者が増えても1人のまま
+-}
+haulers : World -> Int
+haulers w =
+    if knows TrapSquad w && trapsWorking w && WaterDict.size w.traps > 0 then
+        clamp 0 1 (workers w - netters w)
+
+    else
+        0
+
+
+{-| 巣穴を掘って回っている仲間の数（巣穴掘りを任せる）。掘る季節だけ、代表の1人
+-}
+diggers : World -> Int
+diggers w =
+    if digsNow w then
+        clamp 0 1 (workers w - netters w - haulers w)
+
+    else
+        0
+
+
+digsNow : World -> Bool
+digsNow w =
+    knows BurrowSquad w && Calendar.within ( 243, 58 ) w.date && trapsWorking w
+
+
 netSpots : Int
 netSpots =
     1
@@ -2295,7 +2324,7 @@ netSpots =
 -}
 squadDig : World -> World
 squadDig w =
-    if knows BurrowSquad w && Calendar.within ( 243, 58 ) w.date && trapsWorking w then
+    if digsNow w then
         let
             dd =
                 drawdownNow w

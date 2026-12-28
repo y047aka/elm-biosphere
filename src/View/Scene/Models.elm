@@ -3,7 +3,7 @@ module View.Scene.Models exposing
     , beetle, burrow, cage, carp, continuous, crayfish, dragonfly, egret, funa, juvenile, loach, medaka, scorpion, snail
     , pads, weeds, canalNet
     , fence, tub, tubSpots
-    , damFlowers, netter, person, landscape, rice
+    , damFlowers, digger, hauler, netter, person, landscape, rice
     , bush, hut, shaded
     )
 
@@ -471,6 +471,53 @@ netter shirt =
             , stick 5 Wood ( 0.022, 0.022 ) ( -0.12, 0, 0.72 ) ( 0.9, 0, 0.33 )
             , List.range 0 9 |> List.concatMap (\k -> stick 4 WoodDark ( 0.022, 0.022 ) (rim k) (rim (k + 1)))
             , lathe 10 White [ ( 0.03, -0.16, 0.5 ), ( 0.13, -0.1, 0.7 ), ( 0.21, 0, 1 ) ] |> move 1.12 0 0.36
+            ]
+        )
+
+
+{-| 罠を見て回る協力者。捕れたザリガニを入れるバケツを、体の前に提げる
+-}
+hauler : Paint -> Model
+hauler shirt =
+    figure shirt
+        (List.concat
+            [ both
+                (\s ->
+                    stick 6 shirt ( 0.06, 0.05 ) ( 0, 0.15 * s, 0.6 ) ( 0.27, 0.13 * s, 0.52 )
+                        ++ (ball 6 4 Skin |> grow 0.055 |> move 0.29 (0.13 * s) 0.52)
+                )
+            , lathe 12 Buoy [ ( 0, 0.24, 0 ), ( 0.12, 0.24, 0.2 ), ( 0.17, 0.5, 0.9 ), ( 0.14, 0.5, 1 ), ( 0.12, 0.42, 0.4 ), ( 0, 0.42, 0.3 ) ] |> move 0.36 0 0
+            ]
+        )
+
+
+{-| シャベルを両手で持った協力者。`raised` は、土をすくい上げたところ
+-}
+digger : Bool -> Paint -> Model
+digger raised shirt =
+    let
+        hand x y z =
+            ball 6 4 Skin |> grow 0.055 |> move x y z
+
+        -- 握りの端、下の手、刃の付け根、刃の先
+        { grip, low, neck, tip } =
+            if raised then
+                { grip = ( 0.08, -0.1, 0.5 ), low = ( 0.42, 0.04, 0.6 ), neck = ( 0.86, 0.06, 0.74 ), tip = ( 1.12, 0.06, 0.84 ) }
+
+            else
+                { grip = ( 0.2, -0.08, 0.86 ), low = ( 0.42, 0.04, 0.52 ), neck = ( 0.62, 0.05, 0.2 ), tip = ( 0.76, 0.05, -0.04 ) }
+
+        at ( x, y, z ) =
+            hand x y z
+    in
+    figure shirt
+        (List.concat
+            [ stick 6 shirt ( 0.06, 0.05 ) ( 0, 0.15, 0.6 ) low
+            , stick 6 shirt ( 0.06, 0.05 ) ( 0, -0.15, 0.6 ) grip
+            , at low
+            , at grip
+            , stick 5 Wood ( 0.026, 0.026 ) grip neck
+            , stick 6 Metal ( 0.12, 0.07 ) neck tip
             ]
         )
 

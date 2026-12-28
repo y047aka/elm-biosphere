@@ -20,7 +20,7 @@ import Camera3d exposing (Camera3d)
 import Direction3d
 import Domain.Calendar as Calendar exposing (Season(..))
 import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), State(..))
-import Domain.Management exposing (TrapKind(..))
+import Domain.Management as Management exposing (Tool(..), TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..))
 import Domain.Pond as Pond exposing (Cell, Footing(..), Site(..), Tile, WaterCell)
 import Domain.Restoring as Restoring
@@ -403,10 +403,15 @@ view scene config given =
             let
                 frame =
                     frameFor world
+
+                round =
+                    trapRound frame world
             in
             List.concat
                 [ if World.trapsWorking world then
-                    List.map (trap frame (configFor world.site)) (WaterDict.toList world.traps)
+                    List.map
+                        (\( c, t ) -> trap frame (configFor world.site) ( c, t ) |> Scene3d.translateBy (Vector3d.meters 0 0 (hoisted round c)))
+                        (WaterDict.toList world.traps)
 
                   else
                     -- 池干しの間は、協力者が引き上げている
@@ -419,8 +424,9 @@ view scene config given =
                   else
                     []
                 , volunteers frame world
-                , walker frame world
+                , trapWork frame round
                 , netWork frame world
+                , burrowWork frame world
                 ]
 
         animals world =
@@ -1138,6 +1144,16 @@ netters =
     Array.fromList (List.map Models.netter [ Palette.ShirtYellow, Palette.ShirtPink, Palette.ShirtBlue, Palette.ShirtGreen ])
 
 
+hauler : Model
+hauler =
+    Models.hauler Palette.ShirtGreen
+
+
+digging : { down : Model, up : Model }
+digging =
+    { down = Models.digger False Palette.ShirtPink, up = Models.digger True Palette.ShirtPink }
+
+
 someone : Int -> Model
 someone k =
     Array.get (modBy 4 k) people |> Maybe.withDefault Models.crayfish
@@ -1150,7 +1166,7 @@ volunteers frame world =
     let
         -- 池に入っている人の分だけ、堤の列は短くなる
         n =
-            World.workers world - World.netters world - List.length (walker frame world)
+            World.workers world - World.netters world - World.haulers world - World.diggers world
 
         -- 並び始めの位置と、並べる幅。小さな池では、堤のまんなかに寄せる
         ( west, breadth ) =
@@ -1373,112 +1389,273 @@ onLoop { heart, loop } turn =
 -}
 netWork : Frame -> World -> List (Entity Space)
 netWork frame world =
+    if World.netters world > 0 then
+        let
+            dd =
+                World.drawdownNow world
+
+            shallows c =
+                let
+                    depth =
+                        (Pond.waterTile c).baseDepth - dd
+                in
+                depth > 0.05 && depth < 0.4
+        in
+        makeRounds frame
+            { spots = workplaces shallows world
+            , from = 0.5
+            , step = 2
+
+            -- 池の中の方を向き、網を左右に動かしてすくう
+            , facing = \( x, y ) -> atan2 (frame.pool.heart.y - y) (frame.pool.heart.x - x) + 0.55 * sin (frame.time * 2.2)
+            , model = \_ -> Array.get 0 netters |> Maybe.withDefault Models.crayfish
+            }
+
+    else
+        []
+
+
+{-| 「巣穴掘りを任せる」を習得してから、掘る季節（9月〜2月）に、岸辺の土手をシャベルで掘って回る協力者
+（網の協力者とは逆に回る。この動きは数に影響しない）
+-}
+burrowWork : Frame -> World -> List (Entity Space)
+burrowWork frame world =
+    if World.diggers world > 0 then
+        let
+            dd =
+                World.drawdownNow world
+
+            bank c =
+                List.length (Pond.neighbors c) < 4 && Management.reach Spade (Pond.footing dd (Pond.waterTile c)) /= Nothing
+        in
+        makeRounds frame
+            { spots = workplaces bank world
+            , from = 0.75
+            , step = -2
+
+            -- 岸の方を向く
+            , facing = \( x, y ) -> atan2 (y - frame.pool.heart.y) (x - frame.pool.heart.x)
+            , model =
+                \walking ->
+                    if not walking && sin (frame.time * 3.6) < 0 then
+                        digging.down
+
+                    else
+                        digging.up
+            }
+
+    else
+        []
+
+
+{-| 協力者が作業できるマス。池をひと回りする順に並べる
+-}
+workplaces : (WaterCell -> Bool) -> World -> Array WaterCell
+workplaces fit world =
+    Pond.waterCells world.site
+        |> List.filter (\c -> fit c && not (World.insideFence c world) && not (WaterDict.member c world.traps))
+        |> List.sortBy Pond.bearing
+        |> Array.fromList
+
+
+{-| 1か所で数秒はたらいては、`step` か所先へ歩く協力者。`from` は、始める場所（池をひと回りするうちのどこか）
+-}
+makeRounds : Frame -> { spots : Array WaterCell, from : Float, step : Int, facing : ( Float, Float ) -> Float, model : Bool -> Model } -> List (Entity Space)
+makeRounds frame { spots, from, step, facing, model } =
     let
-        n =
-            World.netters world
+        clock =
+            frame.time / 9
 
-        dd =
-            World.drawdownNow world
+        turn =
+            floor clock
 
-        spots =
-            if n == 0 then
-                Array.empty
+        -- 最後の3割で、次の場所へ歩く
+        walking =
+            clamp 0 1 ((clock - toFloat turn - 0.7) / 0.3)
+
+        spot i =
+            Array.get (modBy (max 1 (Array.length spots)) (floor (from * toFloat (Array.length spots)) + i * step)) spots |> Maybe.map (Pond.waterTile >> Ground.centerOf)
+    in
+    Maybe.map2
+        (\( x0, y0 ) ( x1, y1 ) ->
+            let
+                ( x, y ) =
+                    ( x0 + (x1 - x0) * walking, y0 + (y1 - y0) * walking )
+            in
+            wader frame
+                (model (walking > 0))
+                ( x, y )
+                (if walking > 0 then
+                    atan2 (y1 - y0) (x1 - x0)
+
+                 else
+                    facing ( x, y )
+                )
+        )
+        (spot turn)
+        (spot (turn + 1))
+        |> Maybe.map List.singleton
+        |> Maybe.withDefault []
+
+
+{-| 胴長で水に入っている協力者
+-}
+wader : Frame -> Model -> ( Float, Float ) -> Float -> Entity Space
+wader frame model ( x, y ) heading =
+    put frame
+        model
+        { x = x
+        , y = y
+        , z = swimZ frame 0.36 x y + 0.04 * abs (sin (frame.time * 5))
+        , heading = heading
+        , size = 1.1
+        }
+
+
+{-| 「罠を任せる」を習得してから、罠を順に見て回る協力者。罠のそばで立ち止まって引き上げ、次の罠へ岸際を歩く
+（回収は毎日まとめて済んでいて、この動きは数に影響しない）
+-}
+trapWork : Frame -> Maybe Round -> List (Entity Space)
+trapWork frame round =
+    case round of
+        Just { at, heading } ->
+            [ wader frame hauler at heading ]
+
+        Nothing ->
+            []
+
+
+{-| 見て回っている協力者が、その罠を引き上げている高さ
+-}
+hoisted : Maybe Round -> WaterCell -> Float
+hoisted round c =
+    case Maybe.andThen .hoisting round of
+        Just ( cell, lift ) ->
+            if cell == c then
+                lift
 
             else
-                Pond.waterCells world.site
-                    |> List.filter
-                        (\c ->
-                            let
-                                depth =
-                                    (Pond.waterTile c).baseDepth - dd
-                            in
-                            depth > 0.05 && depth < 0.4 && not (World.insideFence c world) && not (WaterDict.member c world.traps)
-                        )
-                    |> List.sortBy Pond.bearing
-                    |> Array.fromList
+                0
 
-        count =
-            Array.length spots
-
-        stay =
-            9
-
-        worker k =
-            let
-                clock =
-                    frame.time / stay + hash (k * 11)
-
-                turn =
-                    floor clock
-
-                -- 最後の3割で、次の場所へ歩く
-                walking =
-                    clamp 0 1 ((clock - toFloat turn - 0.7) / 0.3)
-
-                spot i =
-                    Array.get (modBy count (k * count // n + i * 2)) spots |> Maybe.map (Pond.waterTile >> Ground.centerOf)
-            in
-            Maybe.map2
-                (\( x0, y0 ) ( x1, y1 ) ->
-                    let
-                        ( x, y ) =
-                            ( x0 + (x1 - x0) * walking, y0 + (y1 - y0) * walking )
-
-                        heading =
-                            if walking > 0 then
-                                atan2 (y1 - y0) (x1 - x0)
-
-                            else
-                                -- 池の中の方を向き、網を左右に動かしてすくう
-                                atan2 (frame.pool.heart.y - y) (frame.pool.heart.x - x) + 0.55 * sin (frame.time * 2.2 + toFloat k)
-                    in
-                    put frame
-                        (Array.get (modBy 4 k) netters |> Maybe.withDefault Models.crayfish)
-                        { x = x
-                        , y = y
-                        , z = swimZ frame 0.36 x y + 0.04 * abs (sin (frame.time * 5 + toFloat k))
-                        , heading = heading
-                        , size = 1.1
-                        }
-                )
-                (spot turn)
-                (spot (turn + 1))
-    in
-    if count == 0 then
-        []
-
-    else
-        List.range 0 (n - 1) |> List.filterMap worker
+        Nothing ->
+            0
 
 
-{-| 罠を見て回る協力者。胴長で岸際の水に入り、眺めの時計で池を1周し続ける
-（「罠を任せる」を習得してから。回収は毎日まとめて済んでいて、この動きは数に影響しない）
+type alias Round =
+    { at : ( Float, Float ), heading : Float, hoisting : Maybe ( WaterCell, Float ) }
+
+
+{-| 罠を見て回る協力者の、いまの居場所と、引き上げている罠。
+
+池を回る時計は一定の速さで進み、罠のある向きの前後では、その罠のそばに立ち止まる。
+罠が増えたり動いたりしても、居場所が大きく飛ばないようにするため
+
 -}
-walker : Frame -> World -> List (Entity Space)
-walker frame world =
-    if WaterDict.size world.traps > 0 && World.knows TrapSquad world && World.trapsWorking world then
-        let
-            turn =
-                frame.time / 45
-
-            ( x, y ) =
-                onLoop frame.pool turn
-
-            ( nextX, nextY ) =
-                onLoop frame.pool (turn + 0.004)
-        in
-        [ put frame
-            (someone 1)
-            { x = x
-            , y = y
-            , z = swimZ frame 0.36 x y + 0.04 * abs (sin (frame.time * 5))
-            , heading = atan2 (nextY - y) (nextX - x)
-            , size = 1.1
-            }
-        ]
+trapRound : Frame -> World -> Maybe Round
+trapRound frame world =
+    if World.haulers world == 0 then
+        Nothing
 
     else
-        []
+        let
+            { heart, loop } =
+                frame.pool
+
+            -- 1周の秒数。歩く速さが、どの池でもだいたい同じになるようにする
+            lap =
+                clamp 45 90 (Array.foldl (+) 0 loop * 2 * pi / toFloat loopSteps / 0.5)
+
+            fraction x =
+                x - toFloat (floor x)
+
+            now =
+                fraction (frame.time / lap)
+
+            stopAt c =
+                let
+                    ( x, y ) =
+                        Ground.centerOf (Pond.waterTile c)
+                in
+                { cell = c, x = x, y = y, turn = fraction (-(atan2 (y - heart.y) (x - heart.x)) / (2 * pi)) }
+
+            -- ほとんど同じ向きに並んだ罠は、1つだけに寄る
+            spaced stop kept =
+                case kept of
+                    last :: _ ->
+                        if stop.turn - last.turn < 0.02 then
+                            kept
+
+                        else
+                            stop :: kept
+
+                    [] ->
+                        [ stop ]
+
+            stops =
+                WaterDict.toList world.traps |> List.map (Tuple.first >> stopAt) |> List.sortBy .turn |> List.foldl spaced []
+
+            -- 罠の手前（岸に沿った側の、少し池寄り）に立つ。通り道からのずれで表す
+            offset stop =
+                let
+                    ( px, py ) =
+                        onLoop frame.pool stop.turn
+
+                    a =
+                        -2 * pi * stop.turn
+                in
+                ( stop.x - 0.8 * sin a - 0.35 * cos a - px, stop.y + 0.8 * cos a - 0.35 * sin a - py )
+        in
+        Maybe.map2
+            (\from to ->
+                let
+                    gap =
+                        if from.cell == to.cell then
+                            1
+
+                        else
+                            fraction (to.turn - from.turn)
+
+                    gone =
+                        fraction (now - from.turn)
+
+                    -- 立ち止まっている時間の半分
+                    hold =
+                        min (1.8 / lap) (0.3 * gap)
+
+                    along u =
+                        let
+                            s =
+                                clamp 0 1 ((u - hold) / (gap - 2 * hold))
+
+                            ( px, py ) =
+                                onLoop frame.pool (from.turn + gap * s)
+
+                            ( ( ax, ay ), ( bx, by ) ) =
+                                ( offset from, offset to )
+                        in
+                        ( px + ax + (bx - ax) * s, py + ay + (by - ay) * s )
+
+                    ( x, y ) =
+                        along gone
+
+                    beside stop left =
+                        { at = ( x, y ), heading = atan2 (stop.y - y) (stop.x - x), hoisting = Just ( stop.cell, 0.45 * sin (pi / 2 * (1 - left / hold)) ) }
+                in
+                if gone < hold then
+                    beside from gone
+
+                else if gone > gap - hold then
+                    beside to (gap - gone)
+
+                else
+                    let
+                        ( nextX, nextY ) =
+                            along (gone + 0.002)
+                    in
+                    { at = ( x, y ), heading = atan2 (nextY - y) (nextX - x), hoisting = Nothing }
+            )
+            (List.sortBy (\s -> fraction (now - s.turn)) stops |> List.head)
+            (List.sortBy (\s -> negate (fraction (now - s.turn))) stops |> List.head)
 
 
 
