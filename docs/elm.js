@@ -10408,8 +10408,8 @@ var $author$project$Domain$Skill$nodeAt = F2(
 				return A6(
 					$author$project$Domain$Skill$Node,
 					0,
-					$elm$core$Maybe$Just(1),
-					3,
+					$elm$core$Maybe$Just(0),
+					2,
 					'⛏️',
 					'巣穴掘り',
 					'水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。');
@@ -10427,7 +10427,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					$author$project$Domain$Skill$Node,
 					1,
 					$elm$core$Maybe$Nothing,
-					3,
+					2,
 					'🪤',
 					'かご罠',
 					'かご罠' + ($elm$core$String$fromInt(
@@ -10519,7 +10519,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					$author$project$Domain$Skill$Node,
 					0,
 					$elm$core$Maybe$Just(2),
-					2,
+					3,
 					'👥',
 					'網を任せる',
 					'身につけた技を仲間に教え、いっしょに捕る。' + ($author$project$Domain$Skill$joining(3) + 'そのうち1人が、たも網を持って池に入り、毎日1か所ずつ、あなたと同じ腕前で浅場を探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。'));
@@ -32075,7 +32075,7 @@ var $author$project$Domain$Skill$column = function (skill) {
 	switch (skill) {
 		case 0:
 			return 0.5;
-		case 2:
+		case 1:
 			return 0;
 		case 4:
 			return 1;
