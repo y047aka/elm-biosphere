@@ -62,8 +62,7 @@ type Skill
 type Branch
     = Searching
     | Trapping
-    | Community
-    | Level -- 水位
+    | Community -- 地域
     | Channel -- 水路
     | Restoring
 
@@ -159,9 +158,6 @@ opensAt skill =
         Restoring ->
             ValleyPond
 
-        Level ->
-            ValleyPond
-
         Channel ->
             FringePond
 
@@ -189,11 +185,11 @@ stage site =
             3
 
 
-{-| ツリーの2つの株：ザリガニを捕る枝と、池と水に手を入れる枝。広い画面では横に、せまい画面では縦に並べる
+{-| ツリーの2つの株：自分たちでザリガニを捕る枝と、地域の人たちと池に手を入れる枝。広い画面では横に、せまい画面では縦に並べる
 -}
 limbs : List (List Branch)
 limbs =
-    [ [ Searching, Trapping, Community ], [ Restoring, Level, Channel ] ]
+    [ [ Searching, Trapping ], [ Community, Restoring, Channel ] ]
 
 
 type alias Node =
@@ -273,13 +269,13 @@ nodeAt site skill =
             Node Community (Just SundayClass) 2 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
 
         WinterLowering ->
-            Node Level Nothing 2 "📉" "冬の水位下げ" "池を管理する人たちと話し合い、農業用水を使わない冬の間、水を途中まで下げる。サギが浅くなった所へ食べに来て、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移す。毎年10月中旬に、行うかを聞かれる。"
+            Node Restoring Nothing 2 "📉" "冬の水位下げ" "農業用水を使わない冬の間、水を途中まで下げて、サギの歩ける浅場を作る。サギがザリガニを食べに来て、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移して続けられる。毎年10月中旬に、行うかを決める。"
 
         DrainingTogether ->
-            Node Level (Just WinterLowering) 3 "🚰" "池干しと捕獲" ("池干し（底の泥を出して水をためる量を保つための作業）に合わせて捕獲できるようにする。10月中旬に、水位下げか池干しかを選べるようになる。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
+            Node Community (Just SundayClass) 3 "🚰" "池干しと捕獲" ("地域の行事として池干し（底の泥を出して水をためる量を保つための作業）を行い、残った水たまりでまとめて捕る。水草の種が目をさまし、コイも取り除ける。毎年10月中旬に、行うかを決める。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
 
         SheetFence ->
-            Node Level (Just WinterLowering) 2 "🚧" "波板の囲い" "水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
+            Node Community (Just DrainingTogether) 2 "🚧" "波板の囲い" "水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
 
         WeedFence ->
             Node Restoring Nothing 3 "🥬" "水草の囲い" ("協力者が、浅場の1か所（約" ++ metres Restoring.plotWidth ++ "×" ++ metres Restoring.plotHeight ++ "m）を細かい網で囲い、水草の苗を植える。食べられずに育ち、池じゅうへ広がるもとになる。ドラッグで苗ごと動かせる。")
@@ -480,6 +476,9 @@ evidence skill =
         WinterLowering ->
             Just "千葉市の舟田池では、冬に水位を1〜1.5m下げることを続けると減り、1年休むと、また増えました。"
 
+        DrainingTogether ->
+            Just "農林水産省の手引きは、池干しを一斉に捕獲する絶好の機会とし、地域のイベントにすることも提案しています。一方、コイなどの天敵が減って、ザリガニが増える可能性も挙げています。"
+
         SheetFence ->
             Just "ため池の水を抜くとき、水域のまわりをシートで囲い、周辺へ広がるのを防いだ例があります。"
 
@@ -508,49 +507,49 @@ column : Skill -> Float
 column skill =
     case skill of
         DipNetting ->
-            0.5
+            1
 
         SkilledNetting ->
-            0
+            0.5
 
         BurrowDigging ->
-            1
+            1.5
 
         CageTrapping ->
-            3
+            3.5
 
         MoreCages ->
-            2.5
+            3
 
         ManyCages ->
-            2
-
-        TrapSquad ->
-            3
-
-        StrongerBait ->
-            4
-
-        SundayClass ->
-            5
-
-        WeedFence ->
-            0
-
-        CarpRelease ->
-            1
-
-        WinterLowering ->
             2.5
 
+        TrapSquad ->
+            3.5
+
+        StrongerBait ->
+            4.5
+
+        SundayClass ->
+            0.5
+
+        SizeSurvey ->
+            0
+
         DrainingTogether ->
+            1
+
+        WeedFence ->
             2
 
-        SheetFence ->
+        WinterLowering ->
             3
 
-        CanalNet ->
+        CarpRelease ->
             4
+
+        CanalNet ->
+            5
 
         _ ->
             -- 残りは、先に習得するスキルの真下

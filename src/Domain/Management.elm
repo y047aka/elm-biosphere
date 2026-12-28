@@ -77,7 +77,7 @@ module Domain.Management exposing
 
 # 改良と協力者
 
-罠の改良（餌・網目・2部屋の罠）は1段ずつ進む。協力者は、仲間の枝のスキルで増える。
+罠の改良（餌・網目・2部屋の罠）は1段ずつ進む。協力者は、地域の枝のスキルや「網を任せる」で増える。
 2部屋の罠は、置いてあるかご罠を改造して作る。
 
 @docs Gear, conversionSet, initialVolunteers
@@ -465,7 +465,7 @@ conversionSet =
     5
 
 
-{-| 始めの協力者の数。このあとは仲間の枝のスキルで増える
+{-| 始めの協力者の数。このあとは、地域の枝のスキルや「網を任せる」で増える
 -}
 initialVolunteers : Int
 initialVolunteers =

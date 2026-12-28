@@ -36,6 +36,7 @@ type Story
     | LoweringStarted -- 冬の水位下げを始めた
     | EgretsCome -- 水位を下げた池に、サギが食べに来た
     | SummerFalling -- 夏に、池の水が減り始めた
+    | WinterTalkComing -- 9月：来月、冬の水位を決める
     | KaiboriHarvest { caught : Int, stranded : Int, hidden : Bool, carp : Int, traps : Int }
     | SeedBankSprouts
     | CarpReleased
@@ -237,6 +238,9 @@ icon story =
         SummerFalling ->
             "☀️"
 
+        WinterTalkComing ->
+            "🗓️"
+
         KaiboriHarvest _ ->
             "🪣"
 
@@ -351,6 +355,9 @@ title story =
 
         SummerFalling ->
             "夏になり、池の水が減ってきました"
+
+        WinterTalkComing ->
+            "来月は、冬の水位を決める話し合い"
 
         KaiboriHarvest _ ->
             "かいぼりの成果"
@@ -478,6 +485,9 @@ body story =
 
         SummerFalling ->
             "田んぼへ水を送るので、夏のため池は水が減ります。浅い岸辺は干上がり、ザリガニは残った水へ移ります。岸の罠は、仲間が新しい水ぎわへ移します。宮城県大崎市の、捕獲を続けているため池では、夏に水位が2m以上下がることもあります。\n\n秋になって田んぼに水を使わなくなると、水位は少しずつ戻り、罠も元の場所へ戻します。"
+
+        WinterTalkComing ->
+            "田んぼに水を使わなくなる10月中旬に、池を管理する人たちが、冬の間の水位を決めます。ザリガニを減らす方法は2つあり、スキルを習得していると選べます。冬の間に習得したときは、そのときに選べます。\n\n🚰 池干し（「地域」の「池干しと捕獲」）：水を抜いて、大勢で一度に捕ります。水草の種が目をさまし、コイも取り除けます。その間、罠は使えず、巣穴に潜った個体は残ります。\n\n📉 冬の水位下げ（「水辺」）：2月の終わりまで、水を途中まで下げます。浅くなった所で、サギがザリガニを食べます。罠も続けて使えます。"
 
         KaiboriHarvest r ->
             "地域のみんなで一斉に捕獲し、ザリガニを"

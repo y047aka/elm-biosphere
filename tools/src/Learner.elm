@@ -57,7 +57,7 @@ order name =
         -- 罠の1つ目・2つ目…の間に、ほかの枝を1つずつはさむ
         mixed =
             [ DipNetting, CageTrapping, WeedFence, SundayClass, SkilledNetting, RefugeTub ]
-                ++ interleave traps [ NetSquad, WinterLowering, DrainingTogether, BurrowDigging ]
+                ++ interleave traps [ NetSquad, DrainingTogether, WinterLowering, BurrowDigging ]
                 ++ [ BurrowSquad, SheetFence, CanalNet, CanalWatch ]
 
         first some =
@@ -87,10 +87,10 @@ order name =
             first [ SundayClass, SizeSurvey ]
 
         "sheet" ->
-            first [ WinterLowering, SheetFence ]
+            first [ SundayClass, DrainingTogether, SheetFence ]
 
         "level" ->
-            first [ WinterLowering, SheetFence, DrainingTogether ]
+            first [ SundayClass, DrainingTogether, SheetFence, WinterLowering ]
 
         "restore" ->
             first [ WeedFence, RefugeTub ]

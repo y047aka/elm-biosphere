@@ -1655,6 +1655,7 @@ narrate before w extra =
                 , when (classDay w && doy < 158) ClassOpened
                 , when (classDay w) CatchRules
                 , when (doy == 180) SummerFalling
+                , when (doy == 253 && Skill.taught w.site DrainingTogether && not (knows WinterLowering w && knows DrainingTogether w)) WinterTalkComing
                 , when (w.water == Water.Low 7) EgretsCome
                 , when (w.waterway /= Nothing && doy == Waterway.climbingStarts) ClimbersCome
                 , case aim w of
@@ -1986,6 +1987,10 @@ learn s w =
 
         WeedFence ->
             buildFence known
+
+        WinterLowering ->
+            -- この冬は見送っていても、あらためて水位下げを選べる（池干しをした冬は選べない）
+            { known | kaiboriAsked = List.filter ((/=) (Calendar.gameYear w.date)) w.kaiboriAsked }
 
         DrainingTogether ->
             -- この冬の水位をもう決めていても、あらためて池干しを選べる
@@ -2371,7 +2376,7 @@ refreshPlan w =
     in
     if
         w.plan == Nothing
-            && knows WinterLowering w
+            && (knows WinterLowering w || knows DrainingTogether w)
             && not (List.member year w.kaiboriAsked)
             && Result.toMaybe (winterReady w) /= Nothing
     then

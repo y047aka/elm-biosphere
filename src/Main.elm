@@ -2105,7 +2105,7 @@ belongingsPanel w =
                 [ handChip, spadeChip, trapChip ]
             )
         , div [ class "crew" ]
-            [ text ((if Pond.paired w.site then "👥 この池に来ている協力者 " else "👥 協力者 ") ++ String.fromInt (World.workers w) ++ "人（「仲間」の枝のスキルで増える）") ]
+            [ text ((if Pond.paired w.site then "👥 この池に来ている協力者 " else "👥 協力者 ") ++ String.fromInt (World.workers w) ++ "人（「地域」の枝のスキルや「網を任せる」で増える）") ]
         , PondScene.legend
         ]
 
@@ -2577,6 +2577,9 @@ planView model =
         canDrain =
             World.knows DrainingTogether model.world
 
+        canLower =
+            World.knows WinterLowering model.world
+
         full =
             model.world.water == Water.Full
 
@@ -2601,7 +2604,7 @@ planView model =
                             )
                         ]
                     , div [ class "winter-options" ]
-                        ((if full then
+                        ((if full && canLower then
                             [ option LowerWater "📉 水位を下げる" "2月末まで、途中まで下げておく。罠は水ぎわへ移して続けられる。浅くなった所のザリガニをサギが食べ、干上がった巣穴は乾く。" ]
 
                           else
