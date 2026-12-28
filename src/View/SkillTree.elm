@@ -236,7 +236,7 @@ detail config w =
             div [ class ("tree-detail " ++ branchClass (Skill.branch skill)) ]
                 [ div [ class "tree-detail-text" ]
                     [ div [ class "tree-detail-name" ] [ text (Skill.icon skill ++ " " ++ Skill.label skill) ]
-                    , p [] [ text (Skill.description skill) ]
+                    , p [] [ text (Skill.description w.site skill) ]
                     , case Skill.evidence skill of
                         Just why ->
                             p [ class "tree-evidence" ] [ text ("📖 " ++ why) ]

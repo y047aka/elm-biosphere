@@ -53,7 +53,7 @@ mark day pair =
     , upper = pool pair.upper
     , lower = pool pair.lower
     , entered = Maybe.map Waterway.enteredSoFar pair.upper.waterway |> Maybe.withDefault 0
-    , split = Pair.quarters pair
+    , split = Pair.posted pair
     }
 
 
@@ -99,7 +99,13 @@ split : String -> Int -> Pair -> Int
 split plan day pair =
     let
         now =
-            Pair.quarters pair
+            Pair.posted pair
+
+        everyone =
+            pair.upper.crew.volunteers
+
+        quarters n =
+            round (toFloat (everyone * n) / 4)
 
         month =
             Calendar.month pair.upper.date
@@ -109,26 +115,30 @@ split plan day pair =
     in
     case ( String.toInt plan, plan ) of
         ( Just n, _ ) ->
-            n
+            quarters n
 
         ( _, "season" ) ->
             -- 上ってくる数の多い時期だけ、小さな池を厚くする
             if month >= 8 && month <= 10 then
-                2
+                quarters 2
 
             else
-                1
+                quarters 1
 
         ( _, "need" ) ->
-            -- 目標に遠いほうへ、月に1つ分ずつ寄せる
-            if modBy 30 day /= 0 then
+            -- 目標に遠いほうへ、10日に1人ずつ寄せる
+            if modBy 10 day /= 0 then
                 now
 
             else if near pair.upper < near pair.lower then
-                min 3 (now + 1)
+                min (quarters 3) (now + 1)
 
             else
                 max 0 (now - 1)
+
+        ( _, "leave" ) ->
+            -- 分け方にさわらない
+            now
 
         _ ->
             -- 大きな池を先に、そのあと半分ずつ
@@ -136,7 +146,7 @@ split plan day pair =
                 0
 
             else
-                2
+                quarters 2
 
 
 try : Command -> Pair -> Pair
@@ -175,7 +185,7 @@ run c =
                         split c.plan n pair
 
                     placed =
-                        if want /= Pair.quarters pair then
+                        if want /= Pair.posted pair then
                             try (Allot want) pair
 
                         else

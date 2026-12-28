@@ -1494,7 +1494,13 @@ pond model =
             , plates =
                 case model.partner of
                     Just lower ->
-                        [ ( model.world.site, plateView 1 model.world ), ( lower.site, plateView -1 lower ) ]
+                        let
+                            ( above, below ) =
+                                ( World.workers model.world, World.workers lower )
+                        in
+                        [ ( model.world.site, plateView { upper = above + 1, spare = below } model.world )
+                        , ( lower.site, plateView { upper = above - 1, spare = above } lower )
+                        ]
 
                     Nothing ->
                         []
@@ -1517,22 +1523,11 @@ pond model =
             div [ class "pond-note" ] [ text "池を準備しています…" ]
 
 
-{-| 池の名札：来ている仲間と、置いてある罠の数。「＋」で、もう1つの池から仲間と罠を回す（全体の4分の1ずつ）。
-`toward` は、押したときに里はずれの池の分が増えるか減るか
+{-| 池の名札：来ている仲間と、置いてある罠の数。「＋」で、もう1つの池から仲間を1人回す（世話をしている罠も一緒に移る）。
+`upper` は、押したあとに里はずれの池にいる人数
 -}
-plateView : Int -> World -> Html Msg
-plateView toward w =
-    let
-        share =
-            w.share.quarters
-
-        upper =
-            if w.share.rest then
-                4 - share
-
-            else
-                share
-    in
+plateView : { upper : Int, spare : Int } -> World -> Html Msg
+plateView { upper, spare } w =
     div [ class "pond-plate" ]
         [ div [ class "plate-words" ]
             [ span [ class "plate-name" ]
@@ -1551,10 +1546,10 @@ plateView toward w =
             ]
         , button
             [ class "plate-more"
-            , title "もう1つの池から、仲間と罠を回す"
-            , attribute "aria-label" (Pond.siteName w.site ++ "に、仲間と罠を回す")
-            , Html.Attributes.disabled (share == 4)
-            , onClick (Issue (Allot (upper + toward)))
+            , title "もう1つの池から、仲間を1人回す（世話をしている罠も移る）"
+            , attribute "aria-label" (Pond.siteName w.site ++ "に、仲間を1人回す")
+            , Html.Attributes.disabled (spare == 0)
+            , onClick (Issue (Allot upper))
             ]
             [ text "＋" ]
         ]

@@ -1,7 +1,7 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
     , Kit, locals, starting, all, branches, branch, parent, cost, tier, column, columns, rows
-    , label, icon, description, cages, people, carp, stopping
+    , label, icon, description, cages, conversions, people, carp, stopping
     , Deed(..), deed, evidence
     , pointsFrom, caughtFor
     )
@@ -10,7 +10,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, Kit, locals, starting, all, branches, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, people, carp, stopping
+@docs Skill, Branch, Kit, locals, starting, all, branches, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, conversions, people, carp, stopping
 
 
 # 1度だけのこと
@@ -191,7 +191,14 @@ type alias Node =
 
 
 node : Skill -> Node
-node skill =
+node =
+    nodeAt ValleyPond
+
+
+{-| 池によって、罠の数の説明が変わる
+-}
+nodeAt : Site -> Skill -> Node
+nodeAt site skill =
     case skill of
         QuickHands ->
             Node Searching Nothing 1 "✋" "手際よく I" "探って捕るときの手際がよくなり、1回に捕れる数の上限が、始めの1.5倍になる。ザリガニが多いほど効く。"
@@ -209,16 +216,24 @@ node skill =
             Node Searching Nothing 5 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
 
         CageTrapping ->
-            Node Trapping Nothing 4 "🪤" "かご罠" ("かご罠" ++ String.fromInt M.cagesPerStep ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
+            Node Trapping Nothing 4 "🪤" "かご罠" ("かご罠" ++ String.fromInt (cages site CageTrapping) ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
 
         MoreCages ->
-            Node Trapping (Just CageTrapping) 2 "➕" "罠を増やす I" (moreCages 2 ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
+            Node Trapping (Just CageTrapping) 2 "➕" "罠を増やす I" (moreCages site skill ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
 
         ManyCages ->
-            Node Trapping (Just MoreCages) 3 "➕" "罠を増やす II" (moreCages 3 ++ "岸のすき間が、さらに埋まる。")
+            Node Trapping (Just MoreCages) 3 "➕" "罠を増やす II" (moreCages site skill ++ "岸のすき間が、さらに埋まる。")
 
         CageNetwork ->
-            Node Trapping (Just ManyCages) 4 "➕" "罠を増やす III" (moreCages 4 ++ "約9mおきに並び、岸のどこにいても近くに罠がある。")
+            Node Trapping (Just ManyCages) 4 "➕" "罠を増やす III" (moreCages site skill
+                    ++ (if Pond.paired site then
+                            ""
+
+                        else
+                            "約9mおきに並び、"
+                       )
+                    ++ "岸のどこにいても近くに罠がある。"
+                )
 
         StrongerBait ->
             Node Trapping (Just CageTrapping) 2 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。"
@@ -227,7 +242,7 @@ node skill =
             Node Trapping (Just StrongerBait) 2 "🔧" "罠の改良 II" "すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
 
         TwinRooms ->
-            Node Trapping (Just FinerMesh) 4 "🔧" "罠の改良 III" ("まわりにザリガニが多い罠" ++ String.fromInt M.conversionSet ++ "個を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）")
+            Node Trapping (Just FinerMesh) 4 "🔧" "罠の改良 III" ("まわりにザリガニが多い罠" ++ String.fromInt (conversions site) ++ "個を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）")
 
         FishingDay ->
             Node Community Nothing 1 "🎣" "釣り大会" ("1度だけの催し。習得したその場で開き、岸辺の大きな個体をまとめて釣る。" ++ joining FishingDay ++ "水温が低い11月下旬〜3月は開けない。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
@@ -305,32 +320,50 @@ joining skill =
     "協力者が" ++ String.fromInt (people skill) ++ "人増える。"
 
 
-{-| 罠を増やすスキルの説明の始まり：`step` 段目で合わせて何個になるか
+{-| 罠を増やすスキルの説明の始まり：合わせて何個になるか
 -}
-moreCages : Int -> String
-moreCages step =
-    "かご罠を" ++ String.fromInt M.cagesPerStep ++ "個増やし、合わせて" ++ String.fromInt (step * M.cagesPerStep) ++ "個にする。"
+moreCages : Site -> Skill -> String
+moreCages site skill =
+    "かご罠を" ++ String.fromInt (doubled site M.cagesPerStep) ++ "個増やし、合わせて" ++ String.fromInt (cages site skill) ++ "個にする。"
 
 
 {-| そのスキルまで習得したときの、罠の合計（1段ごとに `M.cagesPerStep` 個ずつ、`M.maxTraps` 個まで）
 -}
-cages : Skill -> Int
-cages skill =
+cages : Site -> Skill -> Int
+cages site skill =
     case skill of
         CageTrapping ->
-            M.cagesPerStep
+            doubled site M.cagesPerStep
 
         MoreCages ->
-            2 * M.cagesPerStep
+            doubled site (2 * M.cagesPerStep)
 
         ManyCages ->
-            3 * M.cagesPerStep
+            doubled site (3 * M.cagesPerStep)
 
         CageNetwork ->
-            M.maxTraps
+            doubled site M.maxTraps
 
         _ ->
             0
+
+
+{-| 「罠の改良 III」で改造するかご罠の数
+-}
+conversions : Site -> Int
+conversions site =
+    doubled site M.conversionSet
+
+
+{-| 2つの池を並行して手入れするときは、罠を2池分（2倍）持つ
+-}
+doubled : Site -> Int -> Int
+doubled site n =
+    if Pond.paired site then
+        2 * n
+
+    else
+        n
 
 
 {-| 習得すると増える協力者の数
@@ -523,9 +556,9 @@ label =
     node >> .label
 
 
-description : Skill -> String
-description =
-    node >> .description
+description : Site -> Skill -> String
+description site =
+    nodeAt site >> .description
 
 
 
@@ -551,7 +584,7 @@ pointsFrom site caught =
 
   - 小さな池：15・38・69・108…（間隔は8ずつ広がる）。始めは次々に習得し、だんだんゆっくりになる
   - 谷あいの池：いつも同じ間隔。始めから多く捕れるので、広くとる。後半は捕れる数が減るので、間隔は広げない
-  - 里はずれの池と下の大きな池：2つの池と水路で捕った数を合わせて数える。100匹から始めて、6匹ずつ間隔が広がる
+  - 里はずれの池と下の大きな池：2つの池と水路で捕った数を合わせて数える。100匹から始めて、8匹ずつ間隔が広がる
 
 -}
 caughtFor : Site -> Int -> Int
@@ -564,7 +597,7 @@ caughtFor site n =
             200 * n
 
         FringePond ->
-            100 * n + 3 * n * (n - 1)
+            100 * n + 4 * n * (n - 1)
 
         LakePond ->
-            100 * n + 3 * n * (n - 1)
+            100 * n + 4 * n * (n - 1)

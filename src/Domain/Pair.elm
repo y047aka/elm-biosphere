@@ -1,4 +1,4 @@
-module Domain.Pair exposing (Pair, begin, step, apply, settled, quarters)
+module Domain.Pair exposing (Pair, begin, step, apply, settled, posted)
 
 {-| 水路でつながった2つの池を、一緒に手入れする（3つ目のステージ）。
 
@@ -10,7 +10,7 @@ module Domain.Pair exposing (Pair, begin, step, apply, settled, quarters)
     （実際の大きな池は、ここで描く池より10倍以上広く、上る分は全体のごく一部になる）
   - 水生昆虫は、もう1つの池からも飛んでくる
 
-@docs Pair, begin, step, apply, settled, quarters
+@docs Pair, begin, step, apply, settled, posted
 
 -}
 
@@ -34,24 +34,29 @@ begin opening seed =
     { upper = World.init FringePond opening Skill.locals seed
     , lower = World.init LakePond opening Skill.locals (seed + 1)
     }
-        |> allot 2
+        |> (\pair -> allot ((pair.upper.crew.volunteers + 1) // 2) pair)
 
 
-{-| 里はずれの池に回している分（4つ分のうちいくつか）
+{-| 里はずれの池に回している人数。残りの人は、下の大きな池にいる
 -}
-quarters : Pair -> Int
-quarters pair =
-    pair.upper.share.quarters
+posted : Pair -> Int
+posted pair =
+    World.workers pair.upper
 
 
+{-| 里はずれの池に `n` 人を回す。罠は、世話をする人についていく
+-}
 allot : Int -> Pair -> Pair
 allot n pair =
     let
+        everyone =
+            pair.upper.crew.volunteers
+
         up =
-            clamp 0 4 n
+            clamp 0 everyone n
     in
-    { upper = World.allot { quarters = up, rest = False } pair.upper
-    , lower = World.allot { quarters = 4 - up, rest = True } pair.lower
+    { upper = World.allot { here = up, among = everyone, rest = False } pair.upper
+    , lower = World.allot { here = everyone - up, among = everyone, rest = True } pair.lower
     }
 
 

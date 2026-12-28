@@ -631,7 +631,7 @@ woods valley =
             rooted (1000 + k) (x + 1.0 * (hash (k * 5 + 7) - 0.5)) (y + 0.9 * (hash (k * 9 + 5) - 0.5))
 
         o =
-            Ground.origin TerracePond
+            Ground.origin (Ground.upperOf valley)
 
         -- どちらの谷でも、奥の池の座標で置いてから谷の座標に直す
         rooted seed x y =
@@ -650,9 +650,16 @@ woods valley =
             List.range -2 17
                 |> List.concatMap (\j -> [ 14.6, 16.4, 18.2, 20, 21.8, 23.6 ] |> List.concatMap (\x -> [ ( x, toFloat j * 1.6 ), ( -x, toFloat j * 1.6 ) ]))
 
-        -- 棚田の池の石垣と堤の道には植えない
+        -- 上の池の石垣と堤の道には植えない
         onWall p =
-            abs (p.y - 9.2) < 1.9 || abs (p.y - o.y + 6.8) < 0.7
+            (case valley of
+                Ground.Hillside ->
+                    abs (p.y - 9.2) < 1.9
+
+                Ground.Lakeside ->
+                    abs (p.y - o.y + 8.1) < 1
+            )
+                || abs (p.y - o.y + 6.8) < 0.7
     in
     List.indexedMap spot (north ++ sides)
         |> List.filter (\p -> hash (p.seed * 19) < 0.86 && not (onWall p))
@@ -812,7 +819,7 @@ damWorks site =
             0.45
 
         posts =
-            List.range -11 11 |> List.filter (\i -> abs (toFloat i - 2.6) > 1 && not (Ground.isUpper site && abs (toFloat i - Ground.canal.x) < 0.8)) |> List.map toFloat
+            List.range -11 11 |> List.filter (\i -> abs (toFloat i - 2.6) > 1 && not (Ground.isUpper site && abs (toFloat i - (Ground.canal (Ground.valleyOf site)).x) < 0.8)) |> List.map toFloat
     in
     List.concat
         [ box Stone ( 0.75, 0.55, 0.75 ) |> move 2.6 -6.05 0.1
@@ -823,13 +830,16 @@ damWorks site =
         ]
 
 
-{-| 上の池の水路：堤を越える水の道、石の岸と水、途中の集水ます
+{-| 上の池の水路：堤を越える水の道、石の岸と水、途中の集水ます（あれば）
 -}
-canalWorks : Shape
-canalWorks =
+canalWorks : Ground.Valley -> Shape
+canalWorks valley =
     let
-        { x, mouth, front } =
-            Ground.canal
+        { x, mouth, front, sump } =
+            Ground.canal valley
+
+        level =
+            Ground.canalLevel valley
 
         deep =
             0.7
@@ -841,7 +851,7 @@ canalWorks =
         fall k =
             let
                 ( y, top ) =
-                    ( -5.95 - 0.3 * toFloat k, max (0.5 - 0.022 * toFloat (k * k)) (Ground.height TerracePond x (-5.95 - 0.3 * toFloat k) + 0.1) )
+                    ( -5.95 - 0.3 * toFloat k, max (0.5 - 0.022 * toFloat (k * k)) (Ground.height (Ground.upperOf valley) x (-5.95 - 0.3 * toFloat k) + 0.1) )
             in
             run Stream 0.7 top (y - 0.15) (y + 0.15) 0
                 ++ both (\s -> run Stone 0.16 (top + 0.12) (y - 0.15) (y + 0.15) (0.42 * s))
@@ -856,21 +866,20 @@ canalWorks =
                     mouth - 0.25 * (toFloat k + 0.5)
 
                 top =
-                    Ground.canalLevel y
+                    level y
             in
             run Stream 0.8 top (y - 0.13) (y + 0.13) 0
                 ++ both (\s -> run Stone 0.16 (top + 0.14) (y - 0.13) (y + 0.13) (0.45 * s))
 
-        pit =
-            Ground.canalLevel sump.y
+        -- 集水ます
+        pit y =
+            run Stone 1.7 (level y + 0.18) (y - 0.7) (y + 0.7) 0
+                ++ run Stream 1.3 (level y + 0.2) (y - 0.5) (y + 0.5) 0
     in
     List.concat
         [ List.range 0 5 |> List.concatMap fall
         , List.range 0 (pieces - 1) |> List.concatMap reach
-
-        -- 集水ます
-        , run Stone 1.7 (pit + 0.18) (sump.y - 0.7) (sump.y + 0.7) 0
-        , run Stream 1.3 (pit + 0.2) (sump.y - 0.5) (sump.y + 0.5) 0
+        , Maybe.map pit sump |> Maybe.withDefault []
         ]
 
 
@@ -880,10 +889,10 @@ canalNet : Model
 canalNet =
     let
         { x, net } =
-            Ground.canal
+            Ground.canal Ground.Lakeside
 
         level =
-            Ground.canalLevel net
+            Ground.canalLevel Ground.Lakeside net
 
         ( low, high ) =
             ( level - 0.1, level + 0.75 )
@@ -893,13 +902,6 @@ canalNet =
         , List.range -3 3 |> List.concatMap (\k -> stick 4 Cage ( 0.022, 0.022 ) ( x + 0.18 * toFloat k, net, low ) ( x + 0.18 * toFloat k, net, high ))
         , List.range 0 4 |> List.concatMap (\k -> stick 4 Cage ( 0.022, 0.022 ) ( x - 0.6, net, low + 0.2 * toFloat k ) ( x + 0.6, net, low + 0.2 * toFloat k ))
         ]
-
-
-{-| 集水ますの場所
--}
-sump : { x : Float, y : Float }
-sump =
-    { x = Ground.canal.x, y = Ground.canal.sump }
 
 
 {-| 草むら。池のまわりと堤の法面に散らす
@@ -962,7 +964,7 @@ rice valley h =
                 |> List.map (\i -> -12.6 + 0.42 * toFloat i)
                 |> List.indexedMap
                     (\i x ->
-                        if Ground.besideCanal TerracePond x y then
+                        if Ground.besideCanal (Ground.upperOf valley) x y then
                             []
 
                         else
@@ -970,10 +972,19 @@ rice valley h =
                     )
 
         upper =
-            Ground.origin TerracePond
+            Ground.origin (Ground.upperOf valley)
+
+        fields =
+            -- 里はずれの池の谷では、池を大きく写すため、田んぼを省く
+            case valley of
+                Ground.Hillside ->
+                    List.range -1 7
+
+                Ground.Lakeside ->
+                    []
     in
     unshaded
-        (List.range -1 7
+        (fields
             |> List.concatMap
                 (\field ->
                     List.range 0 329
@@ -1064,7 +1075,7 @@ inValley site p =
 
 alwaysThere : Site -> Shape
 alwaysThere site =
-    List.concat [ List.concat (reeds site), List.concat (rocks site), if site == ValleyPond then pier else [], if Ground.isUpper site then canalWorks else [], damWorks site, planted site (hutSpot site).x (hutSpot site).y hut ]
+    List.concat [ List.concat (reeds site), List.concat (rocks site), if site == ValleyPond then pier else [], if Ground.isUpper site then canalWorks (Ground.valleyOf site) else [], damWorks site, planted site (hutSpot site).x (hutSpot site).y hut ]
 
 
 buildingShadows : Site -> Shape

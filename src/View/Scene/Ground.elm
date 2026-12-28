@@ -1,4 +1,4 @@
-module View.Scene.Ground exposing (Look, Valley(..), valleyOf, pondsIn, isUpper, upperOf, lowerOf, besideCanal, canal, canalLevel, bedOf, centerOf, extent, height, image, inPaddy, lay, levelAt, origin, riceRow, shoreAt, terraceRows, terrain, waterVertices)
+module View.Scene.Ground exposing (Look, Valley(..), valleyOf, pondsIn, isUpper, upperOf, lowerOf, besideCanal, canal, canalLevel, climb, bedOf, centerOf, extent, height, image, inPaddy, lay, levelAt, origin, riceRow, shoreAt, terraceRows, terrain, waterVertices)
 
 {-| 立体の池の地形。
 
@@ -7,13 +7,14 @@ module View.Scene.Ground exposing (Look, Valley(..), valleyOf, pondsIn, isUpper,
 谷は2つある。1つ目の谷には2つの池が並ぶ。手前に谷あいのため池、その奥の一段高い所に棚田の小さな池。
 谷ぜんぶの座標は、谷あいのため池の座標と同じ。棚田の小さな池は、`origin` だけずらした自分の座標を持つ。
 いちばん奥は里山の斜面、いちばん手前は堤の下の田んぼ。棚田の池の前後には、石垣で区切った田んぼが段々に続く。
-2つ目の谷は、里はずれの池と、水路でつながった下の大きな池。並びと `origin` は、1つ目の谷と同じ。
+2つ目の谷は、里はずれの池と、水路でつながった下の大きな池。2つの池を大きく写せるよう、間と手前の田んぼは描かない。
 
 -}
 
 import Array exposing (Array)
 import Domain.Calendar exposing (Season(..))
 import Domain.Pond as Pond exposing (Cell, Site(..), Terrain(..), Tile)
+import Domain.Waterway as Waterway
 import Length exposing (Meters)
 import Point3d
 import Scene3d.Mesh as Mesh
@@ -96,7 +97,8 @@ origin site =
             { x = -1.5, y = 19, z = 1.85 }
 
         FringePond ->
-            { x = -1.5, y = 19, z = 1.85 }
+            -- 2つの池を大きく写せるよう、間の水田を省いて近づける
+            { x = -1.5, y = 16, z = 1.3 }
 
         LakePond ->
             { x = 0, y = 0, z = 0 }
@@ -208,32 +210,91 @@ bands site =
             [ ( -10.65, -8.85 ), ( 3.6, 5.45 ), ( 6.6, 8.45 ) ]
 
         FringePond ->
-            [ ( -10.65, -8.85 ) ]
+            []
 
         LakePond ->
             []
 
 
-{-| 棚田の小さな池：堤の下から、田んぼの間を通って谷あいのため池へ向かう水路。棚田の池の座標で、
-`x` は横の位置、`mouth` は堤の下の水路口、`sump` は途中の集水ます、`net` は網を張る所、`front` は手前の端
+{-| `x` は横の位置、`mouth` は堤の下の水路口、`net` は網を張る所、`sump` は途中の集水ます（あれば）、`front` は手前の端
 -}
-canal : { x : Float, mouth : Float, net : Float, sump : Float, front : Float }
-canal =
-    { x = 3.5, mouth = -7.5, net = -8.1, sump = -9.7, front = foot - (origin TerracePond).y - 0.2 }
+type alias Canal =
+    { x : Float, mouth : Float, net : Float, sump : Maybe Float, front : Float }
 
 
-{-| 水路が谷あいのため池に入る所の、奥行き方向の位置（谷の座標）
+{-| 水路。描くたびに何度も使うので、谷ごとに1度だけ求める
 -}
-foot : Float
-foot =
-    shoreAt ValleyPond ((origin TerracePond).x + 3.5)
+canal : Valley -> Canal
+canal valley =
+    case valley of
+        Hillside ->
+            hillsideCanal
+
+        Lakeside ->
+            lakesideCanal
 
 
-{-| 水路の水面の高さ（棚田の池の座標）。段々に合わせて下り、谷あいのため池の水面で終わる
+hillsideCanal : Canal
+hillsideCanal =
+    dig Hillside
+
+
+lakesideCanal : Canal
+lakesideCanal =
+    dig Lakeside
+
+
+{-| 上の池の堤の下から、下の池へ向かう水路（上の池の座標）
 -}
-canalLevel : Float -> Float
-canalLevel y =
-    max (0.01 - (origin TerracePond).z) (height TerracePond canal.x (min canal.mouth y) + 0.19)
+dig : Valley -> Canal
+dig valley =
+    let
+        x =
+            3.5
+
+        o =
+            origin (upperOf valley)
+
+        front =
+            shoreAt (lowerOf valley) (o.x + x) - o.y - 0.2
+    in
+    { x = x
+    , mouth = -7.5
+    , net = climb front Waterway.netAt
+    , sump =
+        case valley of
+            Hillside ->
+                Just -9.7
+
+            Lakeside ->
+                Nothing
+    , front = front
+    }
+
+
+{-| 水路を上る道のり（下の端が0、池に入る所が1）→ 奥行き方向の位置。`front` は水路の手前の端
+-}
+climb : Float -> Float -> Float
+climb front at =
+    let
+        bottom =
+            front + 0.3
+    in
+    bottom + (-5.9 - bottom) * at
+
+
+{-| 水路の水面の高さ（上の池の座標）。段々に合わせて下り、下の池の水面で終わる
+-}
+canalLevel : Valley -> Float -> Float
+canalLevel valley y =
+    let
+        site =
+            upperOf valley
+
+        { x, mouth } =
+            canal valley
+    in
+    max (0.01 - (origin site).z) (height site x (min mouth y) + 0.19)
 
 
 {-| 水路のきわか（田んぼ・草・花・人を置かない所）
@@ -241,15 +302,29 @@ canalLevel y =
 besideCanal : Site -> Float -> Float -> Bool
 besideCanal site x0 y0 =
     let
+        valley =
+            valleyOf site
+
         ( here, there ) =
-            ( origin site, origin TerracePond )
+            ( origin site, origin (upperOf valley) )
 
         ( x, y ) =
             ( x0 + here.x - there.x, y0 + here.y - there.y )
+
+        way =
+            canal valley
+
+        bySump =
+            case way.sump of
+                Just sump ->
+                    abs (x - way.x) < 1.25 && abs (y - sump) < 1.1
+
+                Nothing ->
+                    False
     in
-    (y < canal.mouth + 0.6)
-        && (y > canal.front - 0.6)
-        && (abs (x - canal.x) < 0.95 || (abs (x - canal.x) < 1.25 && abs (y - canal.sump) < 1.1))
+    (y < way.mouth + 0.6)
+        && (y > way.front - 0.6)
+        && (abs (x - way.x) < 0.95 || bySump)
 
 
 {-| 横の位置 `x` での、奥の岸の奥行き方向の位置
@@ -348,7 +423,7 @@ lay valley x y =
             own (lowerOf valley) x v
 
         o =
-            origin TerracePond
+            origin (upperOf valley)
 
         upper v =
             o.z + own (upperOf valley) (x - o.x) (v - o.y)
@@ -363,7 +438,11 @@ lay valley x y =
         band =
             0.95 + side
     in
-    if y <= 7.6 then
+    if valley == Lakeside then
+        -- 2つの池が隣り合い、石垣1つで段になる
+        lower (min 7.2 y) * (1 - k 7.2 7.8) + upper (max 7.8 y) * k 7.2 7.8
+
+    else if y <= 7.6 then
         lower y
 
     else if y >= 10.8 then
@@ -574,9 +653,12 @@ image valley season =
                     )
 
         upper =
-            origin TerracePond
+            origin (upperOf valley)
 
-        -- 棚田の池のすぐ下の石垣
+        way =
+            canal valley
+
+        -- 上の池のすぐ下の石垣
         footing =
             rect "#8f8877" ( -34, upper.y - 8.8 ) ( 34, upper.y - 8.2 )
                 :: (List.range 0 259 |> List.map (\k -> blob (if modBy 2 k == 0 then "#b3ab98" else "#6f6959") 0.9 ( -33.8 + 0.26 * toFloat k, upper.y - 8.7 + 0.4 * hash (k * 11) ) (0.12 + 0.06 * hash (k * 13))))
@@ -657,10 +739,20 @@ image valley season =
             -- 堤の上の道
             ++ [ "<g filter='url(#soft)'>", rect c.path ( -34, upper.y - 6.85 ) ( 34, upper.y - 6.25 ), "</g>" ]
             ++ [ "<g filter='url(#soft)'>", rect c.path ( -34, -6.85 ) ( 34, -6.25 ), "</g>" ]
-            ++ paddies
+            ++ (if valley == Hillside then
+                    paddies
+
+                else
+                    []
+               )
             ++ footing
             ++ terraces
-            ++ [ rect c.ridge ( upper.x + canal.x - 1, upper.y - 10.65 ) ( upper.x + canal.x + 1, upper.y - 8.85 ) ]
+            ++ (if way.sump == Nothing then
+                    []
+
+                else
+                    [ rect c.ridge ( upper.x + way.x - 1, upper.y - 10.65 ) ( upper.x + way.x + 1, upper.y - 8.85 ) ]
+               )
             ++ [ "<g filter='url(#soft)'>" ]
             ++ shore c.sand 0.55 1.15
             ++ shore "#6f5638" 1 0.7

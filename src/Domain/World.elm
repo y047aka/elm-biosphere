@@ -142,10 +142,11 @@ type alias World =
     }
 
 
-{-| 仲間と罠の分け方：4つ分のうちいくつを回すか。端数で合計が変わらないよう、`rest` の池は、もう一方の残りをもらう
+{-| 仲間と罠の分け方：`among` 人のうち `here` 人がこの池に来る。罠は、世話をする人についていくので、同じ割合で分かれる。
+端数で合計が変わらないよう、`rest` の池は、もう一方の残りをもらう
 -}
 type alias Share =
-    { quarters : Int, rest : Bool }
+    { here : Int, among : Int, rest : Bool }
 
 
 {-| 1匹も捕れない日が続いているか。
@@ -345,7 +346,7 @@ init site opening carried seedValue =
                     Nothing
             , entering = []
             , allied = 0
-            , share = { quarters = 4, rest = False }
+            , share = { here = 1, among = 1, rest = False }
             , nearby = Nothing
             , source = 1
             }
@@ -1767,7 +1768,7 @@ gear w =
 -}
 trapsOwned : World -> Int
 trapsOwned w =
-    List.map Skill.cages w.learned |> List.maximum |> Maybe.withDefault 0 |> portion w
+    List.map (Skill.cages w.site) w.learned |> List.maximum |> Maybe.withDefault 0 |> portion w
 
 
 {-| 仲間や罠の数のうち、この池に回す分
@@ -1775,14 +1776,17 @@ trapsOwned w =
 portion : World -> Int -> Int
 portion w n =
     let
-        part quarters =
-            round (toFloat (n * quarters) / 4)
+        { here, among, rest } =
+            w.share
+
+        part people =
+            round (toFloat (n * people) / toFloat (max 1 among))
     in
-    if w.share.rest then
-        n - part (4 - w.share.quarters)
+    if rest then
+        n - part (among - here)
 
     else
-        part w.share.quarters
+        part here
 
 
 {-| この池に来ている協力者の数
@@ -1806,7 +1810,7 @@ allot share w0 =
                 |> List.partition (\( _, t ) -> Trap.kind t == ContinuousTrap)
 
         kept =
-            List.take (portion w M.conversionSet) twins
+            List.take (portion w (Skill.conversions w.site)) twins
                 |> (\ts -> ts ++ List.take (trapsOwned w - List.length ts) single)
     in
     readyTraps { w | traps = List.foldl (\( c, t ) -> WaterDict.insert c t) WaterDict.empty kept }
@@ -1853,7 +1857,16 @@ handiness tool w =
 clubSearch : World -> World
 clubSearch w =
     if knows RemovalClub w && w.water == Full then
-        searchShallows (portion w (w.crew.volunteers // 2)) (Calendar.daysElapsed w.date * 11) w
+        let
+            -- 2つの池に分かれると人数が奇数になりやすいので、余った1人は1日おきに探る
+            spare =
+                if Pond.paired w.site then
+                    modBy 2 (Calendar.daysElapsed w.date)
+
+                else
+                    0
+        in
+        searchShallows ((workers w + spare) // 2) (Calendar.daysElapsed w.date * 11) w
 
     else
         w
@@ -2142,7 +2155,7 @@ conversionTargets w =
     WaterDict.toList w.traps
         |> List.filter (\( _, t ) -> Trap.kind t == CageTrap)
         |> List.sortBy (\( c, _ ) -> negate (Crayfish.adultsTotal (patchAt c w).crayfish))
-        |> List.take (portion w M.conversionSet * (if knows TwinRooms w then 1 else 0) - trapsPlaced ContinuousTrap w)
+        |> List.take (portion w (Skill.conversions w.site) * (if knows TwinRooms w then 1 else 0) - trapsPlaced ContinuousTrap w)
 
 
 {-| 罠を置く場所：水があって罠のない岸辺のマスのうち、置いてある罠からいちばん離れた所。

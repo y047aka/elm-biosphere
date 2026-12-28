@@ -120,7 +120,12 @@ stage : Shot -> { width : Float, height : Float, top : Float, bottom : Float, pi
 stage shot area =
     let
         upper =
-            Ground.origin TerracePond
+            case shot of
+                Both ->
+                    Ground.origin FringePond
+
+                _ ->
+                    Ground.origin TerracePond
 
         -- 棚田の池は、画面いっぱいになるまで大きく写す。`far`〜`near` は収めたい奥行きの範囲（堤の下の人まで）、
         -- `tall` はその範囲の高さ（谷あいの池だけを写すときを1とする）
@@ -139,14 +144,21 @@ stage shot area =
 
                 Both ->
                     if area.width < area.height then
-                        { zoom = 1.02, far = upper.y + 3.4, near = -8.2, tall = 1.75, x = -0.4, z = 0 }
+                        { zoom = 1.02, far = upper.y + 2.2, near = -8.2, tall = 1.5, x = -0.4, z = 0 }
 
                     else
-                        { zoom = 1, far = upper.y + 5.5, near = -8.2, tall = 2.35, x = 0, z = 0 }
+                        { zoom = 1, far = upper.y + 2.6, near = -8.2, tall = 1.85, x = 0, z = 0 }
 
         -- 縦長の画面ほど上から見下ろし、池を縦に大きく見せる
         pitch =
-            max roomy (clamp 39 64 (39 + (1.45 - area.width / area.height) * 32))
+            max roomy (clamp 39 steepest (39 + (1.45 - area.width / area.height) * 32))
+
+        steepest =
+            if shot == Both then
+                70
+
+            else
+                64
 
         -- 横長でも上下に余裕があれば、少し見下ろして池を大きく見せる（48度まで）
         roomy =
@@ -505,8 +517,16 @@ view scene config given =
 plate : Stage -> ( Site, Html msg ) -> Html msg
 plate st ( site, content ) =
     let
+        -- 縦長の画面では、大きな池の名札を手前の草地に置く（奥に立てると、上の池の人を隠す）
+        below =
+            st.width < st.height && not (Ground.isUpper site)
+
         ( x, y ) =
-            projectIn (Ground.origin site) st plateSpot.x (Ground.shoreAt site plateSpot.x + 0.9) 0.4
+            if below then
+                projectIn (Ground.origin site) st 0 -8.8 0
+
+            else
+                projectIn (Ground.origin site) st plateSpot.x (Ground.shoreAt site plateSpot.x + 0.9) 0.4
 
         percent v whole =
             String.fromFloat (100 * v / whole) ++ "%"
@@ -518,7 +538,7 @@ plate st ( site, content ) =
             else
                 { x = -5.5 }
     in
-    Html.div [ H.class "pond-plate-spot", H.style "left" (percent x st.width), H.style "top" (percent y st.height) ] [ content ]
+    Html.div [ H.classList [ ( "pond-plate-spot", True ), ( "below", below ) ], H.style "left" (percent x st.width), H.style "top" (percent y st.height) ] [ content ]
 
 
 {-| 模型1つが表す数
@@ -1113,7 +1133,7 @@ volunteers frame world =
                     -- 水路の上には立たない
                     x =
                         if Ground.isUpper world.site && Ground.besideCanal world.site along y then
-                            Ground.canal.x - 1.2
+                            (Ground.canal (Ground.valleyOf world.site)).x - 1.2
 
                         else
                             along
@@ -1135,22 +1155,22 @@ volunteers frame world =
 canalSpot : Frame -> Float -> { y : Float, z : Float }
 canalSpot frame at =
     let
-        bottom =
-            Ground.canal.front + 0.3
+        way =
+            Ground.canal Ground.Lakeside
 
         y =
-            bottom + (-5.9 - bottom) * at
+            Ground.climb way.front at
 
-        mouth =
-            Ground.canalLevel Ground.canal.mouth
+        level =
+            Ground.canalLevel Ground.Lakeside
     in
     { y = y
     , z =
-        if y < Ground.canal.mouth then
-            Ground.canalLevel y
+        if y < way.mouth then
+            level y
 
         else if y < -5.8 then
-            mouth + (0.55 - mouth) * min 1 ((y - Ground.canal.mouth) / 0.9)
+            level way.mouth + (0.55 - level way.mouth) * min 1 ((y - way.mouth) / 0.9)
 
         else
             frame.level
@@ -1172,7 +1192,7 @@ climbers frame dayProgress world =
             in
             put frame
                 Models.crayfish
-                { x = Ground.canal.x + 0.2 * sin (frame.time * 0.8 + sway)
+                { x = (Ground.canal Ground.Lakeside).x + 0.2 * sin (frame.time * 0.8 + sway)
                 , y = y
                 , z = z
                 , heading = pi / 2 + 0.35 * sin (frame.time * 2.2 + sway)
@@ -1188,10 +1208,10 @@ tallies : Frame -> Float -> World -> List (Svg msg)
 tallies frame dayProgress world =
     let
         ( x, y ) =
-            projectIn frame.origin frame.stage (Ground.canal.x + 0.6) -4.4 1
+            projectIn frame.origin frame.stage ((Ground.canal Ground.Lakeside).x + 0.6) -4.4 1
 
         ( netX, netY ) =
-            canalSpot frame Waterway.netAt |> (\at -> projectIn frame.origin frame.stage Ground.canal.x at.y (at.z + 1))
+            canalSpot frame Waterway.netAt |> (\at -> projectIn frame.origin frame.stage (Ground.canal Ground.Lakeside).x at.y (at.z + 1))
 
         tally { day, count, netted } =
             let
