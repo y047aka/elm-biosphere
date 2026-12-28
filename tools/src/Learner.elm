@@ -58,7 +58,7 @@ order name =
         mixed =
             [ QuickHands, DipNetting, CageTrapping, WeedFence, SundayClass, SkilledNetting, RefugeTub ]
                 ++ interleave traps [ NetSquad, WinterLowering, DrainingTogether, BurrowDigging ]
-                ++ [ BurrowSquad, SummerLevel, SheetFence, CanalNet, CanalWatch ]
+                ++ [ BurrowSquad, SheetFence, CanalNet, CanalWatch ]
 
         first some =
             some ++ List.filter (\s -> not (List.member s some)) mixed
@@ -86,14 +86,11 @@ order name =
         "people" ->
             first [ SundayClass, SizeSurvey ]
 
-        "summer" ->
-            first [ SummerLevel ]
-
         "sheet" ->
             first [ WinterLowering, SheetFence ]
 
         "level" ->
-            first [ WinterLowering, SummerLevel, SheetFence, DrainingTogether ]
+            first [ WinterLowering, SheetFence, DrainingTogether ]
 
         "restore" ->
             first [ WeedFence, RefugeTub ]

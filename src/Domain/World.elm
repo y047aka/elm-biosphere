@@ -1654,7 +1654,7 @@ narrate before w extra =
                 , when (Natives.get Dragonfly after.natives >= 500 * room w) DragonflyBoom
                 , when (classDay w && doy < 158) ClassOpened
                 , when (classDay w) CatchRules
-                , when (Pond.paired w.site && doy == 180) SummerFalling
+                , when (doy == 180) SummerFalling
                 , when (w.water == Water.Low 7) EgretsCome
                 , when (w.waterway /= Nothing && doy == Waterway.climbingStarts) ClimbersCome
                 , case aim w of
@@ -2083,22 +2083,11 @@ allot share w0 =
     readyTraps { landed | traps = List.foldl (\( c, t ) -> WaterDict.insert c t) WaterDict.empty kept }
 
 
-{-| 水位が下がったとき、仲間が罠と捕る場所を水ぎわに合わせるか
+{-| 水位が下がったとき、仲間が罠と捕る場所を水ぎわに合わせるか（夏の農業用水でも、冬の水位下げでも。池干しの間は引き上げておく）
 -}
 followsWater : World -> Bool
 followsWater w =
-    if drawdownNow w <= 0 then
-        False
-
-    else
-        case w.water of
-            Full ->
-                -- 夏の農業用水
-                knows SummerLevel w
-
-            _ ->
-                -- 冬の水位下げ
-                not (Water.isDrained w.water)
+    drawdownNow w > 0 && not (Water.isDrained w.water)
 
 
 {-| 干上がった罠を、いちばん近い水ぎわへ移す。元の場所に水が戻ったら、そこへ帰す

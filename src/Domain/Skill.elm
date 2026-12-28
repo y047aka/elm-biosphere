@@ -50,7 +50,6 @@ type Skill
     | WinterLowering -- 冬に水位を途中まで下げる
     | DrainingTogether -- 池干しに合わせて捕獲する
     | SheetFence -- 池のまわりを波板で囲う
-    | SummerLevel -- 夏に水が減ったら、罠と捕る場所を水ぎわに合わせる
     | WeedFence -- 水草の囲いを1か所に作る
     | RefugeTub -- 避難ビオトープの容器を置く
     | CanalNet -- 水路の網
@@ -141,7 +140,6 @@ all =
     , WinterLowering
     , DrainingTogether
     , SheetFence
-    , SummerLevel
     , CanalNet
     , CanalWatch
     ]
@@ -165,12 +163,7 @@ opensAt skill =
             ValleyPond
 
         Level ->
-            if skill == SummerLevel then
-                -- 夏に水が減るのは、3つ目のステージの池だけ
-                FringePond
-
-            else
-                ValleyPond
+            ValleyPond
 
         Channel ->
             FringePond
@@ -293,9 +286,6 @@ nodeAt site skill =
 
         SheetFence ->
             Node Level (Just WinterLowering) 2 "🚧" "波板の囲い" "水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
-
-        SummerLevel ->
-            Node Level Nothing 2 "☀️" "夏の水位に合わせる" "田んぼに水を使う夏は、池の水が減り、岸辺が干上がる。仲間が、干上がった罠を新しい水ぎわへ移し、網を任せた仲間も、ザリガニの集まった水ぎわを探るようになる。"
 
         WeedFence ->
             Node Restoring Nothing 3 "🥬" "水草の囲い" ("協力者が、浅場の1か所（約" ++ metres Restoring.plotWidth ++ "×" ++ metres Restoring.plotHeight ++ "m）を細かい網で囲い、水草の苗を植える。食べられずに育ち、池じゅうへ広がるもとになる。ドラッグで苗ごと動かせる。")
@@ -499,9 +489,6 @@ evidence skill =
         SheetFence ->
             Just "ため池の水を抜くとき、水域のまわりをシートで囲い、周辺へ広がるのを防いだ例があります。"
 
-        SummerLevel ->
-            Just "宮城県大崎市の、捕獲を続けているため池では、農業用水に使う夏に、水位が2m以上下がることもあります。"
-
         SizeSurvey ->
             Just "捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、大きく外れることもあります。農林水産省の手引きでは、捕れる個体が小さくなることも、減ってきた目安の1つです。"
 
@@ -568,11 +555,8 @@ column skill =
         SheetFence ->
             3
 
-        SummerLevel ->
-            4
-
         CanalNet ->
-            5
+            4
 
         _ ->
             -- 残りは、先に習得するスキルの真下

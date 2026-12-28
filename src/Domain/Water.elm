@@ -44,7 +44,7 @@ module Domain.Water exposing
 -}
 
 import Domain.Calendar as Calendar exposing (Date)
-import Domain.Pond as Pond exposing (Footing(..), Site)
+import Domain.Pond as Pond exposing (Footing(..), Site(..))
 
 
 
@@ -198,7 +198,7 @@ level site date regime =
     max (drawdown site regime) (irrigated site date)
 
 
-{-| 夏に、田んぼへ水を送って減る分（m）。下に田んぼの広がる、3つ目のステージの2つの池だけで起こる。
+{-| 夏に、田んぼへ水を送って減る分（m）。どの池も下に田んぼがあるので、毎年起こる。
 6月中旬から減り、8月にいちばん低くなり、9月下旬までに戻る（量と時期は仮定）
 -}
 irrigated : Site -> Date -> Float
@@ -207,16 +207,19 @@ irrigated site date =
         doy =
             toFloat (Calendar.dayOfYear date)
     in
-    if Pond.paired site then
-        summerDrop * clamp 0 1 (min ((doy - 165) / 40) ((265 - doy) / 30))
-
-    else
-        0
+    summerDrop site * clamp 0 1 (min ((doy - 165) / 40) ((265 - doy) / 30))
 
 
-summerDrop : Float
-summerDrop =
-    0.25
+{-| いちばん減ったときの量（m、仮定）。棚田の小さな池は浅いので、少なくする
+-}
+summerDrop : Site -> Float
+summerDrop site =
+    case site of
+        TerracePond ->
+            0.1
+
+        _ ->
+            0.25
 
 
 {-| 水を抜いている・干している最中（生きものが干上がる期間）
