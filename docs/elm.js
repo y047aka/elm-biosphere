@@ -10263,6 +10263,7 @@ var $author$project$Domain$Skill$FinerMesh = 11;
 var $author$project$Domain$Skill$ManyCages = 8;
 var $author$project$Domain$Skill$MoreCages = 7;
 var $author$project$Domain$Skill$QuickHands = 0;
+var $author$project$Domain$Skill$ReadingCover = 3;
 var $author$project$Domain$Skill$RefugeTub = 21;
 var $author$project$Domain$Skill$RemovalClub = 14;
 var $author$project$Domain$Skill$SizeSurvey = 15;
@@ -10393,7 +10394,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					2,
 					'🥅',
 					'たも網 II',
-					'網さばきが上達し、1回に捕れる数の上限が、「たも網 I」の2倍になる。捕獲の会の仲間にも教える。');
+					'網さばきが上達し、1回に捕れる数の上限が、「たも網 I」の2倍になる。');
 			case 1:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -10402,7 +10403,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					2,
 					'🥅',
 					'たも網 I',
-					'手掴みの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。捕獲の会の仲間も、たも網を使う。');
+					'手掴みの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。');
 			case 3:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -10411,7 +10412,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					2,
 					'👀',
 					'隠れ場所を読む',
-					'石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。捕獲の会の仲間にも教える。');
+					'石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。');
 			case 4:
 				return A6($author$project$Domain$Skill$Node, 0, $elm$core$Maybe$Nothing, 4, '⛏️', '巣穴掘り', '水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。');
 			case 5:
@@ -10500,17 +10501,17 @@ var $author$project$Domain$Skill$nodeAt = F2(
 			case 14:
 				return A6(
 					$author$project$Domain$Skill$Node,
-					2,
-					$elm$core$Maybe$Just(13),
+					0,
+					$elm$core$Maybe$Just(3),
 					2,
 					'👥',
 					'捕獲の会',
-					$author$project$Domain$Skill$joining(14) + '毎日、協力者2人に1回ぶん、浅場を探ってくれる。あなたが身につけた「たも網」なども使う。協力者が多いほど、巣穴掘りの準備も速くなる。');
+					'身につけた技を仲間に教え、いっしょに捕る。' + ($author$project$Domain$Skill$joining(14) + '毎日、協力者2人に1回ぶん、あなたと同じ腕前で浅場を探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。'));
 			case 15:
 				return A6(
 					$author$project$Domain$Skill$Node,
 					2,
-					$elm$core$Maybe$Just(14),
+					$elm$core$Maybe$Just(13),
 					2,
 					'📊',
 					'大きさを測る調査',
@@ -10631,7 +10632,7 @@ var $author$project$Domain$Skill$starting = function (site) {
 					[0, 1, 2, 6]);
 			default:
 				return _List_fromArray(
-					[0, 1, 2, 6, 7, 8, 10, 11, 13, 14, 15, 20, 21, 16, 17]);
+					[0, 1, 2, 3, 14, 6, 7, 8, 10, 11, 13, 15, 20, 21, 16, 17]);
 		}
 	}();
 	return {
@@ -17242,7 +17243,6 @@ var $author$project$Domain$Disturbance$calmDown = function (_v0) {
 			d));
 };
 var $author$project$Domain$Management$OutOfReach = {$: 8};
-var $author$project$Domain$Skill$ReadingCover = 3;
 var $author$project$Domain$Crayfish$Grasping = 1;
 var $author$project$Domain$Management$bias = function (tool) {
 	switch (tool) {
@@ -31682,7 +31682,7 @@ var $author$project$View$SkillTree$detail = F2(
 	});
 var $author$project$Domain$Skill$CageNetwork = 9;
 var $author$project$Domain$Skill$all = _List_fromArray(
-	[0, 1, 2, 3, 4, 5, 6, 7, 10, 8, 11, 9, 12, 13, 14, 15, 20, 21, 24, 25, 26, 27, 16, 17, 18, 19, 22, 23]);
+	[0, 1, 2, 3, 14, 4, 5, 6, 7, 10, 8, 11, 9, 12, 13, 15, 20, 21, 24, 25, 26, 27, 16, 17, 18, 19, 22, 23]);
 var $author$project$View$SkillTree$across = function (x) {
 	return A2(
 		$elm$html$Html$Attributes$style,
@@ -31719,8 +31719,6 @@ var $author$project$Domain$Skill$column = function (skill) {
 		case 10:
 			return 3;
 		case 13:
-			return 4.5;
-		case 14:
 			return 4.5;
 		case 15:
 			return 4.5;

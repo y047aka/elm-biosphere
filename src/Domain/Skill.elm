@@ -92,13 +92,14 @@ starting site =
                     [ QuickHands
                     , DipNetting
                     , SkilledNetting
+                    , ReadingCover
+                    , RemovalClub
                     , CageTrapping
                     , MoreCages
                     , ManyCages
                     , StrongerBait
                     , FinerMesh
                     , SundayClass
-                    , RemovalClub
                     , SizeSurvey
                     , WeedFence
                     , RefugeTub
@@ -117,6 +118,7 @@ all =
     , DipNetting
     , SkilledNetting
     , ReadingCover
+    , RemovalClub
     , BurrowDigging
     , BurrowSquad
     , CageTrapping
@@ -127,7 +129,6 @@ all =
     , CageNetwork
     , TwinRooms
     , SundayClass
-    , RemovalClub
     , SizeSurvey
     , WeedFence
     , RefugeTub
@@ -227,13 +228,13 @@ nodeAt site skill =
             Node Searching Nothing 1 "✋" "手掴み I" "手際がよくなり、1回に捕れる数の上限が、始めの1.5倍になる。ザリガニが多いほど効く。"
 
         SkilledNetting ->
-            Node Searching (Just DipNetting) 2 "🥅" "たも網 II" "網さばきが上達し、1回に捕れる数の上限が、「たも網 I」の2倍になる。捕獲の会の仲間にも教える。"
+            Node Searching (Just DipNetting) 2 "🥅" "たも網 II" "網さばきが上達し、1回に捕れる数の上限が、「たも網 I」の2倍になる。"
 
         DipNetting ->
-            Node Searching (Just QuickHands) 2 "🥅" "たも網 I" "手掴みの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。捕獲の会の仲間も、たも網を使う。"
+            Node Searching (Just QuickHands) 2 "🥅" "たも網 I" "手掴みの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。"
 
         ReadingCover ->
-            Node Searching (Just SkilledNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。捕獲の会の仲間にも教える。"
+            Node Searching (Just SkilledNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。"
 
         BurrowDigging ->
             Node Searching Nothing 4 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
@@ -274,10 +275,10 @@ nodeAt site skill =
             Node Community Nothing 1 "🎣" "日曜の親子教室" ("6〜9月の日曜ごとに、親子が岸辺でザリガニを釣る。よく釣れるのは大きな個体。" ++ joining SundayClass ++ "釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
 
         RemovalClub ->
-            Node Community (Just SundayClass) 2 "👥" "捕獲の会" (joining RemovalClub ++ "毎日、協力者2人に1回ぶん、浅場を探ってくれる。あなたが身につけた「たも網」なども使う。協力者が多いほど、巣穴掘りの準備も速くなる。")
+            Node Searching (Just ReadingCover) 2 "👥" "捕獲の会" ("身につけた技を仲間に教え、いっしょに捕る。" ++ joining RemovalClub ++ "毎日、協力者2人に1回ぶん、あなたと同じ腕前で浅場を探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。")
 
         SizeSurvey ->
-            Node Community (Just RemovalClub) 2 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
+            Node Community (Just SundayClass) 2 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
 
         WinterLowering ->
             Node Level Nothing 2 "📉" "冬の水位下げ" "池を管理する人たちと話し合い、農業用水を使わない冬の間、水を途中まで下げる。サギが浅くなった所へ食べに来て、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移す。毎年10月中旬に、行うかを聞かれる。"
@@ -536,9 +537,6 @@ column skill =
             3
 
         SundayClass ->
-            4.5
-
-        RemovalClub ->
             4.5
 
         SizeSurvey ->
