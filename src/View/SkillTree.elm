@@ -65,6 +65,9 @@ branchLabel b =
         Community ->
             "仲間"
 
+        Level ->
+            "水位"
+
         Channel ->
             "水路"
 
@@ -83,6 +86,9 @@ branchClass b =
 
         Community ->
             "branch-people"
+
+        Level ->
+            "branch-level"
 
         Channel ->
             "branch-canal"

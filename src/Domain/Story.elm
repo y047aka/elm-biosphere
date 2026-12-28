@@ -33,6 +33,9 @@ type Story
     | Compensation
     | LowDensityReached
     | KaiboriStarted
+    | LoweringStarted -- 冬の水位下げを始めた
+    | EgretsCome -- 水位を下げた池に、サギが食べに来た
+    | SummerFalling -- 夏に、池の水が減り始めた
     | KaiboriHarvest { caught : Int, stranded : Int, hidden : Bool, carp : Int, traps : Int }
     | SeedBankSprouts
     | CarpReleased
@@ -90,6 +93,9 @@ isMinor story =
             True
 
         KaiboriStarted ->
+            True
+
+        LoweringStarted ->
             True
 
         _ ->
@@ -222,6 +228,15 @@ icon story =
         KaiboriStarted ->
             "🚰"
 
+        LoweringStarted ->
+            "📉"
+
+        EgretsCome ->
+            "🐦"
+
+        SummerFalling ->
+            "☀️"
+
         KaiboriHarvest _ ->
             "🪣"
 
@@ -327,6 +342,15 @@ title story =
 
         KaiboriStarted ->
             "池干し（かいぼり）開始"
+
+        LoweringStarted ->
+            "水位を下げ始めました"
+
+        EgretsCome ->
+            "浅くなった池に、サギが来ました"
+
+        SummerFalling ->
+            "夏になり、池の水が減ってきました"
 
         KaiboriHarvest _ ->
             "かいぼりの成果"
@@ -446,6 +470,15 @@ body story =
         KaiboriStarted ->
             "池の水を抜き始めました。水位が下がると、浅場が干上がり、ザリガニや魚は残った水たまりに集まります。\n\nザリガニの一部は乾燥を避けて巣穴に逃げ込みます。水がなくても湿った巣穴の中で生き延びられるのが、アメリカザリガニの手強いところです。"
 
+        LoweringStarted ->
+            "水位をゆっくり下げ、2月の終わりまで低いままにします。3月に、田んぼで使う水をためます。\n\nいちばん深い所の水は残るので、魚や水生昆虫はそこで冬を越せます。池干しのように、一度にたくさん捕ることはできません。"
+
+        EgretsCome ->
+            "水位を下げると、サギの歩ける浅い所が広がります。サギは、水ぎわに取り残されたザリガニを食べます。\n\n千葉市の舟田池では、冬に水位を下げる年を続けるとアメリカザリガニが減り、1年休むと、また増えました。サギ類に食べられやすくなったことが、理由の1つと考えられています。"
+
+        SummerFalling ->
+            "田んぼへ水を送るので、夏のため池は水が減ります。浅い岸辺は干上がり、ザリガニは残った水へ移ります。岸に置いた罠も、水から出ている間は捕れません。\n\n秋になって田んぼに水を使わなくなると、水位は少しずつ戻ります。"
+
         KaiboriHarvest r ->
             "地域のみんなで一斉に捕獲し、ザリガニを"
                 ++ String.fromInt r.caught
@@ -550,6 +583,12 @@ recurrence story =
             EveryTime
 
         ClassOpened ->
+            EveryTime
+
+        LoweringStarted ->
+            EveryTime
+
+        SummerFalling ->
             EveryTime
 
         KaiboriHarvest _ ->

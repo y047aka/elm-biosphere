@@ -1,9 +1,11 @@
 module Domain.Water exposing
     ( Regime(..)
     , Event(..)
+    , Winter(..)
     , advance
-    , drawdown
+    , level
     , isLowered
+    , isDrained
     , kaiboriSeason
     , label
     , Clarity
@@ -25,7 +27,9 @@ module Domain.Water exposing
 各段階の経過日数を持たせた直和型にすることで、「水抜き中なのに池干しの日数がある」
 といったありえない状態を表現できないようにしている。
 
-@docs Regime, Event, advance, drawdown, isLowered, kaiboriSeason, label
+冬の水位下げは「満水 → 下げる → 低いまま → 戻す → 満水」と進む。池干しと違って水は残り、2月の終わりまで続く。
+
+@docs Regime, Event, Winter, advance, level, isLowered, isDrained, kaiboriSeason, label
 
 
 # 濁り
@@ -53,6 +57,17 @@ type Regime
     | Draining Int
     | Dry Int
     | Refilling Int
+    | Lowering Int
+    | Low Int
+    | Raising Int
+
+
+{-| この冬の水位をどうするか
+-}
+type Winter
+    = LowerWater -- 途中まで下げる
+    | DrainPond -- 池干しをする
+    | KeepWater -- 今年は見送る
 
 
 {-| 段階が切り替わった日に起こる出来事
@@ -60,6 +75,7 @@ type Regime
 type Event
     = DryReached
     | RefillComplete
+    | LevelRestored
 
 
 drainDays : Int
@@ -77,10 +93,29 @@ refillDays =
     25
 
 
+{-| 冬の水位下げで、下げる・戻すのにかかる日数
+-}
+lowerDays : Int
+lowerDays =
+    10
+
+
+raiseDays : Int
+raiseDays =
+    20
+
+
+{-| 冬の水位下げで下げる量（池干しで下げる量を1とした割合。仮定）
+-}
+partway : Float
+partway =
+    0.5
+
+
 {-| 1日進める
 -}
-advance : Regime -> ( Regime, Maybe Event )
-advance regime =
+advance : Date -> Regime -> ( Regime, Maybe Event )
+advance date regime =
     case regime of
         Full ->
             ( Full, Nothing )
@@ -106,8 +141,29 @@ advance regime =
             else
                 ( Refilling (d + 1), Nothing )
 
+        Lowering d ->
+            if d + 1 >= lowerDays then
+                ( Low 0, Nothing )
 
-{-| 現在の水位低下量（m）
+            else
+                ( Lowering (d + 1), Nothing )
+
+        Low d ->
+            if kaiboriSeason date then
+                ( Low (d + 1), Nothing )
+
+            else
+                ( Raising 0, Nothing )
+
+        Raising d ->
+            if d + 1 >= raiseDays then
+                ( Full, Just LevelRestored )
+
+            else
+                ( Raising (d + 1), Nothing )
+
+
+{-| 水の管理で下げている量（m）
 -}
 drawdown : Site -> Regime -> Float
 drawdown site regime =
@@ -124,6 +180,43 @@ drawdown site regime =
         Refilling d ->
             Pond.maxDrawdown site * (1 - toFloat d / toFloat refillDays)
 
+        Lowering d ->
+            partway * Pond.maxDrawdown site * toFloat d / toFloat lowerDays
+
+        Low _ ->
+            partway * Pond.maxDrawdown site
+
+        Raising d ->
+            partway * Pond.maxDrawdown site * (1 - toFloat d / toFloat raiseDays)
+
+
+{-| その日の水位低下量（m）。水の管理で下げた分か、夏に農業用水で減った分
+-}
+level : Site -> Date -> Regime -> Float
+level site date regime =
+    max (drawdown site regime) (irrigated site date)
+
+
+{-| 夏に、田んぼへ水を送って減る分（m）。下に田んぼの広がる、3つ目のステージの2つの池だけで起こる。
+6月中旬から減り、8月にいちばん低くなり、9月下旬までに戻る（量と時期は仮定）
+-}
+irrigated : Site -> Date -> Float
+irrigated site date =
+    let
+        doy =
+            toFloat (Calendar.dayOfYear date)
+    in
+    if Pond.paired site then
+        summerDrop * clamp 0 1 (min ((doy - 165) / 40) ((265 - doy) / 30))
+
+    else
+        0
+
+
+summerDrop : Float
+summerDrop =
+    0.4
+
 
 {-| 水を抜いている・干している最中（生きものが干上がる期間）
 -}
@@ -138,6 +231,18 @@ isLowered regime =
 
         _ ->
             False
+
+
+{-| 池干しの途中か（水抜きから、満水に戻るまで）。罠は引き上げてあり、池では作業ができない
+-}
+isDrained : Regime -> Bool
+isDrained regime =
+    case regime of
+        Refilling _ ->
+            True
+
+        _ ->
+            isLowered regime
 
 
 {-| 池干しができるのは農業用水を使わない10月中旬〜2月
@@ -161,6 +266,15 @@ label regime =
 
         Refilling d ->
             "注水中 (" ++ String.fromInt d ++ "/" ++ String.fromInt refillDays ++ "日)"
+
+        Lowering d ->
+            "水位を下げ中 (" ++ String.fromInt d ++ "/" ++ String.fromInt lowerDays ++ "日)"
+
+        Low _ ->
+            "水位を下げている（2月末まで）"
+
+        Raising d ->
+            "水位を戻し中 (" ++ String.fromInt d ++ "/" ++ String.fromInt raiseDays ++ "日)"
 
 
 
@@ -207,7 +321,7 @@ stepClarity d (Clarity c) =
                 Refilling _ ->
                     0.7
 
-                Full ->
+                _ ->
                     clamp 0.05
                         1
                         (0.35 * (1 - 0.6 * c.settled)

@@ -46,7 +46,10 @@ type Skill
     | SundayClass -- 夏の日曜ごとの親子教室
     | RemovalClub -- 協力者も毎日探る
     | SizeSurvey -- 捕った個体の大きさの記録から、残りの数を大人と子どもに分けて推定する
+    | WinterLowering -- 冬に水位を途中まで下げる
     | DrainingTogether -- 池干しに合わせて捕獲する
+    | SheetFence -- 池のまわりを波板で囲う
+    | SummerLevel -- 夏に水が減ったら、罠と捕る場所を水ぎわに合わせる
     | WeedFence -- 水草の囲いを1か所に作る
     | RefugeTub -- 避難ビオトープの容器を置く
     | CanalNet -- 水路の網
@@ -61,6 +64,7 @@ type Branch
     = Searching
     | Trapping
     | Community
+    | Level -- 水位
     | Channel -- 水路
     | Restoring
 
@@ -98,6 +102,7 @@ starting site =
                     , SizeSurvey
                     , WeedFence
                     , RefugeTub
+                    , WinterLowering
                     , DrainingTogether
                     ]
     in
@@ -124,13 +129,16 @@ all =
     , SundayClass
     , RemovalClub
     , SizeSurvey
-    , DrainingTogether
     , WeedFence
     , RefugeTub
     , CarpRelease
     , MoreCarp
     , ManyCarp
     , CrowdedCarp
+    , WinterLowering
+    , DrainingTogether
+    , SheetFence
+    , SummerLevel
     , CanalNet
     , CanalWatch
     ]
@@ -152,6 +160,14 @@ opensAt skill =
 
         Restoring ->
             ValleyPond
+
+        Level ->
+            if skill == SummerLevel then
+                -- 夏に水が減るのは、3つ目のステージの池だけ
+                FringePond
+
+            else
+                ValleyPond
 
         Channel ->
             FringePond
@@ -184,7 +200,7 @@ stage site =
 -}
 limbs : List (List Branch)
 limbs =
-    [ [ Searching, Trapping, Community ], [ Restoring, Channel ] ]
+    [ [ Searching, Trapping, Community ], [ Restoring, Level, Channel ] ]
 
 
 type alias Node =
@@ -263,8 +279,17 @@ nodeAt site skill =
         SizeSurvey ->
             Node Community (Just RemovalClub) 2 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
 
+        WinterLowering ->
+            Node Level Nothing 3 "📉" "冬の水位下げ" "池を管理する人たちと話し合い、農業用水を使わない冬の間、水を途中まで下げる。サギが浅くなった所へ食べに来て、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移す。毎年10月中旬に、行うかを聞かれる。"
+
         DrainingTogether ->
-            Node Community (Just RemovalClub) 5 "🚰" "池干しと捕獲" ("ため池を管理する人たちと話し合い、池干し（底の泥を出して水をためる量を保つための作業）に合わせて捕獲できるようにする。10月中旬に、この冬に行うかを聞かれる。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
+            Node Level (Just WinterLowering) 5 "🚰" "池干しと捕獲" ("池干し（底の泥を出して水をためる量を保つための作業）に合わせて捕獲できるようにする。10月中旬に、水位下げか池干しかを選べるようになる。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
+
+        SheetFence ->
+            Node Level (Just WinterLowering) 2 "🚧" "波板の囲い" "水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
+
+        SummerLevel ->
+            Node Level Nothing 2 "☀️" "夏の水位に合わせる" "田んぼに水を使う夏は、池の水が減り、岸辺が干上がる。仲間が、干上がった罠を新しい水ぎわへ移し、捕獲の会も、ザリガニの集まった水ぎわを探るようになる。"
 
         WeedFence ->
             Node Restoring Nothing 3 "🥬" "水草の囲い" ("協力者が、浅場の1か所（約" ++ metres Restoring.plotWidth ++ "×" ++ metres Restoring.plotHeight ++ "m）を細かい網で囲い、水草の苗を植える。食べられずに育ち、池じゅうへ広がるもとになる。ドラッグで苗ごと動かせる。")
@@ -462,6 +487,15 @@ evidence skill =
         CanalNet ->
             Just "宮城県の、2つのため池をつなぐ水路では、網で1年に約1,500匹が捕れた年があります。すり抜けた数は分かっていません。"
 
+        WinterLowering ->
+            Just "千葉市の舟田池では、冬に水位を1〜1.5m下げることを続けると減り、1年休むと、また増えました。"
+
+        SheetFence ->
+            Just "ため池の水を抜くとき、水域のまわりをシートで囲い、周辺へ広がるのを防いだ例があります。"
+
+        SummerLevel ->
+            Just "宮城県大崎市の、捕獲を続けているため池では、農業用水に使う夏に、水位が2m以上下がることもあります。"
+
         SizeSurvey ->
             Just "捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、大きく外れることもあります。農林水産省の手引きでは、捕れる個体が小さくなることも、減ってきた目安の1つです。"
 
@@ -508,16 +542,25 @@ column skill =
             4.5
 
         SizeSurvey ->
-            4
-
-        DrainingTogether ->
-            5
+            4.5
 
         WeedFence ->
             0
 
         CarpRelease ->
             1
+
+        WinterLowering ->
+            2.5
+
+        DrainingTogether ->
+            2
+
+        SheetFence ->
+            3
+
+        SummerLevel ->
+            4
 
         CanalNet ->
             5

@@ -22,6 +22,7 @@ module Domain.World exposing
     , crayfishDensity
     , currentPhase
     , drawdownNow
+    , tileNow
     , goals
     , aim
     , settled
@@ -77,7 +78,7 @@ import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Recurrence(..), Story(..))
 import Domain.Trap as Trap exposing (Trap)
 import Domain.Trouble as Trouble exposing (Trouble)
-import Domain.Water as Water exposing (Clarity, Regime(..))
+import Domain.Water as Water exposing (Winter(..), Clarity, Regime(..))
 import Domain.WaterDict as WaterDict exposing (WaterDict)
 import Domain.Waterway as Waterway exposing (Waterway)
 import Domain.WaterMap as WaterMap exposing (WaterMap)
@@ -132,6 +133,8 @@ type alias World =
     , plan : Maybe Plan -- 季節の節目で決めること（決めるまで時間は止まる）
     , kaiboriAsked : List Int -- 池干しをするか聞いた年（1シーズンに1回だけ聞く）
     , kaiboriStranded : Float -- 今回の池干しで干上がって死んだ数
+    , ashore : Crayfish.Census -- 水を下げたときに陸へ逃げ、水が戻るのを待っている数
+    , shifted : List { now : WaterCell, home : WaterCell } -- 水位が下がり、仲間が水ぎわへ移した罠の、いまの場所と元の場所
     , quiet : Quiet
     , waterway : Maybe Waterway -- 下の池からザリガニが上ってくる水路（なければ Nothing）
     , entering : List { day : Int, count : Int, netted : Int } -- この数日に、水路から池へ入った数と、網で捕れた数（新しい順。画面の表示用）
@@ -162,7 +165,7 @@ type alias Quiet =
 {-| 季節の節目で決めること
 -}
 type Plan
-    = KaiboriPlan -- 10月中旬：この冬に池干しをするか
+    = WinterPlan -- 10月中旬：この冬の水位をどうするか
 
 
 {-| ひと月に捕獲した分。`lastDay` は、その月の終わりの日（いまの月なら、きょう）
@@ -283,12 +286,12 @@ trapsPlaced kind w =
         w.traps
 
 
-{-| 罠が沈んでいるか。池干しの間（水抜きから注水が終わるまで）は、協力者が引き上げておき、
+{-| 罠を使えるか。池干しの間（水抜きから注水が終わるまで）は、協力者が引き上げておき、
 満水に戻ったら元の場所に置き直す
 -}
 trapsWorking : World -> Bool
 trapsWorking w =
-    w.water == Full
+    not (Water.isDrained w.water)
 
 
 {-| 侵入から何年も経ち、ザリガニが池を支配している状態から始める。
@@ -337,6 +340,8 @@ init site opening carried seedValue =
             , plan = Nothing
             , kaiboriAsked = []
             , kaiboriStranded = 0
+            , ashore = Crayfish.empty
+            , shifted = []
             , quiet = { days = 0, caught = 0, effort = 0 }
             , waterway =
                 if Pond.climbable site then
@@ -388,7 +393,32 @@ patchAt c w =
 
 drawdownNow : World -> Float
 drawdownNow w =
-    Water.drawdown w.site w.water
+    Water.level w.site w.date w.water
+
+
+{-| いまの水位でのマス。水位が下がっているときは、干上がった所に接するマスを岸とみなす（`tilesAt`）
+-}
+tileNow : WaterCell -> World -> Tile
+tileNow c w =
+    tileAt (drawdownNow w) w.water c
+
+
+{-| `dd` だけ水位が下がったときのマス。池干しの間は、もとの岸のままにする
+-}
+tileAt : Float -> Water.Regime -> WaterCell -> Tile
+tileAt dd water c =
+    let
+        t =
+            Pond.waterTile c
+
+        dry n =
+            Pond.footing dd (Pond.waterTile n) == Exposed
+    in
+    if dd > 0 && not (Water.isDrained water) && t.shore == Offshore && not (dry c) && List.any dry (Pond.neighbors c) then
+        { t | shore = NaturalShore }
+
+    else
+        t
 
 
 waterTemperature : World -> Float
@@ -520,7 +550,7 @@ step world =
             stepEcology world
 
         w2 =
-            watchQuiet <| monthly <| weekly (sundayClass <| squadDig <| clubSearch <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
+            watchQuiet <| monthly <| weekly (sundayClass <| squadDig <| clubSearch <| followWater <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
     in
     narrate before w2 ecoStories
         |> Tuple.mapFirst refreshPlan
@@ -538,7 +568,7 @@ watchQuiet w =
             w.quiet
 
         looked =
-            effort > before.effort && w.water == Full && Crayfish.activity (waterTemperature w) >= 0.3
+            effort > before.effort && trapsWorking w && Crayfish.activity (waterTemperature w) >= 0.3
     in
     if totalCaught w - before.caught >= 0.5 then
         { w | quiet = { days = 0, caught = totalCaught w, effort = effort } }
@@ -568,10 +598,34 @@ stepEcology world =
             Calendar.dayOfYear date
 
         ( water, waterEvent ) =
-            Water.advance world.water
+            Water.advance date world.water
 
         dd =
-            Water.drawdown world.site water
+            Water.level world.site date water
+
+        -- 水位が下がっている日は、マスの岸を引き直しておく
+        shoreline =
+            if dd > 0 && not (Water.isDrained water) then
+                Just (WaterMap.initialize world.site (tileAt dd water))
+
+            else
+                Nothing
+
+        tileOf c =
+            case shoreline of
+                Just tiles ->
+                    WaterMap.get c tiles
+
+                Nothing ->
+                    Pond.waterTile c
+
+        falling =
+            case water of
+                Water.Lowering _ ->
+                    True
+
+                _ ->
+                    False
 
         draining =
             Water.isLowered water
@@ -588,7 +642,7 @@ stepEcology world =
             , shore = t.shore
             , plant = p.plant
             , carp = carpCrowd world / 2
-            , draining = draining
+            , draining = draining || falling
             }
 
         seeds =
@@ -601,7 +655,7 @@ stepEcology world =
 
         -- 池干しの間は、罠を引き上げておく
         sunk =
-            if water == Full then
+            if not (Water.isDrained water) then
                 world.traps
 
             else
@@ -609,15 +663,23 @@ stepEcology world =
 
         -- 1. 巣穴への出入り
         burrowed =
-            mapWater (\t p -> { p | crayfish = Crayfish.burrow (habitatOf t p) p.crayfish }) (keepOut world.site world.fence world.patches)
+            WaterMap.indexedMap (\c p -> { p | crayfish = Crayfish.burrow (habitatOf (tileOf c) p) p.crayfish }) (keepOut world.site world.fence world.patches)
+
+        -- 1b. 水を下げている間、干上がったマスから陸へ逃げる
+        ( remaining, fled ) =
+            if draining || falling then
+                fleeing dd burrowed
+
+            else
+                ( burrowed, Crayfish.empty )
 
         -- 2. 移動（好みの場所・罠の餌に引き寄せられる）
         moved =
-            move world.site act dd world.fence sunk burrowed
+            move world.site tileOf act dd world.fence sunk remaining
 
         -- 3. 罠
         ( trapped, landed ) =
-            runTraps act dd sunk moved
+            runTraps tileOf act dd sunk moved
 
         -- 3b. 水路を上って入ってくるザリガニ
         canal =
@@ -660,16 +722,34 @@ stepEcology world =
                 , entering = canal.entering ++ List.take 6 world.entering
                 , caught =
                     List.foldl (Tuple.second >> Catches.record ByTrap) canal.caught landed
+                        |> (if walled && Crayfish.total fled > 0 then
+                                Catches.record ByDraining fled
+
+                            else
+                                identity
+                           )
+                , ashore =
+                    if walled then
+                        world.ashore
+
+                    else
+                        Crayfish.add world.ashore fled
                 , landed = landed |> List.map (Tuple.mapSecond Crayfish.total) |> List.sortBy (Tuple.first >> Pond.bearing)
             }
 
+        walled =
+            knows SheetFence world
+
         ( afterEvent, eventStories ) =
             case waterEvent of
+                Just Water.LevelRestored ->
+                    ( comeBack w0, [] )
+
                 Just Water.DryReached ->
                     kaiboriHarvest w0
 
                 Just Water.RefillComplete ->
-                    ( { w0 | patches = mapWater sprout w0.patches, clarity = Water.consolidate w0.clarity }, [ SeedBankSprouts ] )
+                    ( comeBack { w0 | patches = mapWater sprout w0.patches, clarity = Water.consolidate w0.clarity }, [ SeedBankSprouts ] )
 
                 Nothing ->
                     ( w0, [] )
@@ -693,7 +773,7 @@ stepEcology world =
         ( shoreFree, pondFree ) =
             WaterMap.foldl
                 (\c p ( sh, all ) ->
-                    ( if spawnShore (Pond.waterTile c) then
+                    ( if spawnShore (tileOf c) then
                         sh + freeAdults p
 
                       else
@@ -716,13 +796,13 @@ stepEcology world =
                 (\c p ->
                     let
                         t =
-                            Pond.waterTile c
+                            tileOf c
 
                         h =
                             habitatOf t p
 
                         survived =
-                            Crayfish.demography h p.crayfish
+                            Crayfish.demography h p.crayfish |> winterLoss h.footing
 
                         ( crayfish, released ) =
                             Crayfish.brood h { mated = mated, gathering = gathering } survived
@@ -735,13 +815,51 @@ stepEcology world =
                             else
                                 0
                     in
-                    ( { plant = growPlant temperature act seeds (insideFence c world) (carpCrowd afterEvent) world.clarity t h.footing p
+                    ( { plant = growPlant temperature act seeds (Water.isDrained water) (insideFence c world) (carpCrowd afterEvent) world.clarity t h.footing p
                       , crayfish = crayfish
                       }
                     , ( released, stranded )
                     )
                 )
                 afterEvent.patches
+
+        -- 冬に水位を下げた池：浅い所ではサギに食べられ、干上がった巣穴は乾く
+        winterLoss foot =
+            case ( water, foot ) of
+                ( Water.Low _, Submerged depth ) ->
+                    if depth < wading then
+                        Crayfish.map
+                            (\cl v ->
+                                case cl of
+                                    Adult _ InBurrow ->
+                                        v
+
+                                    Adult _ Brooding ->
+                                        v
+
+                                    _ ->
+                                        v * (1 - egrets)
+                            )
+
+                    else
+                        identity
+
+                ( Water.Low _, Exposed ) ->
+                    Crayfish.map
+                        (\cl v ->
+                            case cl of
+                                Adult _ InBurrow ->
+                                    v * (1 - dryBurrows)
+
+                                Adult _ Brooding ->
+                                    v * (1 - dryBurrows)
+
+                                _ ->
+                                    v
+                        )
+
+                _ ->
+                    identity
 
         strandedToday =
             WaterMap.sum (Tuple.second >> Tuple.second) grownAndReleased
@@ -913,7 +1031,7 @@ kaiboriHarvest : World -> ( World, List Story )
 kaiboriHarvest w =
     let
         dd =
-            Water.drawdown w.site w.water
+            drawdownNow w
 
         results =
             mapWaterWithCatch
@@ -995,6 +1113,69 @@ mapWaterWithCatch f patches =
     )
 
 
+{-| サギが歩いて食べられる水深（m）と、そこにいる個体が1日に食べられる割合、
+干上がった巣穴で1日に乾いて死ぬ割合。どれも仮定で、数字の根拠はない
+-}
+wading : Float
+wading =
+    0.3
+
+
+egrets : Float
+egrets =
+    0.015
+
+
+dryBurrows : Float
+dryBurrows =
+    0.004
+
+
+{-| 水を下げている日に、干上がったマスで活動していた成体の一部が、陸へ逃げる（割合は仮定）
+-}
+fleeing : Float -> WaterMap Patch -> ( WaterMap Patch, Crayfish.Census )
+fleeing dd patches =
+    mapWaterWithCatch
+        (\t p ->
+            if Pond.footing dd t == Exposed then
+                let
+                    gone =
+                        Crayfish.map
+                            (\cl v ->
+                                case cl of
+                                    Adult _ Active ->
+                                        0.3 * v
+
+                                    _ ->
+                                        0
+                            )
+                            p.crayfish
+                in
+                ( { p | crayfish = Crayfish.sub p.crayfish gone }, gone )
+
+            else
+                ( p, Crayfish.empty )
+        )
+        patches
+
+
+{-| 陸へ逃げたもののうち、生き延びた分が、水の戻った池の岸へ帰ってくる（割合は仮定）
+-}
+comeBack : World -> World
+comeBack w =
+    let
+        shore =
+            Pond.waterCells w.site |> List.filter (\c -> (Pond.waterTile c).shore /= Offshore && not (insideFence c w))
+
+        each =
+            Crayfish.scale (0.7 / toFloat (max 1 (List.length shore))) w.ashore
+    in
+    { w
+        | ashore = Crayfish.empty
+        , patches = List.foldl (\c -> WaterMap.update c (\p -> { p | crayfish = Crayfish.add each p.crayfish })) w.patches shore
+    }
+
+
 {-| 埋土種子からの発芽
 -}
 sprout : Tile -> Patch -> Patch
@@ -1015,10 +1196,10 @@ sprout t p =
 
 
 {-| 水草の1日の増減。囲いの中（`fenced`）はザリガニに食べられない。
-`seeds` は、囲いの中で育った株から池じゅうへ散る種や切れ端が、1日に芽吹く分
+`drained` は池干しの途中。`seeds` は、囲いの中で育った株から池じゅうへ散る種や切れ端が、1日に芽吹く分
 -}
-growPlant : Float -> Float -> Float -> Bool -> Float -> Clarity -> Tile -> Footing -> Patch -> Float
-growPlant temperature act seeds fenced carp clarity t foot p =
+growPlant : Float -> Float -> Float -> Bool -> Bool -> Float -> Clarity -> Tile -> Footing -> Patch -> Float
+growPlant temperature act seeds drained fenced carp clarity t foot p =
     let
         v =
             p.plant
@@ -1044,7 +1225,12 @@ growPlant temperature act seeds fenced carp clarity t foot p =
     in
     case foot of
         Exposed ->
-            max 0 (v - 0.01 * v)
+            -- 池干しでは底まで乾いて枯れる。水位が下がるだけなら、湿った泥の上で休む（仮定）
+            if drained then
+                max 0 (v - 0.01 * v)
+
+            else
+                max 0 (v - 0.001 * v)
 
         Submerged _ ->
             let
@@ -1123,8 +1309,8 @@ shoreBonus s =
 
 {-| 囲いの中（`fenced`）へは入れず、中にいたものは外へ出ていく
 -}
-move : Site -> Float -> Float -> List WaterCell -> WaterDict Trap -> WaterMap Patch -> WaterMap Patch
-move site act dd fenced traps patches =
+move : Site -> (WaterCell -> Tile) -> Float -> Float -> List WaterCell -> WaterDict Trap -> WaterMap Patch -> WaterMap Patch
+move site tileOf act dd fenced traps patches =
     let
         -- 行きたさの重み。`lured` なら罠の餌にも引き寄せられる
         weightsFor lured =
@@ -1132,7 +1318,7 @@ move site act dd fenced traps patches =
                 (\c p ->
                     let
                         t =
-                            Pond.waterTile c
+                            tileOf c
                     in
                     case ( List.member c fenced, Pond.footing dd t ) of
                         ( True, _ ) ->
@@ -1264,8 +1450,8 @@ move site act dd fenced traps patches =
 {-| 1日分の罠。沈んでいる罠に周りのザリガニが入り、協力者がその日のうちに回収する。
 戻り値は、残ったザリガニと、罠ごとに捕れた数
 -}
-runTraps : Float -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, List ( WaterCell, Crayfish.Census ) )
-runTraps act dd traps patches =
+runTraps : (WaterCell -> Tile) -> Float -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, List ( WaterCell, Crayfish.Census ) )
+runTraps tileOf act dd traps patches =
     WaterDict.foldl
         (\wc trap ( ps, landed ) ->
             case Pond.footing dd (Pond.waterTile wc) of
@@ -1275,7 +1461,7 @@ runTraps act dd traps patches =
                 Submerged depth ->
                     let
                         place =
-                            { shore = (Pond.waterTile wc).shore, depth = depth }
+                            { shore = (tileOf wc).shore, depth = depth }
 
                         -- 呼び込む範囲の水のあるマスから、置いたマスに近い順に捕る
                         fishAt cell ( ps1, inside ) =
@@ -1409,10 +1595,12 @@ narrate before w extra =
                 , when (after.phase == LowDensity || after.phase == Progress.Eradicated) LowDensityReached
                 , when (after.plantCover >= 0.15) PlantsReturning
                 , when (Calendar.daysElapsed w.date >= 20 && transparency w < 40) MurkyWater
-                , when (transparency w >= 80 && temperature >= 20 && List.member MurkyWater w.told && w.water == Full) WaterClearing
+                , when (transparency w >= 80 && temperature >= 20 && List.member MurkyWater w.told && not (Water.isDrained w.water)) WaterClearing
                 , when (Natives.get Dragonfly after.natives >= 500 * room w) DragonflyBoom
                 , when (classDay w && doy < 158) ClassOpened
                 , when (classDay w) CatchRules
+                , when (Pond.paired w.site && doy == 180) SummerFalling
+                , when (w.water == Water.Low 7) EgretsCome
                 , when (w.waterway /= Nothing && doy == Waterway.climbingStarts) ClimbersCome
                 , case aim w of
                     Recover ->
@@ -1690,11 +1878,11 @@ learnable s w =
                 else
                     case s of
                         WeedFence ->
-                            requireWaterFull w
+                            requirePond w
 
                         _ ->
                             if Skill.carp s > 0 then
-                                requireWaterFull w
+                                requirePond w
 
                             else
                                 Ok ()
@@ -1817,6 +2005,95 @@ allot share w0 =
     readyTraps { w | traps = List.foldl (\( c, t ) -> WaterDict.insert c t) WaterDict.empty kept }
 
 
+{-| 水位が下がったとき、仲間が罠と捕る場所を水ぎわに合わせるか
+-}
+followsWater : World -> Bool
+followsWater w =
+    if drawdownNow w <= 0 then
+        False
+
+    else
+        case w.water of
+            Full ->
+                -- 夏の農業用水
+                knows SummerLevel w
+
+            _ ->
+                -- 冬の水位下げ
+                not (Water.isDrained w.water)
+
+
+{-| 干上がった罠を、いちばん近い水ぎわへ移す。元の場所に水が戻ったら、そこへ帰す
+-}
+followWater : World -> World
+followWater w =
+    let
+        dd =
+            drawdownNow w
+
+        wet c =
+            Pond.footing dd (Pond.waterTile c) /= Exposed
+
+        free c acc =
+            wet c && not (WaterDict.member c acc.traps) && not (insideFence c acc)
+
+        carry from to acc =
+            case WaterDict.get from acc.traps of
+                Just trap ->
+                    { acc | traps = acc.traps |> WaterDict.remove from |> WaterDict.insert to trap }
+
+                Nothing ->
+                    acc
+
+        goHome entry acc =
+            if not (WaterDict.member entry.now acc.traps) then
+                -- 引き上げたか、プレイヤーが動かした
+                acc
+
+            else if free entry.home acc then
+                carry entry.now entry.home acc
+
+            else
+                { acc | shifted = entry :: acc.shifted }
+
+        returned =
+            List.foldl goHome { w | shifted = [] } w.shifted
+
+        stuck =
+            WaterDict.toList returned.traps |> List.map Tuple.first |> List.filter (not << wet)
+
+        apart a b =
+            let
+                ( s, t ) =
+                    ( Pond.waterTile a, Pond.waterTile b )
+            in
+            (s.x - t.x) ^ 2 + (s.y - t.y) ^ 2
+
+        retreat from acc =
+            case Pond.waterCells acc.site |> List.filter (\c -> free c acc) |> List.sortBy (apart from) |> List.head of
+                Just to ->
+                    let
+                        ( mine, others ) =
+                            List.partition (\e -> e.now == from) acc.shifted
+
+                        home =
+                            List.head mine |> Maybe.map .home |> Maybe.withDefault from
+                    in
+                    carry from to { acc | shifted = { now = to, home = home } :: others }
+
+                Nothing ->
+                    acc
+    in
+    if Water.isDrained w.water || (dd <= 0 && List.isEmpty w.shifted) then
+        w
+
+    else if followsWater w then
+        List.foldl retreat returned stuck
+
+    else
+        returned
+
+
 {-| 罠を、習得したスキルに合わせる：足りない数を協力者が良い場所に置き、改良を反映し、習得していれば改造する。
 水を抜いている間は置けないので、満水に戻った日に置く
 -}
@@ -1824,7 +2101,7 @@ readyTraps : World -> World
 readyTraps w =
     let
         placed =
-            if w.water == Full then
+            if trapsWorking w then
                 placeCages (trapsOwned w - WaterDict.size w.traps) w
 
             else
@@ -1857,7 +2134,7 @@ handiness tool w =
 -}
 clubSearch : World -> World
 clubSearch w =
-    if knows RemovalClub w && w.water == Full then
+    if knows RemovalClub w && trapsWorking w then
         let
             -- 2つの池に分かれると人数が奇数になりやすいので、余った1人は1日おきに探る
             spare =
@@ -1877,7 +2154,7 @@ clubSearch w =
 -}
 squadDig : World -> World
 squadDig w =
-    if knows BurrowSquad w && Calendar.within ( 243, 58 ) w.date && w.water == Full then
+    if knows BurrowSquad w && Calendar.within ( 243, 58 ) w.date && trapsWorking w then
         let
             dd =
                 drawdownNow w
@@ -1904,7 +2181,23 @@ searchShallows : Int -> Int -> World -> World
 searchShallows n from w =
     let
         spots =
-            Pond.waterCells w.site |> List.filter (\c -> (Pond.waterTile c).baseDepth < 0.4)
+            Pond.waterCells w.site |> List.filter shallow
+
+        dd =
+            drawdownNow w
+
+        -- 水位に合わせるなら、いまの浅場。合わせないなら、いつもの浅場（干上がっていることもある）
+        shallow c =
+            if dd > 0 && followsWater w then
+                case Pond.footing dd (Pond.waterTile c) of
+                    Submerged depth ->
+                        depth < 0.4
+
+                    Exposed ->
+                        False
+
+            else
+                (Pond.waterTile c).baseDepth < 0.4
 
         at k =
             List.drop (modBy (max 1 (List.length spots)) (from + k * 17)) spots |> List.head
@@ -1932,7 +2225,7 @@ recovery w =
         / toFloat (3 + List.length Natives.all)
 
 
-{-| 10月中旬（池干しができる季節）になったら、この冬に池干しをするか聞く（1シーズンに1回）
+{-| 10月中旬（農業用水を使わない季節）になったら、この冬の水位をどうするか聞く（1シーズンに1回）
 -}
 refreshPlan : World -> World
 refreshPlan w =
@@ -1942,11 +2235,11 @@ refreshPlan w =
     in
     if
         w.plan == Nothing
-            && knows DrainingTogether w
+            && knows WinterLowering w
             && not (List.member year w.kaiboriAsked)
-            && Result.toMaybe (startKaibori w) /= Nothing
+            && Result.toMaybe (winterReady w) /= Nothing
     then
-        { w | plan = Just KaiboriPlan, kaiboriAsked = year :: w.kaiboriAsked }
+        { w | plan = Just WinterPlan, kaiboriAsked = year :: w.kaiboriAsked }
 
     else
         w
@@ -1959,7 +2252,7 @@ refreshPlan w =
 -}
 leave : World -> World
 leave w =
-    { w | traps = WaterDict.empty, fence = [], plan = Nothing }
+    { w | traps = WaterDict.empty, shifted = [], fence = [], plan = Nothing }
 
 
 -- FENCES
@@ -2212,7 +2505,7 @@ openSpot w =
         siting c =
             case Pond.footing dd (Pond.waterTile c) of
                 Submerged d ->
-                    Trap.siting { shore = (Pond.waterTile c).shore, depth = d }
+                    Trap.siting { shore = (tileNow c w).shore, depth = d }
 
                 Exposed ->
                     0
@@ -2241,33 +2534,47 @@ placeCages n w =
                 w
 
 
-{-| 池干しを始められるか（始められるなら、水を抜き始めた状態を返す）
+{-| 冬の水位下げや池干しを始められるか
 -}
-startKaibori : World -> Result Refusal ( World, List Story )
-startKaibori w =
-    requireWaterFull w
-        |> Result.andThen
-            (\_ ->
-                if Water.kaiboriSeason w.date then
-                    Ok ()
+winterReady : World -> Result Refusal ()
+winterReady w =
+    if w.water /= Full then
+        Err WaterBusy
 
-                else
-                    Err (OutOfSeason "池干しは、農業用水を使わない10月中旬〜2月にしかできません")
-            )
-        |> Result.andThen
-            (\_ ->
-                if List.member (Calendar.gameYear w.date) w.kaiboriYears then
-                    Err (OutOfSeason "池干しは1シーズンに1回までです。池の生きものや農業への影響も考えましょう")
+    else if not (Water.kaiboriSeason w.date) then
+        Err (OutOfSeason "水を抜けるのは、農業用水を使わない10月中旬〜2月だけです")
 
-                else
-                    Ok ()
-            )
-        |> Result.map
-            (\_ ->
-                ( { w | water = Draining 0, kaiboriYears = Calendar.gameYear w.date :: w.kaiboriYears, kaiboriStranded = 0 }
-                , [ KaiboriStarted ]
-                )
-            )
+    else if List.member (Calendar.gameYear w.date) w.kaiboriYears then
+        Err (OutOfSeason "池干しや水位下げは1シーズンに1回までです")
+
+    else
+        Ok ()
+
+
+{-| この冬の水位を決める
+-}
+decideWinter : Winter -> World -> Result Refusal ( World, List Story )
+decideWinter winter w =
+    let
+        begun =
+            { w | plan = Nothing, kaiboriYears = Calendar.gameYear w.date :: w.kaiboriYears, kaiboriStranded = 0 }
+
+        begin skill water story =
+            if knows skill w then
+                winterReady w |> Result.map (\_ -> ( { begun | water = water }, [ story ] ))
+
+            else
+                Err (NeedsSkill (Skill.label skill))
+    in
+    case winter of
+        LowerWater ->
+            begin WinterLowering (Water.Lowering 0) LoweringStarted
+
+        DrainPond ->
+            begin DrainingTogether (Draining 0) KaiboriStarted
+
+        KeepWater ->
+            Ok ( { w | plan = Nothing }, [] )
 
 
 {-| チャージ制の方法なら1回分使う（それ以外はそのまま）
@@ -2326,7 +2633,7 @@ applyCommand cmd w =
             Ok ( w, [] )
 
         MoveFence from to ->
-            requireWaterFull w
+            requirePond w
                 |> Result.andThen (\_ -> movedFence from to w)
                 |> Result.map (\cells -> ( relocate cells w, [] ))
 
@@ -2354,22 +2661,19 @@ applyCommand cmd w =
                     else
                         Ok ( { w | traps = w.traps |> WaterDict.remove from |> WaterDict.insert to trap }, [] )
 
-        DecideKaibori yes ->
-            case w.plan of
-                Just KaiboriPlan ->
-                    if yes then
-                        startKaibori { w | plan = Nothing }
+        DecideWinter winter ->
+            if w.plan == Nothing then
+                Ok ( w, [] )
 
-                    else
-                        Ok ( { w | plan = Nothing }, [] )
-
-                Nothing ->
-                    Ok ( w, [] )
+            else
+                decideWinter winter w
 
 
-requireWaterFull : World -> Result Refusal ()
-requireWaterFull w =
-    if w.water == Full then
+{-| 池干しの途中でないか
+-}
+requirePond : World -> Result Refusal ()
+requirePond w =
+    if trapsWorking w then
         Ok ()
 
     else
@@ -2516,7 +2820,7 @@ sundayClass w =
 
 classDay : World -> Bool
 classDay w =
-    knows SundayClass w && Calendar.isWeekStart w.date && Calendar.within ( 151, 272 ) w.date && w.water == Full
+    knows SundayClass w && Calendar.isWeekStart w.date && Calendar.within ( 151, 272 ) w.date && trapsWorking w
 
 
 {-| そのマスのザリガニの捕れやすさ（警戒）

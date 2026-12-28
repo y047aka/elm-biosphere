@@ -13,7 +13,7 @@ import Domain.Catches as Catches exposing (Catches, Means(..))
 import Domain.Command exposing (Command(..))
 import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), State(..))
 import Domain.Management as M exposing (Method(..), Tool(..), TrapKind(..), Usage(..))
-import Domain.Water as Water
+import Domain.Water as Water exposing (Winter(..))
 import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.Natives as Natives exposing (Native(..))
@@ -588,7 +588,7 @@ update msg model =
             ( { model | flags = resized, layout = layout, stage = stage, carrying = Nothing }, Cmd.none )
 
         PressPause ->
-            if not (List.isEmpty model.dialog) || draining model then
+            if not (List.isEmpty model.dialog) || deciding model then
                 ( model, Cmd.none )
 
             else if model.panel /= NoPanel then
@@ -925,8 +925,8 @@ command cmd spotted model =
 
                 toast =
                     case cmd of
-                        DecideKaibori False ->
-                            Just { text = "🚰 今年の池干しは見送りました", age = 0 }
+                        DecideWinter KeepWater ->
+                            Just { text = "🚰 今年は、水位を下げずに見送りました", age = 0 }
 
                         Learn skill ->
                             Just
@@ -1033,7 +1033,7 @@ age dt model =
 -}
 running : Model -> Bool
 running model =
-    model.screen == Playing && currentLook model /= Nothing && model.panel == NoPanel && model.carrying == Nothing && List.isEmpty model.dialog && not (draining model)
+    model.screen == Playing && currentLook model /= Nothing && model.panel == NoPanel && model.carrying == Nothing && List.isEmpty model.dialog && not (deciding model)
 
 
 advance : Float -> Model -> Model
@@ -1801,7 +1801,7 @@ dateView : World -> Html Msg
 dateView w =
     pill { name = "date", hint = "押すと、季節のレポートを開きます", tab = ReportTab 0 }
         [ text ("📅 " ++ Calendar.format w.date ++ "（" ++ Calendar.seasonLabel (Calendar.season w.date) ++ "）")
-        , if Water.isLowered w.water then
+        , if w.water /= Water.Full then
             span [ class "pill-note" ] [ text ("🚰 " ++ Water.label w.water) ]
 
           else
@@ -2489,7 +2489,7 @@ sitingAt : WaterCell -> World -> String
 sitingAt c w =
     let
         t =
-            Pond.waterTile c
+            World.tileNow c w
     in
     case Pond.footing (World.drawdownNow w) t of
         Submerged d ->
@@ -2531,35 +2531,56 @@ logView model =
         ]
 
 
-{-| 池干しをするか、答えを待っているか
+{-| この冬の水位をどうするか、答えを待っているか
 -}
-draining : Model -> Bool
-draining model =
+deciding : Model -> Bool
+deciding model =
     model.world.plan /= Nothing
 
 
-{-| 季節の節目で決めること（決めるまで時間は止まる）
+{-| 季節の節目で決めること（決めるまで時間は止まる）。習得したものだけを並べる
 -}
 planView : Model -> Html Msg
 planView model =
-    case ( draining model, model.dialog ) of
+    let
+        canDrain =
+            World.knows DrainingTogether model.world
+
+        option winter name words =
+            button [ class "winter-option", onClick (Issue (DecideWinter winter)) ]
+                [ span [ class "winter-name" ] [ text name ], span [ class "winter-words" ] [ text words ] ]
+    in
+    case ( deciding model, model.dialog ) of
         ( True, [] ) ->
             div [ class "overlay" ]
                 [ div [ class "dialog plan" ]
-                    [ h2 [] [ text "🚰 この冬、池干しをしますか？" ]
-                    , if model.partner /= Nothing then
-                        p [] [ text "里はずれの池と下の大きな池の、両方の水を抜きます。" ]
+                    [ h2 [] [ text "🚰 この冬、池の水位をどうしますか？" ]
+                    , p []
+                        [ text
+                            ("10月中旬になり、田んぼに水を使わない時期が来ました。選べるのは1シーズンに1回だけです。"
+                                ++ (if model.partner /= Nothing then
+                                        "里はずれの池と下の大きな池の、両方に行います。"
+
+                                    else
+                                        ""
+                                   )
+                            )
+                        ]
+                    , div [ class "winter-options" ]
+                        (option LowerWater "📉 水位を下げる" "2月末まで、途中まで下げておく。罠は水ぎわへ移して続けられる。浅くなった所のザリガニをサギが食べ、干上がった巣穴は乾く。"
+                            :: (if canDrain then
+                                    [ option DrainPond "🚰 池干しをする" "約7週間かけて水を抜いて干し、また水をためる。浅場は干上がり、残った水たまりでまとめて捕れる。コイも回収される。その間、罠は使えない。巣穴に潜った個体は残る。" ]
+
+                                else
+                                    []
+                               )
+                            ++ [ option KeepWater "今年は見送る" "満水のまま冬を越す。" ]
+                        )
+                    , if canDrain then
+                        p [ class "hint" ] [ text "池干し（かいぼり）は、もともとはため池の底にたまった泥を出して、貯められる水の量を保つための管理作業です。ふだんより多くの人手が要ります。" ]
 
                       else
                         text ""
-                    , p []
-                        [ text ("10月中旬になり、田んぼに水を使わない時期が来ました。" ++ "池干し（かいぼり）は、もともとはため池の底にたまった泥を出して、貯められる水の量を保つための管理作業です。ふだんより多くの人手が要ります。" ++ "池の水を抜いて干すと、浅場のザリガニは干上がり、残った水たまりでまとめて捕れます。コイも回収されます。") ]
-                    , p []
-                        [ text "ただし巣穴に潜った個体は残ります。その間、罠は協力者が引き上げておき、満水に戻ったら元の場所に置き直します。池干しは1シーズンに1回だけで、見送ると次の秋まで待つことになります。" ]
-                    , div [ class "dialog-buttons" ]
-                        [ button [ class "start", onClick (Issue (DecideKaibori True)) ] [ text "池干しをする（すぐ水を抜き始める）" ]
-                        , button [ onClick (Issue (DecideKaibori False)) ] [ text "今年は見送る" ]
-                        ]
                     ]
                 ]
 

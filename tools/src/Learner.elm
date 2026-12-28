@@ -1,4 +1,4 @@
-module Learner exposing (learn, order, try)
+module Learner exposing (learn, order, try, winter)
 
 {-| 自動プレイヤーの習得：決めた順番で、ポイントが足りるたびに次のスキルを習得する（足りなければ貯めて待つ）
 -}
@@ -6,6 +6,7 @@ module Learner exposing (learn, order, try)
 import Domain.Command exposing (Command(..))
 import Domain.Management exposing (Refusal(..))
 import Domain.Skill as Skill exposing (Skill(..))
+import Domain.Water exposing (Winter(..))
 import Domain.World as World exposing (World)
 
 
@@ -54,8 +55,8 @@ order name =
         -- 罠の1つ目・2つ目…の間に、ほかの枝を1つずつはさむ
         mixed =
             [ QuickHands, WeedFence, SureHands, SundayClass, CageTrapping, DipNetting, RefugeTub ]
-                ++ interleave traps [ RemovalClub, ReadingCover, DrainingTogether, BurrowDigging ]
-                ++ [ BurrowSquad, CanalNet, CanalWatch ]
+                ++ interleave traps [ RemovalClub, ReadingCover, WinterLowering, DrainingTogether, BurrowDigging ]
+                ++ [ BurrowSquad, SummerLevel, SheetFence, CanalNet, CanalWatch ]
 
         first some =
             some ++ List.filter (\s -> not (List.member s some)) mixed
@@ -81,7 +82,10 @@ order name =
             first (CageTrapping :: traps)
 
         "people" ->
-            first [ SundayClass, RemovalClub, DrainingTogether ]
+            first [ SundayClass, RemovalClub, SizeSurvey ]
+
+        "level" ->
+            first [ WinterLowering, SummerLevel, SheetFence, DrainingTogether ]
 
         "restore" ->
             first [ WeedFence, RefugeTub ]
@@ -94,6 +98,18 @@ order name =
 
         _ ->
             mixed)
+
+
+{-| 10月の節目：池干しができればする。できなければ、水位を下げる
+-}
+winter : World -> World
+winter w =
+    case World.apply (DecideWinter DrainPond) w of
+        Ok ( done, _ ) ->
+            done
+
+        Err _ ->
+            try (DecideWinter LowerWater) w
 
 
 {-| できない操作は、何もしなかったことにする

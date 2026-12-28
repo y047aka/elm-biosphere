@@ -152,7 +152,7 @@ apply cmd pair =
         Learn _ ->
             both
 
-        DecideKaibori _ ->
+        DecideWinter _ ->
             both
 
         MoveTrap from _ ->

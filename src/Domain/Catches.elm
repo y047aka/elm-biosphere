@@ -31,7 +31,7 @@ type Means
     | ByDigging
     | ByTrap
     | ByDerby
-    | ByDraining
+    | ByDraining -- 池干しと、水を下げるときに波板で止めた分
     | ByWaterway -- 水路の網で捕った
 
 
@@ -62,7 +62,7 @@ label means =
             "親子教室"
 
         ByDraining ->
-            "池干し"
+            "水抜き"
 
         ByWaterway ->
             "水路"

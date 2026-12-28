@@ -16,6 +16,7 @@ import Domain.Pond as Pond exposing (WaterCell)
 import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
 import Domain.Story as Story
+import Domain.Water exposing (Winter(..))
 import Domain.World as World exposing (World)
 import Domain.Skill as Skill exposing (Skill(..))
 import Learner exposing (try)
@@ -88,20 +89,16 @@ skills strategy =
 decidePlan : Strategy -> World -> World
 decidePlan strategy w =
     case w.plan of
-        Just World.KaiboriPlan ->
-            let
-                yes =
-                    case strategy of
-                        Integrated ->
-                            True
+        Just World.WinterPlan ->
+            case strategy of
+                Integrated ->
+                    Learner.winter w
 
-                        IntegratedWeekly ->
-                            True
+                IntegratedWeekly ->
+                    Learner.winter w
 
-                        _ ->
-                            False
-            in
-            try (DecideKaibori yes) w
+                _ ->
+                    try (DecideWinter KeepWater) w
 
         Nothing ->
             w

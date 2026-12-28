@@ -6,6 +6,7 @@ module Domain.Command exposing (Command(..))
 
 import Domain.Pond exposing (WaterCell)
 import Domain.Skill exposing (Skill)
+import Domain.Water exposing (Winter)
 
 
 type Command
@@ -14,4 +15,4 @@ type Command
     | Learn Skill -- スキルポイントで習得する
     | MoveFence WaterCell WaterCell -- 囲いを、つかんだマスが別のマスに来るように動かす
     | MoveTrap WaterCell WaterCell -- 罠を別のマスへ動かす
-    | DecideKaibori Bool -- 10月の節目で、この冬に池干しをするか決める
+    | DecideWinter Winter -- 10月の節目で、この冬の水位をどうするか決める

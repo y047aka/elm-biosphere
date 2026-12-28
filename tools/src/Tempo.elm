@@ -95,7 +95,7 @@ oneDay c g =
             Skill.taught g.world.site s && Skill.label s /= c.skip && (c.aids || Skill.branch s /= Skill.Restoring)
 
         after =
-            g.world |> Learner.learn (List.filter wanted (Learner.order c.order)) |> play c |> World.step |> Tuple.first |> try (DecideKaibori True)
+            g.world |> Learner.learn (List.filter wanted (Learner.order c.order)) |> play c |> World.step |> Tuple.first |> Learner.winter
 
         totals =
             World.crayfishTotals after

@@ -12,6 +12,7 @@ import Domain.Management exposing (Refusal(..))
 import Domain.Pair as Pair exposing (Pair)
 import Domain.Pond exposing (Site(..))
 import Domain.Skill as Skill exposing (Skill(..))
+import Domain.Water exposing (Winter(..))
 import Domain.Waterway as Waterway
 import Domain.World as World exposing (World)
 import Learner
@@ -146,6 +147,18 @@ try cmd pair =
     Pair.apply cmd pair |> Result.map Tuple.first |> Result.withDefault pair
 
 
+{-| 10月の節目：池干しができればする。できなければ、水位を下げる
+-}
+bothWinter : Pair -> Pair
+bothWinter pair =
+    case Pair.apply (DecideWinter DrainPond) pair of
+        Ok ( done, _ ) ->
+            done
+
+        Err _ ->
+            try (DecideWinter LowerWater) pair
+
+
 learn : List Skill -> Pair -> Pair
 learn skills pair =
     let
@@ -188,7 +201,7 @@ run c =
                             pair
 
                     after =
-                        placed |> learn (Learner.order c.order) |> Pair.step |> Tuple.first |> try (DecideKaibori True)
+                        placed |> learn (Learner.order c.order) |> Pair.step |> Tuple.first |> bothWinter
 
                     since was now =
                         if was < 0 && now then
