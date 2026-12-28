@@ -16,7 +16,7 @@
 | [03. 移動](03-movement.md) | 1日の移動距離、昼夜の行動、池の外への移動 |
 | [04. 水質と水草](04-water-and-plants.md) | 水草の切断、濁り、透明度、水草の回復 |
 | [05. 在来生物への影響](05-native-species.md) | メダカ・フナ・ヤゴ・ゲンゴロウなどへの捕食と、生息場所の喪失 |
-| [06. 駆除の方法](06-removal-methods.md) | 手づかみ、網、罠（かご罠・連続捕獲装置）、かいぼり、コイ放流 |
+| [06. 駆除の方法](06-removal-methods.md) | 手づかみ、網、罠（かご罠・連続捕獲装置）、池干しと冬の水位下げの実例と比較、天敵 |
 | [07. 回復の事例](07-recovery-cases.md) | 駆除後の水草・在来生物の回復、地域の取り組み |
 | [08. 仮定とした値](08-assumptions.md) | 文献から得られず、仮定やバランス調整で決めた値 |
 | [09. ため池と水田の位置](09-ponds-and-paddies.md) | ため池と水田のどちらが上流か、上流・下流からの侵入と駆除の事例 |
@@ -39,7 +39,9 @@
 | 在来種（メダカ・フナ・トンボ・ゲンゴロウ・ミズカマキリ）の増減 | [05](05-native-species.md) |
 | 道具ごとの捕れ方、罠の置き場所・引き上げ・餌の効き | [06](06-removal-methods.md)、[08](08-assumptions.md) |
 | 稚ザリが残りやすい罠中心の駆除（補償作用） | [01](01-life-history.md)、[06](06-removal-methods.md) |
-| かいぼり、コイ放流の副作用 | [06](06-removal-methods.md)、[04](04-water-and-plants.md) |
+| 池干し（かいぼり）と冬の水位下げの効き目・弱点 | [06](06-removal-methods.md)、[02](02-tolerance-and-burrows.md) |
+| 夏の水位の低下 | [09](09-ponds-and-paddies.md)、[08](08-assumptions.md) |
+| コイ放流の副作用、天敵 | [04](04-water-and-plants.md)、[05](05-native-species.md)、[06](06-removal-methods.md) |
 | クリア条件（根絶・低密度での回復）、協力者 | [07](07-recovery-cases.md) |
 | アンロック・チャージ・罠の上限などのバランス | [08](08-assumptions.md) |
 

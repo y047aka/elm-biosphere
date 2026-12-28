@@ -24,7 +24,7 @@
 | R48 | 中田和義「岡山県に定着したアメリカザリガニの繁殖生態」水辺の自然再生共同シンポジウム 発表要旨 (2023). <br> https://www.jstage.jst.go.jp/article/sscawnrjs/14/0/14_64/_pdf/-char/en <br>（報道発表 https://www.okayama-u.ac.jp/tp/release/release_id1169.html ） | 学会要旨 | 全文（3ページ） | 01, 08 |
 | R49 | Luong, Q.-T., Shiraishi, R., Kawai, T., Katsuhara, K. R. & Nakata, K. Reproductive biology of the introduced red-swamp crayfish *Procambarus clarkii* in western Japan. *Journal of Crustacean Biology* 43(4) ruad063 (2023). <br> https://academic.oup.com/jcb/article/43/4/ruad063/7334409 | 論文 | 要約のみ（本文は取得できず） | 01 |
 | R50 | Frutiger, A. et al. How to control unwanted populations of *Procambarus clarkii* in Central Europe? *Freshwater Crayfish* 12 (1999). <br> https://www.astacology.org/docs/fc/FC12/0614_Frutiger_etal_1999_FC12.pdf | 論文 | 要約のみ（本文は取得できず） | 01 |
-| R51 | 農林水産省 農村振興局「農村地域におけるアメリカザリガニ防除の手引」(2026). <br> https://www.maff.go.jp/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-40.pdf | 行政資料（手引き） | 要約のみ（PDFが大きく取得できず） | 01 |
+| R51 | 農林水産省 農村振興局「農村地域におけるアメリカザリガニ防除の手引」(2026). <br> https://www.maff.go.jp/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-40.pdf | 行政資料（手引き） | [R62] と同じ題名・発行年月の手引き。このファイルは大きく取得できず、要約のみ。原文は [R62] で確認する | 01 |
 | R52 | 環境省「条件付特定外来生物（アカミミガメ・アメリカザリガニ）」「アメリカザリガニ」. <br> https://www.env.go.jp/nature/intro/2outline/regulation/jokentsuki.html <br> https://www.env.go.jp/nature/intro/2outline/attention/amezari.html | 行政資料 | 要約（検索結果） | README（捕まえたザリガニの扱い） |
 
 ## B. 温度・巣穴・乾燥への耐性
@@ -49,7 +49,7 @@
 | 番号 | 文献 | 種別 | 確認範囲 | 章 |
 |---|---|---|---|---|
 | R13 | Matsuzaki, S. S. et al. (2009) *Contrasting impacts of invasive engineers on freshwater ecosystems: an experiment and meta-analysis*. *Oecologia* 158: 673–686. <br> https://link.springer.com/doi/10.1007/s00442-008-1180-1 | 論文 | 要旨 | 04 |
-| R14 | 科研費 研究課題 17570026（コイ・ザリガニの導入と湖沼の状態の転換）. <br> https://kaken.nii.ac.jp/grant/KAKENHI-PROJECT-17570026 | 研究報告 | 要旨 | 04 |
+| R14 | 科研費 研究課題 17570026（コイ・ザリガニの導入と湖沼の状態の転換）. <br> https://kaken.nii.ac.jp/grant/KAKENHI-PROJECT-17570026 | 研究報告 | 2006年度の実績報告書（ https://kaken.nii.ac.jp/report/KAKENHI-PROJECT-17570026/175700262006jisseki ）の概要を読んだ | 04, 08 |
 | R15 | オランダの泥炭湖でのアメリカザリガニと沈水植物の囲い実験（Leiden University 学術リポジトリ）. <br> https://scholarlypublications.universiteitleiden.nl/access/item%3A4212158/download | 論文 | 要旨 | 04 |
 | R16 | *Effects of the invasive red swamp crayfish Procambarus clarkii on eelgrass-dominated clearwater lakes: the role of bioturbation*. <br> https://avesis.metu.edu.tr/yayin/affd1bca-f9a2-4af7-941d-b707132479c5/effects-of-the-invasive-red-swamp-crayfish-procambarus-clarkii-on-eelgrass-dominated-clearwater-lakes-the-role-of-bioturbation | 論文 | 要旨 | 04 |
 | R17 | アメリカザリガニと栄養塩・水質の水槽実験. *Hydrobiologia* (2023). <br> https://doi.org/10.1007/s10750-023-05437-7 | 論文 | 要旨 | 04 |
@@ -73,11 +73,11 @@
 
 | 番号 | 文献 | 種別 | 確認範囲 | 章 |
 |---|---|---|---|---|
-| R28 | 農林水産省「農村地域におけるアメリカザリガニ防除の手引き」. <br> 本体ページ https://www.maff.go.jp/j/nousin/kankyo/kankyo_hozen/nouson_amezari.html <br> 分冊：https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-2.pdf （効果の評価・CPUE） <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-5.pdf （計画の検討例） <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-13.pdf <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-23.pdf <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-25.pdf （実証調査） <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-34.pdf （漁具） | 行政資料 | 要旨（-2・-5・-25 は要約のみ） | 06, 08 |
+| R28 | 農林水産省「農村地域におけるアメリカザリガニ防除の手引き」. <br> 本体ページ https://www.maff.go.jp/j/nousin/kankyo/kankyo_hozen/nouson_amezari.html <br> 分冊：https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-2.pdf （効果の評価・CPUE） <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-5.pdf （計画の検討例） <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-13.pdf <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-23.pdf <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-25.pdf （実証調査） <br> https://d2gt7qz2p7h7rk.cloudfront.net/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-34.pdf （漁具） | 行政資料 | 要旨（-2・-5・-25 は要約のみ）。同じ題名の2026年3月版の全体は [R62] | 06, 08 |
 | R29 | 東海農政局の資料（chosa-3.pdf。資料名は未確認）. <br> https://www.maff.go.jp/tokai/noson/kankyo/attach/pdf/chosa-3.pdf | 行政資料 | 要旨 | 06 |
-| R30 | 関東農政局の資料（kankyo-2.pdf。資料名は未確認）. <br> https://www.maff.go.jp/kanto/nouson/kankyo/attach/pdf/kankyo-2.pdf | 行政資料 | 要旨 | 06 |
+| R30 | 農林水産省「農村地域におけるアメリカザリガニ防除の手引（要約版）」（関東農政局のページに掲載）. <br> https://www.maff.go.jp/kanto/nouson/kankyo/attach/pdf/kankyo-2.pdf | 行政資料 | 要旨 | 06 |
 | R31 | 愛知県の資料（623253.pdf。資料名は未確認）. <br> https://www.pref.aichi.jp/uploaded/attachment/623253.pdf | 行政資料 | 要旨 | 06 |
-| R32 | 環境省の資料（000127434.pdf。資料名は未確認）. <br> https://www.env.go.jp/content/000127434.pdf | 行政資料 | 要旨 | 06 |
+| R32 | 環境省「アメリカザリガニ対策の手引き」（[R55] の改訂版）. <br> https://www.env.go.jp/content/000127434.pdf | 行政資料 | 外来種どうしの関係とコラム⑤（21〜23ページ）、拡散の防止（97ページ）、水抜きのコラム⑰（105ページ）、水位と生物防除（108〜109・116ページ）を読んだ | 02, 05, 06, 08, 09 |
 | R33 | 当歳個体の除去と、筒型の罠・目の細かい網の比較. *Knowledge & Management of Aquatic Ecosystems* (2020). <br> https://www.kmae-journal.org/10.1051/kmae/2020031/pdf | 論文 | 要旨 | 06 |
 | R34 | 応用生態工学 18(2) p.139 掲載論文（人工巣穴に関する研究）. <br> https://www.jstage.jst.go.jp/article/ece/18/2/18_139/_article/-char/en | 論文 | 要旨 | 06 |
 | R35 | 応用生態工学 18(2) p.79 掲載論文（人工巣穴に関する研究）. <br> https://www.jstage.jst.go.jp/article/ece/18/2/18_79/_article/-char/en | 論文 | 要旨 | 06 |
@@ -105,7 +105,7 @@
 
 | 番号 | 文献 | 種別 | 確認範囲 | 章 |
 |---|---|---|---|---|
-| R55 | 環境省 自然環境局「アメリカザリガニ対策の手引き」(2022). <br> https://www.env.go.jp/content/900503465.pdf | 行政資料 | 「アメリカザリガニがいない水域の創出」（92〜94ページ）を読んだ。「侵入防止」と、侵入初期の防除の節、コラム⑧「防除の期間や頻度」（44〜45ページ、根絶状態に至った2例）、水路・陸からの侵入防止（90〜92、96〜98、103ページ）も読んだ | 08 |
+| R55 | 環境省 自然環境局「アメリカザリガニ対策の手引き」(2022). <br> https://www.env.go.jp/content/900503465.pdf | 行政資料 | 「アメリカザリガニがいない水域の創出」（92〜94ページ）を読んだ。「侵入防止」と、侵入初期の防除の節、コラム⑧「防除の期間や頻度」（44〜45ページ、根絶状態に至った2例）、水路・陸からの侵入防止（90〜92、96〜98、103ページ）も読んだ | 03, 07, 08, 09 |
 | R56 | 東京都「井の頭池における水草生息環境保全の取組みについて」. <br> https://www.kensetsu.metro.tokyo.lg.jp/content/000054515.pdf | 行政資料 | 全文 | 設計案のみ |
 | R57 | 角道弘文「ため池の浅場における水生昆虫の多様性確保を目標とした貯水管理計画の検討」科学研究費補助金 研究成果報告書 (2013). <br> https://kaken.nii.ac.jp/file/KAKENHI-PROJECT-22580275/22580275seika.pdf | 研究報告 | 概要と主な成果 | 設計案のみ |
 | R58 | 山内啓治ほか「室内飼育によるコガタノゲンゴロウの生態調査（事前調査）」平成26年度 愛媛衛環研年報 17 (2014). <br> https://www.pref.ehime.jp/uploaded/attachment/32480.pdf | 研究報告 | 蛹化の部分 | 設計案のみ |
@@ -117,7 +117,7 @@
 
 | 番号 | 文献 | 種別 | 確認範囲 | 章 |
 |---|---|---|---|---|
-| R62 | 農林水産省 農村振興局「農村地域におけるアメリカザリガニ防除の手引」(2026年3月). <br> https://www.maff.go.jp/kanto/nouson/kankyo/attach/pdf/kankyo-3.pdf | 行政資料 | 生息場所（28〜29ページ）、駆除手法（47〜49ページ）、営農カレンダーと水路の工夫（91〜99ページ）を読んだ | 03 |
+| R62 | 農林水産省 農村振興局「農村地域におけるアメリカザリガニ防除の手引」(2026年3月). <br> https://www.maff.go.jp/kanto/nouson/kankyo/attach/pdf/kankyo-3.pdf | 行政資料 | 生息場所（28〜29ページ）、駆除手法（47〜49ページ）、営農カレンダーと水路の工夫（91〜99ページ）、根絶の難しさ（40ページ）、罠の間隔（77〜78ページ）、水位かく乱のコラム⑪（100ページ）、低密度の目安と池の規模（102・109〜111ページ）を読んだ | 02, 03, 04, 05, 06, 07, 08, 09 |
 | R63 | Kerby ほか (2005) 南カリフォルニアの川での、障壁と流れによるアメリカザリガニの広がりの制限. *Biological Conservation* 126: 402–409. <br> https://www.csun.edu/~hcbio028/Kerby.pdf | 論文 | 結果と考察の前半 | 03 |
 | R64 | Conservation Evidence「Procambarus crayfish control: Create barriers」. <br> https://conservationevidencejournal.com/actions/1037 | 研究の要約 | 要約ページのみ。元の論文は Dana ほか (2011) *Ecological Engineering* 37: 1607–1613（未読）。場所はページ内でスペインとイタリアに食い違う | 03 |
 
@@ -138,11 +138,12 @@
 | R76 | シナイモツゴ郷の会『シナイ通信』35号 (2019). <br> https://www.shinaimotsugo.com/tuusin/tuusin35.pdf | 報道・解説記事 | シンポジウムの総合討論（20〜21ページ） | 09 |
 | R77 | シナイモツゴ郷の会『シナイ通信』37号. <br> https://www.shinaimotsugo.com/tuusin/tuusin37.pdf | 報道・解説記事 | アメリカザリガニの食材利用の節 | 09 |
 | R78 | 吉田千代志・根元信一「シナイモツゴを守るシナイモツゴ郷の米」発表要旨 (2024年11月). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2024_11/19%E5%90%89%E7%94%B02443%E3%83%BC48.pdf | 学会要旨 | 全文 | 09 |
-| R79 | 長谷川政智「人工藻によるアメリカザリガニ幼体の捕獲法」発表要旨 (2017年10月). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2017_10/3-2-4hase.pdf | 学会要旨 | 水位と捕獲数の部分 | 09 |
+| R79 | 長谷川政智「人工藻によるアメリカザリガニ幼体の捕獲法」発表要旨 (2017年10月). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2017_10/3-2-4hase.pdf | 学会要旨 | 水位と捕獲数の部分 | 08, 09 |
 | R80 | 環境省「条件付特定外来生物 アカミミガメ・アメリカザリガニの規制について」. <br> https://www.env.go.jp/nature/intro/2outline/regulation/jokentsuki.html | 行政資料 | 放出の禁止に触れた部分 | 設計案のみ |
 | R81 | 環境省「外来生物法に関するQ&A」. <br> https://www.env.go.jp/nature/intro/1law/qa.html | 行政資料 | Q8・Q9（その場で放す場合） | 設計案のみ |
-| R82 | 林紀男「ため池の水位攪乱による池水環境の保全：アメリカザリガニ低密度管理とその波及効果」(2022)、「池水位の撹乱がアメリカザリガニに及ぼす影響」*Cancer* 27:143-147 (2018). <br> https://cir.nii.ac.jp/crid/1390011949319764864 | 論文 | 原文は未読。[R51] のコラム⑪（100ページ）による紹介を読んだ | 06 |
-| R83 | Krieg, R., King, A. & Zenker, A. Measures to Control Invasive Crayfish Species in Switzerland: A Success Story? *Frontiers in Environmental Science* 8 (2020). <br> https://www.frontiersin.org/articles/10.3389/fenvs.2020.609129/full | 論文 | 一時的な排水の節と結果の表 | 06 |
+| R82 | 林紀男「ため池の水位攪乱による池水環境の保全：アメリカザリガニ低密度管理とその波及効果」*日本水処理生物学会誌* 58(3):107-114 (2022)、「池水位の撹乱がアメリカザリガニに及ぼす影響」*Cancer* 27:143-147 (2018). <br> https://cir.nii.ac.jp/crid/1390011949319764864 | 論文 | 原文は未読。[R62] のコラム⑪（100ページ）による紹介を読んだ | 02, 06 |
+| R83 | Krieg, R., King, A. & Zenker, A. Measures to Control Invasive Crayfish Species in Switzerland: A Success Story? *Frontiers in Environmental Science* 8 (2020). <br> https://www.frontiersin.org/articles/10.3389/fenvs.2020.609129/full | 論文 | 一時的な排水の節と結果の表 | 06, 07 |
+| R84 | 愛知県農業総合試験場「田んぼを守れ！アメリカザリガニ対策の最前線」（2026年の10大成果）. <br> https://www.pref.aichi.jp/uploaded/attachment/640640.pdf | 行政資料 | 全文 | 09 |
 | R70 | 中村友和ほか「ため池の低水位管理と田んぼダムの相乗効果」2023年度（第72回）農業農村工学会大会講演会講演要旨集 [2-3]. <br> https://soil.en.a.u-tokyo.ac.jp/jsidre/search/PDFs/23/2-3.pdf | 学会要旨 | ため池の立地に触れた部分 | 09 |
 
 ## H. 今後確認したい文献（ゲームには未反映）
@@ -153,4 +154,7 @@
 |---|---|
 | ミシガン州の23の池での6年間の罠による除去（*Freshwater Science*, DOI: 10.1086/742536）<br> https://www.journals.uchicago.edu/doi/10.1086/742536 | 罠の強度を3段階に分けて比較。根絶はできなかったが、強い除去で在来ザリガニの存続・回復が改善した。池での CPUE の値は未確認 |
 | Ramalho & Anastácio「Factors inducing overland movement of invasive crayfish (*Procambarus clarkii*) in a ricefield habitat」*Hydrobiologia*<br> https://link.springer.com/article/10.1007/s10750-014-2052-9 | 水田の排水が陸上の移動を引き起こすおもな要因で、排水のあとは雨が多いほど陸を移動する個体が増えた |
+| 池での罠・排水・捕食者の導入の比較. *Knowledge & Management of Aquatic Ecosystems* (2026).<br> https://www.kmae-journal.org/articles/kmae/abs/2026/01/kmae250078/kmae250078.html | 罠と排水の組み合わせは、巣穴や水草に隠れるため効かず、捕食者の導入と捕獲の組み合わせが有望とされる。論文のページは開けなかった |
+| 林紀男・稲森隆平「コイによるアメリカザリガニ捕食が沈水植物群落に及ぼす影響」*水草研究会誌* 94:28-34 (2010) | 題名だけを [R32] の文献リストで確認。コイの放流の扱いを見直すときに読みたい |
+| 三宅・宮下（Miyake & Miyashita）(2011)、桶ヶ谷沼のカムルチーとアメリカザリガニ | [R32] の23ページの紹介だけを読んだ |
 | 南アフリカでの罠の形と餌の比較 | 魚の頭を餌にした場合の CPUE が約1.2（角形の罠）。正確な書誌は未確認 |
