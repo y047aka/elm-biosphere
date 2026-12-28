@@ -10453,7 +10453,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 				return A6(
 					$author$project$Domain$Skill$Node,
 					1,
-					$elm$core$Maybe$Just(6),
+					$elm$core$Maybe$Just(5),
 					4,
 					'🧺',
 					'罠を任せる',
@@ -32047,7 +32047,7 @@ var $author$project$View$SkillTree$detail = F2(
 	});
 var $author$project$Domain$Skill$CageNetwork = 8;
 var $author$project$Domain$Skill$all = _List_fromArray(
-	[0, 1, 2, 3, 4, 5, 6, 10, 7, 9, 11, 8, 12, 13, 17, 15, 14, 16, 18, 19, 20, 23, 24, 25, 26, 21, 22]);
+	[0, 1, 2, 3, 4, 5, 6, 9, 10, 7, 11, 8, 12, 13, 17, 15, 14, 16, 18, 19, 20, 23, 24, 25, 26, 21, 22]);
 var $author$project$View$SkillTree$across = function (x) {
 	return A2(
 		$elm$html$Html$Attributes$style,
@@ -32082,8 +32082,6 @@ var $author$project$Domain$Skill$column = function (skill) {
 		case 5:
 			return 3.5;
 		case 6:
-			return 3;
-		case 7:
 			return 2.5;
 		case 9:
 			return 3.5;

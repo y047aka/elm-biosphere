@@ -119,9 +119,9 @@ all =
     , BurrowSquad
     , CageTrapping
     , MoreCages
+    , TrapSquad
     , StrongerBait
     , ManyCages
-    , TrapSquad
     , FinerMesh
     , CageNetwork
     , TwinRooms
@@ -249,7 +249,7 @@ nodeAt site skill =
                 )
 
         TrapSquad ->
-            Node Trapping (Just MoreCages) 4 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。"
+            Node Trapping (Just CageTrapping) 4 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。"
 
         TrapScouts ->
             Node Research (Just SizeSurvey) 3 "🧭" "罠の配置を見直す" "調べた記録をもとに、仲間が週に1度、協力者1人につき1個まで、入りの悪いかご罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。"
@@ -526,9 +526,6 @@ column skill =
             3.5
 
         MoreCages ->
-            3
-
-        ManyCages ->
             2.5
 
         TrapSquad ->
