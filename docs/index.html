@@ -339,6 +339,8 @@
     .node { position: relative; width: 100%; height: var(--step); padding: calc(.4 * var(--step) - 24px) 0 0; border: 0; background: none; color: var(--ink); display: flex; flex-direction: column; align-items: center; gap: 2px; }
     .node .node-icon { width: 48px; height: 48px; flex: none; display: flex; align-items: center; justify-content: center; border-radius: 50%; border: 3px solid #cfc6b2; background: #fff; font-size: 23px; }
     .node .node-name { max-width: 100%; font-size: 11px; font-weight: bold; line-height: 1.2; text-align: center; background: var(--bg); border-radius: 4px; padding: 0 2px; }
+    /* いちばん下の段は、下に続く行がないので1行で書く */
+    .node.lowest .node-name { max-width: none; white-space: nowrap; }
     .node .node-cost { position: absolute; left: calc(50% + 12px); top: calc(.4 * var(--step) - 28px); min-width: 19px; padding: 0 5px; border-radius: 999px; background: #8f8571; color: #fff; font-size: 12px; font-weight: bold; line-height: 19px; }
     .node.closed .node-icon { background: #ece6d6; filter: grayscale(1); opacity: .6; }
     .node.closed .node-name { color: var(--muted); }

@@ -33,6 +33,7 @@ type Skill
     = QuickHands -- 手掴みで、1回に多く捕れる
     | DipNetting -- たも網に持ちかえる
     | SkilledNetting -- たも網の2段目：1回にもっと多く捕れる
+    | NetSquad -- 仲間も毎日、網で探る
     | ReadingCover -- 隠れ場所を読む
     | BurrowDigging -- シャベル
     | BurrowSquad -- 仲間も巣穴を掘る
@@ -40,11 +41,11 @@ type Skill
     | MoreCages -- かご罠を増やす（2段目）
     | ManyCages -- 3段目
     | CageNetwork -- 4段目：岸をかご罠で囲む
+    | TrapSquad -- 仲間が、罠をザリガニの多い所へ移す
     | StrongerBait -- 罠の改良1段目：においの強い餌
     | FinerMesh -- 2段目：細かい網目
     | TwinRooms -- 3段目：明るい部屋と暗い部屋をつないだ罠に作り変える
     | SundayClass -- 夏の日曜ごとの親子教室
-    | RemovalClub -- 協力者も毎日探る
     | SizeSurvey -- 捕った個体の大きさの記録から、残りの数を大人と子どもに分けて推定する
     | WinterLowering -- 冬に水位を途中まで下げる
     | DrainingTogether -- 池干しに合わせて捕獲する
@@ -93,7 +94,7 @@ starting site =
                     , DipNetting
                     , SkilledNetting
                     , ReadingCover
-                    , RemovalClub
+                    , NetSquad
                     , CageTrapping
                     , MoreCages
                     , ManyCages
@@ -117,14 +118,15 @@ all =
     [ QuickHands
     , DipNetting
     , SkilledNetting
+    , NetSquad
     , ReadingCover
-    , RemovalClub
     , BurrowDigging
     , BurrowSquad
     , CageTrapping
     , MoreCages
     , StrongerBait
     , ManyCages
+    , TrapSquad
     , FinerMesh
     , CageNetwork
     , TwinRooms
@@ -234,19 +236,19 @@ nodeAt site skill =
             Node Searching (Just QuickHands) 2 "🥅" "たも網 I" "手掴みの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。"
 
         ReadingCover ->
-            Node Searching (Just SkilledNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。"
+            Node Searching (Just DipNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。"
 
         BurrowDigging ->
-            Node Searching Nothing 4 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
+            Node Searching (Just ReadingCover) 3 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
 
         BurrowSquad ->
-            Node Searching (Just BurrowDigging) 3 "🧑‍🌾" "巣穴掘りの班" ("掘り方を仲間に教える。9月〜2月に、協力者" ++ String.fromInt squadSize ++ "人に1回ぶん、巣穴の多い所を毎日掘ってくれる。冬ごもりの個体や、巣穴にいる抱卵メスが捕れる。")
+            Node Searching (Just BurrowDigging) 3 "🧑‍🌾" "巣穴掘りを任せる" ("掘り方を仲間に教える。9月〜2月に、協力者" ++ String.fromInt squadSize ++ "人に1回ぶん、巣穴の多い所を毎日掘ってくれる。冬ごもりの個体や、巣穴にいる抱卵メスが捕れる。")
 
         CageTrapping ->
             Node Trapping Nothing 3 "🪤" "かご罠" ("かご罠" ++ String.fromInt (cages site CageTrapping) ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
 
         MoreCages ->
-            Node Trapping (Just CageTrapping) 2 "➕" "罠を増やす I" (moreCages site skill ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
+            Node Trapping (Just CageTrapping) 3 "➕" "罠を増やす I" (moreCages site skill ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
 
         ManyCages ->
             Node Trapping (Just MoreCages) 3 "➕" "罠を増やす II" (moreCages site skill ++ "岸のすき間が、さらに埋まる。")
@@ -262,11 +264,14 @@ nodeAt site skill =
                     ++ "岸のどこにいても近くに罠がある。"
                 )
 
+        TrapSquad ->
+            Node Trapping (Just MoreCages) 3 "🧭" "罠を任せる" "罠の見回りを仲間に任せる。協力者1人につき週に1個まで、入りの悪い罠を、ザリガニの多い所へ移してくれる。よく入っている罠は動かさない。自分でも、これまでどおりドラッグで動かせる。"
+
         StrongerBait ->
-            Node Trapping (Just CageTrapping) 2 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。"
+            Node Trapping (Just CageTrapping) 3 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。"
 
         FinerMesh ->
-            Node Trapping (Just StrongerBait) 2 "🔧" "罠の改良 II" "すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
+            Node Trapping (Just StrongerBait) 3 "🔧" "罠の改良 II" "すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
 
         TwinRooms ->
             Node Trapping (Just FinerMesh) 4 "🔧" "罠の改良 III" ("まわりにザリガニが多い罠" ++ String.fromInt (conversions site) ++ "個を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）")
@@ -274,8 +279,8 @@ nodeAt site skill =
         SundayClass ->
             Node Community Nothing 1 "🎣" "日曜の親子教室" ("6〜9月の日曜ごとに、親子が岸辺でザリガニを釣る。よく釣れるのは大きな個体。" ++ joining SundayClass ++ "釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
 
-        RemovalClub ->
-            Node Searching (Just ReadingCover) 2 "👥" "捕獲の会" ("身につけた技を仲間に教え、いっしょに捕る。" ++ joining RemovalClub ++ "毎日、協力者2人に1回ぶん、あなたと同じ腕前で浅場を探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。")
+        NetSquad ->
+            Node Searching (Just SkilledNetting) 2 "👥" "網を任せる" ("身につけた技を仲間に教え、いっしょに捕る。" ++ joining NetSquad ++ "毎日、協力者2人に1回ぶん、あなたと同じ腕前で浅場を探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。")
 
         SizeSurvey ->
             Node Community (Just SundayClass) 2 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
@@ -290,7 +295,7 @@ nodeAt site skill =
             Node Level (Just WinterLowering) 2 "🚧" "波板の囲い" "水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
 
         SummerLevel ->
-            Node Level Nothing 2 "☀️" "夏の水位に合わせる" "田んぼに水を使う夏は、池の水が減り、岸辺が干上がる。仲間が、干上がった罠を新しい水ぎわへ移し、捕獲の会も、ザリガニの集まった水ぎわを探るようになる。"
+            Node Level Nothing 2 "☀️" "夏の水位に合わせる" "田んぼに水を使う夏は、池の水が減り、岸辺が干上がる。仲間が、干上がった罠を新しい水ぎわへ移し、網を任せた仲間も、ザリガニの集まった水ぎわを探るようになる。"
 
         WeedFence ->
             Node Restoring Nothing 3 "🥬" "水草の囲い" ("協力者が、浅場の1か所（約" ++ metres Restoring.plotWidth ++ "×" ++ metres Restoring.plotHeight ++ "m）を細かい網で囲い、水草の苗を植える。食べられずに育ち、池じゅうへ広がるもとになる。ドラッグで苗ごと動かせる。")
@@ -361,7 +366,7 @@ caughtShare skill =
     String.fromInt (round (10 * stopping skill)) ++ "割"
 
 
-{-| 巣穴掘りの班：1日に1か所を掘るのに要る人数（仮定）
+{-| 巣穴掘りを任せる：1日に1か所を掘るのに要る人数（仮定）
 -}
 squadSize : Int
 squadSize =
@@ -429,7 +434,7 @@ people skill =
         SundayClass ->
             2
 
-        RemovalClub ->
+        NetSquad ->
             4
 
         DrainingTogether ->
@@ -522,25 +527,31 @@ column : Skill -> Float
 column skill =
     case skill of
         QuickHands ->
+            0.5
+
+        SkilledNetting ->
             0
 
-        BurrowDigging ->
+        ReadingCover ->
             1
 
         CageTrapping ->
-            2.5
-
-        MoreCages ->
-            2
-
-        StrongerBait ->
             3
 
-        SundayClass ->
-            4.5
+        MoreCages ->
+            2.5
 
-        SizeSurvey ->
-            4.5
+        ManyCages ->
+            2
+
+        TrapSquad ->
+            3
+
+        StrongerBait ->
+            4
+
+        SundayClass ->
+            5
 
         WeedFence ->
             0

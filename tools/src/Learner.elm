@@ -47,15 +47,15 @@ order name =
     let
         traps =
             if String.endsWith "+gear" name then
-                [ StrongerBait, FinerMesh, TwinRooms, MoreCages, ManyCages, CageNetwork ]
+                [ StrongerBait, FinerMesh, TwinRooms, MoreCages, TrapSquad, ManyCages, CageNetwork ]
 
             else
-                [ MoreCages, ManyCages, CageNetwork, StrongerBait, FinerMesh, TwinRooms ]
+                [ MoreCages, TrapSquad, ManyCages, CageNetwork, StrongerBait, FinerMesh, TwinRooms ]
 
         -- 罠の1つ目・2つ目…の間に、ほかの枝を1つずつはさむ
         mixed =
             [ QuickHands, DipNetting, CageTrapping, WeedFence, SundayClass, SkilledNetting, RefugeTub ]
-                ++ interleave traps [ ReadingCover, RemovalClub, WinterLowering, DrainingTogether, BurrowDigging ]
+                ++ interleave traps [ ReadingCover, NetSquad, WinterLowering, DrainingTogether, BurrowDigging ]
                 ++ [ BurrowSquad, SummerLevel, SheetFence, CanalNet, CanalWatch ]
 
         first some =
@@ -73,10 +73,10 @@ order name =
     in
     release ++ (case name |> String.replace "+gear" "" |> String.replace "+carp4" "" |> String.replace "+carp" "" of
         "search" ->
-            first [ QuickHands, DipNetting, SkilledNetting, ReadingCover, RemovalClub ]
+            first [ QuickHands, DipNetting, SkilledNetting, ReadingCover, NetSquad ]
 
         "burrows" ->
-            first [ BurrowDigging, BurrowSquad ]
+            first [ QuickHands, DipNetting, ReadingCover, BurrowDigging, BurrowSquad ]
 
         "traps" ->
             first (CageTrapping :: traps)
