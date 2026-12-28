@@ -198,7 +198,7 @@ pickCap tool =
             1
 
         DipNet ->
-            4
+            6
 
         Spade ->
             3

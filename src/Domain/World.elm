@@ -2252,14 +2252,8 @@ readyTraps w =
 -}
 handiness : Tool -> World -> Float
 handiness tool w =
-    if tool == Spade then
-        1
-
-    else if knows SkilledNetting w then
-        3
-
-    else if knows QuickHands w then
-        1.5
+    if knows SkilledNetting w && tool /= Spade then
+        2
 
     else
         1
