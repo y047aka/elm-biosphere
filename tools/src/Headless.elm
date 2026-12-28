@@ -46,7 +46,7 @@ pick picks =
 strategies : List ( String, Strategy )
 strategies =
     [ ( "何もしない", DoNothing )
-    , ( "手づかみ・網のみ", HandsOnly )
+    , ( "手掴み・網のみ", HandsOnly )
     , ( "罠中心", TrapsOnly )
     , ( "総合(網+罠+釣り+かいぼり)", Integrated )
     , ( "総合・週1回だけ操作", IntegratedWeekly )
@@ -75,7 +75,7 @@ skills strategy =
             [ CarpRelease ]
 
         HandsOnly ->
-            [ QuickHands, SureHands, DipNetting, ReadingCover, BurrowDigging ]
+            [ QuickHands, DipNetting, SkilledNetting, ReadingCover, BurrowDigging ]
 
         TrapsOnly ->
             [ CageTrapping, MoreCages, StrongerBait, FinerMesh, ManyCages, CageNetwork, TwinRooms ]

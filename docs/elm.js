@@ -10257,7 +10257,7 @@ var $author$project$View$MapScene$prepare = function (_v0) {
 var $author$project$Domain$Calendar$Date = $elm$core$Basics$identity;
 var $author$project$Domain$Calendar$start = {bV: 0, ah: 0};
 var $author$project$Domain$Skill$CageTrapping = 6;
-var $author$project$Domain$Skill$DipNetting = 2;
+var $author$project$Domain$Skill$DipNetting = 1;
 var $author$project$Domain$Skill$DrainingTogether = 17;
 var $author$project$Domain$Skill$FinerMesh = 11;
 var $author$project$Domain$Skill$ManyCages = 8;
@@ -10266,9 +10266,9 @@ var $author$project$Domain$Skill$QuickHands = 0;
 var $author$project$Domain$Skill$RefugeTub = 21;
 var $author$project$Domain$Skill$RemovalClub = 14;
 var $author$project$Domain$Skill$SizeSurvey = 15;
+var $author$project$Domain$Skill$SkilledNetting = 2;
 var $author$project$Domain$Skill$StrongerBait = 10;
 var $author$project$Domain$Skill$SundayClass = 13;
-var $author$project$Domain$Skill$SureHands = 1;
 var $author$project$Domain$Skill$WeedFence = 20;
 var $author$project$Domain$Skill$WinterLowering = 16;
 var $author$project$Domain$Skill$BurrowDigging = 4;
@@ -10384,16 +10384,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 	function (site, skill) {
 		switch (skill) {
 			case 0:
-				return A6($author$project$Domain$Skill$Node, 0, $elm$core$Maybe$Nothing, 1, '✋', '手際よく I', '探って捕るときの手際がよくなり、1回に捕れる数の上限が、始めの1.5倍になる。ザリガニが多いほど効く。捕獲の会の仲間にも教える。');
-			case 1:
-				return A6(
-					$author$project$Domain$Skill$Node,
-					0,
-					$elm$core$Maybe$Just(0),
-					2,
-					'💪',
-					'手際よく II',
-					'1回に捕れる数の上限が、始めの3倍になる。');
+				return A6($author$project$Domain$Skill$Node, 0, $elm$core$Maybe$Nothing, 1, '✋', '手掴み I', '手際がよくなり、1回に捕れる数の上限が、始めの1.5倍になる。ザリガニが多いほど効く。');
 			case 2:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -10401,8 +10392,17 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					$elm$core$Maybe$Just(1),
 					2,
 					'🥅',
-					'たも網',
-					'手づかみの技を磨いた先の道具。手づかみの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。捕獲の会の仲間も、たも網を使う。');
+					'たも網 II',
+					'網さばきが上達し、1回に捕れる数の上限が、「たも網 I」の2倍になる。捕獲の会の仲間にも教える。');
+			case 1:
+				return A6(
+					$author$project$Domain$Skill$Node,
+					0,
+					$elm$core$Maybe$Just(0),
+					2,
+					'🥅',
+					'たも網 I',
+					'手掴みの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。捕獲の会の仲間も、たも網を使う。');
 			case 3:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -10413,7 +10413,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					'隠れ場所を読む',
 					'石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。捕獲の会の仲間にも教える。');
 			case 4:
-				return A6($author$project$Domain$Skill$Node, 0, $elm$core$Maybe$Nothing, 5, '⛏️', '巣穴掘り', '水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。');
+				return A6($author$project$Domain$Skill$Node, 0, $elm$core$Maybe$Nothing, 4, '⛏️', '巣穴掘り', '水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。');
 			case 5:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -10428,7 +10428,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					$author$project$Domain$Skill$Node,
 					1,
 					$elm$core$Maybe$Nothing,
-					4,
+					3,
 					'🪤',
 					'かご罠',
 					'かご罠' + ($elm$core$String$fromInt(
@@ -10505,7 +10505,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					2,
 					'👥',
 					'捕獲の会',
-					$author$project$Domain$Skill$joining(14) + '毎日、協力者2人に1回ぶん、浅場を探ってくれる。あなたが身につけた「手際よく」や「たも網」も使う。協力者が多いほど、巣穴掘りの準備も速くなる。');
+					$author$project$Domain$Skill$joining(14) + '毎日、協力者2人に1回ぶん、浅場を探ってくれる。あなたが身につけた「たも網」なども使う。協力者が多いほど、巣穴掘りの準備も速くなる。');
 			case 15:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -17368,7 +17368,7 @@ var $author$project$Domain$World$footprint = F2(
 var $author$project$Domain$Management$Spade = 2;
 var $author$project$Domain$World$handiness = F2(
 	function (tool, w) {
-		return (tool === 2) ? 1 : (A2($author$project$Domain$World$knows, 1, w) ? 3 : (A2($author$project$Domain$World$knows, 0, w) ? 1.5 : 1));
+		return (tool === 2) ? 1 : (A2($author$project$Domain$World$knows, 2, w) ? 3 : (A2($author$project$Domain$World$knows, 0, w) ? 1.5 : 1));
 	});
 var $author$project$Domain$World$pick = F3(
 	function (cap, catchability, found) {
@@ -17538,7 +17538,7 @@ var $author$project$Domain$World$followsWater = function (w) {
 var $author$project$Domain$Management$Bare = 0;
 var $author$project$Domain$Management$Net = 1;
 var $author$project$Domain$World$hand = function (w) {
-	return A2($author$project$Domain$World$knows, 2, w) ? 1 : 0;
+	return A2($author$project$Domain$World$knows, 1, w) ? 1 : 0;
 };
 var $author$project$Domain$Management$DipNet = 1;
 var $author$project$Domain$Management$Hands = 0;
@@ -21474,7 +21474,7 @@ var $author$project$Domain$Management$methodLabel = function (method) {
 			switch (method.a) {
 				case 0:
 					var _v1 = method.a;
-					return '手づかみ';
+					return '手掴み';
 				case 1:
 					var _v2 = method.a;
 					return 'たも網';
@@ -23738,7 +23738,7 @@ var $author$project$Main$countOf = F2(
 var $author$project$Domain$Catches$label = function (means) {
 	switch (means) {
 		case 0:
-			return '手づかみ';
+			return '手掴み';
 		case 1:
 			return 'たも網';
 		case 2:
@@ -25545,7 +25545,7 @@ var $author$project$Main$mapCard = function (map) {
 	var character = function () {
 		switch (site) {
 			case 1:
-				return '下の棚田に水を送る池です。はじめは手づかみだけ。捕まえた数でスキルを選び、自分の腕を磨きます。習得したスキルは、次の池でも使えます。';
+				return '下の棚田に水を送る池です。はじめは手掴みだけ。捕まえた数でスキルを選び、自分の腕を磨きます。習得したスキルは、次の池でも使えます。';
 			case 0:
 				return '谷をせき止めた、大きなため池です。仲間を集め、罠を増やし、水辺を育てます。ここから始めると、たも網とかご罠までは習得ずみです。';
 			case 2:

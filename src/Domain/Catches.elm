@@ -44,7 +44,7 @@ label : Means -> String
 label means =
     case means of
         ByHand ->
-            "手づかみ"
+            "手掴み"
 
         ByNet ->
             "たも網"

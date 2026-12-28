@@ -30,9 +30,9 @@ import Domain.Restoring as Restoring
 
 
 type Skill
-    = QuickHands -- 1回に多く捕れる（1段目）
-    | SureHands -- 2段目
-    | DipNetting -- たも網に持ちかえる（手づかみの技を磨いた先）
+    = QuickHands -- 手掴みで、1回に多く捕れる
+    | DipNetting -- たも網に持ちかえる
+    | SkilledNetting -- たも網の2段目：1回にもっと多く捕れる
     | ReadingCover -- 隠れ場所を読む
     | BurrowDigging -- シャベル
     | BurrowSquad -- 仲間も巣穴を掘る
@@ -86,12 +86,12 @@ starting site =
                     []
 
                 ValleyPond ->
-                    [ QuickHands, SureHands, DipNetting, CageTrapping ]
+                    [ QuickHands, DipNetting, SkilledNetting, CageTrapping ]
 
                 _ ->
                     [ QuickHands
-                    , SureHands
                     , DipNetting
+                    , SkilledNetting
                     , CageTrapping
                     , MoreCages
                     , ManyCages
@@ -114,8 +114,8 @@ starting site =
 all : List Skill
 all =
     [ QuickHands
-    , SureHands
     , DipNetting
+    , SkilledNetting
     , ReadingCover
     , BurrowDigging
     , BurrowSquad
@@ -224,25 +224,25 @@ nodeAt : Site -> Skill -> Node
 nodeAt site skill =
     case skill of
         QuickHands ->
-            Node Searching Nothing 1 "✋" "手際よく I" "探って捕るときの手際がよくなり、1回に捕れる数の上限が、始めの1.5倍になる。ザリガニが多いほど効く。捕獲の会の仲間にも教える。"
+            Node Searching Nothing 1 "✋" "手掴み I" "手際がよくなり、1回に捕れる数の上限が、始めの1.5倍になる。ザリガニが多いほど効く。"
 
-        SureHands ->
-            Node Searching (Just QuickHands) 2 "💪" "手際よく II" "1回に捕れる数の上限が、始めの3倍になる。"
+        SkilledNetting ->
+            Node Searching (Just DipNetting) 2 "🥅" "たも網 II" "網さばきが上達し、1回に捕れる数の上限が、「たも網 I」の2倍になる。捕獲の会の仲間にも教える。"
 
         DipNetting ->
-            Node Searching (Just SureHands) 2 "🥅" "たも網" "手づかみの技を磨いた先の道具。手づかみの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。捕獲の会の仲間も、たも網を使う。"
+            Node Searching (Just QuickHands) 2 "🥅" "たも網 I" "手掴みの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。捕獲の会の仲間も、たも網を使う。"
 
         ReadingCover ->
-            Node Searching (Just DipNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。捕獲の会の仲間にも教える。"
+            Node Searching (Just SkilledNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。捕獲の会の仲間にも教える。"
 
         BurrowDigging ->
-            Node Searching Nothing 5 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
+            Node Searching Nothing 4 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
 
         BurrowSquad ->
             Node Searching (Just BurrowDigging) 3 "🧑‍🌾" "巣穴掘りの班" ("掘り方を仲間に教える。9月〜2月に、協力者" ++ String.fromInt squadSize ++ "人に1回ぶん、巣穴の多い所を毎日掘ってくれる。冬ごもりの個体や、巣穴にいる抱卵メスが捕れる。")
 
         CageTrapping ->
-            Node Trapping Nothing 4 "🪤" "かご罠" ("かご罠" ++ String.fromInt (cages site CageTrapping) ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
+            Node Trapping Nothing 3 "🪤" "かご罠" ("かご罠" ++ String.fromInt (cages site CageTrapping) ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
 
         MoreCages ->
             Node Trapping (Just CageTrapping) 2 "➕" "罠を増やす I" (moreCages site skill ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
@@ -274,7 +274,7 @@ nodeAt site skill =
             Node Community Nothing 1 "🎣" "日曜の親子教室" ("6〜9月の日曜ごとに、親子が岸辺でザリガニを釣る。よく釣れるのは大きな個体。" ++ joining SundayClass ++ "釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
 
         RemovalClub ->
-            Node Community (Just SundayClass) 2 "👥" "捕獲の会" (joining RemovalClub ++ "毎日、協力者2人に1回ぶん、浅場を探ってくれる。あなたが身につけた「手際よく」や「たも網」も使う。協力者が多いほど、巣穴掘りの準備も速くなる。")
+            Node Community (Just SundayClass) 2 "👥" "捕獲の会" (joining RemovalClub ++ "毎日、協力者2人に1回ぶん、浅場を探ってくれる。あなたが身につけた「たも網」なども使う。協力者が多いほど、巣穴掘りの準備も速くなる。")
 
         SizeSurvey ->
             Node Community (Just RemovalClub) 2 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"

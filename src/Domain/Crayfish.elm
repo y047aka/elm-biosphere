@@ -389,7 +389,7 @@ adultsOf build c =
 -}
 type Bias
     = Unbiased -- 大きさによらない（網・かいぼり）
-    | Grasping -- 大きいほどつかみやすい（手づかみ）
+    | Grasping -- 大きいほどつかみやすい（手掴み）
     | Baited -- 餌に寄ってくるのは大きい個体（罠・釣り）
 
 
@@ -438,7 +438,7 @@ catchRate bias eff cl =
 
 {-| 成体の大きさによる捕れやすさ（Lを1として）。
 餌の罠や釣りに寄ってくるのは、おもにL（`Build`）。Mは0.03倍（仮定）。
-網と手づかみは大きさによらない
+網と手掴みは大きさによらない
 -}
 buildFactor : Bias -> Build -> Float
 buildFactor bias build =

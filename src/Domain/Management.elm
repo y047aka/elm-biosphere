@@ -44,7 +44,7 @@ module Domain.Management exposing
 捕獲の方法は性質がまったく違う4種類に分かれる。
 
     type Method
-        = Catch Tool -- その場で捕る道具（手づかみ・たも網）
+        = Catch Tool -- その場で捕る道具（手掴み・たも網）
         | SetTrap TrapKind -- 置いておく罠
         | Derby -- 日曜の親子教室（池全体の岸辺）
         | Kaibori -- 池干し
@@ -53,7 +53,7 @@ module Domain.Management exposing
 意味のない組み合わせが型の上で書けてしまう。方法の種類ごとに型を分けることで、
 `CatchAt` には道具しか、`SetTrap` には罠しか渡せないようにしている。
 
-最初は「手づかみ」だけ。ほかの方法は、スキルツリー（`Domain.Skill`）で習得すると使えるようになる。
+最初は「手掴み」だけ。ほかの方法は、スキルツリー（`Domain.Skill`）で習得すると使えるようになる。
 
 @docs Method, Tool, TrapKind, methodLabel, methodDescription, trapLabel
 
@@ -121,7 +121,7 @@ methodLabel : Method -> String
 methodLabel method =
     case method of
         Catch Hands ->
-            "手づかみ"
+            "手掴み"
 
         Catch DipNet ->
             "たも網"
@@ -187,7 +187,7 @@ type alias Efficiency =
     { adult : Float, juvenile : Float }
 
 
-{-| 1回に捕れる数の頭打ち。手づかみもたも網も、見つけた個体を1匹ずつ捕る（飽和型）。
+{-| 1回に捕れる数の頭打ち。手掴みもたも網も、見つけた個体を1匹ずつ捕る（飽和型）。
 1匹あたりの捕れやすさは低密度でも落ちないが、1回に捕れる数は手間で頭打ちになる。
 驚いた個体は隠れるので、同じマスを続けて探すと捕れにくくなる。
 -}
@@ -478,7 +478,7 @@ initialVolunteers =
 {-| 手に持って探る道具
 -}
 type Hand
-    = Bare -- 手づかみ
+    = Bare -- 手掴み
     | Net -- たも網
 
 

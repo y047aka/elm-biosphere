@@ -2136,7 +2136,7 @@ handiness tool w =
     if tool == Spade then
         1
 
-    else if knows SureHands w then
+    else if knows SkilledNetting w then
         3
 
     else if knows QuickHands w then
