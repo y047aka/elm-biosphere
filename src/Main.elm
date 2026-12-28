@@ -161,7 +161,6 @@ type alias Model =
     { world : World -- いま手入れしている池。3つ目のステージでは、最後に触れたほうの池
     , other : Maybe World -- もう1つの池：2つ目のステージでは裏で進む棚田の池、3つ目ではもう片方の池
     , turns : Int -- 3つ目のステージ：越した季節の数
-    , peaked : Bool -- 3つ目のステージ：上ってくるザリガニの多い8〜10月を越えたか
     , cleared : Bool -- 2つの池がそろって目標に届いたことを、もう伝えたか
     , flags : Flags
     , screen : Screen
@@ -228,7 +227,6 @@ titled map opening place site kit flags =
     , other = Nothing
     , turns = 0
     , cleared = False
-    , peaked = False
     , flags = flags
     , screen = MapScreen
     , accumulator = 0
@@ -1133,18 +1131,11 @@ day model =
                         else
                             ( stories.terrace, stories.valley )
 
-                    -- 上ってくるザリガニの多い8〜10月を1度越えるまでは、2つの池の様子を見る
-                    season =
-                        .date >> Calendar.dayOfYear >> Waterway.season
-
-                    peaked =
-                        model.peaked || (season model.world == Waterway.Climbing && season ponds.terrace == Waterway.Low)
-
                     done =
-                        not model.cleared && peaked && Watershed.recovered ponds
+                        not model.cleared && Watershed.recovered ponds
 
                     next =
-                        withPonds (always ponds) { model | peaked = peaked }
+                        withPonds (always ponds) model
                             |> noted other.site (List.filter (not << Story.stopsTime) there)
                             |> receive here
                 in
@@ -2370,7 +2361,7 @@ goalsPanel model =
             case World.aim w of
                 Recover ->
                     if joined model then
-                        ( List.map goalRow goals ++ [ beyond ], "上ってくるザリガニの多い8〜10月を1度越えて、2つの池がどちらも、すべて達成するか根絶に届くとクリア。期限はありません" )
+                        ( List.map goalRow goals ++ [ beyond ], "2つの池がどちらも、すべて達成するか根絶に届くとクリア。期限はありません" )
 
                     else
                         ( List.map goalRow goals, "すべて達成すると、この池はよみがえります。ザリガニの根絶でもクリア" )
