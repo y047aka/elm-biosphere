@@ -582,7 +582,7 @@ step world =
             stepEcology world
 
         w2 =
-            watchQuiet <| monthly <| weekly (sundayClass <| squadDig <| clubSearch <| followWater <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
+            watchQuiet <| monthly <| weekly (tendTraps <| sundayClass <| squadDig <| clubSearch <| followWater <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
     in
     narrate before w2 ecoStories
         |> Tuple.mapFirst refreshPlan
@@ -2169,6 +2169,77 @@ followWater w =
 
     else
         returned
+
+
+{-| 罠の移動を任せる：週に1度、仲間が、入りの悪い罠をザリガニの多い所へ移す。協力者1人につき1個まで。
+十分に良い所（`worthMoving` 倍）がなければ動かさないので、プレイヤーの置き方が良ければそのまま残る
+-}
+tendTraps : World -> World
+tendTraps w =
+    if knows TrapScouts w && Calendar.isWeekStart w.date && trapsWorking w && Crayfish.activity (waterTemperature w) >= 0.3 then
+        let
+            dd =
+                drawdownNow w
+
+            tempted =
+                Crayfish.map (\cl v -> v * Crayfish.catchRate Crayfish.Baited { adult = 1, juvenile = 0.1 } cl) >> Crayfish.total
+
+            -- そのマスと、まわりのマスにいる、罠に入りやすい個体の数
+            around =
+                WaterMap.initialize w.site
+                    (\c -> List.sum (List.map (\n -> tempted (patchAt n w).crayfish) (c :: Pond.neighbors c)))
+
+            worth c acc =
+                case Pond.footing dd (Pond.waterTile c) of
+                    Exposed ->
+                        0
+
+                    Submerged depth ->
+                        -- となりの罠とは分け合う
+                        Trap.siting { shore = (Pond.waterTile c).shore, depth = depth }
+                            * WaterMap.get c around
+                            / toFloat (1 + List.length (List.filter (\n -> WaterDict.member n acc.traps) (Pond.neighbors c)))
+
+            moveOne _ acc =
+                let
+                    open =
+                        Pond.waterCells acc.site
+                            |> List.filter (\c -> not (WaterDict.member c acc.traps) && not (insideFence c acc))
+
+                    from =
+                        WaterDict.toList acc.traps |> List.map (\( c, t ) -> ( worth c acc, ( c, t ) )) |> List.sortBy Tuple.first |> List.head
+                in
+                case from of
+                    Just ( poor, ( c, trap ) ) ->
+                        let
+                            lifted =
+                                { acc | traps = WaterDict.remove c acc.traps }
+                        in
+                        case open |> List.map (\o -> ( worth o lifted, o )) |> List.sortBy (Tuple.first >> negate) |> List.head of
+                            Just ( rich, to ) ->
+                                if rich > worthMoving * poor && rich > 0 then
+                                    { lifted | traps = WaterDict.insert to trap lifted.traps, shifted = List.filter (\e -> e.now /= c) acc.shifted }
+
+                                else
+                                    acc
+
+                            Nothing ->
+                                acc
+
+                    Nothing ->
+                        acc
+        in
+        List.foldl moveOne w (List.range 1 (min (workers w) (WaterDict.size w.traps)))
+
+    else
+        w
+
+
+{-| 仲間が罠を移すのは、いまの場所の何倍入りそうなときか
+-}
+worthMoving : Float
+worthMoving =
+    1.5
 
 
 {-| 罠を、習得したスキルに合わせる：足りない数を協力者が良い場所に置き、改良を反映し、習得していれば改造する。

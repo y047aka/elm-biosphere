@@ -989,6 +989,9 @@ learnedToast skill =
         TrapSquad ->
             "これからは、仲間が毎日、罠を回収します"
 
+        TrapScouts ->
+            "これからは、仲間が週に1度、罠の場所を見直します"
+
         _ ->
             if Skill.carp skill > 0 then
                 "コイを" ++ String.fromInt (Skill.carp skill) ++ "匹放しました"

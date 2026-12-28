@@ -42,6 +42,7 @@ type Skill
     | ManyCages -- 3段目
     | CageNetwork -- 4段目：岸をかご罠で囲む
     | TrapSquad -- 仲間が、罠を毎日回収する
+    | TrapScouts -- 仲間が、罠をザリガニの多い所へ移す
     | StrongerBait -- 罠の改良1段目：においの強い餌
     | FinerMesh -- 2段目：細かい網目
     | TwinRooms -- 3段目：明るい部屋と暗い部屋をつないだ罠に作り変える
@@ -130,6 +131,7 @@ all =
     , TrapSquad
     , FinerMesh
     , CageNetwork
+    , TrapScouts
     , TwinRooms
     , SundayClass
     , SizeSurvey
@@ -266,7 +268,10 @@ nodeAt site skill =
                 )
 
         TrapSquad ->
-            Node Trapping (Just MoreCages) 3 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分でドラッグして動かす。"
+            Node Trapping (Just MoreCages) 3 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。"
+
+        TrapScouts ->
+            Node Trapping (Just TrapSquad) 3 "🧭" "罠の移動を任せる" "仲間が週に1度、協力者1人につき1個まで、入りの悪い罠をザリガニの多い所へ移してくれる。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。"
 
         StrongerBait ->
             Node Trapping (Just CageTrapping) 3 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。"

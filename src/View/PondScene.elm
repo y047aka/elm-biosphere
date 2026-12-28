@@ -420,6 +420,7 @@ view scene config given =
                     []
                 , volunteers frame world
                 , walker frame world
+                , netWork frame world
                 ]
 
         animals world =
@@ -1132,6 +1133,11 @@ people =
     Array.fromList (List.map Models.person [ Palette.ShirtBlue, Palette.ShirtYellow, Palette.ShirtGreen, Palette.ShirtPink ])
 
 
+netters : Array Model
+netters =
+    Array.fromList (List.map Models.netter [ Palette.ShirtYellow, Palette.ShirtPink, Palette.ShirtBlue, Palette.ShirtGreen ])
+
+
 someone : Int -> Model
 someone k =
     Array.get (modBy 4 k) people |> Maybe.withDefault Models.crayfish
@@ -1142,8 +1148,9 @@ someone k =
 volunteers : Frame -> World -> List (Entity Space)
 volunteers frame world =
     let
+        -- 池に入っている人の分だけ、堤の列は短くなる
         n =
-            World.workers world
+            World.workers world - netting world - List.length (walker frame world)
 
         -- 並び始めの位置と、並べる幅。小さな池では、堤のまんなかに寄せる
         ( west, breadth ) =
@@ -1359,6 +1366,104 @@ onLoop { heart, loop } turn =
             -2 * pi * turn
     in
     ( heart.x + r * cos a, heart.y + r * sin a )
+
+
+{-| たも網を持って池に入っている人数：2人1組で、1人が網を持つ
+-}
+netting : World -> Int
+netting world =
+    if World.knows NetSquad world && World.trapsWorking world then
+        if Pond.paired world.site then
+            (World.workers world + 1) // 2
+
+        else
+            World.workers world // 2
+
+    else
+        0
+
+
+{-| 「網を任せる」を習得してから、浅場をたも網で探る協力者。1か所で数秒すくっては、となりの浅場へ歩く
+（眺めの時計で動く。実際に捕れるのは、毎日の `World.step` で探った分で、この動きは数に影響しない）
+-}
+netWork : Frame -> World -> List (Entity Space)
+netWork frame world =
+    let
+        n =
+            netting world
+
+        dd =
+            World.drawdownNow world
+
+        spots =
+            if n == 0 then
+                Array.empty
+
+            else
+                Pond.waterCells world.site
+                    |> List.filter
+                        (\c ->
+                            let
+                                depth =
+                                    (Pond.waterTile c).baseDepth - dd
+                            in
+                            depth > 0.05 && depth < 0.4 && not (World.insideFence c world) && not (WaterDict.member c world.traps)
+                        )
+                    |> List.sortBy Pond.bearing
+                    |> Array.fromList
+
+        count =
+            Array.length spots
+
+        stay =
+            9
+
+        worker k =
+            let
+                clock =
+                    frame.time / stay + hash (k * 11)
+
+                turn =
+                    floor clock
+
+                -- 最後の3割で、次の場所へ歩く
+                walking =
+                    clamp 0 1 ((clock - toFloat turn - 0.7) / 0.3)
+
+                spot i =
+                    Array.get (modBy count (k * count // n + i * 2)) spots |> Maybe.map (Pond.waterTile >> Ground.centerOf)
+            in
+            Maybe.map2
+                (\( x0, y0 ) ( x1, y1 ) ->
+                    let
+                        ( x, y ) =
+                            ( x0 + (x1 - x0) * walking, y0 + (y1 - y0) * walking )
+
+                        heading =
+                            if walking > 0 then
+                                atan2 (y1 - y0) (x1 - x0)
+
+                            else
+                                -- 池の中の方を向き、網を左右に動かしてすくう
+                                atan2 (frame.pool.heart.y - y) (frame.pool.heart.x - x) + 0.55 * sin (frame.time * 2.2 + toFloat k)
+                    in
+                    put frame
+                        (Array.get (modBy 4 k) netters |> Maybe.withDefault Models.crayfish)
+                        { x = x
+                        , y = y
+                        , z = swimZ frame 0.36 x y + 0.04 * abs (sin (frame.time * 5 + toFloat k))
+                        , heading = heading
+                        , size = 1.1
+                        }
+                )
+                (spot turn)
+                (spot (turn + 1))
+    in
+    if count == 0 then
+        []
+
+    else
+        List.range 0 (n - 1) |> List.filterMap worker
 
 
 {-| 罠を見て回る協力者。胴長で岸際の水に入り、眺めの時計で池を1周し続ける

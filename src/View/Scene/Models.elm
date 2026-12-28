@@ -3,7 +3,7 @@ module View.Scene.Models exposing
     , beetle, burrow, cage, carp, continuous, crayfish, dragonfly, egret, funa, juvenile, loach, medaka, scorpion, snail
     , pads, weeds, canalNet
     , fence, tub, tubSpots
-    , damFlowers, person, landscape, rice
+    , damFlowers, netter, person, landscape, rice
     , bush, hut, shaded
     )
 
@@ -437,15 +437,51 @@ tubSpots site =
 -}
 person : Paint -> Model
 person shirt =
-    shaded
-        [ both (\s -> lathe 7 Wader [ ( 0, 0, 0 ), ( 0.1, 0.01, 0.1 ), ( 0.085, 0.3, 0.7 ) ] |> move 0 (0.085 * s) 0)
-        , lathe 10 Wader [ ( 0.13, 0.22, 0.3 ), ( 0.19, 0.3, 0.6 ), ( 0.185, 0.46, 1 ) ]
-        , lathe 10 shirt [ ( 0.19, 0.44, 0.2 ), ( 0.18, 0.58, 0.7 ), ( 0.09, 0.68, 1 ), ( 0, 0.69, 1 ) ]
-        , both
+    figure shirt
+        (both
             (\s ->
                 stick 6 shirt ( 0.06, 0.05 ) ( 0, 0.15 * s, 0.6 ) ( 0.12, 0.25 * s, 0.4 )
                     ++ (ball 6 4 Skin |> grow 0.055 |> move 0.13 (0.26 * s) 0.37)
             )
+        )
+
+
+{-| たも網を両手で構えた協力者。網は前の水面に向ける
+-}
+netter : Paint -> Model
+netter shirt =
+    let
+        hand x y z =
+            ball 6 4 Skin |> grow 0.055 |> move x y z
+
+        -- 網の口（前に置いた輪）
+        rim k =
+            let
+                a =
+                    toFloat k * pi / 5
+            in
+            ( 1.12 + 0.24 * cos a, 0.21 * sin a, 0.36 + 0.05 * cos a )
+    in
+    figure shirt
+        (List.concat
+            [ stick 6 shirt ( 0.06, 0.05 ) ( 0, 0.15, 0.6 ) ( 0.3, 0.07, 0.53 )
+            , stick 6 shirt ( 0.06, 0.05 ) ( 0, -0.15, 0.6 ) ( 0.12, -0.1, 0.62 )
+            , hand 0.31 0.05 0.53
+            , hand 0.13 -0.05 0.62
+            , stick 5 Wood ( 0.022, 0.022 ) ( -0.12, 0, 0.72 ) ( 0.9, 0, 0.33 )
+            , List.range 0 9 |> List.concatMap (\k -> stick 4 WoodDark ( 0.022, 0.022 ) (rim k) (rim (k + 1)))
+            , lathe 10 White [ ( 0.03, -0.16, 0.5 ), ( 0.13, -0.1, 0.7 ), ( 0.21, 0, 1 ) ] |> move 1.12 0 0.36
+            ]
+        )
+
+
+figure : Paint -> Shape -> Model
+figure shirt arms =
+    shaded
+        [ both (\s -> lathe 7 Wader [ ( 0, 0, 0 ), ( 0.1, 0.01, 0.1 ), ( 0.085, 0.3, 0.7 ) ] |> move 0 (0.085 * s) 0)
+        , lathe 10 Wader [ ( 0.13, 0.22, 0.3 ), ( 0.19, 0.3, 0.6 ), ( 0.185, 0.46, 1 ) ]
+        , lathe 10 shirt [ ( 0.19, 0.44, 0.2 ), ( 0.18, 0.58, 0.7 ), ( 0.09, 0.68, 1 ), ( 0, 0.69, 1 ) ]
+        , arms
         , ball 10 7 Skin |> stretch 0.2 0.21 0.2 |> move 0 0 0.86
         , both (\s -> ball 5 4 Black |> stretch 0.018 0.022 0.035 |> move 0.185 (0.075 * s) 0.87)
         , both (\s -> ball 5 4 ShirtPink |> stretch 0.015 0.03 0.02 |> move 0.165 (0.12 * s) 0.8)
