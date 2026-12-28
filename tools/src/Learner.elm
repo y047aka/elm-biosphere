@@ -1,4 +1,4 @@
-module Learner exposing (learn, order, try, winter)
+module Learner exposing (haul, haulFirst, learn, order, try, winter)
 
 {-| 自動プレイヤーの習得：決めた順番で、ポイントが足りるたびに次のスキルを習得する（足りなければ貯めて待つ）
 -}
@@ -6,7 +6,9 @@ module Learner exposing (learn, order, try, winter)
 import Domain.Command exposing (Command(..))
 import Domain.Management exposing (Refusal(..))
 import Domain.Skill as Skill exposing (Skill(..))
+import Domain.Trap as Trap
 import Domain.Water exposing (Winter(..))
+import Domain.WaterDict as WaterDict
 import Domain.World as World exposing (World)
 
 
@@ -104,6 +106,28 @@ order name =
 
         _ ->
             mixed)
+
+
+{-| 罠を、多く入っているものから `n` 個まで回収する（3匹に満たないものは、まだ引き上げない）。戻り値は、使った回数も添える
+-}
+haul : Int -> World -> ( World, Int )
+haul n w =
+    if World.haulsByHand w then
+        let
+            ripe =
+                WaterDict.toList w.traps |> List.filter (\( _, t ) -> Trap.held t >= 3) |> List.sortBy (Tuple.second >> Trap.held >> negate) |> List.take n
+        in
+        ( List.foldl (\( c, _ ) -> try (Haul c)) w ripe, List.length ripe )
+
+    else
+        ( w, 0 )
+
+
+{-| 1日 `n` 回のクリックのうち、罠の回収に使うのは半分まで。残りの回数を添えて返す
+-}
+haulFirst : Int -> World -> ( World, Int )
+haulFirst n w =
+    haul ((n + 1) // 2) w |> Tuple.mapSecond (\used -> n - used)
 
 
 {-| 10月の節目：池干しができればする。できなければ、水位を下げる

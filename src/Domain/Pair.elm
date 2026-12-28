@@ -155,6 +155,10 @@ apply cmd pair =
         DecideWinter _ ->
             both
 
+        Haul c ->
+            -- 捕った数は、2つの池を合わせて数える
+            at c |> Result.map (Tuple.mapFirst inform)
+
         MoveTrap from _ ->
             at from
 

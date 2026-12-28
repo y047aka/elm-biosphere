@@ -160,6 +160,17 @@ bothWinter pair =
             try (DecideWinter LowerWater) pair
 
 
+{-| 「罠を任せる」を習得するまでは、1日に池ごとに5個まで、多く入っている罠を回収する
+-}
+haul : Pair -> Pair
+haul pair =
+    let
+        each w =
+            Learner.haul 5 w |> Tuple.first
+    in
+    { pair | upper = each pair.upper, lower = each pair.lower }
+
+
 learn : List Skill -> Pair -> Pair
 learn skills pair =
     let
@@ -202,7 +213,7 @@ run c =
                             pair
 
                     after =
-                        placed |> learn (Learner.order c.order) |> Pair.step |> Tuple.first |> bothWinter
+                        placed |> haul |> learn (Learner.order c.order) |> Pair.step |> Tuple.first |> bothWinter
 
                     since was now =
                         if was < 0 && now then

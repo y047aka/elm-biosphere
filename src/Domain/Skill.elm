@@ -41,7 +41,7 @@ type Skill
     | MoreCages -- かご罠を増やす（2段目）
     | ManyCages -- 3段目
     | CageNetwork -- 4段目：岸をかご罠で囲む
-    | TrapSquad -- 仲間が、罠をザリガニの多い所へ移す
+    | TrapSquad -- 仲間が、罠を毎日回収する
     | StrongerBait -- 罠の改良1段目：においの強い餌
     | FinerMesh -- 2段目：細かい網目
     | TwinRooms -- 3段目：明るい部屋と暗い部屋をつないだ罠に作り変える
@@ -97,6 +97,7 @@ starting site =
                     , NetSquad
                     , CageTrapping
                     , MoreCages
+                    , TrapSquad
                     , ManyCages
                     , StrongerBait
                     , FinerMesh
@@ -245,7 +246,7 @@ nodeAt site skill =
             Node Searching (Just BurrowDigging) 3 "🧑‍🌾" "巣穴掘りを任せる" ("掘り方を仲間に教える。9月〜2月に、協力者" ++ String.fromInt squadSize ++ "人に1回ぶん、巣穴の多い所を毎日掘ってくれる。冬ごもりの個体や、巣穴にいる抱卵メスが捕れる。")
 
         CageTrapping ->
-            Node Trapping Nothing 3 "🪤" "かご罠" ("かご罠" ++ String.fromInt (cages site CageTrapping) ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
+            Node Trapping Nothing 3 "🪤" "かご罠" ("かご罠" ++ String.fromInt (cages site CageTrapping) ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。数字は、いま中にいる数。クリックで回収する。いっぱいになると、それ以上入らない。ドラッグで場所を変えられる。")
 
         MoreCages ->
             Node Trapping (Just CageTrapping) 3 "➕" "罠を増やす I" (moreCages site skill ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
@@ -254,7 +255,7 @@ nodeAt site skill =
             Node Trapping (Just MoreCages) 3 "➕" "罠を増やす II" (moreCages site skill ++ "岸のすき間が、さらに埋まる。")
 
         CageNetwork ->
-            Node Trapping (Just ManyCages) 4 "➕" "罠を増やす III" (moreCages site skill
+            Node Trapping (Just ManyCages) 5 "➕" "罠を増やす III" (moreCages site skill
                     ++ (if Pond.paired site then
                             ""
 
@@ -265,7 +266,7 @@ nodeAt site skill =
                 )
 
         TrapSquad ->
-            Node Trapping (Just MoreCages) 3 "🧭" "罠を任せる" "罠の見回りを仲間に任せる。協力者1人につき週に1個まで、入りの悪い罠を、ザリガニの多い所へ移してくれる。よく入っている罠は動かさない。自分でも、これまでどおりドラッグで動かせる。"
+            Node Trapping (Just MoreCages) 3 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分でドラッグして動かす。"
 
         StrongerBait ->
             Node Trapping (Just CageTrapping) 3 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。"
@@ -274,7 +275,7 @@ nodeAt site skill =
             Node Trapping (Just StrongerBait) 3 "🔧" "罠の改良 II" "すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
 
         TwinRooms ->
-            Node Trapping (Just FinerMesh) 4 "🔧" "罠の改良 III" ("まわりにザリガニが多い罠" ++ String.fromInt (conversions site) ++ "個を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）")
+            Node Trapping (Just FinerMesh) 5 "🔧" "罠の改良 III" ("まわりにザリガニが多い罠" ++ String.fromInt (conversions site) ++ "個を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）")
 
         SundayClass ->
             Node Community Nothing 1 "🎣" "日曜の親子教室" ("6〜9月の日曜ごとに、親子が岸辺でザリガニを釣る。よく釣れるのは大きな個体。" ++ joining SundayClass ++ "釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")

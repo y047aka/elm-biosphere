@@ -813,7 +813,14 @@ update msg model =
             ( { model | screen = MapScreen, panel = NoPanel, dialog = [], carrying = Nothing, map = { map | selected = model.world.site } }, Cmd.none )
 
 
-{-| 池を押したとき：そこを探る
+{-| クリックで回収する罠があるか
+-}
+holdsTrap : WaterCell -> World -> Bool
+holdsTrap c w =
+    World.haulsByHand w && WaterDict.member c w.traps
+
+
+{-| 池を押したとき：罠があれば回収し、なければそこを探る
 -}
 click : Cell -> Model -> ( Model, Cmd Msg )
 click cell model =
@@ -821,7 +828,15 @@ click cell model =
         site =
             Pond.siteOf cell
     in
-    if model.partner /= Nothing then
+    if Maybe.map2 holdsTrap (Pond.water cell) (worldAt cell model) == Just True then
+        case Pond.water cell of
+            Just c ->
+                ( command (Haul c) (Just cell) model, Cmd.none )
+
+            Nothing ->
+                ( model, Cmd.none )
+
+    else if model.partner /= Nothing then
         ( { model
             | toast =
                 Just
@@ -903,6 +918,9 @@ command cmd spotted model =
                             else
                                 "逃げられた…"
 
+                        Haul _ ->
+                            "まだ空です"
+
                         _ ->
                             ""
 
@@ -964,6 +982,12 @@ learnedToast skill =
 
         RefugeTub ->
             "池のそばに、水草を植えた容器を置きました"
+
+        CageTrapping ->
+            "岸辺に罠を置きました。数字は中の数です。クリックで回収します"
+
+        TrapSquad ->
+            "これからは、仲間が毎日、罠を回収します"
 
         _ ->
             if Skill.carp skill > 0 then
@@ -2059,6 +2083,9 @@ belongingsPanel w =
                     (SetTrap CageTrap)
                     (if World.trapsPlaced M.ContinuousTrap w > 0 then
                         "うち2部屋 " ++ String.fromInt (World.trapsPlaced M.ContinuousTrap w)
+
+                     else if World.haulsByHand w then
+                        "クリックで回収、ドラッグで動かす"
 
                      else
                         "ドラッグで動かす"

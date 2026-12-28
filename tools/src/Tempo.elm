@@ -138,7 +138,11 @@ play c w =
         w
 
     else
-        search c.clicks (Calendar.daysElapsed w.date) w
+        let
+            ( hauled, left ) =
+                Learner.haulFirst c.clicks w
+        in
+        search left (Calendar.daysElapsed w.date) hauled
 
 
 search : Int -> Int -> World -> World

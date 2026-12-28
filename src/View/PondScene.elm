@@ -1362,11 +1362,11 @@ onLoop { heart, loop } turn =
 
 
 {-| 罠を見て回る協力者。胴長で岸際の水に入り、眺めの時計で池を1周し続ける
-（回収は毎日まとめて済んでいて、この動きは数に影響しない）
+（「罠を任せる」を習得してから。回収は毎日まとめて済んでいて、この動きは数に影響しない）
 -}
 walker : Frame -> World -> List (Entity Space)
 walker frame world =
-    if WaterDict.size world.traps > 0 && World.trapsWorking world then
+    if WaterDict.size world.traps > 0 && World.knows TrapSquad world && World.trapsWorking world then
         let
             turn =
                 frame.time / 45
@@ -1478,6 +1478,7 @@ pondOverlay frame config world =
                 |> (\( dry, wet ) -> List.map (hitArea corners config world) dry ++ List.map (hitArea corners config world) wet)
             )
         , Svg.g [] (dropMark corners config world)
+        , Svg.g [] (counts frame above config world)
         , Svg.g [] (gains above config.dayProgress world)
         , Svg.g [] (tallies frame config.dayProgress world)
         , Svg.g [] (List.map (popup above) config.popups)
@@ -1581,7 +1582,10 @@ hitArea corners config world t =
                )
             ++ (if movable then
                     -- 罠や囲いに触れたらドラッグを始める。画面のスクロールと、後から来るマウスイベントを止める
-                    [ E.preventDefaultOn "touchstart" (Decode.succeed ( config.onTouchStart t.cell, True )) ]
+                    -- すばやいタップでは、池全体の受け取り（`touchDragEvents`）を描く前に指が離れるので、ここでも受け取る
+                    [ E.preventDefaultOn "touchstart" (Decode.succeed ( config.onTouchStart t.cell, True ))
+                    , E.preventDefaultOn "touchend" (touchPoint config.onTouchEnd)
+                    ]
 
                 else
                     []
@@ -1657,6 +1661,83 @@ dropMark corners config world =
             []
 
 
+{-| それぞれの罠の上に、いま中にいる数を出す。押すと回収する。
+仲間が毎日回収しているときは、その日に入った数
+-}
+counts : Frame -> Above -> Config msg -> World -> List (Svg msg)
+counts frame above config world =
+    let
+        byHand =
+            World.haulsByHand world
+
+        k =
+            frame.stage.label
+
+        inside c tr =
+            if byHand then
+                Trap.held tr
+
+            else
+                List.filter (Tuple.first >> (==) c) world.landed |> List.head |> Maybe.map Tuple.second |> Maybe.withDefault 0
+
+        badge ( c, tr ) =
+            let
+                n =
+                    round (inside c tr)
+
+                words =
+                    String.fromInt n
+
+                ( x, y ) =
+                    above (Pond.waterTile c) 0.55
+
+                wide =
+                    (11 + 7 * toFloat (String.length words)) * k
+
+                tall =
+                    17 * k
+            in
+            Svg.g
+                (A.class
+                    ("trap-count"
+                        ++ (if n == 0 then
+                                " none"
+
+                            else if byHand && Trap.fullness tr >= 0.85 then
+                                " full"
+
+                            else
+                                ""
+                           )
+                        ++ (if byHand then
+                                " by-hand"
+
+                            else
+                                ""
+                           )
+                    )
+                    :: (if byHand && config.carrying == Nothing then
+                            [ E.onClick (config.onClick (Pond.cellOf c)) ]
+
+                        else
+                            []
+                       )
+                )
+                [ -- 指でも押しやすいよう、見えない余白をつける（下は罠のドラッグをじゃましない）
+                  Svg.rect [ A.class "reach", A.x (f (x - wide / 2 - 6 * k)), A.y (f (y - tall - 8 * k)), A.width (f (wide + 12 * k)), A.height (f (tall + 8 * k)) ] []
+                , Svg.rect [ A.x (f (x - wide / 2)), A.y (f (y - tall)), A.width (f wide), A.height (f tall), A.rx (f (tall / 2)) ] []
+                , Svg.text_ [ A.x (f x), A.y (f (y - tall * 0.27)), A.textAnchor "middle" ] [ Svg.text words ]
+                ]
+    in
+    if World.trapsWorking world then
+        WaterDict.toList world.traps
+            |> List.filter (\( c, _ ) -> config.carrying /= Just (CarryTrap c))
+            |> List.map badge
+
+    else
+        []
+
+
 {-| 罠で捕れた数を、その罠の上に浮かべる。1日のうちに時計回りに順に出す
 -}
 gains : Above -> Float -> World -> List (Svg msg)
@@ -1676,7 +1757,7 @@ gains above progress world =
                         (progress - 0.4 * toFloat i / n) / 0.6
 
                     ( x, y ) =
-                        above (Pond.waterTile c) 1.0
+                        above (Pond.waterTile c) 1.6
                 in
                 if since >= 0 && since < 1 then
                     Just
@@ -1713,15 +1794,9 @@ popup above p =
 touchDragEvents : Config msg -> List (Svg.Attribute msg)
 touchDragEvents config =
     let
-        point toMsg =
-            Decode.map2 toMsg
-                (Decode.at [ "changedTouches", "0", "pageX" ] Decode.float)
-                (Decode.at [ "changedTouches", "0", "pageY" ] Decode.float)
-                |> Decode.map (\m -> ( m, True ))
-
         follow =
-            [ E.preventDefaultOn "touchmove" (point config.onTouchMove)
-            , E.preventDefaultOn "touchend" (point config.onTouchEnd)
+            [ E.preventDefaultOn "touchmove" (touchPoint config.onTouchMove)
+            , E.preventDefaultOn "touchend" (touchPoint config.onTouchEnd)
             , E.on "touchcancel" (Decode.succeed config.onTouchCancel)
             ]
     in
@@ -1734,6 +1809,14 @@ touchDragEvents config =
 
         Nothing ->
             []
+
+
+touchPoint : (Float -> Float -> msg) -> Decode.Decoder ( msg, Bool )
+touchPoint toMsg =
+    Decode.map2 toMsg
+        (Decode.at [ "changedTouches", "0", "pageX" ] Decode.float)
+        (Decode.at [ "changedTouches", "0", "pageY" ] Decode.float)
+        |> Decode.map (\m -> ( m, True ))
 
 
 {-| 凡例：模型の色が何を表すか。模型の数はおおよその多さで、何匹かは示さない

@@ -1,6 +1,6 @@
 module Domain.Catches exposing
     ( Catches, Means(..), allMeans, label, icon
-    , empty, record, since
+    , empty, record, haul, since
     , got, census, total
     , effort
     , Row, table, sumRows
@@ -12,7 +12,7 @@ module Domain.Catches exposing
 画面にはこの記録を見せる。
 
 @docs Catches, Means, allMeans, label, icon
-@docs empty, record, since
+@docs empty, record, haul, since
 @docs got, census, total
 @docs effort
 @docs Row, table, sumRows
@@ -188,6 +188,17 @@ record means caught (Catches c) =
             ByWaterway ->
                 { c | waterway = more c.waterway }
         )
+
+
+{-| 罠から引き上げた分を書き足す。手間は、沈めている間に1日ずつ数えてある
+-}
+haul : Census -> Catches -> Catches
+haul caught (Catches c) =
+    let
+        trap =
+            c.trap
+    in
+    Catches { c | trap = { trap | got = Crayfish.add trap.got caught } }
 
 
 {-| `since before now`：`before` のあとに捕った分だけの記録

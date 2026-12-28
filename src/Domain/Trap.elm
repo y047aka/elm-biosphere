@@ -4,6 +4,11 @@ module Domain.Trap exposing
     , regear
     , upgrade
     , kind
+    , holding
+    , held
+    , fullness
+    , fill
+    , emptied
     , catchment
     , attraction
     , Siting
@@ -13,9 +18,10 @@ module Domain.Trap exposing
 
 {-| 池に沈めた罠1個。
 
-捕れたザリガニの回収と餌の入れ替えは、協力者が毎日すませる（遊びやすさのための簡略化）。
-だから罠の状態は種類と改良の段階だけで、中身の数や餌の古さは持たない。
-現実の罠は、日がたつと餌が効かなくなり、いっぱいになるとそれ以上入らないので、こまめな引き上げが要る。
+入ったザリガニは、回収するまで中に残る。いっぱいになると、それ以上入らない。
+回収はプレイヤーがクリックでする。「罠を任せる」を習得すると、協力者が毎日すませる。
+
+回収すれば餌も入れ替わるものとし、餌の古さや、中での共食い・逃げ出しは扱わない（現実の罠は、日がたつと餌が効かなくなる）。
 
 -}
 
@@ -25,7 +31,7 @@ import Domain.Pond exposing (Shore(..))
 
 
 type Trap
-    = Trap { kind : TrapKind, gear : Gear }
+    = Trap { kind : TrapKind, gear : Gear, inside : Census }
 
 
 {-| 中に大きな個体がいるとき、小さな個体がどうするか
@@ -40,7 +46,7 @@ type alias Spec =
     , juvenileQ : Float
     , adultCap : Float -- 1日に入る成体（M・L）の上限
     , juvenileCap : Float -- 1日に入る稚ザリガニ・Sの上限
-    , capacity : Float -- 1日に入りきる数（成体換算。稚ザリガニ・Sは0.3匹分）
+    , capacity : Float -- 入りきる数（成体換算。稚ザリガニ・Sは0.3匹分）
     , crowding : Crowding
     , pull : Float -- 周りから呼び寄せる強さ（活発なとき）
     , reach : Int -- 何マス先の個体まで呼び込んで捕るか（0なら置いたマスだけ）
@@ -73,7 +79,7 @@ spec k =
 -}
 set : Gear -> TrapKind -> Trap
 set gear k =
-    Trap { kind = k, gear = gear }
+    Trap { kind = k, gear = gear, inside = Crayfish.empty }
 
 
 {-| 道具の改良を、置いてある罠にも反映する
@@ -127,6 +133,39 @@ lureBoost (Trap t) =
         1
 
 
+{-| いま中にいるザリガニ
+-}
+holding : Trap -> Census
+holding (Trap t) =
+    t.inside
+
+
+{-| いま中にいる数
+-}
+held : Trap -> Float
+held =
+    holding >> Crayfish.total
+
+
+{-| どれだけ埋まっているか（0〜1）
+-}
+fullness : Trap -> Float
+fullness trap =
+    1 - room (holding trap) trap
+
+
+{-| 新しく入った分を足す
+-}
+fill : Census -> Trap -> Trap
+fill entered (Trap t) =
+    Trap { t | inside = Crayfish.add t.inside entered }
+
+
+emptied : Trap -> Trap
+emptied (Trap t) =
+    Trap { t | inside = Crayfish.empty }
+
+
 kind : Trap -> TrapKind
 kind (Trap t) =
     t.kind
@@ -148,7 +187,7 @@ catchment k =
     ( 0, 0 ) :: others
 
 
-{-| 罠の空き（0〜1）。その日にもう入った数で決まる。いっぱいなら0
+{-| 罠の空き（0〜1）。中にいる数で決まる。いっぱいなら0
 -}
 room : Census -> Trap -> Float
 room inside (Trap t) =
@@ -161,7 +200,7 @@ room inside (Trap t) =
 -}
 attraction : Float -> Siting -> Trap -> Float
 attraction act place ((Trap t) as trap) =
-    1 + (spec t.kind).pull * act * lureBoost trap * siting place
+    1 + (spec t.kind).pull * act * lureBoost trap * siting place * room t.inside trap
 
 
 {-| 罠を置いた場所
@@ -197,7 +236,7 @@ siting { shore, depth } =
 
 
 {-| 1日分の捕獲。マスにいる個体から、罠に入る数。
-`inside` は、その日にほかのマスからもう入った数（呼び込む範囲が広い罠は、何マスかから順に捕る）
+`inside` は、もう中にいる数（呼び込む範囲が広い罠は、何マスかから順に捕るので、その日にほかのマスから入った分も含む）
 -}
 fish : Float -> Siting -> { inside : Census, here : Census } -> Trap -> Census
 fish activity place { inside, here } ((Trap t) as trap) =

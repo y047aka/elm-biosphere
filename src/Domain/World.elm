@@ -48,6 +48,7 @@ module Domain.World exposing
     , estimate
     , trapsPlaced
     , trapsWorking
+    , haulsByHand
     , waterTemperature
     )
 
@@ -292,6 +293,37 @@ trapsPlaced kind w =
 trapsWorking : World -> Bool
 trapsWorking w =
     not (Water.isDrained w.water)
+
+
+{-| 罠の中身を、プレイヤーがクリックで回収するか（「罠を任せる」を習得すると、協力者が毎日回収する）
+-}
+haulsByHand : World -> Bool
+haulsByHand w =
+    trapsWorking w && not (knows TrapSquad w)
+
+
+{-| すべての罠の中にいる、まだ回収していない数
+-}
+heldInTraps : World -> Float
+heldInTraps w =
+    WaterDict.foldl (\_ t n -> n + Trap.held t) 0 w.traps
+
+
+{-| 罠の中身を回収する
+-}
+haulAt : WaterCell -> World -> World
+haulAt c w =
+    case WaterDict.get c w.traps of
+        Just trap ->
+            { w | traps = WaterDict.insert c (Trap.emptied trap) w.traps, caught = Catches.haul (Trap.holding trap) w.caught }
+
+        Nothing ->
+            w
+
+
+haulAll : World -> World
+haulAll w =
+    List.foldl (Tuple.first >> haulAt) w (WaterDict.toList w.traps)
 
 
 {-| 侵入から何年も経ち、ザリガニが池を支配している状態から始める。
@@ -550,10 +582,17 @@ step world =
             stepEcology world
 
         w2 =
-            watchQuiet <| monthly <| weekly (tendTraps <| sundayClass <| squadDig <| clubSearch <| followWater <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
+            watchQuiet <| monthly <| weekly (sundayClass <| squadDig <| clubSearch <| followWater <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
     in
     narrate before w2 ecoStories
         |> Tuple.mapFirst refreshPlan
+
+
+{-| 捕った数。罠に入って、まだ回収していない分も含む
+-}
+trappedOrCaught : World -> Float
+trappedOrCaught w =
+    totalCaught w + heldInTraps w
 
 
 {-| 1匹も捕れない日を数える。ザリガニの動く季節に、探るか罠を置いた日だけを数え、何もしなかった日は飛ばす
@@ -570,8 +609,8 @@ watchQuiet w =
         looked =
             effort > before.effort && trapsWorking w && Crayfish.activity (waterTemperature w) >= 0.3
     in
-    if totalCaught w - before.caught >= 0.5 then
-        { w | quiet = { days = 0, caught = totalCaught w, effort = effort } }
+    if trappedOrCaught w - before.caught >= 0.5 then
+        { w | quiet = { days = 0, caught = trappedOrCaught w, effort = effort } }
 
     else if looked then
         { w | quiet = { before | days = before.days + 1, effort = effort } }
@@ -678,8 +717,23 @@ stepEcology world =
             move world.site tileOf act dd world.fence sunk remaining
 
         -- 3. 罠
-        ( trapped, landed ) =
+        ( trapped, filled ) =
             runTraps tileOf act dd sunk moved
+
+        ( traps, landed ) =
+            if Water.isDrained water then
+                ( world.traps, [] )
+
+            else if knows TrapSquad world then
+                -- 協力者が、その日のうちに回収する
+                ( WaterDict.map Trap.emptied filled, WaterDict.toList filled |> List.map (Tuple.mapSecond Trap.holding) )
+
+            else
+                ( filled, [] )
+
+        -- 手間は、沈めている罠1個につき1日分
+        tended =
+            WaterDict.foldl (\_ _ -> Catches.record ByTrap Crayfish.empty) canal.caught sunk
 
         -- 3b. 水路を上って入ってくるザリガニ
         canal =
@@ -718,10 +772,11 @@ stepEcology world =
                 | date = date
                 , water = water
                 , patches = canal.patches
+                , traps = traps
                 , waterway = canal.waterway
                 , entering = canal.entering ++ List.take 6 world.entering
                 , caught =
-                    List.foldl (Tuple.second >> Catches.record ByTrap) canal.caught landed
+                    List.foldl (Tuple.second >> Catches.haul) tended landed
                         |> (if walled && Crayfish.total fled > 0 then
                                 Catches.record ByDraining fled
 
@@ -1447,16 +1502,15 @@ move site tileOf act dd fenced traps patches =
 -- TRAPS
 
 
-{-| 1日分の罠。沈んでいる罠に周りのザリガニが入り、協力者がその日のうちに回収する。
-戻り値は、残ったザリガニと、罠ごとに捕れた数
+{-| 1日分の罠。沈んでいる罠に、周りのザリガニが入る。戻り値は、残ったザリガニと、中身の増えた罠
 -}
-runTraps : (WaterCell -> Tile) -> Float -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, List ( WaterCell, Crayfish.Census ) )
+runTraps : (WaterCell -> Tile) -> Float -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, WaterDict Trap )
 runTraps tileOf act dd traps patches =
     WaterDict.foldl
-        (\wc trap ( ps, landed ) ->
+        (\wc trap ( ps, filled ) ->
             case Pond.footing dd (Pond.waterTile wc) of
                 Exposed ->
-                    ( ps, landed )
+                    ( ps, filled )
 
                 Submerged depth ->
                     let
@@ -1480,14 +1534,14 @@ runTraps tileOf act dd traps patches =
                                 , Crayfish.add inside entered
                                 )
 
-                        ( ps_, got ) =
+                        ( ps_, inside_ ) =
                             Trap.catchment (Trap.kind trap)
                                 |> List.filterMap (\d -> Pond.offset d (Pond.cellOf wc) |> Maybe.andThen Pond.water)
-                                |> List.foldl fishAt ( ps, Crayfish.empty )
+                                |> List.foldl fishAt ( ps, Trap.holding trap )
                     in
-                    ( ps_, ( wc, got ) :: landed )
+                    ( ps_, WaterDict.insert wc (Trap.emptied trap |> Trap.fill inside_) filled )
         )
-        ( patches, [] )
+        ( patches, traps )
         traps
 
 
@@ -1655,7 +1709,7 @@ applyStory s w =
 
         StragglersFound ->
             -- 数えなおす
-            { w | quiet = { days = 0, caught = totalCaught w, effort = w.quiet.effort } }
+            { w | quiet = { days = 0, caught = trappedOrCaught w, effort = w.quiet.effort } }
 
         _ ->
             w
@@ -1839,7 +1893,7 @@ nextPoint w =
 -}
 kit : World -> Skill.Kit
 kit w =
-    { skills = w.learned, points = pointsEarned w }
+    { skills = w.learned, points = pointsEarned (haulAll w) }
 
 
 {-| まだ使っていないスキルポイント
@@ -2017,8 +2071,15 @@ allot share w0 =
         kept =
             List.take (portion w (Skill.conversions w.site)) twins
                 |> (\ts -> ts ++ List.take (trapsOwned w - List.length ts) single)
+
+        -- 引き上げる罠の中身は、そのとき回収する
+        lifted =
+            WaterDict.toList w.traps |> List.map Tuple.first |> List.filter (\c -> not (List.any (Tuple.first >> (==) c) kept))
+
+        landed =
+            List.foldl haulAt w lifted
     in
-    readyTraps { w | traps = List.foldl (\( c, t ) -> WaterDict.insert c t) WaterDict.empty kept }
+    readyTraps { landed | traps = List.foldl (\( c, t ) -> WaterDict.insert c t) WaterDict.empty kept }
 
 
 {-| 水位が下がったとき、仲間が罠と捕る場所を水ぎわに合わせるか
@@ -2108,77 +2169,6 @@ followWater w =
 
     else
         returned
-
-
-{-| 罠を任せる：週に1度、仲間が、入りの悪い罠をザリガニの多い所へ移す。協力者1人につき1個まで。
-十分に良い所（`worthMoving` 倍）がなければ動かさないので、プレイヤーの置き方が良ければそのまま残る
--}
-tendTraps : World -> World
-tendTraps w =
-    if knows TrapSquad w && Calendar.isWeekStart w.date && trapsWorking w && Crayfish.activity (waterTemperature w) >= 0.3 then
-        let
-            dd =
-                drawdownNow w
-
-            tempted =
-                Crayfish.map (\cl v -> v * Crayfish.catchRate Crayfish.Baited { adult = 1, juvenile = 0.1 } cl) >> Crayfish.total
-
-            -- そのマスと、まわりのマスにいる、罠に入りやすい個体の数
-            around =
-                WaterMap.initialize w.site
-                    (\c -> List.sum (List.map (\n -> tempted (patchAt n w).crayfish) (c :: Pond.neighbors c)))
-
-            worth c acc =
-                case Pond.footing dd (Pond.waterTile c) of
-                    Exposed ->
-                        0
-
-                    Submerged depth ->
-                        -- となりの罠とは分け合う
-                        Trap.siting { shore = (Pond.waterTile c).shore, depth = depth }
-                            * WaterMap.get c around
-                            / toFloat (1 + List.length (List.filter (\n -> WaterDict.member n acc.traps) (Pond.neighbors c)))
-
-            moveOne _ acc =
-                let
-                    open =
-                        Pond.waterCells acc.site
-                            |> List.filter (\c -> not (WaterDict.member c acc.traps) && not (insideFence c acc))
-
-                    from =
-                        WaterDict.toList acc.traps |> List.map (\( c, t ) -> ( worth c acc, ( c, t ) )) |> List.sortBy Tuple.first |> List.head
-                in
-                case from of
-                    Just ( poor, ( c, trap ) ) ->
-                        let
-                            lifted =
-                                { acc | traps = WaterDict.remove c acc.traps }
-                        in
-                        case open |> List.map (\o -> ( worth o lifted, o )) |> List.sortBy (Tuple.first >> negate) |> List.head of
-                            Just ( rich, to ) ->
-                                if rich > worthMoving * poor && rich > 0 then
-                                    { lifted | traps = WaterDict.insert to trap lifted.traps, shifted = List.filter (\e -> e.now /= c) acc.shifted }
-
-                                else
-                                    acc
-
-                            Nothing ->
-                                acc
-
-                    Nothing ->
-                        acc
-        in
-        List.foldl moveOne w (List.range 1 (min (workers w) (WaterDict.size w.traps)))
-
-    else
-        w
-
-
-{-| 仲間が罠を移すのは、いまの場所の何倍入りそうなときか
--}
-worthMoving : Float
-worthMoving =
-    1.5
 
 
 {-| 罠を、習得したスキルに合わせる：足りない数を協力者が良い場所に置き、改良を反映し、習得していれば改造する。
@@ -2663,7 +2653,8 @@ decideWinter winter w =
                 Ok ( { w | plan = Nothing }, [] )
 
         DrainPond ->
-            begin DrainingTogether (Water.startDraining w.water) KaiboriStarted
+            -- 罠は、中身を回収してから引き上げる
+            begin DrainingTogether (Water.startDraining w.water) KaiboriStarted |> Result.map (Tuple.mapFirst haulAll)
 
         KeepWater ->
             Ok ( { w | plan = Nothing }, [] )
@@ -2728,6 +2719,22 @@ applyCommand cmd w =
             requirePond w
                 |> Result.andThen (\_ -> movedFence from to w)
                 |> Result.map (\cells -> ( relocate cells w, [] ))
+
+        Haul c ->
+            case WaterDict.get c w.traps of
+                Nothing ->
+                    Err NoTrapHere
+
+                Just trap ->
+                    if not (trapsWorking w) then
+                        Err WaterBusy
+
+                    else if Trap.held trap < 0.5 then
+                        -- まだ1匹も入っていない
+                        Ok ( w, [] )
+
+                    else
+                        Ok ( haulAt c w, [] )
 
         MoveTrap from to ->
             case WaterDict.get from w.traps of

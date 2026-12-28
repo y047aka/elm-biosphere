@@ -141,6 +141,14 @@
 
     .pond-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
     .pond-svg .hit { cursor: crosshair; }
+    .pond-svg .trap-count { pointer-events: none; }
+    .pond-svg .trap-count.by-hand { pointer-events: auto; cursor: pointer; }
+    .pond-svg .trap-count rect { fill: #fffdf6; stroke: #7a5a34; stroke-width: 1.2; }
+    .pond-svg .trap-count text { font-size: calc(12px * var(--label)); font-weight: bold; fill: #3d2b17; }
+    .pond-svg .trap-count rect.reach { fill: transparent; stroke: none; }
+    .pond-svg .trap-count.none { opacity: .55; }
+    .pond-svg .trap-count.full rect:not(.reach) { fill: #c4392b; stroke: #6d1a12; }
+    .pond-svg .trap-count.full text { fill: #fff; }
     .pond-svg .has-trap { cursor: grab; }
     .pond-svg.dragging .hit { cursor: grabbing; }
     .pond-svg .plot-open { fill: rgba(190,255,150,.3); stroke: rgba(235,255,215,.85); stroke-width: 1; stroke-linejoin: round; pointer-events: none; }

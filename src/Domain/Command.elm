@@ -11,6 +11,7 @@ import Domain.Water exposing (Winter)
 
 type Command
     = Gather WaterCell -- 探る道具で捕る（シャベルがあれば巣穴も掘る）
+    | Haul WaterCell -- 罠の中身を回収する
     | Allot Int -- 2つの池に、仲間と罠を分ける（里はずれの池に回す人数）
     | Learn Skill -- スキルポイントで習得する
     | MoveFence WaterCell WaterCell -- 囲いを、つかんだマスが別のマスに来るように動かす

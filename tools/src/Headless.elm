@@ -170,13 +170,13 @@ act strategy w =
                 daily useGears
 
             else
-                w
+                haulAll w
 
         Integrated ->
             daily (integrated day)
 
         IntegratedWeekly ->
-            -- 週1回だけ操作する。罠は協力者が毎日回収する
+            -- 週1回だけ操作する。罠も、「罠を任せる」を習得するまでは週1回の回収になる
             weeklyOnly (integrated day)
 
 
@@ -197,8 +197,16 @@ useGearsAt day w0 =
 integrated : Int -> World -> World
 integrated day w =
     w
+        |> haulAll
         |> useGearsAt day
         |> dig
+
+
+{-| すべての罠を回収する
+-}
+haulAll : World -> World
+haulAll =
+    Learner.haul 99 >> Tuple.first
 
 
 runStrategy : Int -> ( String, Strategy ) -> String
