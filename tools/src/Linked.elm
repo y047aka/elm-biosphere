@@ -1,6 +1,6 @@
 port module Linked exposing (main)
 
-{-| 3つのステージを続けて自動プレイし、2つの池をつないだあとの様子を測る。
+{-| 3つのステージを続けて自動プレイし、ザリガニが上ってくる3つ目の池の様子を測る。
 
     tools/build-linked.sh && node tools/run-linked.js
 
@@ -11,7 +11,6 @@ import Domain.Command exposing (Command(..))
 import Domain.Pond as Pond exposing (Site(..))
 import Domain.Skill as Skill
 import Domain.Story exposing (Story(..))
-import Domain.Watershed as Watershed
 import Domain.Waterway as Waterway
 import Domain.World as World exposing (World)
 import Learner exposing (try)
@@ -30,7 +29,7 @@ type alias Config =
 
 
 type alias Mark =
-    { day : Int, valley : Pool, terrace : Pool, entered : Int }
+    { day : Int, pond : Pool, entered : Int }
 
 
 type alias Pool =
@@ -51,9 +50,9 @@ pool w =
     }
 
 
-mark : World -> World -> Mark
-mark valley terrace =
-    { day = Calendar.daysElapsed valley.date, valley = pool valley, terrace = pool terrace, entered = Maybe.map Waterway.enteredSoFar terrace.waterway |> Maybe.withDefault 0 }
+mark : World -> Mark
+mark w =
+    { day = Calendar.daysElapsed w.date, pond = pool w, entered = Maybe.map Waterway.enteredSoFar w.waterway |> Maybe.withDefault 0 }
 
 
 run : Config -> { marks : List Mark, notes : List String }
@@ -77,29 +76,15 @@ run c =
             first 0 (World.init TerracePond Calendar.start { skills = [], points = 0 } c.seed)
 
         -- 2つ目：目標に届くか、5年まで
-        second n ( v, t ) marks =
+        second n v =
             if World.settled v || n >= 1826 then
-                ( ( v, t ), marks )
+                v
 
             else
-                let
-                    stepped =
-                        act ValleyPond (clicks 1) v |> World.step |> Tuple.first |> try (DecideKaibori True)
+                second (n + 1) (act ValleyPond (clicks 1) v |> World.step |> Tuple.first |> try (DecideKaibori True))
 
-                    after =
-                        Watershed.behind stepped t
-                in
-                second (n + 1)
-                    after
-                    (if modBy 60 n == 0 then
-                        mark (Tuple.first after) (Tuple.second after) :: marks
-
-                     else
-                        marks
-                    )
-
-        ( ( valley, terrace ), marks2 ) =
-            second 0 ( World.init ValleyPond (Calendar.nextSpring one.date) (World.kit one) (c.seed + 1), World.leave one ) []
+        two =
+            second 0 (World.init ValleyPond (Calendar.nextSpring one.date) (World.kit one) (c.seed + 1))
 
         -- 水路のザリガニのうち、決めた割合だけを、上りきる直前にすくう
         guard w =
@@ -108,47 +93,41 @@ run c =
                 |> List.filter (\i -> i.at > 0.6 && modBy 100 (i.id * 37) < (String.toInt c.plan |> Maybe.withDefault 100))
                 |> List.foldl (\i -> try (Scoop i.at)) w
 
-        -- 3つ目：探るのは棚田の池と水路だけ
-        third n ponds marks clears =
+        -- 3つ目
+        third n w marks clears =
             if n >= c.days then
-                ( ponds, marks, clears )
+                ( marks, clears )
 
             else
                 let
-                    acted =
-                        Watershed.share { ponds | terrace = act ValleyPond (clicks 2) ponds.terrace |> guard }
-
-                    ( stepped, _ ) =
-                        Watershed.step acted
-
                     after =
-                        { valley = try (DecideKaibori True) stepped.valley, terrace = try (DecideKaibori True) stepped.terrace }
+                        act FringePond (clicks 2) w |> guard |> World.step |> Tuple.first |> try (DecideKaibori True)
                 in
                 third (n + 1)
                     after
                     (if modBy 60 n == 0 then
-                        mark after.valley after.terrace :: marks
+                        mark after :: marks
 
                      else
                         marks
                     )
-                    (if Watershed.recovered after then
+                    (if World.settled after then
                         n :: clears
 
                      else
                         clears
                     )
 
-        ( _, marks3, cleared ) =
-            third 0 (Watershed.join { valley = valley, terrace = terrace }) [] []
+        ( marks3, cleared ) =
+            third 0 (World.init FringePond (Calendar.nextSpring two.date) (World.kit two) (c.seed + 2)) [] []
     in
-    { marks = List.reverse (marks3 ++ marks2)
+    { marks = List.reverse marks3
     , notes =
         [ "1つ目を終えた日 " ++ String.fromInt (Calendar.daysElapsed one.date)
             ++ (if World.eradicated one then "（根絶）" else "（未達）")
-        , "つないだ日 " ++ String.fromInt (Calendar.daysElapsed valley.date)
-            ++ (if World.settled valley then "（回復）" else "（未達）")
-        , "両方そろった日（つないでから） " ++ (List.reverse cleared |> List.head |> Maybe.map String.fromInt |> Maybe.withDefault "なし") ++ "、そろっていた日数 " ++ String.fromInt (List.length cleared)
+        , "2つ目にかかった日 " ++ String.fromInt (Calendar.daysElapsed two.date - Calendar.daysElapsed (Calendar.nextSpring one.date))
+            ++ (if World.settled two then "（達成）" else "（未達）")
+        , "3つ目の目標に届いた日 " ++ (List.reverse cleared |> List.head |> Maybe.map String.fromInt |> Maybe.withDefault "なし") ++ "、届いていた日数 " ++ String.fromInt (List.length cleared)
         ]
     }
 

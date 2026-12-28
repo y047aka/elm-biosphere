@@ -79,6 +79,9 @@ all site =
         ValleyPond ->
             basics ++ advanced
 
+        FringePond ->
+            basics ++ advanced
+
 
 {-| その池のツリーの枝
 -}
@@ -345,7 +348,7 @@ column site skill =
         ( TerracePond, _ ) ->
             place skill + 2
 
-        ( ValleyPond, _ ) ->
+        _ ->
             place skill
 
 
@@ -452,6 +455,7 @@ pointsFrom site caught =
 
   - 小さな池：15・38・69・108…（間隔は8ずつ広がる）。始めは次々に習得し、だんだんゆっくりになる
   - 谷あいの池：いつも同じ間隔。始めから多く捕れるので、広くとる。後半は捕れる数が減るので、間隔は広げない
+  - 里はずれの池：いる数が少ないので、谷あいの池の半分の間隔
 
 -}
 caughtFor : Site -> Int -> Int
@@ -462,3 +466,6 @@ caughtFor site n =
 
         ValleyPond ->
             200 * n
+
+        FringePond ->
+            100 * n

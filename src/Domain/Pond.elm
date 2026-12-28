@@ -2,7 +2,7 @@ module Domain.Pond exposing
     ( Site(..)
     , sites
     , firstSite
-    , nextSite, outfall
+    , nextSite, climbable, outfall
     , siteName
     , roominess
     , squareMeters
@@ -94,13 +94,14 @@ cellArea =
 type Site
     = ValleyPond
     | TerracePond
+    | FringePond
 
 
-{-| ステージの順。最後の1匹まで追える小さな池から、根絶のむずかしい広い池へ進む
+{-| ステージの順。最後の1匹まで追える小さな池から、根絶のむずかしい広い池へ、さらにザリガニが入り続ける池へ進む
 -}
 sites : List Site
 sites =
-    [ TerracePond, ValleyPond ]
+    [ TerracePond, ValleyPond, FringePond ]
 
 
 firstSite : Site
@@ -117,7 +118,17 @@ nextSite site =
             Just ValleyPond
 
         ValleyPond ->
+            Just FringePond
+
+        FringePond ->
             Nothing
+
+
+{-| 下の大きな池から、水路を上ってザリガニが入り続ける池か。根絶はできないので、目標にしない
+-}
+climbable : Site -> Bool
+climbable site =
+    site == FringePond
 
 
 siteName : Site -> String
@@ -128,6 +139,9 @@ siteName site =
 
         TerracePond ->
             "棚田の小さな池"
+
+        FringePond ->
+            "里はずれの池"
 
 
 type Terrain
@@ -207,6 +221,9 @@ chartOf site =
         TerracePond ->
             terrace
 
+        FringePond ->
+            fringe
+
 
 valley : Chart
 valley =
@@ -216,6 +233,11 @@ valley =
 terrace : Chart
 terrace =
     survey TerracePond
+
+
+fringe : Chart
+fringe =
+    survey FringePond
 
 
 survey : Site -> Chart
@@ -425,6 +447,9 @@ maxDrawdown site =
         TerracePond ->
             0.6
 
+        FringePond ->
+            0.8
+
 
 
 -- GEOMETRY
@@ -440,6 +465,9 @@ basin site =
 
         TerracePond ->
             { halfWidth = 4.4, length = 5, shoal = 0.1, slope = 0.62 }
+
+        FringePond ->
+            { halfWidth = 6.2, length = 6.4, shoal = 0.1, slope = 0.85 }
 
 
 normalizedRadius : Site -> Int -> Int -> Float

@@ -33,6 +33,9 @@ aim site =
         TerracePond ->
             Eradicate
 
+        FringePond ->
+            Recover
+
 
 {-| 総合評価までの年数
 -}
@@ -43,6 +46,9 @@ years site =
             5
 
         TerracePond ->
+            3
+
+        FringePond ->
             3
 
 

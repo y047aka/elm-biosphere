@@ -117,7 +117,7 @@ type alias Stage =
 type Shot
     = Upper -- 棚田の小さな池
     | Lower -- 谷あいのため池
-    | Canal -- 棚田の小さな池と、その下の水路
+    | Canal -- 里はずれの池と、その下の水路
 
 
 {-| 画面いっぱいに風景を描き、上下に重ねるパネル（`top`・`bottom`）の間に池と堤の人が収まるように、
@@ -146,10 +146,10 @@ stage shot area =
 
                 Canal ->
                     if area.width < area.height then
-                        { zoom = 1.75, far = upper.y - 0.6, near = 6.6, tall = 1, x = upper.x + 0.6, z = 1 }
+                        { zoom = 1.62, far = upper.y + 0.4, near = 5.6, tall = 1, x = upper.x + 0.6, z = 1 }
 
                     else
-                        { zoom = 1.18, far = upper.y - 0.2, near = 6.6, tall = 1, x = upper.x + 0.6, z = 1 }
+                        { zoom = 1.08, far = upper.y + 0.6, near = 5.4, tall = 1, x = upper.x + 0.6, z = 1 }
 
         -- 縦長の画面ほど上から見下ろし、池を縦に大きく見せる
         pitch =
@@ -320,7 +320,10 @@ view scene config given =
     let
         -- 押している間に画面の部品が入れ替わらないよう、並びはいつも池の順にする
         ordered ponds =
-            List.concatMap (\site -> List.filter (\w -> w.site == site) ponds) Pond.sites
+            List.concatMap (\site -> List.filter (\w -> w.site == site) ponds) here
+
+        here =
+            Ground.pondsIn scene.place.valley
 
         worlds =
             { active = ordered given.active, resting = ordered given.resting }
@@ -353,7 +356,7 @@ view scene config given =
             frameOf world.site (Ground.levelAt (World.drawdownNow world))
 
         valley =
-            frameOf ValleyPond 0
+            frameOf Pond.firstSite 0 |> (\fr -> { fr | origin = { x = 0, y = 0, z = 0 } })
 
         shown =
             worlds.active ++ worlds.resting
@@ -361,33 +364,33 @@ view scene config given =
         -- 動かしているもの・行き先・浮かぶ文字は、その池の分だけを渡す
         configFor site =
             let
-                here =
+                mine =
                     Pond.siteOf >> (==) site
             in
             { config
-                | hover = config.hover |> Maybe.andThen (\c -> if here c then Just c else Nothing)
+                | hover = config.hover |> Maybe.andThen (\c -> if mine c then Just c else Nothing)
                 , popups =
                     List.filter
                         (\pop ->
                             case pop.spot of
                                 InPond c ->
-                                    here c
+                                    mine c
 
                                 InCanal _ ->
-                                    site == TerracePond
+                                    site == FringePond
                         )
                         config.popups
                 , carrying =
                     case config.carrying of
                         Just (CarryTrap c) ->
-                            if here (Pond.cellOf c) then
+                            if mine (Pond.cellOf c) then
                                 config.carrying
 
                             else
                                 Nothing
 
                         Just (CarryFence c) ->
-                            if here (Pond.cellOf c) then
+                            if mine (Pond.cellOf c) then
                                 config.carrying
 
                             else
@@ -439,8 +442,21 @@ view scene config given =
         creatures =
             Lens.backdrop sceneBounds :: List.concatMap animals shown
 
+        -- 下の大きな池。手を付けていない濁った水のまま
+        lake layer mesh =
+            Water.surface mesh
+                layer
+                { view = viewpoint.projection
+                , eye = Vec3.fromRecord (Point3d.toMeters (Camera3d.eyePoint viewpoint.camera))
+                , level = 0
+                , murk = 0.7
+                , time = time
+                , season = season
+                }
+
         water layer =
-            Pond.sites
+            (++) (Maybe.map (lake layer >> List.singleton) scene.place.lake |> Maybe.withDefault [])
+            <| (here
                 |> List.map
                     (\site ->
                         let
@@ -464,7 +480,7 @@ view scene config given =
                             , time = time
                             , season = season
                             }
-                    )
+                    ))
 
         drifting =
             case season of
@@ -496,7 +512,7 @@ view scene config given =
             , Html.div [ H.class "lens lens-near" ] []
             , Html.div [ H.class "lens-light" ] []
             ]
-        , overlay viewpoint config (List.map (\w -> ( frameFor w, configFor w.site, w )) worlds.active) (List.filter (\site -> List.all (\w -> w.site /= site) worlds.active) Pond.sites |> List.map (\site -> frameOf site 0))
+        , overlay viewpoint config (List.map (\w -> ( frameFor w, configFor w.site, w )) worlds.active) (List.filter (\site -> List.all (\w -> w.site /= site) worlds.active) here |> List.map (\site -> frameOf site 0))
         ]
 
 
@@ -552,15 +568,16 @@ seasonal p season =
 作るのに少し時間がかかるので、`Main` のモデルに持っておく
 -}
 type alias Place =
-    { terrain : Mesh.Textured Space
+    { valley : Ground.Valley
+    , terrain : Mesh.Textured Space
     , scenery : Model
     , winterScenery : Model
     , damFlowers : Model
     , seedlings : Model
     , tallRice : Model
     , stubble : Model
-    , valley : Pool
-    , terrace : Pool
+    , pools : List ( Site, Pool )
+    , lake : Maybe (WebGL.Mesh Water.Ground) -- 下の大きな池の水面
     }
 
 
@@ -571,39 +588,43 @@ type alias Pool =
     }
 
 
-prepare : () -> Place
-prepare () =
+prepare : Ground.Valley -> Place
+prepare valley =
     let
         { leafy, leafless } =
-            Models.landscape ()
+            Models.landscape valley
 
         pool site =
             let
                 heart =
                     heartOf site
             in
-            { water = Water.surfaceMesh site, heart = heart, loop = loopAround site heart }
+            ( site, { water = Water.surfaceMesh site, heart = heart, loop = loopAround site heart } )
     in
-    { terrain = Ground.terrain
+    { valley = valley
+    , terrain = Ground.terrain valley
     , scenery = leafy
     , winterScenery = leafless
-    , damFlowers = Models.damFlowers
-    , seedlings = Models.rice 0.2
-    , tallRice = Models.rice 0.5
-    , stubble = Models.rice 0.1
-    , valley = pool ValleyPond
-    , terrace = pool TerracePond
+    , damFlowers = Models.damFlowers valley
+    , seedlings = Models.rice valley 0.2
+    , tallRice = Models.rice valley 0.5
+    , stubble = Models.rice valley 0.1
+    , pools = List.map pool (Ground.pondsIn valley)
+    , lake =
+        if valley == Ground.Lakeside then
+            Just (Water.meshOf (Ground.lakeVertices ()))
+
+        else
+            Nothing
     }
 
 
 poolOf : Site -> Place -> Pool
 poolOf site place =
-    case site of
-        ValleyPond ->
-            place.valley
-
-        TerracePond ->
-            place.terrace
+    List.filter (Tuple.first >> (==) site) place.pools
+        |> List.head
+        |> Maybe.map Tuple.second
+        |> Maybe.withDefault { water = WebGL.triangles [], heart = { x = 0, y = 0 }, loop = Array.empty }
 
 
 
@@ -1061,15 +1082,7 @@ volunteers : Frame -> World -> List (Entity Space)
 volunteers frame world =
     let
         n =
-            case ( world.shared, world.helpers ) of
-                ( Nothing, _ ) ->
-                    world.crew.volunteers
-
-                ( _, World.Here ) ->
-                    max World.helpingHands world.crew.volunteers
-
-                ( _, World.Elsewhere ) ->
-                    0
+            world.crew.volunteers
 
         -- 並び始めの位置と、並べる幅。小さな池では、堤のまんなかに寄せる
         ( west, breadth ) =
@@ -1079,6 +1092,9 @@ volunteers frame world =
 
                 TerracePond ->
                     ( -3.9, 7.8 )
+
+                FringePond ->
+                    ( -6.4, 12 )
 
         gap =
             min 1.5 (breadth / toFloat (max 1 (n - 1)))
@@ -1112,7 +1128,7 @@ volunteers frame world =
             )
 
 
-{-| 水路の上の位置（下の端が0、上の端が1）→ 棚田の池の座標での奥行きと、水面の高さ。
+{-| 水路の上の位置（下の端が0、上の端が1）→ 里はずれの池の座標での奥行きと、水面の高さ。
 水路の水面から、堤を越えて、池の水面へつながる
 -}
 canalSpot : Frame -> Float -> { y : Float, z : Float }

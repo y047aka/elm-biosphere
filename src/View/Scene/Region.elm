@@ -1,8 +1,9 @@
-module View.Scene.Region exposing (Spot, extent, height, image, poolScale, poolVertices, scenery, spotOf, streamside, terrain, valleyTrail)
+module View.Scene.Region exposing (Spot, extent, height, image, lowerPond, poolScale, poolVertices, scenery, spotOf, streamside, terrain, trail)
 
-{-| 地域の地図の地形と風景：ひとつの谷に、2つのため池と棚田・田んぼ・集落がある。
+{-| 地域の地図の地形と風景：ひとつの谷に、3つのため池と棚田・田んぼ・集落がある。
 
 水は奥の山から手前の田んぼへ流れる。棚田の小さな池は上の段々の中、谷あいのため池はその下にある。
+里はずれの池は、山すその湧き水をため、下の田んぼへ送る。どの池の水も、いちばん下の大きな池に集まる。
 池の大きさの比は、実際の広さにおよそ合わせた。木・家・人は、見やすいように大きく描く。
 この地形は地図のための絵で、池の中の計算には使わない。
 
@@ -45,10 +46,20 @@ spotOf site =
         ValleyPond ->
             { x = 2.5, y = 0.4, rx = 2.9, ry = 2.3, level = 1.05 }
 
+        FringePond ->
+            { x = -4.1, y = -8.6, rx = 1.65, ry = 1.1, level = 0.16 }
+
+
+{-| いちばん下の大きな池。遊ぶ池ではなく、水路を上ってくるザリガニの出どころ
+-}
+lowerPond : Spot
+lowerPond =
+    { x = -0.7, y = -13.2, rx = 5.2, ry = 2.0, level = 0.02 }
+
 
 spots : List Spot
 spots =
-    List.map spotOf Domain.Pond.sites
+    lowerPond :: List.map spotOf Domain.Pond.sites
 
 
 {-| 池の中心から見た位置（0が中心、1が岸）
@@ -76,13 +87,28 @@ within s x y =
     sqrt (dx * dx + dy * dy) * wobble * dam
 
 
+{-| `from` の池から `to` の池まで、人が歩く道
+-}
+trail : Site -> Site -> List ( Float, Float )
+trail from to =
+    case ( from, to ) of
+        ( _, FringePond ) ->
+            fringeTrail
+
+        _ ->
+            valleyTrail
+
+
+fringeTrail : List ( Float, Float )
+fringeTrail =
+    smoothed [ ( 1.9, -2.75 ), ( 0.7, -3.0 ), ( 0.3, -4.4 ), ( 0.2, -7 ), ( 0, -9.2 ), ( -1.1, -10.4 ), ( -2.2, -10.7 ), ( -3.4, -10.45 ) ]
+
+
 toTrail : Float -> Float -> Float
 toTrail x y =
-    distanceTo valleyTrail x y
+    List.map (\t -> distanceTo t x y) [ valleyTrail, fringeTrail ] |> List.minimum |> Maybe.withDefault 1000
 
 
-{-| 棚田の池から谷あいのため池まで、人が歩く道
--}
 valleyTrail : List ( Float, Float )
 valleyTrail =
     smoothed [ ( -4.6, 3.95 ), ( -6.2, 3.2 ), ( -6.3, 1.7 ), ( -4.6, 0.6 ), ( -3.1, -0.5 ), ( -1.9, -2.0 ), ( 0.2, -2.75 ), ( 1.9, -2.75 ) ]
@@ -93,14 +119,17 @@ road =
     smoothed [ ( -20, -3.4 ), ( -9, -3.1 ), ( -5, -3.2 ), ( -1.9, -2.6 ), ( 1.9, -2.85 ), ( 6.5, -3.1 ), ( 11, -2.9 ), ( 20, -3.3 ) ]
 
 
-{-| 沢と水路：山から上の池へ、上の池から下の池へ、下の池から里の田んぼへ
+{-| 沢と水路：山から上の池へ、上の池から下の池へ、里はずれの池へは山すその湧き水。どれも、いちばん下の大きな池へ
 -}
 streams : List (List ( Float, Float ))
 streams =
     [ smoothed [ ( -5.8, 21 ), ( -4.6, 15 ), ( -5.6, 11 ), ( -4.4, 8.4 ), ( -4.1, 6.1 ) ]
     , smoothed [ ( -3.1, 4.7 ), ( -1.9, 3.9 ), ( -1.2, 2.6 ), ( -0.2, 1.7 ), ( 0.4, 1.4 ) ]
     , smoothed [ ( 7.5, 20 ), ( 5.4, 12 ), ( 6, 7.5 ), ( 4.4, 4.6 ), ( 3.8, 2.4 ) ]
-    , smoothed [ ( 1.6, -1.7 ), ( 0.2, -3.6 ), ( -1.1, -5.2 ), ( -1.2, -8 ), ( -1.1, -12 ), ( -0.6, -15.5 ), ( 0.4, -18 ) ]
+    , smoothed [ ( 1.6, -1.7 ), ( 0.2, -3.6 ), ( -1.1, -5.2 ), ( -1.2, -8 ), ( -1.1, -12 ) ]
+    , smoothed [ ( -13, -7.2 ), ( -9.5, -7.6 ), ( -7.4, -7.7 ), ( -5.6, -8.2 ) ]
+    , smoothed [ ( -4.3, -9.9 ), ( -4.5, -11.2 ), ( -3.6, -12.6 ) ]
+    , smoothed [ ( -0.9, -14.6 ), ( -0.6, -16 ), ( 0.4, -18 ) ]
     ]
 
 
@@ -374,7 +403,13 @@ fields =
             (\( ( x, y ), ( w, h ) ) ->
                 (List.range 0 4 |> List.all (\i -> toStream (x + w * toFloat i / 4) (y + h / 2) > 0.75))
                     && not (inVillage (x + w / 2) (y + h / 2))
+                    && (corners ( ( x, y ), ( w, h ) ) |> List.all (\( cx, cy ) -> within (spotOf FringePond) cx cy > 1.36 && within lowerPond cx cy > 1.25 && distanceTo fringeTrail cx cy > 0.3))
             )
+
+
+corners : ( ( Float, Float ), ( Float, Float ) ) -> List ( Float, Float )
+corners ( ( x, y ), ( w, h ) ) =
+    List.range 0 8 |> List.map (\i -> ( x + w * toFloat (modBy 3 i) / 2, y + h * toFloat (i // 3) / 2 ))
 
 
 inVillage : Float -> Float -> Bool
@@ -643,7 +678,7 @@ image season =
             ++ List.map (rect c.ridge) (List.map (\( ( x, y ), ( w, h ) ) -> ( ( x - 0.15, y - 0.13 ), ( w + 0.3, h + 0.26 ) )) fields)
             ++ List.map (rect c.paddy) (fields ++ terraceFields)
             ++ [ "<g filter='url(#soft)'>" ]
-            ++ [ line c.path 0.4 road, line c.path 0.3 valleyTrail ]
+            ++ [ line c.path 0.4 road, line c.path 0.3 valleyTrail, line c.path 0.3 fringeTrail ]
             ++ List.map (line "#8a7a58" 0.5) streams
             ++ [ "</g>" ]
             ++ List.map (line c.water 0.22) streams

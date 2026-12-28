@@ -1,20 +1,19 @@
 module Domain.Waterway exposing
-    ( Waterway, Climber, quiet, climbers, enteredSoFar, cameSoFar
+    ( Waterway, Climber, quiet, recount, climbers, enteredSoFar
     , scoop
     , Season(..), season, climbingStarts
     , advance, census
     )
 
-{-| 谷あいのため池と、その上の棚田の小さな池をつなぐ水路と、そこを上ってくるザリガニ。
+{-| 下の大きな池から里はずれの池へ、水路を1匹ずつ上ってくるザリガニ。
 
-谷あいの池に残ったザリガニと、田んぼや水路にすみついたザリガニが、水路を1匹ずつ上り、
-いちばん上まで来ると棚田の池に入る。3つ目のステージでは、上りきる前に水路で捕れる。
+下の大きな池は広すぎて手に負えず、そこから上り続ける。いちばん上まで来ると池に入る。上りきる前なら、水路で捕れる。
 
 季節の波は、宮城県のため池の水路に置いた定置網の記録に合わせた：7月までは少なく、8〜10月に急に増え、
 9〜11月は子を抱えたメスが多い（docs/research/09-ponds-and-paddies.md）。
-上ってくる数と速さは、どれも仮定。上の池から下の池へ流される分は省いている。
+上ってくる数と速さは、どれも仮定。池から下の池へ流される分は省いている。
 
-@docs Waterway, Climber, quiet, climbers, enteredSoFar, cameSoFar
+@docs Waterway, Climber, quiet, recount, climbers, enteredSoFar
 
 
 # 捕る
@@ -42,11 +41,10 @@ type Waterway
         , due : Float -- 上り始める分の端数（1匹に満ちたら水路に現れる）
         , count : Int -- これまでに水路へ現れた数
         , entered : Int -- これまでに池へ入った数
-        , came : Float -- これまでに谷あいの池を出た数
         }
 
 
-{-| 水路を上る1匹。位置は、谷あいの池の岸が0、棚田の池の水ぎわが1
+{-| 水路を上る1匹。位置は、下の大きな池の岸が0、里はずれの池の水ぎわが1
 -}
 type alias Climber =
     { id : Int -- 現れた順の番号
@@ -57,7 +55,14 @@ type alias Climber =
 
 quiet : Waterway
 quiet =
-    Waterway { climbers = [], due = 0, count = 0, entered = 0, came = 0 }
+    Waterway { climbers = [], due = 0, count = 0, entered = 0 }
+
+
+{-| 水路を空にして、池に入った数を数え直す
+-}
+recount : Waterway -> Waterway
+recount (Waterway w) =
+    Waterway { w | climbers = [], entered = 0 }
 
 
 climbers : Waterway -> List Climber
@@ -65,18 +70,11 @@ climbers (Waterway w) =
     w.climbers
 
 
-{-| 谷あいの池の成体のうち、1年に水路へ上る割合（仮定）
+{-| 下の大きな池から、1年に上ってくる数（仮定。宮城県の水路の網で、8〜10月に1回120〜220匹が捕れたことを目安にした）
 -}
-climbing : Float
-climbing =
-    0.1
-
-
-{-| 田んぼと水路にすみついたザリガニのうち、1年に上ってくる数（仮定）
--}
-fromFields : Float
-fromFields =
-    100
+fromBelow : Float
+fromBelow =
+    1000
 
 
 
@@ -119,10 +117,9 @@ carrying doy =
 -- DAY
 
 
-{-| 1日分。`activity` はザリガニの活動度（0〜1）、`below` は谷あいの池にいる成体の数。
-池に入ったものも返す
+{-| 1日分。`activity` はザリガニの活動度（0〜1）。池に入ったものも返す
 -}
-advance : { dayOfYear : Int, activity : Float, below : Float } -> Waterway -> ( Waterway, List Climber )
+advance : { dayOfYear : Int, activity : Float } -> Waterway -> ( Waterway, List Climber )
 advance day (Waterway w) =
     let
         -- その日に来る割合（1年分のうち）と、1日に進む長さ
@@ -137,11 +134,12 @@ advance day (Waterway w) =
                 Low ->
                     ( 0.05 / 151, 0.1 )
 
-        left =
-            climbing * day.below * share
+        vigor =
+            min 1 (1.5 * day.activity)
 
         due =
-            w.due + left + fromFields * share
+            -- 寒くて動かない間は、上り始めるものもいない
+            w.due + fromBelow * share * vigor
 
         new =
             List.range 1 (floor due) |> List.map (\k -> { id = w.count + k, was = 0, at = 0 })
@@ -151,14 +149,13 @@ advance day (Waterway w) =
             List.partition (\c -> c.at >= 1) w.climbers
 
         step c =
-            { c | was = c.at, at = min 1 (c.at + pace * min 1 (1.5 * day.activity) * (0.75 + 0.5 * toFloat (modBy 5 (c.id * 3)) / 4)) }
+            { c | was = c.at, at = min 1 (c.at + pace * vigor * (0.75 + 0.5 * toFloat (modBy 5 (c.id * 3)) / 4)) }
     in
     ( Waterway
         { climbers = List.map step still ++ new
         , due = due - toFloat (floor due)
         , count = w.count + floor due
         , entered = w.entered + List.length arrived
-        , came = w.came + left
         }
     , arrived
     )
@@ -183,13 +180,6 @@ scoop at (Waterway w) =
 enteredSoFar : Waterway -> Int
 enteredSoFar (Waterway w) =
     w.entered
-
-
-{-| これまでに谷あいの池を出て、水路を上り始めた数
--}
-cameSoFar : Waterway -> Float
-cameSoFar (Waterway w) =
-    w.came
 
 
 {-| 上ってきたものの内訳（大きさは半々）。`doy` は通日。9〜11月は、3匹に1匹が卵や子を抱えたメス
