@@ -139,6 +139,8 @@
 | R77 | シナイモツゴ郷の会『シナイ通信』37号. <br> https://www.shinaimotsugo.com/tuusin/tuusin37.pdf | 報道・解説記事 | アメリカザリガニの食材利用の節 | 09 |
 | R78 | 吉田千代志・根元信一「シナイモツゴを守るシナイモツゴ郷の米」発表要旨 (2024年11月). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2024_11/19%E5%90%89%E7%94%B02443%E3%83%BC48.pdf | 学会要旨 | 全文 | 09 |
 | R79 | 長谷川政智「人工藻によるアメリカザリガニ幼体の捕獲法」発表要旨 (2017年10月). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2017_10/3-2-4hase.pdf | 学会要旨 | 水位と捕獲数の部分 | 09 |
+| R80 | 環境省「条件付特定外来生物 アカミミガメ・アメリカザリガニの規制について」. <br> https://www.env.go.jp/nature/intro/2outline/regulation/jokentsuki.html | 行政資料 | 放出の禁止に触れた部分 | 設計案のみ |
+| R81 | 環境省「外来生物法に関するQ&A」. <br> https://www.env.go.jp/nature/intro/1law/qa.html | 行政資料 | Q8・Q9（その場で放す場合） | 設計案のみ |
 | R70 | 中村友和ほか「ため池の低水位管理と田んぼダムの相乗効果」2023年度（第72回）農業農村工学会大会講演会講演要旨集 [2-3]. <br> https://soil.en.a.u-tokyo.ac.jp/jsidre/search/PDFs/23/2-3.pdf | 学会要旨 | ため池の立地に触れた部分 | 09 |
 
 ## H. 今後確認したい文献（ゲームには未反映）
