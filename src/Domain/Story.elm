@@ -43,7 +43,7 @@ type Story
     | DragonflyBoom
     | NativeReturned Native
     | NativeLost Native
-    | FishingDayHeld { caught : Int, joined : Int } -- 釣り大会（1度だけ）
+    | ClassOpened -- その夏の、初めての日曜の親子教室
     | EradicationAchieved
     | StragglersFound -- 一斉に調べたら、まだ残っていた
     | EradicationConfirmed -- 一斉に調べても、見つからなかった
@@ -86,7 +86,7 @@ stopsTime story =
 isMinor : Story -> Bool
 isMinor story =
     case story of
-        FishingDayHeld _ ->
+        ClassOpened ->
             True
 
         KaiboriStarted ->
@@ -252,7 +252,7 @@ icon story =
         NativeLost _ ->
             "🥀"
 
-        FishingDayHeld _ ->
+        ClassOpened ->
             "🎣"
 
         EradicationAchieved ->
@@ -358,8 +358,8 @@ title story =
         NativeLost n ->
             Natives.label n ++ "が池からいなくなった"
 
-        FishingDayHeld r ->
-            "釣り大会を開きました（" ++ String.fromInt r.caught ++ "匹）"
+        ClassOpened ->
+            "今年の親子教室が始まりました"
 
         EradicationAchieved ->
             "根絶達成！"
@@ -480,7 +480,7 @@ body story =
             "池底を干して日光に当てると、泥の中で眠っていた水草のタネ（埋土種子）が目を覚まします。かいぼりには水草を復活させる効果もあるのです。"
 
         CatchRules ->
-            "アメリカザリガニは、2023年6月1日から「条件付特定外来生物」になりました。捕まえること、家で飼うこと、知り合いに無料でゆずることは、これまでどおり許可なしでできます。しかし、野外に放すこと、売ったり買ったりすること、たくさんの人に配ることは、法律で禁止されています。\n\n釣ったその場で放す「キャッチアンドリリース」は規制の対象ではありませんが、数を減らすための釣り大会では持ち帰ります。持ち帰ったザリガニは、最後まで責任をもって飼うか、捕獲の取り組みに渡しましょう。別の池や川に放すと、そこでも水草や生きものが食べ尽くされてしまいます。"
+            "アメリカザリガニは、2023年6月1日から「条件付特定外来生物」になりました。捕まえること、家で飼うこと、知り合いに無料でゆずることは、これまでどおり許可なしでできます。しかし、野外に放すこと、売ったり買ったりすること、たくさんの人に配ることは、法律で禁止されています。\n\n釣ったその場で放す「キャッチアンドリリース」は規制の対象ではありませんが、数を減らすための釣りでは持ち帰ります。持ち帰ったザリガニは、最後まで責任をもって飼うか、捕獲の取り組みに渡しましょう。別の池や川に放すと、そこでも水草や生きものが食べ尽くされてしまいます。"
 
         CarpReleased ->
             "コイはザリガニの稚ザリを食べるので、ザリガニを減らす効果があります。しかしコイ自身も「国内外来種」で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせます。\n\n本当にコイに頼ってよいか、在来生物の変化を見ながら考えてみましょう。"
@@ -508,8 +508,8 @@ body story =
                 _ ->
                     Natives.label n ++ "がこの池から姿を消しました。環境が良くなれば、周辺から戻ってくるかもしれません。"
 
-        FishingDayHeld r ->
-            "釣り大会で" ++ String.fromInt r.caught ++ "匹釣れました。楽しかった参加者が仲間になり、協力者が" ++ String.fromInt r.joined ++ "人増えました。"
+        ClassOpened ->
+            "6月から9月まで、日曜ごとに親子が岸辺でザリガニを釣ります。よく釣れるのは、餌に寄ってくる大きな個体です。\n\n神奈川県の自然環境保全センター（厚木市）では、6〜9月の土・日・祝日に、訪れた人がザリガニを釣る催しを行っています。"
 
         EradicationAchieved ->
             "池の中のアメリカザリガニがいなくなりました！\n\n実際の池では、捕獲がゼロの状態が何年も続くことを確認して初めて「根絶」と判断します。また、近くの水路や池からの再侵入を防ぐことも大切です。"
@@ -549,7 +549,7 @@ recurrence story =
         NativeReturned _ ->
             EveryTime
 
-        FishingDayHeld _ ->
+        ClassOpened ->
             EveryTime
 
         KaiboriHarvest _ ->

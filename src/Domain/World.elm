@@ -255,12 +255,12 @@ splitWhile keep list =
             ( [], [] )
 
 
-{-| 残っているザリガニの推定（スキル「生息数の推定」）。週に1回の記録ごとに更新する。
+{-| 残っているザリガニの推定（スキル「大きさを測る調査」）。週に1回の記録ごとに更新する。
 推定の計算や誤差は扱わず、池にいる数をそのまま使う。画面では、おおよその数に丸めて見せる
 -}
 estimate : World -> Maybe Crayfish.Census
 estimate w =
-    if knows PopulationSurvey w then
+    if knows SizeSurvey w then
         List.head w.history |> Maybe.map .crayfish
 
     else
@@ -520,7 +520,7 @@ step world =
             stepEcology world
 
         w2 =
-            watchQuiet <| monthly <| weekly (clubSearch <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
+            watchQuiet <| monthly <| weekly (sundayClass <| squadDig <| clubSearch <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
     in
     narrate before w2 ecoStories
         |> Tuple.mapFirst refreshPlan
@@ -1346,7 +1346,7 @@ recordSnapshot w =
             , natives = w.natives
             , carp = w.carp
             , caught = w.caught
-            , surveyed = knows PopulationSurvey w
+            , surveyed = knows SizeSurvey w
             , transparency = transparency w
             }
                 :: w.history
@@ -1411,6 +1411,8 @@ narrate before w extra =
                 , when (Calendar.daysElapsed w.date >= 20 && transparency w < 40) MurkyWater
                 , when (transparency w >= 80 && temperature >= 20 && List.member MurkyWater w.told && w.water == Full) WaterClearing
                 , when (Natives.get Dragonfly after.natives >= 500 * room w) DragonflyBoom
+                , when (classDay w && doy < 158) ClassOpened
+                , when (classDay w) CatchRules
                 , when (w.waterway /= Nothing && doy == Waterway.climbingStarts) ClimbersCome
                 , case aim w of
                     Recover ->
@@ -1687,9 +1689,6 @@ learnable s w =
 
                 else
                     case s of
-                        FishingDay ->
-                            derbyReady w
-
                         WeedFence ->
                             requireWaterFull w
 
@@ -1869,6 +1868,31 @@ clubSearch w =
                     0
         in
         searchShallows ((workers w + spare) // 2) (Calendar.daysElapsed w.date * 11) w
+
+    else
+        w
+
+
+{-| 巣穴掘りの班：9月〜2月に、協力者が巣穴の多い所を掘る。端数の人は、何日かに1度掘る
+-}
+squadDig : World -> World
+squadDig w =
+    if knows BurrowSquad w && Calendar.within ( 243, 58 ) w.date && w.water == Full then
+        let
+            dd =
+                drawdownNow w
+
+            teams =
+                (workers w + modBy Skill.squadSize (Calendar.daysElapsed w.date)) // Skill.squadSize
+
+            promise c =
+                burrowedAt c w * wariness c w
+        in
+        Pond.waterCells w.site
+            |> List.filter (\c -> burrowedAt c w >= digSign && M.reach Spade (Pond.footing dd (Pond.waterTile c)) /= Nothing)
+            |> List.sortBy (promise >> negate)
+            |> List.take teams
+            |> List.foldl (\c acc -> catchAround ByDigging Spade c acc |> Result.withDefault acc) w
 
     else
         w
@@ -2246,21 +2270,6 @@ startKaibori w =
             )
 
 
-{-| 釣り大会を開けるか（開けなければ理由）
--}
-derbyReady : World -> Result Refusal ()
-derbyReady w =
-    requireWaterFull w
-        |> Result.andThen
-            (\_ ->
-                if Crayfish.activity (waterTemperature w) < 0.3 then
-                    Err (OutOfSeason "水温が低く、釣れない季節です")
-
-                else
-                    Ok ()
-            )
-
-
 {-| チャージ制の方法なら1回分使う（それ以外はそのまま）
 -}
 withCharge : Method -> World -> Result Refusal World
@@ -2310,15 +2319,7 @@ applyCommand cmd w =
 
         Learn s ->
             learnable s w
-                |> Result.map
-                    (\_ ->
-                        case s of
-                            FishingDay ->
-                                fishingDerby (learn s w)
-
-                            _ ->
-                                ( learn s w, when (Skill.carp s > 0 && not (List.member CarpReleased w.told)) CarpReleased )
-                    )
+                |> Result.map (\_ -> ( learn s w, when (Skill.carp s > 0 && not (List.member CarpReleased w.told)) CarpReleased ))
 
         Allot _ ->
             -- 2つの池にまたがるので、`Domain.Pair` が扱う
@@ -2469,55 +2470,53 @@ pick cap catchability found =
         Crayfish.scale (cap / (cap + x) * catchability) found
 
 
-fishingDerby : World -> ( World, List Story )
-fishingDerby w =
-    let
-        dd =
-            drawdownNow w
+{-| 日曜の親子教室：6〜9月に、7日に1度、岸辺で釣る。釣れるのは、餌に寄ってくるおもにL。
+2つの池があるときは、仲間と同じ割合で分かれて釣る
+-}
+sundayClass : World -> World
+sundayClass w =
+    if classDay w then
+        let
+            dd =
+                drawdownNow w
 
-        act =
-            Crayfish.activity (waterTemperature w)
+            -- 岸辺で活動しているLのうち、1回で釣れる割合（仮定）
+            rate =
+                0.08 * Crayfish.activity (waterTemperature w) * toFloat (workers w) / toFloat (max 1 w.crew.volunteers)
 
-        ( patches, got ) =
-            mapWaterWithCatch
-                (\t p ->
-                    if t.shore /= Offshore && Pond.footing dd t /= Exposed then
-                        let
-                            c =
-                                p.crayfish
+            ( patches, got ) =
+                mapWaterWithCatch
+                    (\t p ->
+                        if t.shore /= Offshore && Pond.footing dd t /= Exposed then
+                            let
+                                caught =
+                                    Crayfish.map
+                                        (\cl v ->
+                                            case cl of
+                                                Adult _ Active ->
+                                                    v * rate * Crayfish.catchRate Crayfish.Baited { adult = 1, juvenile = 0 } cl
 
-                            -- 釣りも餌で誘うので、釣れるのはおもにL
-                            caught =
-                                Crayfish.map
-                                    (\cl v ->
-                                        case cl of
-                                            Adult _ Active ->
-                                                v * 0.3 * act * Crayfish.catchRate Crayfish.Baited { adult = 1, juvenile = 0 } cl
+                                                _ ->
+                                                    0
+                                        )
+                                        p.crayfish
+                            in
+                            ( { p | crayfish = Crayfish.sub p.crayfish caught }, caught )
 
-                                            _ ->
-                                                0
-                                    )
-                                    c
-                        in
-                        ( { p | crayfish = Crayfish.sub c caught }, caught )
+                        else
+                            ( p, Crayfish.empty )
+                    )
+                    w.patches
+        in
+        { w | patches = patches, caught = Catches.record ByDerby got w.caught }
 
-                    else
-                        ( p, Crayfish.empty )
-                )
-                w.patches
-    in
-    ( { w
-        | patches = patches
-        , caught = Catches.record ByDerby got w.caught
-      }
-    , FishingDayHeld { caught = round (Crayfish.total got), joined = Skill.people FishingDay }
-        :: (if List.member CatchRules w.told then
-                []
+    else
+        w
 
-            else
-                [ CatchRules ]
-           )
-    )
+
+classDay : World -> Bool
+classDay w =
+    knows SundayClass w && Calendar.isWeekStart w.date && Calendar.within ( 151, 272 ) w.date && w.water == Full
 
 
 {-| そのマスのザリガニの捕れやすさ（警戒）

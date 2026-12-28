@@ -930,7 +930,7 @@ command cmd spotted model =
 
                         Learn skill ->
                             Just
-                                { text = Skill.icon skill ++ " " ++ learnedToast (round gained) skill
+                                { text = Skill.icon skill ++ " " ++ learnedToast skill
                                 , age = 0
                                 }
 
@@ -956,12 +956,9 @@ tending pair model =
 
 {-| 習得したときの知らせ
 -}
-learnedToast : Int -> Skill -> String
-learnedToast gained skill =
+learnedToast : Skill -> String
+learnedToast skill =
     case skill of
-        FishingDay ->
-            "釣り大会で " ++ String.fromInt gained ++ " 匹釣れました"
-
         WeedFence ->
             "浅場を囲い、中に水草の苗を植えました"
 
@@ -1814,7 +1811,7 @@ dateView w =
 
 {-| 捕獲のまとめ：これまでの総数、先週の数、週ごとの棒（新しい12週。右端が先週）。押すとレポートを開く。
 
-残っている数は現実の池では数えられないので、「生息数の推定」を習得したときだけ添える。
+残っている数は現実の池では数えられないので、「大きさを測る調査」を習得したときだけ添える。
 先週の数と棒は、始めの1週が終わってから出し、根絶したらしまう
 
 -}
@@ -1867,7 +1864,11 @@ catchesView worlds =
                         []
 
                     known ->
-                        [ span [ class "pill-note" ] [ text ("残り約" ++ approx (List.sum (List.map Crayfish.total known)) ++ "匹") ] ]
+                        let
+                            count pick =
+                                approx (List.sum (List.map pick known))
+                        in
+                        [ span [ class "pill-note" ] [ text ("残り 大人約" ++ count Crayfish.adultsTotal ++ "・子ども約" ++ count Crayfish.immature ++ "匹") ] ]
 
         line name items =
             if List.isEmpty items then
@@ -2422,7 +2423,7 @@ goalsPanel model =
         ]
 
 
-{-| 残りの推定。推定を始めてからの分だけを描く。「生息数の推定」を習得するまでは出さない
+{-| 残りの推定。推定を始めてからの分だけを描く。「大きさを測る調査」を習得するまでは出さない
 -}
 remainingPanel : World -> Html Msg
 remainingPanel w =

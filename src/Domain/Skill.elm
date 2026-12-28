@@ -1,7 +1,7 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
     , Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, column, columns, rows
-    , label, icon, description, cages, conversions, people, carp, stopping
+    , label, icon, description, cages, conversions, people, carp, stopping, squadSize
     , Deed(..), deed, evidence
     , pointsFrom, caughtFor
     )
@@ -10,7 +10,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, conversions, people, carp, stopping
+@docs Skill, Branch, Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, conversions, people, carp, stopping, squadSize
 
 
 # 1度だけのこと
@@ -35,6 +35,7 @@ type Skill
     | DipNetting -- たも網に持ちかえる（手づかみの技を磨いた先）
     | ReadingCover -- 隠れ場所を読む
     | BurrowDigging -- シャベル
+    | BurrowSquad -- 仲間も巣穴を掘る
     | CageTrapping -- 最初のかご罠
     | MoreCages -- かご罠を増やす（2段目）
     | ManyCages -- 3段目
@@ -42,9 +43,9 @@ type Skill
     | StrongerBait -- 罠の改良1段目：においの強い餌
     | FinerMesh -- 2段目：細かい網目
     | TwinRooms -- 3段目：明るい部屋と暗い部屋をつないだ罠に作り変える
-    | FishingDay -- 釣り大会（習得したその場で1度だけ開く）
+    | SundayClass -- 夏の日曜ごとの親子教室
     | RemovalClub -- 協力者も毎日探る
-    | PopulationSurvey -- 捕獲の記録から、残りの数を推定する
+    | SizeSurvey -- 捕った個体の大きさの記録から、残りの数を大人と子どもに分けて推定する
     | DrainingTogether -- 池干しに合わせて捕獲する
     | WeedFence -- 水草の囲いを1か所に作る
     | RefugeTub -- 避難ビオトープの容器を置く
@@ -92,9 +93,9 @@ starting site =
                     , ManyCages
                     , StrongerBait
                     , FinerMesh
-                    , FishingDay
+                    , SundayClass
                     , RemovalClub
-                    , PopulationSurvey
+                    , SizeSurvey
                     , WeedFence
                     , RefugeTub
                     , DrainingTogether
@@ -112,6 +113,7 @@ all =
     , DipNetting
     , ReadingCover
     , BurrowDigging
+    , BurrowSquad
     , CageTrapping
     , MoreCages
     , StrongerBait
@@ -119,9 +121,9 @@ all =
     , FinerMesh
     , CageNetwork
     , TwinRooms
-    , FishingDay
+    , SundayClass
     , RemovalClub
-    , PopulationSurvey
+    , SizeSurvey
     , DrainingTogether
     , WeedFence
     , RefugeTub
@@ -220,6 +222,9 @@ nodeAt site skill =
         BurrowDigging ->
             Node Searching Nothing 5 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
 
+        BurrowSquad ->
+            Node Searching (Just BurrowDigging) 3 "🧑‍🌾" "巣穴掘りの班" ("掘り方を仲間に教える。9月〜2月に、協力者" ++ String.fromInt squadSize ++ "人に1回ぶん、巣穴の多い所を毎日掘ってくれる。冬ごもりの個体や、巣穴にいる抱卵メスが捕れる。")
+
         CageTrapping ->
             Node Trapping Nothing 4 "🪤" "かご罠" ("かご罠" ++ String.fromInt (cages site CageTrapping) ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。捕れたザリガニは協力者が毎日回収する。ドラッグで場所を変えられる。")
 
@@ -249,14 +254,14 @@ nodeAt site skill =
         TwinRooms ->
             Node Trapping (Just FinerMesh) 4 "🔧" "罠の改良 III" ("まわりにザリガニが多い罠" ++ String.fromInt (conversions site) ++ "個を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）")
 
-        FishingDay ->
-            Node Community Nothing 1 "🎣" "釣り大会" ("1度だけの催し。習得したその場で開き、岸辺の大きな個体をまとめて釣る。" ++ joining FishingDay ++ "水温が低い11月下旬〜3月は開けない。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
+        SundayClass ->
+            Node Community Nothing 1 "🎣" "日曜の親子教室" ("6〜9月の日曜ごとに、親子が岸辺でザリガニを釣る。よく釣れるのは大きな個体。" ++ joining SundayClass ++ "釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
 
         RemovalClub ->
-            Node Community (Just FishingDay) 2 "👥" "捕獲の会" (joining RemovalClub ++ "毎日、協力者2人に1回ぶん、浅場を探ってくれる。あなたが身につけた「手際よく」や「たも網」も使う。協力者が多いほど、巣穴掘りの準備も速くなる。")
+            Node Community (Just SundayClass) 2 "👥" "捕獲の会" (joining RemovalClub ++ "毎日、協力者2人に1回ぶん、浅場を探ってくれる。あなたが身につけた「手際よく」や「たも網」も使う。協力者が多いほど、巣穴掘りの準備も速くなる。")
 
-        PopulationSurvey ->
-            Node Community (Just RemovalClub) 2 "📊" "生息数の推定" "捕った数と手間の記録から、残っているザリガニの数を推定する。画面の上端とレポートに出て、週に1回更新される。"
+        SizeSurvey ->
+            Node Community (Just RemovalClub) 2 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
 
         DrainingTogether ->
             Node Community (Just RemovalClub) 5 "🚰" "池干しと捕獲" ("ため池を管理する人たちと話し合い、池干し（底の泥を出して水をためる量を保つための作業）に合わせて捕獲できるようにする。10月中旬に、この冬に行うかを聞かれる。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
@@ -330,6 +335,13 @@ caughtShare skill =
     String.fromInt (round (10 * stopping skill)) ++ "割"
 
 
+{-| 巣穴掘りの班：1日に1か所を掘るのに要る人数（仮定）
+-}
+squadSize : Int
+squadSize =
+    5
+
+
 {-| 協力者の増え方の説明
 -}
 joining : Skill -> String
@@ -388,7 +400,7 @@ doubled site n =
 people : Skill -> Int
 people skill =
     case skill of
-        FishingDay ->
+        SundayClass ->
             2
 
         RemovalClub ->
@@ -415,17 +427,13 @@ carp skill =
 {-| 力が続くのではなく、習得したその場で1度だけ行うこと
 -}
 type Deed
-    = Hold -- 開く
-    | Build -- 作る
+    = Build -- 作る
     | Release -- 放す
 
 
 deed : Skill -> Maybe Deed
 deed skill =
     case skill of
-        FishingDay ->
-            Just Hold
-
         WeedFence ->
             Just Build
 
@@ -454,8 +462,8 @@ evidence skill =
         CanalNet ->
             Just "宮城県の、2つのため池をつなぐ水路では、網で1年に約1,500匹が捕れた年があります。すり抜けた数は分かっていません。"
 
-        PopulationSurvey ->
-            Just "捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、実際の推定は大きく外れることもあります。"
+        SizeSurvey ->
+            Just "捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、大きく外れることもあります。農林水産省の手引きでは、捕れる個体が小さくなることも、減ってきた目安の1つです。"
 
         _ ->
             Nothing
@@ -493,13 +501,13 @@ column skill =
         StrongerBait ->
             3
 
-        FishingDay ->
+        SundayClass ->
             4.5
 
         RemovalClub ->
             4.5
 
-        PopulationSurvey ->
+        SizeSurvey ->
             4
 
         DrainingTogether ->

@@ -5,8 +5,6 @@ module View.SkillTree exposing (Config, view)
 -}
 
 import Domain.Management as M
-import Domain.Catches as Catches
-import Domain.Crayfish as Crayfish
 import Domain.Pond exposing (Site(..))
 import Domain.Skill as Skill exposing (Branch(..), Deed(..), Skill)
 import Domain.World as World exposing (World)
@@ -27,7 +25,7 @@ type alias Config msg =
 type State
     = Learned
     | Ready -- 今すぐ習得できる
-    | Saving -- 順番は来ているが、ポイントが足りない（催しは、開ける季節を待っている）
+    | Saving -- 順番は来ているが、ポイントが足りない
     | Closed -- 先に習得するものがある
     | Later -- 先の池で開く
 
@@ -266,9 +264,6 @@ detail config w =
                                 (String.fromInt (Skill.cost skill)
                                     ++ "ポイントで"
                                     ++ (case Skill.deed skill of
-                                            Just Hold ->
-                                                "開く"
-
                                             Just Build ->
                                                 "作る"
 
@@ -287,15 +282,6 @@ detail config w =
                                 (case reason of
                                     M.AlreadyLearned ->
                                         case Skill.deed skill of
-                                            Just Hold ->
-                                                case round (Crayfish.total (Catches.got Catches.ByDerby w.caught)) of
-                                                    0 ->
-                                                        -- 始めから仲間がそろっているステージ
-                                                        "開催ずみ"
-
-                                                    n ->
-                                                        "開催ずみ・" ++ String.fromInt n ++ "匹"
-
                                             Just Build ->
                                                 "作りました"
 

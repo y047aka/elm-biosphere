@@ -27,7 +27,7 @@ import Domain.Crayfish as Crayfish exposing (Build(..), Census, Class(..), State
 type Means
     = ByHand
     | ByNet
-    | ByClub -- 捕獲の会（協力者の手づかみ）
+    | ByClub -- 捕獲の会（協力者が浅場を探る）
     | ByDigging
     | ByTrap
     | ByDerby
@@ -50,7 +50,7 @@ label means =
             "たも網"
 
         ByClub ->
-            "仲間の手づかみ"
+            "捕獲の会"
 
         ByDigging ->
             "巣穴掘り"
@@ -59,7 +59,7 @@ label means =
             "罠"
 
         ByDerby ->
-            "釣り大会"
+            "親子教室"
 
         ByDraining ->
             "池干し"
