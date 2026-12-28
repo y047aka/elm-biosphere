@@ -10260,22 +10260,22 @@ var $author$project$Domain$Skill$BurrowDigging = 3;
 var $author$project$Domain$Skill$CageTrapping = 5;
 var $author$project$Domain$Skill$DipNetting = 0;
 var $author$project$Domain$Skill$DrainingTogether = 17;
-var $author$project$Domain$Skill$FinerMesh = 12;
+var $author$project$Domain$Skill$FinerMesh = 11;
 var $author$project$Domain$Skill$ManyCages = 7;
 var $author$project$Domain$Skill$MoreCages = 6;
 var $author$project$Domain$Skill$NetSquad = 2;
 var $author$project$Domain$Skill$RefugeTub = 20;
 var $author$project$Domain$Skill$SizeSurvey = 15;
 var $author$project$Domain$Skill$SkilledNetting = 1;
-var $author$project$Domain$Skill$StrongerBait = 11;
-var $author$project$Domain$Skill$SundayClass = 14;
+var $author$project$Domain$Skill$StrongerBait = 10;
+var $author$project$Domain$Skill$SundayClass = 13;
 var $author$project$Domain$Skill$TrapSquad = 9;
 var $author$project$Domain$Skill$WeedFence = 19;
 var $author$project$Domain$Skill$WinterLowering = 16;
 var $author$project$Domain$Skill$CanalNet = 21;
 var $author$project$Domain$Skill$CanalWatch = 22;
 var $author$project$Domain$Skill$CarpRelease = 23;
-var $author$project$Domain$Skill$Channel = 3;
+var $author$project$Domain$Skill$Channel = 4;
 var $author$project$Domain$Skill$Community = 2;
 var $author$project$Domain$Skill$ManyCarp = 25;
 var $author$project$Domain$Skill$MoreCarp = 24;
@@ -10283,7 +10283,8 @@ var $author$project$Domain$Skill$Node = F6(
 	function (branch, parent, cost, icon, label, description) {
 		return {gg: branch, go: cost, gt: description, gK: icon, e9: label, ht: parent};
 	});
-var $author$project$Domain$Skill$Restoring = 4;
+var $author$project$Domain$Skill$Research = 3;
+var $author$project$Domain$Skill$Restoring = 5;
 var $author$project$Domain$Skill$Searching = 0;
 var $author$project$Domain$Skill$Trapping = 1;
 var $author$project$Domain$Management$cagesPerStep = 5;
@@ -10344,7 +10345,7 @@ var $author$project$Domain$Skill$conversions = function (site) {
 };
 var $author$project$Domain$Skill$people = function (skill) {
 	switch (skill) {
-		case 14:
+		case 13:
 			return 2;
 		case 2:
 			return 4;
@@ -10457,16 +10458,16 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					'🧺',
 					'罠を任せる',
 					'罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。');
-			case 10:
+			case 14:
 				return A6(
 					$author$project$Domain$Skill$Node,
-					1,
-					$elm$core$Maybe$Just(9),
+					3,
+					$elm$core$Maybe$Just(15),
 					3,
 					'🧭',
-					'罠の移動を任せる',
-					'仲間が週に1度、協力者1人につき1個まで、入りの悪い罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。');
-			case 11:
+					'罠の配置を見直す',
+					'調べた記録をもとに、仲間が週に1度、協力者1人につき1個まで、入りの悪いかご罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。');
+			case 10:
 				return A6(
 					$author$project$Domain$Skill$Node,
 					1,
@@ -10475,26 +10476,26 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					'🔧',
 					'罠の改良 I',
 					'すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。中も広げ、30匹まで入る。');
+			case 11:
+				return A6(
+					$author$project$Domain$Skill$Node,
+					1,
+					$elm$core$Maybe$Just(10),
+					4,
+					'🔧',
+					'罠の改良 II',
+					'すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。');
 			case 12:
 				return A6(
 					$author$project$Domain$Skill$Node,
 					1,
 					$elm$core$Maybe$Just(11),
-					4,
-					'🔧',
-					'罠の改良 II',
-					'すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。');
-			case 13:
-				return A6(
-					$author$project$Domain$Skill$Node,
-					1,
-					$elm$core$Maybe$Just(12),
 					5,
 					'🔧',
 					'罠の改良 III',
 					'まわりにザリガニが多い罠' + ($elm$core$String$fromInt(
 						$author$project$Domain$Skill$conversions(site)) + '個を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）'));
-			case 14:
+			case 13:
 				return A6(
 					$author$project$Domain$Skill$Node,
 					2,
@@ -10502,7 +10503,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					1,
 					'🎣',
 					'日曜の親子教室',
-					'6〜9月の日曜ごとに、親子が岸辺でザリガニを釣る。よく釣れるのは大きな個体。' + ($author$project$Domain$Skill$joining(14) + '釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。'));
+					'6〜9月の日曜ごとに、親子が岸辺でザリガニを釣る。よく釣れるのは大きな個体。' + ($author$project$Domain$Skill$joining(13) + '釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。'));
 			case 2:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -10513,21 +10514,14 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					'網を任せる',
 					'身につけた技を仲間に教え、いっしょに捕る。' + ($author$project$Domain$Skill$joining(2) + 'そのうち1人が、たも網を持って池に入り、毎日1か所ずつ、あなたと同じ腕前で浅場を探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。'));
 			case 15:
-				return A6(
-					$author$project$Domain$Skill$Node,
-					2,
-					$elm$core$Maybe$Just(14),
-					2,
-					'📊',
-					'大きさを測る調査',
-					'捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。');
+				return A6($author$project$Domain$Skill$Node, 3, $elm$core$Maybe$Nothing, 2, '📊', '大きさを測る調査', '捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。');
 			case 16:
-				return A6($author$project$Domain$Skill$Node, 4, $elm$core$Maybe$Nothing, 2, '📉', '冬の水位下げ', '農業用水を使わない冬の間、水を途中まで下げて、サギの歩ける浅場を作る。サギがザリガニを食べに来て、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移して続けられる。毎年10月中旬に、行うかを決める。');
+				return A6($author$project$Domain$Skill$Node, 3, $elm$core$Maybe$Nothing, 2, '📉', '冬の水位下げ', '農業用水を使わない冬の間、水を途中まで下げて、サギの歩ける浅場を作る。サギがザリガニを食べに来て、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移して続けられる。毎年10月中旬に、行うかを決める。');
 			case 17:
 				return A6(
 					$author$project$Domain$Skill$Node,
 					2,
-					$elm$core$Maybe$Just(14),
+					$elm$core$Maybe$Just(13),
 					3,
 					'🚰',
 					'池干しと捕獲',
@@ -10535,16 +10529,16 @@ var $author$project$Domain$Skill$nodeAt = F2(
 			case 18:
 				return A6(
 					$author$project$Domain$Skill$Node,
-					2,
-					$elm$core$Maybe$Just(17),
+					3,
+					$elm$core$Maybe$Just(16),
 					2,
 					'🚧',
 					'波板の囲い',
-					'水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。');
+					'池干しや冬の水位下げで水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。');
 			case 19:
 				return A6(
 					$author$project$Domain$Skill$Node,
-					4,
+					5,
 					$elm$core$Maybe$Nothing,
 					3,
 					'🥬',
@@ -10553,7 +10547,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 			case 20:
 				return A6(
 					$author$project$Domain$Skill$Node,
-					4,
+					5,
 					$elm$core$Maybe$Just(19),
 					2,
 					'🪣',
@@ -10562,7 +10556,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 			case 21:
 				return A6(
 					$author$project$Domain$Skill$Node,
-					3,
+					4,
 					$elm$core$Maybe$Nothing,
 					3,
 					'🌾',
@@ -10571,7 +10565,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 			case 22:
 				return A6(
 					$author$project$Domain$Skill$Node,
-					3,
+					4,
 					$elm$core$Maybe$Just(21),
 					4,
 					'🌾',
@@ -10580,7 +10574,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 			case 23:
 				return A6(
 					$author$project$Domain$Skill$Node,
-					4,
+					5,
 					$elm$core$Maybe$Nothing,
 					1,
 					'🐟',
@@ -10589,7 +10583,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 			case 24:
 				return A6(
 					$author$project$Domain$Skill$Node,
-					4,
+					5,
 					$elm$core$Maybe$Just(23),
 					1,
 					'🐟',
@@ -10598,7 +10592,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 			case 25:
 				return A6(
 					$author$project$Domain$Skill$Node,
-					4,
+					5,
 					$elm$core$Maybe$Just(24),
 					1,
 					'🐟',
@@ -10607,7 +10601,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 			default:
 				return A6(
 					$author$project$Domain$Skill$Node,
-					4,
+					5,
 					$elm$core$Maybe$Just(25),
 					1,
 					'🐟',
@@ -10635,7 +10629,7 @@ var $author$project$Domain$Skill$starting = function (site) {
 					[0, 1, 2, 3, 5]);
 			default:
 				return _List_fromArray(
-					[0, 1, 2, 5, 6, 9, 7, 11, 12, 14, 15, 19, 20, 16, 17]);
+					[0, 1, 2, 5, 6, 9, 7, 10, 11, 13, 15, 19, 20, 16, 17]);
 		}
 	}();
 	return {
@@ -11722,7 +11716,7 @@ var $author$project$Domain$World$portion = F2(
 		return rest ? (n - part(among - here)) : part(here);
 	});
 var $author$project$Domain$Management$CageTrap = 0;
-var $author$project$Domain$Skill$TwinRooms = 13;
+var $author$project$Domain$Skill$TwinRooms = 12;
 var $author$project$Domain$Crayfish$isAdult = function (cl) {
 	switch (cl.$) {
 		case 0:
@@ -11864,7 +11858,7 @@ var $author$project$Domain$World$conversionTargets = function (w) {
 		(A2(
 			$author$project$Domain$World$portion,
 			w,
-			$author$project$Domain$Skill$conversions(w.c)) * (A2($author$project$Domain$World$knows, 13, w) ? 1 : 0)) - A2($author$project$Domain$World$trapsPlaced, 1, w),
+			$author$project$Domain$Skill$conversions(w.c)) * (A2($author$project$Domain$World$knows, 12, w) ? 1 : 0)) - A2($author$project$Domain$World$trapsPlaced, 1, w),
 		A2(
 			$elm$core$List$sortBy,
 			function (_v1) {
@@ -11884,7 +11878,7 @@ var $author$project$Domain$Management$PlainGear = 0;
 var $author$project$Domain$Management$StrongBait = 1;
 var $author$project$Domain$Management$StrongBaitFineMesh = 2;
 var $author$project$Domain$World$gear = function (w) {
-	return A2($author$project$Domain$World$knows, 12, w) ? 2 : (A2($author$project$Domain$World$knows, 11, w) ? 1 : 0);
+	return A2($author$project$Domain$World$knows, 11, w) ? 2 : (A2($author$project$Domain$World$knows, 10, w) ? 1 : 0);
 };
 var $elm$core$Dict$map = F2(
 	function (func, dict) {
@@ -13658,11 +13652,11 @@ var $author$project$Domain$World$learn = F2(
 				return $author$project$Domain$World$readyTraps(known);
 			case 8:
 				return $author$project$Domain$World$readyTraps(known);
+			case 10:
+				return $author$project$Domain$World$readyTraps(known);
 			case 11:
 				return $author$project$Domain$World$readyTraps(known);
 			case 12:
-				return $author$project$Domain$World$readyTraps(known);
-			case 13:
 				return $author$project$Domain$World$readyTraps(known);
 			case 19:
 				return $author$project$Domain$World$buildFence(known);
@@ -18020,7 +18014,7 @@ var $author$project$Domain$Calendar$isWeekStart = function (_v0) {
 	return !A2($elm$core$Basics$modBy, 7, d.ah);
 };
 var $author$project$Domain$World$classDay = function (w) {
-	return A2($author$project$Domain$World$knows, 14, w) && ($author$project$Domain$Calendar$isWeekStart(w.iz) && (A2(
+	return A2($author$project$Domain$World$knows, 13, w) && ($author$project$Domain$Calendar$isWeekStart(w.iz) && (A2(
 		$author$project$Domain$Calendar$within,
 		_Utils_Tuple2(151, 272),
 		w.iz) && $author$project$Domain$World$trapsWorking(w)));
@@ -18338,7 +18332,9 @@ var $author$project$Domain$Skill$opensAt = function (skill) {
 			return 1;
 		case 2:
 			return 0;
-		case 4:
+		case 3:
+			return 0;
+		case 5:
 			return 0;
 		default:
 			return 2;
@@ -18674,10 +18670,10 @@ var $author$project$Domain$World$sundayClass = function (w) {
 		return w;
 	}
 };
-var $author$project$Domain$Skill$TrapScouts = 10;
+var $author$project$Domain$Skill$TrapScouts = 14;
 var $author$project$Domain$World$worthMoving = 1.5;
 var $author$project$Domain$World$tendTraps = function (w) {
-	if (A2($author$project$Domain$World$knows, 10, w) && ($author$project$Domain$Calendar$isWeekStart(w.iz) && ($author$project$Domain$World$trapsWorking(w) && ($author$project$Domain$Crayfish$activity(
+	if (A2($author$project$Domain$World$knows, 14, w) && ($author$project$Domain$Calendar$isWeekStart(w.iz) && ($author$project$Domain$World$trapsWorking(w) && ($author$project$Domain$Crayfish$activity(
 		$author$project$Domain$World$waterTemperature(w)) >= 0.3)))) {
 		var tempted = A2(
 			$elm$core$Basics$composeR,
@@ -21764,7 +21760,7 @@ var $author$project$Main$learnedToast = function (skill) {
 			return '岸辺に罠を置きました。数字は中の数です。クリックで回収します';
 		case 9:
 			return 'これからは、仲間が毎日、罠を回収します';
-		case 10:
+		case 14:
 			return 'これからは、仲間が週に1度、罠の場所を見直します';
 		default:
 			return ($author$project$Domain$Skill$carp(skill) > 0) ? ('コイを' + ($elm$core$String$fromInt(
@@ -23424,7 +23420,7 @@ var $author$project$Domain$Story$body = function (story) {
 			case 13:
 				return '田んぼへ水を送るので、夏のため池は水が減ります。浅い岸辺は干上がり、ザリガニは残った水へ移ります。岸の罠は、仲間が新しい水ぎわへ移します。宮城県大崎市の、捕獲を続けているため池では、夏に水位が2m以上下がることもあります。\n\n秋になって田んぼに水を使わなくなると、水位は少しずつ戻り、罠も元の場所へ戻します。';
 			case 14:
-				return '田んぼに水を使わなくなる10月中旬に、池を管理する人たちが、冬の間の水位を決めます。ザリガニを減らす方法は2つあり、スキルを習得していると選べます。冬の間に習得したときは、そのときに選べます。\n\n🚰 池干し（「地域」の「池干しと捕獲」）：水を抜いて、大勢で一度に捕ります。水草の種が目をさまし、コイも取り除けます。その間、罠は使えず、巣穴に潜った個体は残ります。\n\n📉 冬の水位下げ（「水辺」）：2月の終わりまで、水を途中まで下げます。浅くなった所で、サギがザリガニを食べます。罠も続けて使えます。';
+				return '田んぼに水を使わなくなる10月中旬に、池を管理する人たちが、冬の間の水位を決めます。ザリガニを減らす方法は2つあり、スキルを習得していると選べます。冬の間に習得したときは、そのときに選べます。\n\n🚰 池干し（「地域」の「池干しと捕獲」）：水を抜いて、大勢で一度に捕ります。水草の種が目をさまし、コイも取り除けます。その間、罠は使えず、巣穴に潜った個体は残ります。\n\n📉 冬の水位下げ（「研究」）：2月の終わりまで、水を途中まで下げます。浅くなった所で、サギがザリガニを食べます。罠も続けて使えます。';
 			case 15:
 				var r = story.a;
 				return '地域のみんなで一斉に捕獲し、ザリガニを' + ($elm$core$String$fromInt(r.gj) + ('匹捕まえました。' + (((r.hY > 0) ? ('水を抜く間に、干上がった浅場に取り残されて死んだザリガニ（多くは稚ザリ）も約' + ($elm$core$String$fromInt(r.hY) + '匹いました（捕獲には数えません）。')) : '') + (((r.e_ > 0) ? ('コイ' + ($elm$core$String$fromInt(r.e_) + '匹も回収しました。')) : '') + (((r.ia > 0) ? ('\n\n置いてあった罠' + ($elm$core$String$fromInt(r.ia) + '個は、協力者が引き上げています。池が満水に戻ったら、元の場所に置き直します。')) : '') + ((r.gG ? '\n\nしかし、巣穴や泥の中にはまだ潜んでいます。何匹残っているかは、水を抜いても分かりません。' : '\n\n') + '池干しの間に、干上がった池底や水たまりを網で探しましょう。在来の魚は一時的に保護して、注水後に池へ戻します。'))))));
@@ -31853,6 +31849,8 @@ var $author$project$View$SkillTree$branchClass = function (b) {
 		case 2:
 			return 'branch-people';
 		case 3:
+			return 'branch-research';
+		case 4:
 			return 'branch-canal';
 		default:
 			return 'branch-restore';
@@ -31892,6 +31890,8 @@ var $author$project$Domain$Skill$evidence = function (skill) {
 			return $elm$core$Maybe$Just('農林水産省の手引きは、池干しを一斉に捕獲する絶好の機会とし、地域のイベントにすることも提案しています。一方、コイなどの天敵が減って、ザリガニが増える可能性も挙げています。');
 		case 18:
 			return $elm$core$Maybe$Just('ため池の水を抜くとき、水域のまわりをシートで囲い、周辺へ広がるのを防いだ例があります。');
+		case 14:
+			return $elm$core$Maybe$Just('農林水産省の手引きは、駆除の進み具合に合わせて、罠の場所を見直していく必要があるとしています。実証調査では、水ぎわの植物のそばや、水の出入りがある所でよく捕れました。');
 		case 15:
 			return $elm$core$Maybe$Just('捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、大きく外れることもあります。農林水産省の手引きでは、捕れる個体が小さくなることも、減ってきた目安の1つです。');
 		default:
@@ -32044,7 +32044,7 @@ var $author$project$View$SkillTree$detail = F2(
 	});
 var $author$project$Domain$Skill$CageNetwork = 8;
 var $author$project$Domain$Skill$all = _List_fromArray(
-	[0, 1, 2, 3, 4, 5, 6, 11, 7, 9, 12, 8, 10, 13, 14, 15, 19, 20, 23, 24, 25, 26, 16, 17, 18, 21, 22]);
+	[0, 1, 2, 3, 4, 5, 6, 10, 7, 9, 11, 8, 12, 13, 17, 15, 14, 16, 18, 19, 20, 23, 24, 25, 26, 21, 22]);
 var $author$project$View$SkillTree$across = function (x) {
 	return A2(
 		$elm$html$Html$Attributes$style,
@@ -32061,6 +32061,8 @@ var $author$project$View$SkillTree$branchLabel = function (b) {
 		case 2:
 			return '地域';
 		case 3:
+			return '研究';
+		case 4:
 			return '水路';
 		default:
 			return '水辺';
@@ -32082,17 +32084,15 @@ var $author$project$Domain$Skill$column = function (skill) {
 			return 2.5;
 		case 9:
 			return 3.5;
-		case 11:
+		case 10:
 			return 4.5;
-		case 14:
-			return 0.5;
-		case 15:
+		case 13:
 			return 0;
-		case 17:
+		case 15:
 			return 1;
-		case 19:
-			return 2;
 		case 16:
+			return 2;
+		case 19:
 			return 3;
 		case 23:
 			return 4;
@@ -32414,7 +32414,7 @@ var $author$project$Domain$Skill$limbs = _List_fromArray(
 		_List_fromArray(
 		[0, 1]),
 		_List_fromArray(
-		[2, 4, 3])
+		[2, 3, 5, 4])
 	]);
 var $author$project$Domain$World$nextPoint = function (w) {
 	var caught = $author$project$Domain$World$totalCaught(w) + w.gb;
