@@ -49,6 +49,7 @@ module Domain.World exposing
     , trapsPlaced
     , trapsWorking
     , haulsByHand
+    , netters
     , waterTemperature
     )
 
@@ -2278,24 +2279,31 @@ handiness tool w =
         1
 
 
-{-| 網を任せる：協力者が毎日、2人に1回ぶん、浅場を順に探る
+{-| 網を任せる：たも網を持った仲間1人が、毎日 `netSpots` か所、浅場を順に探る（2つの池では、それぞれに1人）
 -}
 clubSearch : World -> World
 clubSearch w =
-    if knows NetSquad w && trapsWorking w then
-        let
-            -- 2つの池に分かれると人数が奇数になりやすいので、余った1人は1日おきに探る
-            spare =
-                if Pond.paired w.site then
-                    modBy 2 (Calendar.daysElapsed w.date)
-
-                else
-                    0
-        in
-        searchShallows ((workers w + spare) // 2) (Calendar.daysElapsed w.date * 11) w
+    if netters w > 0 then
+        searchShallows netSpots (Calendar.daysElapsed w.date * 11) w
 
     else
         w
+
+
+{-| たも網を持って池に入っている仲間の数。協力者が増えても1人のまま
+-}
+netters : World -> Int
+netters w =
+    if knows NetSquad w && trapsWorking w then
+        min 1 (workers w)
+
+    else
+        0
+
+
+netSpots : Int
+netSpots =
+    1
 
 
 {-| 巣穴掘りを任せる：9月〜2月に、協力者が巣穴の多い所を掘る。端数の人は、何日かに1度掘る

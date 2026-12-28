@@ -46,7 +46,7 @@ type alias Spec =
     , juvenileQ : Float
     , adultCap : Float -- 1日に入る成体（M・L）の上限
     , juvenileCap : Float -- 1日に入る稚ザリガニ・Sの上限
-    , capacity : Float -- 入りきる数（成体換算。稚ザリガニ・Sは0.3匹分）
+    , capacity : Float -- 入りきる数（匹）。かご罠は、改良するまでは `plainCapacity`
     , crowding : Crowding
     , pull : Float -- 周りから呼び寄せる強さ（活発なとき）
     , reach : Int -- 何マス先の個体まで呼び込んで捕るか（0なら置いたマスだけ）
@@ -68,10 +68,10 @@ spec : TrapKind -> Spec
 spec k =
     case k of
         CageTrap ->
-            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, capacity = 30, crowding = SmallOnesAvoid, pull = 2.5, reach = 0 }
+            { adultQ = 1.0, juvenileQ = 0.06, adultCap = 20, juvenileCap = 10, capacity = 30, crowding = SmallOnesAvoid, pull = 5, reach = 0 }
 
         ContinuousTrap ->
-            { adultQ = 0.5, juvenileQ = 0.01, adultCap = 60, juvenileCap = 40, capacity = 200, crowding = NoEffect, pull = 8, reach = 1 }
+            { adultQ = 0.8, juvenileQ = 0.015, adultCap = 60, juvenileCap = 40, capacity = 200, crowding = NoEffect, pull = 12, reach = 1 }
 
 
 
@@ -151,7 +151,7 @@ held =
 -}
 fullness : Trap -> Float
 fullness trap =
-    1 - room (holding trap) trap
+    held trap / capacity trap
 
 
 {-| 新しく入った分を足す
@@ -187,20 +187,41 @@ catchment k =
     ( 0, 0 ) :: others
 
 
-{-| 罠の空き（0〜1）。中にいる数で決まる。いっぱいなら0
+{-| 改良する前のかご罠に入りきる数
 -}
-room : Census -> Trap -> Float
-room inside (Trap t) =
-    clamp 0 1 (1 - (Crayfish.adultsTotal inside + 0.3 * Crayfish.immature inside) / (spec t.kind).capacity)
+plainCapacity : Float
+plainCapacity =
+    15
+
+
+capacity : Trap -> Float
+capacity (Trap t) =
+    case ( t.kind, t.gear ) of
+        ( CageTrap, PlainGear ) ->
+            plainCapacity
+
+        _ ->
+            (spec t.kind).capacity
+
+
+{-| あと何匹入るか
+-}
+space : Census -> Trap -> Float
+space inside trap =
+    max 0 (capacity trap - Crayfish.total inside)
 
 
 {-| 周囲からザリガニを引き寄せる強さ（移動の重み）。
 餌のにおいで誘うので、活発な時期ほど強く効く。
-岸際を歩き回る個体を呼び込むので、岸から離れた所ほど弱い
+岸際を歩き回る個体を呼び込むので、岸から離れた所ほど弱い。いっぱいの罠は誘わない
 -}
 attraction : Float -> Siting -> Trap -> Float
 attraction act place ((Trap t) as trap) =
-    1 + (spec t.kind).pull * act * lureBoost trap * siting place * room t.inside trap
+    if space t.inside trap < 0.5 then
+        1
+
+    else
+        1 + (spec t.kind).pull * act * lureBoost trap * siting place
 
 
 {-| 罠を置いた場所
@@ -245,7 +266,10 @@ fish activity place { inside, here } ((Trap t) as trap) =
             spec t.kind
 
         k =
-            activity * lureBoost trap * room inside trap * siting place
+            activity * lureBoost trap * siting place
+
+        left =
+            space inside trap
 
         -- 区分ごとに、入ろうとする数
         willing =
@@ -257,7 +281,7 @@ fish activity place { inside, here } ((Trap t) as trap) =
             Crayfish.adultsTotal willing
 
         ca =
-            min (s.adultCap * room inside trap) willingAdults
+            min (min s.adultCap left) willingAdults
 
         deterrence =
             case s.crowding of
@@ -272,7 +296,7 @@ fish activity place { inside, here } ((Trap t) as trap) =
             Crayfish.immature willing * deterrence
 
         cj =
-            min (s.juvenileCap * room inside trap) willingYoung
+            min (min s.juvenileCap (left - ca)) willingYoung
 
         -- 入れる数に上限があるので、成体（M・L）と成熟前（稚ザリガニ・S）それぞれの中で区分の比に配分する
         share part whole =

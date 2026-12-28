@@ -1150,7 +1150,7 @@ volunteers frame world =
     let
         -- 池に入っている人の分だけ、堤の列は短くなる
         n =
-            World.workers world - netting world - List.length (walker frame world)
+            World.workers world - World.netters world - List.length (walker frame world)
 
         -- 並び始めの位置と、並べる幅。小さな池では、堤のまんなかに寄せる
         ( west, breadth ) =
@@ -1368,21 +1368,6 @@ onLoop { heart, loop } turn =
     ( heart.x + r * cos a, heart.y + r * sin a )
 
 
-{-| たも網を持って池に入っている人数：2人1組で、1人が網を持つ
--}
-netting : World -> Int
-netting world =
-    if World.knows NetSquad world && World.trapsWorking world then
-        if Pond.paired world.site then
-            (World.workers world + 1) // 2
-
-        else
-            World.workers world // 2
-
-    else
-        0
-
-
 {-| 「網を任せる」を習得してから、浅場をたも網で探る協力者。1か所で数秒すくっては、となりの浅場へ歩く
 （眺めの時計で動く。実際に捕れるのは、毎日の `World.step` で探った分で、この動きは数に影響しない）
 -}
@@ -1390,7 +1375,7 @@ netWork : Frame -> World -> List (Entity Space)
 netWork frame world =
     let
         n =
-            netting world
+            World.netters world
 
         dd =
             World.drawdownNow world
