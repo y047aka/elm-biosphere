@@ -4,5 +4,5 @@ const { Elm } = require(require('path').resolve(__dirname, file));
 Elm.Linked.init({ flags: { seed: +seed, order, plan, days: +days, before: before === 'start' ? '' : before, points: +points } }).ports.linkedOut.subscribe(({ marks, notes }) => {
   console.log(`種${seed} 前${before}${points} 習得${order} 分け方${plan}：${notes.join(' ')}`);
   const p = (w) => `${String(Math.round(w.adults)).padStart(4)}匹 ${w.goals.map((g) => Math.round(Math.min(g, 9.9) * 100)).join('/')}${w.settled ? ' ✓' : ''}`;
-  if (!short) for (const m of marks) console.log(`  ${String(m.day).padStart(5)} 小${m.split}人 ${p(m.upper)} | 大 ${p(m.lower)} | 入った数 ${m.entered}`);
+  if (!short) for (const m of marks) console.log(`  ${String(m.day).padStart(5)} 小${m.split}人 ${p(m.upper)} | 大 ${p(m.lower)} | 入った数 ${m.entered} | 捕獲 ${Math.round(m.caught)}`);
 });

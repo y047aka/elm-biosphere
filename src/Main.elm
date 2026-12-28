@@ -926,7 +926,7 @@ command cmd spotted model =
                 toast =
                     case cmd of
                         DecideWinter KeepWater ->
-                            Just { text = "🚰 今年は、水位を下げずに見送りました", age = 0 }
+                            Just { text = "🚰 この冬の水位を決めました", age = 0 }
 
                         Learn skill ->
                             Just
@@ -1249,6 +1249,7 @@ menuView model =
                                 { onSelect = Just >> SkillTab >> Menu >> Open
                                 , onLearn = LearnSkill
                                 , selected = selected
+                                , carp = List.sum (List.map .carp (tended model))
                                 }
                                 model.world
 
@@ -2546,6 +2547,9 @@ planView model =
         canDrain =
             World.knows DrainingTogether model.world
 
+        full =
+            model.world.water == Water.Full
+
         option winter name words =
             button [ class "winter-option", onClick (Issue (DecideWinter winter)) ]
                 [ span [ class "winter-name" ] [ text name ], span [ class "winter-words" ] [ text words ] ]
@@ -2557,7 +2561,7 @@ planView model =
                     [ h2 [] [ text "🚰 この冬、池の水位をどうしますか？" ]
                     , p []
                         [ text
-                            ("10月中旬になり、田んぼに水を使わない時期が来ました。選べるのは1シーズンに1回だけです。"
+                            ("田んぼに水を使わない、10月中旬〜2月にだけ選べます。選べるのは1シーズンに1回だけです。"
                                 ++ (if model.partner /= Nothing then
                                         "里はずれの池と下の大きな池の、両方に行います。"
 
@@ -2567,14 +2571,24 @@ planView model =
                             )
                         ]
                     , div [ class "winter-options" ]
-                        (option LowerWater "📉 水位を下げる" "2月末まで、途中まで下げておく。罠は水ぎわへ移して続けられる。浅くなった所のザリガニをサギが食べ、干上がった巣穴は乾く。"
-                            :: (if canDrain then
+                        ((if full then
+                            [ option LowerWater "📉 水位を下げる" "2月末まで、途中まで下げておく。罠は水ぎわへ移して続けられる。浅くなった所のザリガニをサギが食べ、干上がった巣穴は乾く。" ]
+
+                          else
+                            []
+                         )
+                            ++ (if canDrain then
                                     [ option DrainPond "🚰 池干しをする" "約7週間かけて水を抜いて干し、また水をためる。浅場は干上がり、残った水たまりでまとめて捕れる。コイも回収される。その間、罠は使えない。巣穴に潜った個体は残る。" ]
 
                                 else
                                     []
                                )
-                            ++ [ option KeepWater "今年は見送る" "満水のまま冬を越す。" ]
+                            ++ [ if full then
+                                    option KeepWater "今年は見送る" "満水のまま冬を越す。"
+
+                                 else
+                                    option KeepWater "水位を下げたままにする" "池干しはせず、2月末までこのまま続ける。"
+                               ]
                         )
                     , if canDrain then
                         p [ class "hint" ] [ text "池干し（かいぼり）は、もともとはため池の底にたまった泥を出して、貯められる水の量を保つための管理作業です。ふだんより多くの人手が要ります。" ]

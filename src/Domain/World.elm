@@ -1894,10 +1894,18 @@ learn : Skill -> World -> World
 learn s w =
     let
         known =
-            { w | learned = s :: w.learned, carp = w.carp + Skill.carp s, crew = { crew | volunteers = crew.volunteers + Skill.people s } }
+            { w | learned = s :: w.learned, carp = w.carp + released, crew = { crew | volunteers = crew.volunteers + Skill.people s } }
 
         crew =
             w.crew
+
+        -- 里はずれの小さな池には放さない。メダカがいなくなると戻れず、目標に届かなくなる
+        released =
+            if w.site == Pond.FringePond then
+                0
+
+            else
+                Skill.carp s
     in
     case s of
         CageTrapping ->
@@ -1923,6 +1931,14 @@ learn s w =
 
         WeedFence ->
             buildFence known
+
+        DrainingTogether ->
+            -- この冬の水位をもう決めていても、あらためて池干しを選べる
+            let
+                year =
+                    Calendar.gameYear w.date
+            in
+            { known | kaiboriAsked = List.filter ((/=) year) w.kaiboriAsked, kaiboriYears = List.filter ((/=) year) w.kaiboriYears }
 
         _ ->
             known
@@ -2538,7 +2554,7 @@ placeCages n w =
 -}
 winterReady : World -> Result Refusal ()
 winterReady w =
-    if w.water /= Full then
+    if Water.isDrained w.water then
         Err WaterBusy
 
     else if not (Water.kaiboriSeason w.date) then
@@ -2568,10 +2584,15 @@ decideWinter winter w =
     in
     case winter of
         LowerWater ->
-            begin WinterLowering (Water.Lowering 0) LoweringStarted
+            if w.water == Full then
+                begin WinterLowering (Water.Lowering 0) LoweringStarted
+
+            else
+                -- もう下げている
+                Ok ( { w | plan = Nothing }, [] )
 
         DrainPond ->
-            begin DrainingTogether (Draining 0) KaiboriStarted
+            begin DrainingTogether (Water.startDraining w.water) KaiboriStarted
 
         KeepWater ->
             Ok ( { w | plan = Nothing }, [] )

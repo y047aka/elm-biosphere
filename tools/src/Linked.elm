@@ -32,7 +32,7 @@ type alias Config =
 
 
 type alias Mark =
-    { day : Int, upper : Pool, lower : Pool, entered : Int, split : Int }
+    { day : Int, upper : Pool, lower : Pool, entered : Int, split : Int, caught : Float }
 
 
 type alias Pool =
@@ -59,6 +59,7 @@ mark day pair =
     , lower = pool pair.lower
     , entered = Maybe.map Waterway.enteredSoFar pair.upper.waterway |> Maybe.withDefault 0
     , split = Pair.posted pair
+    , caught = World.totalCaught pair.upper + World.totalCaught pair.lower
     }
 
 

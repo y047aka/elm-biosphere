@@ -6,6 +6,7 @@ module Domain.Water exposing
     , level
     , isLowered
     , isDrained
+    , startDraining
     , kaiboriSeason
     , label
     , Clarity
@@ -29,7 +30,7 @@ module Domain.Water exposing
 
 冬の水位下げは「満水 → 下げる → 低いまま → 戻す → 満水」と進む。池干しと違って水は残り、2月の終わりまで続く。
 
-@docs Regime, Event, Winter, advance, level, isLowered, isDrained, kaiboriSeason, label
+@docs Regime, Event, Winter, advance, level, isLowered, isDrained, startDraining, kaiboriSeason, label
 
 
 # 濁り
@@ -215,7 +216,7 @@ irrigated site date =
 
 summerDrop : Float
 summerDrop =
-    0.4
+    0.25
 
 
 {-| 水を抜いている・干している最中（生きものが干上がる期間）
@@ -243,6 +244,18 @@ isDrained regime =
 
         _ ->
             isLowered regime
+
+
+{-| 池干しを始める。冬の水位下げの途中なら、下がった所から続ける
+-}
+startDraining : Regime -> Regime
+startDraining regime =
+    case regime of
+        Low _ ->
+            Draining (ceiling (partway * toFloat drainDays))
+
+        _ ->
+            Draining 0
 
 
 {-| 池干しができるのは農業用水を使わない10月中旬〜2月

@@ -28,6 +28,7 @@ import Domain.Skill exposing (Skill(..))
 import Domain.Trap as Trap exposing (Trap)
 import Domain.WaterDict as WaterDict
 import Domain.Waterway as Waterway
+import Domain.Water
 import Domain.World as World exposing (World)
 import Html exposing (Html)
 import Html.Attributes as H
@@ -435,6 +436,7 @@ view scene config given =
             )
                 ++ plants frame world
                 ++ natives frame world
+                ++ egrets frame world
 
         entities =
             Lens.backdrop sceneBounds
@@ -907,6 +909,47 @@ crayfish frame unit world =
                             )
                     ]
             )
+
+
+{-| 冬に水位を下げている間、浅い所に来るサギ。12日ごとに立つ場所を変える
+-}
+egrets : Frame -> World -> List (Entity Space)
+egrets frame world =
+    case world.water of
+        Domain.Water.Low _ ->
+            let
+                wading =
+                    Pond.waterCells world.site
+                        |> List.map Pond.waterTile
+                        |> List.filter
+                            (\t ->
+                                let
+                                    depth =
+                                        t.baseDepth - World.drawdownNow world
+                                in
+                                depth > 0.05 && depth < 0.3
+                            )
+                        |> Array.fromList
+
+                stand k =
+                    let
+                        turnOf =
+                            floor (frame.moment / 12 + hash (k * 7)) * 41 + k * 1009
+                    in
+                    Array.get (floor (hash turnOf * toFloat (Array.length wading))) wading
+                        |> Maybe.map
+                            (\t ->
+                                let
+                                    ( x, y ) =
+                                        Ground.centerOf t
+                                in
+                                put frame Models.egret { x = x, y = y, z = Ground.height frame.site x y, heading = 6.28 * hash (turnOf + 3), size = 1 }
+                            )
+            in
+            List.range 1 3 |> List.filterMap stand
+
+        _ ->
+            []
 
 
 natives : Frame -> World -> List (Entity Space)

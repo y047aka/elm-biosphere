@@ -84,6 +84,12 @@ order name =
         "people" ->
             first [ SundayClass, RemovalClub, SizeSurvey ]
 
+        "summer" ->
+            first [ SummerLevel ]
+
+        "sheet" ->
+            first [ WinterLowering, SheetFence ]
+
         "level" ->
             first [ WinterLowering, SummerLevel, SheetFence, DrainingTogether ]
 

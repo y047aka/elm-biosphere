@@ -1,6 +1,6 @@
 module View.Scene.Models exposing
     ( Model
-    , beetle, burrow, cage, carp, continuous, crayfish, dragonfly, funa, juvenile, loach, medaka, scorpion, snail
+    , beetle, burrow, cage, carp, continuous, crayfish, dragonfly, egret, funa, juvenile, loach, medaka, scorpion, snail
     , pads, weeds, canalNet
     , fence, tub, tubSpots
     , damFlowers, person, landscape, rice
@@ -187,6 +187,34 @@ dragonfly =
         , both (\s -> egg White ( 0.055, 0.21, 0.006 ) |> turn (0.15 * s) |> move 0.09 (0.23 * s) 0.05)
         , both (\s -> egg White ( 0.055, 0.19, 0.006 ) |> turn (-0.2 * s) |> move 0 (0.21 * s) 0.05)
         ]
+
+
+{-| 浅い所に立つシラサギ。足もとが原点
+-}
+egret : Model
+egret =
+    let
+        legs =
+            both (\s -> stick 5 Beetle ( 0.03, 0.025 ) ( 0, 0.09 * s, 0 ) ( 0, 0.07 * s, 0.75 ))
+
+        body =
+            egg White ( 0.44, 0.19, 0.2 ) |> tilt 0.25 |> move -0.05 0 0.92
+
+        neck =
+            stick 6 White ( 0.075, 0.055 ) ( 0.28, 0, 1.02 ) ( 0.36, 0, 1.4 )
+                ++ stick 6 White ( 0.055, 0.05 ) ( 0.36, 0, 1.4 ) ( 0.28, 0, 1.68 )
+
+        head =
+            egg White ( 0.13, 0.075, 0.075 ) |> move 0.33 0 1.72
+    in
+    shaded
+        [ legs
+        , body
+        , neck
+        , head
+        , stick 5 Straw ( 0.035, 0.008 ) ( 0.42, 0, 1.72 ) ( 0.78, 0, 1.64 )
+        ]
+        [ legs, body, neck, head ]
 
 
 beetle : Model

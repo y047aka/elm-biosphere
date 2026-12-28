@@ -19,6 +19,7 @@ type alias Config msg =
     { onSelect : Skill -> msg
     , onLearn : Skill -> msg
     , selected : Maybe Skill
+    , carp : Int -- 手入れしている池にいるコイの数
     }
 
 
@@ -292,11 +293,11 @@ detail config w =
                                                 "作りました"
 
                                             Just Release ->
-                                                if w.carp > 0 then
-                                                    "池のコイ " ++ String.fromInt w.carp ++ "匹"
+                                                if config.carp > 0 then
+                                                    "池のコイ " ++ String.fromInt config.carp ++ "匹"
 
                                                 else
-                                                    "この池にはいません"
+                                                    "いまはいません"
 
                                             Nothing ->
                                                 "習得ずみ"
