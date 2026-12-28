@@ -1,6 +1,6 @@
 module View.SkillTree exposing (Config, view)
 
-{-| スキルツリーの絵（ポーズメニューのタブの中身）：上の根から枝（技・罠・仲間・水辺・水路。池によって違う）が下へ伸びる。押すと下に説明が出て、そこで習得する
+{-| スキルツリーの絵（ポーズメニューのタブの中身）：上の根から枝（技・罠・仲間・水辺・水路）が下へ伸びる。どの池でも同じツリーで、まだ開いていない枝は薄く見せる。押すと下に説明が出て、そこで習得する
 （押しただけでは習得しないので、指で押しまちがえてもポイントは減らない）
 -}
 
@@ -29,6 +29,7 @@ type State
     | Ready -- 今すぐ習得できる
     | Saving -- 順番は来ているが、ポイントが足りない（催しは、開ける季節を待っている）
     | Closed -- 先に習得するものがある
+    | Later -- 先の池で開く
 
 
 stateOf : World -> Skill -> State
@@ -45,6 +46,9 @@ stateOf w skill =
 
         Err (M.NeedsSkill _) ->
             Closed
+
+        Err (M.NotTaughtHere _) ->
+            Later
 
         Err _ ->
             -- 季節や池干しのために、いまはできない
@@ -103,30 +107,46 @@ view config w =
             [ span [ class "tree-points" ] [ text "のこり ", span [ class "num" ] [ text (String.fromInt left) ], text " ポイント" ]
             , span [ class "hint" ] [ text ("次の1ポイントまで、あと" ++ String.fromInt (World.nextPoint w).remaining ++ "匹") ]
             ]
-        , div [ class "tree-map" ]
-            (edges w
-                :: div [ class "tree-root" ] [ span [ class "node-icon" ] [ text "🏞️" ] ]
-                :: List.map (branchName site) (Skill.branches site)
-                ++ List.map (nodeView config w) (Skill.all site)
-            )
+        , div [ class "tree-maps" ] (List.map (limb config w) Skill.limbs)
         , detail config w
         ]
 
 
-{-| 枝の名前の位置：1段目のスキルのまんなか
+{-| 1つの株：根から、いくつかの枝が下へ伸びる
 -}
-middle : Site -> Branch -> Float
-middle site b =
+limb : Config msg -> World -> List Branch -> Html msg
+limb config w branches =
     let
-        tops =
-            List.filter (\s -> Skill.branch s == b && Skill.parent s == Nothing) (Skill.all site) |> List.map (Skill.column site)
+        skills =
+            List.filter (\s -> List.member (Skill.branch s) branches) Skill.all
     in
-    List.sum tops / toFloat (max 1 (List.length tops))
+    div [ class "tree-map" ]
+        (edges w skills
+            :: div [ class "tree-root" ] [ span [ class "node-icon" ] [ text "🏞️" ] ]
+            :: List.map (branchName w.site) branches
+            ++ List.map (nodeView config w) skills
+        )
 
 
+{-| 枝の1段目のスキル
+-}
+tops : Branch -> List Skill
+tops b =
+    List.filter (\s -> Skill.branch s == b && Skill.parent s == Nothing) Skill.all
+
+
+{-| 枝の名前。1段目のスキルのまんなかに置く
+-}
 branchName : Site -> Branch -> Html msg
 branchName site b =
-    div [ class ("branch-name " ++ branchClass b), across (middle site b) ]
+    let
+        columns =
+            List.map Skill.column (tops b)
+    in
+    div
+        [ classList [ ( "branch-name " ++ branchClass b, True ), ( "later", not (List.any (Skill.taught site) (tops b)) ) ]
+        , across (List.sum columns / toFloat (max 1 (List.length columns)))
+        ]
         [ span [] [ text (branchLabel b) ] ]
 
 
@@ -150,10 +170,11 @@ nodeView config w skill =
             , ( "ready", state == Ready )
             , ( "saving", state == Saving )
             , ( "closed", state == Closed )
+            , ( "later", state == Later )
             , ( branchClass (Skill.branch skill), True )
             , ( "selected", config.selected == Just skill )
             ]
-        , across (Skill.column w.site skill)
+        , across (Skill.column skill)
         , style "grid-row" (String.fromInt (Skill.tier skill + 2))
         , attribute "aria-label" (Skill.label skill)
         , onClick (config.onSelect skill)
@@ -176,8 +197,8 @@ nodeView config w skill =
 {-| 枝の線。習得したスキルまでの線は色がつく。
 座標は、横が列、縦が段（根が0、枝の1段目が1）
 -}
-edges : World -> Html msg
-edges w =
+edges : World -> List Skill -> Html msg
+edges w skills =
     let
         line ( x1, y1 ) ( x2, y2 ) cls =
             Svg.line
@@ -187,7 +208,7 @@ edges w =
         edge skill =
             let
                 x =
-                    Skill.column w.site skill + 0.5
+                    Skill.column skill + 0.5
 
                 t =
                     toFloat (Skill.tier skill)
@@ -201,6 +222,9 @@ edges w =
                                 Closed ->
                                     " edge"
 
+                                Later ->
+                                    " edge later"
+
                                 _ ->
                                     " edge open"
                            )
@@ -210,10 +234,10 @@ edges w =
                     line ( toFloat Skill.columns / 2, 0.2 ) ( x, 1.4 ) cls
 
                 Just p ->
-                    line ( Skill.column w.site p + 0.5, t + 0.4 ) ( x, t + 1.4 ) cls
+                    line ( Skill.column p + 0.5, t + 0.4 ) ( x, t + 1.4 ) cls
     in
     Svg.svg [ A.class "tree-edges", A.viewBox ("0 0 " ++ String.fromInt Skill.columns ++ " " ++ String.fromInt (Skill.rows + 1)), A.preserveAspectRatio "none" ]
-        (List.map edge (Skill.all w.site))
+        (List.map edge skills)
 
 
 detail : Config msg -> World -> Html msg
@@ -221,16 +245,7 @@ detail config w =
     case config.selected of
         Nothing ->
             div [ class "tree-detail" ]
-                [ p [] [ text
-                        ("気になるスキルを押すと、説明が出ます。どの枝から伸ばしてもかまいません。"
-                            ++ (if w.site == TerracePond then
-                                    "罠の増設や改良、仲間と水辺の枝は、次の池で選べるようになります。"
-
-                                else
-                                    ""
-                               )
-                        )
-                    ] ]
+                [ p [] [ text "気になるスキルを押すと、説明が出ます。どの枝から伸ばしてもかまいません。習得したスキルは、次の池へも引き継ぎます。" ] ]
 
         Just skill ->
             div [ class ("tree-detail " ++ branchClass (Skill.branch skill)) ]
@@ -285,7 +300,11 @@ detail config w =
                                                 "作りました"
 
                                             Just Release ->
-                                                "池のコイ " ++ String.fromInt w.carp ++ "匹"
+                                                if w.carp > 0 then
+                                                    "池のコイ " ++ String.fromInt w.carp ++ "匹"
+
+                                                else
+                                                    "この池にはいません"
 
                                             Nothing ->
                                                 "習得ずみ"

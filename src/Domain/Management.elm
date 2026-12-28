@@ -539,7 +539,7 @@ toolIcon tool =
 -}
 type Refusal
     = AlreadyLearned
-    | NotTaughtHere -- この池では習得できないスキル
+    | NotTaughtHere String -- まだ習得できないスキル：習得できるようになる池の名前
     | NeedsSkill String -- 先に習得するスキルの名前
     | NotEnoughPoints Int -- 足りないスキルポイント
     | NoCharge Method Float
@@ -559,8 +559,8 @@ refusalText r =
         AlreadyLearned ->
             "もう習得しています"
 
-        NotTaughtHere ->
-            "次の池で習得できます"
+        NotTaughtHere pond ->
+            pond ++ "から習得できます"
 
         NeedsSkill name ->
             "先に「" ++ name ++ "」を習得しましょう"

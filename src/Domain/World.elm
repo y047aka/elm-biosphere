@@ -371,6 +371,8 @@ init site opening carried seedValue =
         , told = [ Welcome site ]
     }
         |> (\w -> List.foldr learn w carried.skills)
+        -- コイは、放した池にだけいる
+        |> (\w -> { w | carp = 0 })
         |> (\w -> { w | seasonStart = seasonStartOf w })
         |> recordSnapshot
 
@@ -1671,8 +1673,8 @@ learnable s w =
     if knows s w then
         Err AlreadyLearned
 
-    else if not (List.member s (Skill.all w.site)) then
-        Err NotTaughtHere
+    else if not (Skill.taught w.site s) then
+        Err (NotTaughtHere (Pond.siteName (Skill.opensAt s)))
 
     else
         case waiting of
@@ -1852,7 +1854,7 @@ handiness tool w =
         1
 
 
-{-| 捕獲の会：協力者が毎日、2人に1回ぶん、浅場を順に手づかみで探る
+{-| 捕獲の会：協力者が毎日、2人に1回ぶん、浅場を順に探る
 -}
 clubSearch : World -> World
 clubSearch w =
@@ -1872,7 +1874,7 @@ clubSearch w =
         w
 
 
-{-| 浅場のマスを `n` か所、手づかみで探る。`from` で始めの場所が変わる
+{-| 浅場のマスを `n` か所、プレイヤーと同じ手の道具で探る。`from` で始めの場所が変わる
 -}
 searchShallows : Int -> Int -> World -> World
 searchShallows n from w =
@@ -1885,7 +1887,7 @@ searchShallows n from w =
     in
     List.range 1 n
         |> List.filterMap at
-        |> List.foldl (\c acc -> catchAround ByClub Hands c acc |> Result.withDefault acc) w
+        |> List.foldl (\c acc -> catchAround ByClub (M.handTool (hand w)) c acc |> Result.withDefault acc) w
 
 
 {-| 池の回復の度合い（始めの状態で0、すっかり回復して1）。

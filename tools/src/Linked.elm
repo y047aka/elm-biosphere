@@ -10,9 +10,11 @@ import Domain.Calendar as Calendar
 import Domain.Command exposing (Command(..))
 import Domain.Management exposing (Refusal(..))
 import Domain.Pair as Pair exposing (Pair)
+import Domain.Pond exposing (Site(..))
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Waterway as Waterway
 import Domain.World as World exposing (World)
+import Learner
 
 
 port linkedOut : { marks : List Mark, notes : List String } -> Cmd msg
@@ -23,6 +25,8 @@ type alias Config =
     , order : String -- スキルを習得する順（`wanted`）
     , plan : String -- 仲間と罠の分け方（`split`）
     , days : Int -- 続ける日数の上限
+    , before : String -- 前の池までのスキルの伸ばし方（Learner.order）。空なら、地図からいきなり始めたとき
+    , points : Int -- 前の池までに得たポイント
     }
 
 
@@ -57,40 +61,28 @@ mark day pair =
     }
 
 
-{-| 習得する順。名前のスキルを先に、残りはどれも同じ順
+{-| 前の池から持ってくるもの：決めた順で、ポイントの続くかぎり習得する
 -}
-wanted : String -> List Skill
-wanted name =
+carried : Config -> Skill.Kit
+carried c =
     let
-        mixed =
-            [ MoreCages, StrongerBait, WeedFence, DrainingTogether, ManyCages, FinerMesh, RefugeTub, CageNetwork, TwinRooms ]
+        buy left skills got =
+            case List.filter (Skill.taught ValleyPond) skills of
+                next :: rest ->
+                    if Skill.cost next <= left then
+                        buy (left - Skill.cost next) rest (next :: got)
 
-        first some =
-            some ++ List.filter (\s -> not (List.member s some)) mixed
+                    else
+                        got
+
+                [] ->
+                    got
     in
-    case name of
-        "net" ->
-            first [ CanalNet, CanalWatch ]
+    if c.before == "" then
+        Skill.starting FringePond
 
-        "half" ->
-            -- 網は、罠をひととおりそろえてから
-            first [ MoreCages, StrongerBait, ManyCages, CanalNet, CanalWatch ]
-
-        "gear" ->
-            first [ StrongerBait, FinerMesh, TwinRooms ] ++ [ CanalNet, CanalWatch ]
-
-        "traps" ->
-            first [ MoreCages, ManyCages, CageNetwork ] ++ [ CanalNet, CanalWatch ]
-
-        "people" ->
-            first [ DrainingTogether ] ++ [ CanalNet, CanalWatch ]
-
-        "restore" ->
-            first [ WeedFence, RefugeTub ] ++ [ CanalNet, CanalWatch ]
-
-        _ ->
-            -- 網を習得しない
-            mixed
+    else
+        { skills = buy c.points (Learner.order c.before) [], points = c.points }
 
 
 {-| 仲間と罠の分け方：数字ならずっと同じ。ほかは、月のはじめに見直す
@@ -156,7 +148,11 @@ try cmd pair =
 
 learn : List Skill -> Pair -> Pair
 learn skills pair =
-    case List.filter (\s -> not (World.knows s pair.upper)) skills of
+    let
+        waiting s =
+            Skill.parent s |> Maybe.map (\p -> not (World.knows p pair.upper)) |> Maybe.withDefault False
+    in
+    case List.filter (\s -> not (World.knows s pair.upper) && not (waiting s)) skills of
         next :: rest ->
             case Pair.apply (Learn next) pair of
                 Ok ( after, _ ) ->
@@ -192,7 +188,7 @@ run c =
                             pair
 
                     after =
-                        placed |> learn (wanted c.order) |> Pair.step |> Tuple.first |> try (DecideKaibori True)
+                        placed |> learn (Learner.order c.order) |> Pair.step |> Tuple.first |> try (DecideKaibori True)
 
                     since was now =
                         if was < 0 && now then
@@ -222,7 +218,7 @@ run c =
                     }
 
         ( marks3, reached ) =
-            play 0 (Pair.begin (Calendar.nextSpring Calendar.start) c.seed) [] { learned = [], upper = -1, lower = -1, both = -1 }
+            play 0 (Pair.begin (Calendar.nextSpring Calendar.start) (carried c) c.seed) [] { learned = [], upper = -1, lower = -1, both = -1 }
 
         day n =
             if n < 0 then

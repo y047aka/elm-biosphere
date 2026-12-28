@@ -218,7 +218,7 @@ titled map opening place site kit flags =
 
         ( world, partner ) =
             if Pond.paired site then
-                Pair.begin opening flags.seed |> (\pair -> ( pair.upper, Just pair.lower ))
+                Pair.begin opening kit flags.seed |> (\pair -> ( pair.upper, Just pair.lower ))
 
             else
                 ( World.init site opening kit flags.seed, Nothing )
@@ -1459,7 +1459,7 @@ treeButton w =
             World.pointsLeft w
 
         ready =
-            List.any (\s -> World.learnable s w == Ok ()) (Skill.all (w.site))
+            List.any (\s -> World.learnable s w == Ok ()) Skill.all
     in
     button
         [ classList [ ( "tree-button", True ), ( "ready", ready ) ]
@@ -1752,10 +1752,10 @@ mapCard map =
                     "下の棚田に水を送る池です。はじめは手づかみだけ。捕まえた数でスキルを選び、自分の腕を磨きます。習得したスキルは、次の池でも使えます。"
 
                 Pond.ValleyPond ->
-                    "谷をせき止めた、大きなため池です。仲間を集め、罠を増やし、水辺を育てます。ここから始めると、棚田の小さな池のスキルは習得ずみです。"
+                    "谷をせき止めた、大きなため池です。仲間を集め、罠を増やし、水辺を育てます。ここから始めると、たも網とかご罠までは習得ずみです。"
 
                 Pond.FringePond ->
-                    "水路でつながった、小さな池と大きな池です。捕獲は地元の人たちに任せ、仲間と罠を2つの池にどう分けるかを決めます。"
+                    "水路でつながった、小さな池と大きな池です。捕獲は地元の人たちに任せ、仲間と罠を2つの池にどう分けるかを決めます。ここから始めると、前の池までのおもなスキルは習得ずみです。"
 
                 Pond.LakePond ->
                     ""

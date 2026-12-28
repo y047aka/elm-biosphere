@@ -80,7 +80,7 @@ run c =
                 Pond.ValleyPond
 
         kit =
-            { points = c.points, skills = List.reverse c.carried |> List.filterMap (\name -> List.filter (\s -> Skill.label s == name) (Skill.all site) |> List.head) }
+            { points = c.points, skills = List.reverse c.carried |> List.filterMap (\name -> List.filter (\s -> Skill.label s == name) Skill.all |> List.head) }
 
         end =
             List.foldl (\_ -> oneDay c) { world = World.init site Calendar.start kit c.seed, days = [] } (List.range 1 c.days)
@@ -92,7 +92,7 @@ oneDay : Config -> Game -> Game
 oneDay c g =
     let
         wanted s =
-            List.member s (Skill.all g.world.site) && Skill.label s /= c.skip && (c.aids || Skill.branch s /= Skill.Restoring)
+            Skill.taught g.world.site s && Skill.label s /= c.skip && (c.aids || Skill.branch s /= Skill.Restoring)
 
         after =
             g.world |> Learner.learn (List.filter wanted (Learner.order c.order)) |> play c |> World.step |> Tuple.first |> try (DecideKaibori True)

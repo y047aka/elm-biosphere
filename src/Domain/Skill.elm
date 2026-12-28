@@ -1,6 +1,6 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
-    , Kit, locals, starting, all, branches, branch, parent, cost, tier, column, columns, rows
+    , Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, column, columns, rows
     , label, icon, description, cages, conversions, people, carp, stopping
     , Deed(..), deed, evidence
     , pointsFrom, caughtFor
@@ -10,7 +10,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, Kit, locals, starting, all, branches, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, conversions, people, carp, stopping
+@docs Skill, Branch, Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, conversions, people, carp, stopping
 
 
 # 1度だけのこと
@@ -70,78 +70,50 @@ type alias Kit =
     { skills : List Skill, points : Int }
 
 
-{-| 2つの池を一緒に手入れするステージの、始めの状態。捕獲は地元の人たちが担うので、
-それまでの池で磨いた技は使わず、罠と仲間だけがそろったところから始める
--}
-locals : Kit
-locals =
-    let
-        ready =
-            [ CageTrapping, RemovalClub, FishingDay ]
-    in
-    { skills = ready, points = List.sum (List.map cost ready) }
-
-
-{-| 地図から、その池をいきなり始めるときの状態。谷あいのため池では、棚田の小さな池のスキルをすべて習得し、
-ポイントは使い切ったものとする
+{-| 地図から、その池をいきなり始めるときの状態。前の池までに、ひととおり習得したものとする（ポイントは使い切っている）
 -}
 starting : Site -> Kit
 starting site =
-    case site of
-        TerracePond ->
-            { skills = [], points = 0 }
+    let
+        ready =
+            case site of
+                TerracePond ->
+                    []
 
-        ValleyPond ->
-            { skills = List.reverse basics, points = List.sum (List.map cost basics) }
+                ValleyPond ->
+                    [ QuickHands, SureHands, DipNetting, CageTrapping ]
 
-        FringePond ->
-            locals
+                _ ->
+                    [ QuickHands
+                    , SureHands
+                    , DipNetting
+                    , CageTrapping
+                    , MoreCages
+                    , ManyCages
+                    , StrongerBait
+                    , FinerMesh
+                    , FishingDay
+                    , RemovalClub
+                    , PopulationSurvey
+                    , WeedFence
+                    , RefugeTub
+                    , DrainingTogether
+                    ]
+    in
+    { skills = List.reverse ready, points = List.sum (List.map cost ready) }
 
-        LakePond ->
-            locals
 
-
-{-| その池で習得できるスキル。ツリーに並べる順（枝ごとに、上の段から）。
-1つ目の小さな池では自分の腕を磨き、2つ目の谷あいの池では、それに加えて仲間・罠・水辺を育てる。
-3つ目のステージでは自分では捕らないので、技の代わりに、水路の網がある
+{-| すべてのスキル。どの池でも同じ1つのツリーで、習得したものは最後まで引き継ぐ。並びは、枝ごとに上の段から
 -}
-all : Site -> List Skill
-all site =
-    case site of
-        TerracePond ->
-            basics
-
-        ValleyPond ->
-            basics ++ advanced
-
-        FringePond ->
-            entrusted
-
-        LakePond ->
-            entrusted
-
-
-{-| その池のツリーの枝
--}
-branches : Site -> List Branch
-branches site =
-    List.filter (\b -> List.any (\s -> branch s == b) (all site)) [ Searching, Trapping, Community, Channel, Restoring ]
-
-
-basics : List Skill
-basics =
+all : List Skill
+all =
     [ QuickHands
     , SureHands
     , DipNetting
     , ReadingCover
     , BurrowDigging
     , CageTrapping
-    ]
-
-
-advanced : List Skill
-advanced =
-    [ MoreCages
+    , MoreCages
     , StrongerBait
     , ManyCages
     , FinerMesh
@@ -157,27 +129,60 @@ advanced =
     , MoreCarp
     , ManyCarp
     , CrowdedCarp
-    ]
-
-
-entrusted : List Skill
-entrusted =
-    [ CageTrapping
-    , MoreCages
-    , StrongerBait
-    , ManyCages
-    , FinerMesh
-    , CageNetwork
-    , TwinRooms
-    , FishingDay
-    , RemovalClub
-    , PopulationSurvey
-    , DrainingTogether
     , CanalNet
     , CanalWatch
-    , WeedFence
-    , RefugeTub
     ]
+
+
+{-| そのスキルを習得できるようになる池。枝は順に開き、あとの池で閉じることはない
+-}
+opensAt : Skill -> Site
+opensAt skill =
+    case branch skill of
+        Searching ->
+            TerracePond
+
+        Trapping ->
+            TerracePond
+
+        Community ->
+            ValleyPond
+
+        Restoring ->
+            ValleyPond
+
+        Channel ->
+            FringePond
+
+
+{-| その池で習得できるか
+-}
+taught : Site -> Skill -> Bool
+taught site skill =
+    stage site >= stage (opensAt skill)
+
+
+stage : Site -> Int
+stage site =
+    case site of
+        TerracePond ->
+            1
+
+        ValleyPond ->
+            2
+
+        FringePond ->
+            3
+
+        LakePond ->
+            3
+
+
+{-| ツリーの2つの株：ザリガニを捕る枝と、池と水に手を入れる枝。広い画面では横に、せまい画面では縦に並べる
+-}
+limbs : List (List Branch)
+limbs =
+    [ [ Searching, Trapping, Community ], [ Restoring, Channel ] ]
 
 
 type alias Node =
@@ -201,16 +206,16 @@ nodeAt : Site -> Skill -> Node
 nodeAt site skill =
     case skill of
         QuickHands ->
-            Node Searching Nothing 1 "✋" "手際よく I" "探って捕るときの手際がよくなり、1回に捕れる数の上限が、始めの1.5倍になる。ザリガニが多いほど効く。"
+            Node Searching Nothing 1 "✋" "手際よく I" "探って捕るときの手際がよくなり、1回に捕れる数の上限が、始めの1.5倍になる。ザリガニが多いほど効く。捕獲の会の仲間にも教える。"
 
         SureHands ->
             Node Searching (Just QuickHands) 2 "💪" "手際よく II" "1回に捕れる数の上限が、始めの3倍になる。"
 
         DipNetting ->
-            Node Searching (Just SureHands) 2 "🥅" "たも網" "手づかみの技を磨いた先の道具。手づかみの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。"
+            Node Searching (Just SureHands) 2 "🥅" "たも網" "手づかみの技を磨いた先の道具。手づかみの代わりに、たも網で探る。1回に捕れる数の上限が4倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。捕獲の会の仲間も、たも網を使う。"
 
         ReadingCover ->
-            Node Searching (Just DipNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。"
+            Node Searching (Just DipNetting) 2 "👀" "隠れ場所を読む" "石や水草の陰など、ザリガニのいそうな所が分かり、1.5倍見つけやすくなる。数が減ってきたときほど効く。捕獲の会の仲間にも教える。"
 
         BurrowDigging ->
             Node Searching Nothing 5 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
@@ -248,7 +253,7 @@ nodeAt site skill =
             Node Community Nothing 1 "🎣" "釣り大会" ("1度だけの催し。習得したその場で開き、岸辺の大きな個体をまとめて釣る。" ++ joining FishingDay ++ "水温が低い11月下旬〜3月は開けない。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
 
         RemovalClub ->
-            Node Community (Just FishingDay) 2 "👥" "捕獲の会" (joining RemovalClub ++ "毎日、協力者2人に1回ぶん、浅場を手づかみで探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。")
+            Node Community (Just FishingDay) 2 "👥" "捕獲の会" (joining RemovalClub ++ "毎日、協力者2人に1回ぶん、浅場を探ってくれる。あなたが身につけた「手際よく」や「たも網」も使う。協力者が多いほど、巣穴掘りの準備も速くなる。")
 
         PopulationSurvey ->
             Node Community (Just RemovalClub) 2 "📊" "生息数の推定" "捕った数と手間の記録から、残っているザリガニの数を推定する。画面の上端とレポートに出て、週に1回更新される。"
@@ -269,23 +274,35 @@ nodeAt site skill =
             Node Channel (Just CanalNet) 4 "🌾" "水路の網 II" ("協力者が水路をこまめに見回り、網のすき間や脇をふさぐ。網に入る割合が、" ++ caughtShare CanalWatch ++ "に上がる。")
 
         CarpRelease ->
-            Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ String.fromInt Restoring.carpReleased ++ "匹放す。稚ザリを食べるのでザリガニは減るが、コイも国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
+            Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ released site ++ "放す。稚ザリを食べるのでザリガニは減るが、コイも国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
 
         MoreCarp ->
-            Node Restoring (Just CarpRelease) 1 "🐟" "コイの放流 II" (moreCarp 2)
+            Node Restoring (Just CarpRelease) 1 "🐟" "コイの放流 II" (moreCarp site)
 
         ManyCarp ->
-            Node Restoring (Just MoreCarp) 1 "🐟" "コイの放流 III" (moreCarp 3)
+            Node Restoring (Just MoreCarp) 1 "🐟" "コイの放流 III" (moreCarp site)
 
         CrowdedCarp ->
-            Node Restoring (Just ManyCarp) 1 "🐟" "コイの放流 IV" (moreCarp 4)
+            Node Restoring (Just ManyCarp) 1 "🐟" "コイの放流 IV" (moreCarp site)
 
 
-{-| コイを追加で放すスキルの説明：`step` 段目で、放した数が合わせて何匹になるか
+{-| コイを追加で放すスキルの説明
 -}
-moreCarp : Int -> String
-moreCarp step =
-    "コイをさらに" ++ String.fromInt Restoring.carpReleased ++ "匹放す（放した数は合わせて" ++ String.fromInt (step * Restoring.carpReleased) ++ "匹）。食べられる稚ザリが増えるぶん、水の濁りと、水草・水生昆虫・貝への害も大きくなる。取り除けるのは、池干しのときだけ。"
+moreCarp : Site -> String
+moreCarp site =
+    "コイをさらに" ++ released site ++ "放す。食べられる稚ザリが増えるぶん、水の濁りと、水草・水生昆虫・貝への害も大きくなる。取り除けるのは、池干しのときだけ。"
+
+
+released : Site -> String
+released site =
+    (if Pond.paired site then
+        "、どちらの池にも"
+
+     else
+        ""
+    )
+        ++ String.fromInt Restoring.carpReleased
+        ++ "匹"
 
 
 metres : Int -> String
@@ -456,30 +473,10 @@ parent =
     node >> .parent
 
 
-{-| ツリーの絵での横の位置（枝分かれの上の段は、下の2つの真ん中）。
-枝が2本だけの小さな池では、まんなかに寄せる
+{-| ツリーの絵での横の位置（株ごと。枝分かれの上の段は、下の2つの真ん中）
 -}
-column : Site -> Skill -> Float
-column site skill =
-    case ( site, branch skill ) of
-        ( TerracePond, Trapping ) ->
-            place skill + 1.5
-
-        ( TerracePond, _ ) ->
-            place skill + 2
-
-        ( FringePond, _ ) ->
-            place skill - 1
-
-        ( LakePond, _ ) ->
-            place skill - 1
-
-        _ ->
-            place skill
-
-
-place : Skill -> Float
-place skill =
+column : Skill -> Float
+column skill =
     case skill of
         QuickHands ->
             0
@@ -497,36 +494,41 @@ place skill =
             3
 
         FishingDay ->
-            4
+            4.5
+
+        RemovalClub ->
+            4.5
 
         PopulationSurvey ->
-            -- 池干しの隣。水辺の2段目までの下が空いている
+            4
+
+        DrainingTogether ->
             5
 
         WeedFence ->
-            5
-
-        CanalNet ->
-            6
+            0
 
         CarpRelease ->
-            6
+            1
+
+        CanalNet ->
+            5
 
         _ ->
             -- 残りは、先に習得するスキルの真下
-            parent skill |> Maybe.map place |> Maybe.withDefault 0
+            parent skill |> Maybe.map column |> Maybe.withDefault 0
 
 
 columns : Int
 columns =
-    7
+    6
 
 
 {-| 段の数
 -}
 rows : Int
 rows =
-    1 + (List.map tier (all ValleyPond) |> List.maximum |> Maybe.withDefault 0)
+    1 + (List.map tier all |> List.maximum |> Maybe.withDefault 0)
 
 
 cost : Skill -> Int

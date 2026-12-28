@@ -29,10 +29,10 @@ type alias Pair =
 
 {-| 半分ずつに分けたところから始める
 -}
-begin : Date -> Int -> Pair
-begin opening seed =
-    { upper = World.init FringePond opening Skill.locals seed
-    , lower = World.init LakePond opening Skill.locals (seed + 1)
+begin : Date -> Skill.Kit -> Int -> Pair
+begin opening kit seed =
+    { upper = World.init FringePond opening kit seed
+    , lower = World.init LakePond opening kit (seed + 1)
     }
         |> (\pair -> allot ((pair.upper.crew.volunteers + 1) // 2) pair)
 

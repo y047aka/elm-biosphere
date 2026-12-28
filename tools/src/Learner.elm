@@ -55,6 +55,7 @@ order name =
         mixed =
             [ QuickHands, WeedFence, SureHands, FishingDay, CageTrapping, DipNetting, RefugeTub ]
                 ++ interleave traps [ RemovalClub, ReadingCover, DrainingTogether, BurrowDigging ]
+                ++ [ CanalNet, CanalWatch ]
 
         first some =
             some ++ List.filter (\s -> not (List.member s some)) mixed
@@ -84,6 +85,9 @@ order name =
 
         "restore" ->
             first [ WeedFence, RefugeTub ]
+
+        "canal" ->
+            first [ CanalNet, CanalWatch ]
 
         "none" ->
             []
