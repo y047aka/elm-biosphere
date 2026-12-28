@@ -85,7 +85,7 @@ starting site =
                     []
 
                 ValleyPond ->
-                    [ DipNetting, SkilledNetting, CageTrapping ]
+                    [ DipNetting, SkilledNetting, NetSquad, BurrowDigging, CageTrapping ]
 
                 _ ->
                     [ DipNetting

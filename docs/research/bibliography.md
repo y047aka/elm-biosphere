@@ -141,6 +141,8 @@
 | R79 | 長谷川政智「人工藻によるアメリカザリガニ幼体の捕獲法」発表要旨 (2017年10月). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2017_10/3-2-4hase.pdf | 学会要旨 | 水位と捕獲数の部分 | 09 |
 | R80 | 環境省「条件付特定外来生物 アカミミガメ・アメリカザリガニの規制について」. <br> https://www.env.go.jp/nature/intro/2outline/regulation/jokentsuki.html | 行政資料 | 放出の禁止に触れた部分 | 設計案のみ |
 | R81 | 環境省「外来生物法に関するQ&A」. <br> https://www.env.go.jp/nature/intro/1law/qa.html | 行政資料 | Q8・Q9（その場で放す場合） | 設計案のみ |
+| R82 | 林紀男「ため池の水位攪乱による池水環境の保全：アメリカザリガニ低密度管理とその波及効果」(2022)、「池水位の撹乱がアメリカザリガニに及ぼす影響」*Cancer* 27:143-147 (2018). <br> https://cir.nii.ac.jp/crid/1390011949319764864 | 論文 | 原文は未読。[R51] のコラム⑪（100ページ）による紹介を読んだ | 06 |
+| R83 | Krieg, R., King, A. & Zenker, A. Measures to Control Invasive Crayfish Species in Switzerland: A Success Story? *Frontiers in Environmental Science* 8 (2020). <br> https://www.frontiersin.org/articles/10.3389/fenvs.2020.609129/full | 論文 | 一時的な排水の節と結果の表 | 06 |
 | R70 | 中村友和ほか「ため池の低水位管理と田んぼダムの相乗効果」2023年度（第72回）農業農村工学会大会講演会講演要旨集 [2-3]. <br> https://soil.en.a.u-tokyo.ac.jp/jsidre/search/PDFs/23/2-3.pdf | 学会要旨 | ため池の立地に触れた部分 | 09 |
 
 ## H. 今後確認したい文献（ゲームには未反映）

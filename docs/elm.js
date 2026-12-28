@@ -10256,6 +10256,7 @@ var $author$project$View$MapScene$prepare = function (_v0) {
 };
 var $author$project$Domain$Calendar$Date = $elm$core$Basics$identity;
 var $author$project$Domain$Calendar$start = {bY: 0, ah: 0};
+var $author$project$Domain$Skill$BurrowDigging = 3;
 var $author$project$Domain$Skill$CageTrapping = 5;
 var $author$project$Domain$Skill$DipNetting = 0;
 var $author$project$Domain$Skill$DrainingTogether = 17;
@@ -10271,7 +10272,6 @@ var $author$project$Domain$Skill$SundayClass = 14;
 var $author$project$Domain$Skill$TrapSquad = 9;
 var $author$project$Domain$Skill$WeedFence = 19;
 var $author$project$Domain$Skill$WinterLowering = 16;
-var $author$project$Domain$Skill$BurrowDigging = 3;
 var $author$project$Domain$Skill$CanalNet = 21;
 var $author$project$Domain$Skill$CanalWatch = 22;
 var $author$project$Domain$Skill$CarpRelease = 23;
@@ -10633,7 +10633,7 @@ var $author$project$Domain$Skill$starting = function (site) {
 				return _List_Nil;
 			case 0:
 				return _List_fromArray(
-					[0, 1, 5]);
+					[0, 1, 2, 3, 5]);
 			default:
 				return _List_fromArray(
 					[0, 1, 2, 5, 6, 9, 7, 11, 12, 14, 15, 19, 20, 16, 17]);
