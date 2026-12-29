@@ -989,6 +989,18 @@ learnedToast skill =
         TrapSquad ->
             "これからは、仲間が毎日、罠を回収します"
 
+        WeedBundles ->
+            "岸ぎわに人工水草を沈めました。2週間に1度、仲間が引き上げます"
+
+        TrapLog ->
+            "罠の下に、1日あたりに入った数が出ます"
+
+        BurrowSurvey ->
+            "池の絵に、巣穴の多い場所と数が出ます"
+
+        InflowSurvey ->
+            "水路から入った数が、水路の出口とレポートに出ます"
+
         TrapScouts ->
             "これからは、仲間が週に1度、罠の場所を見直します"
 
@@ -1416,7 +1428,7 @@ pairTable columns =
 
         climbed =
             columns
-                |> List.filter (\( w, _ ) -> w.waterway /= Nothing)
+                |> List.filter (\( w, _ ) -> w.waterway /= Nothing && World.knows InflowSurvey w)
                 |> List.map (\( _, r ) -> ( r.end.entered - r.start.entered, Catches.got ByWaterway r.caught |> Crayfish.total ))
                 |> List.head
 
@@ -2687,7 +2699,7 @@ reportTable w r =
             , Html.strong [] [ text (int (Catches.total r.caught) ++ "匹") ]
             , text (preyNote (Catches.byAnimals r.caught))
             ]
-        , if w.waterway /= Nothing then
+        , if w.waterway /= Nothing && World.knows InflowSurvey w then
             p [ class "report-caught" ]
                 [ text "🌾 水路を上って池に入った "
                 , Html.strong [] [ text (String.fromInt (r.end.entered - r.start.entered) ++ "匹") ]

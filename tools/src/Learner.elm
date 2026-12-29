@@ -54,11 +54,11 @@ order name =
             else
                 [ MoreCages, TrapSquad, TrapScouts, ManyCages, CageNetwork, StrongerBait, FinerMesh, TwinRooms ]
 
-        -- 罠の1つ目・2つ目…の間に、ほかの枝を1つずつはさむ
+        -- 罠の1つ目・2つ目…の間に、ほかの枝を1つずつはさむ（調査は、10月に水位を下げられるよう続けて進める）
         mixed =
             [ DipNetting, CageTrapping, WeedFence, SundayClass, SkilledNetting, RefugeTub ]
-                ++ interleave traps [ NetSquad, WinterLowering, DrainingTogether, BurrowDigging ]
-                ++ [ BurrowSquad, SizeSurvey, SheetFence, CanalNet, CanalWatch ]
+                ++ List.concat (interleave (List.map List.singleton traps) [ [ NetSquad ], [ SizeSurvey, TrapLog, BurrowSurvey, WinterLowering ], [ DrainingTogether ], [ BurrowDigging ] ])
+                ++ [ BurrowSquad, WeedBundles, SheetFence, InflowSurvey, CanalNet, CanalWatch ]
 
         first some =
             some ++ List.filter (\s -> not (List.member s some)) mixed
@@ -87,16 +87,19 @@ order name =
             first [ SundayClass, DrainingTogether ]
 
         "sheet" ->
-            first [ WinterLowering, TrapScouts, SizeSurvey, SheetFence ]
+            first [ SizeSurvey, TrapLog, BurrowSurvey, WinterLowering, SheetFence ]
 
         "level" ->
-            first [ WinterLowering, TrapScouts, SizeSurvey, SheetFence, SundayClass, DrainingTogether ]
+            first [ SizeSurvey, TrapLog, BurrowSurvey, WinterLowering, SheetFence, SundayClass, DrainingTogether ]
+
+        "bundles" ->
+            first [ SizeSurvey, WeedBundles ]
 
         "restore" ->
             first [ WeedFence, RefugeTub ]
 
         "canal" ->
-            first [ CanalNet, CanalWatch ]
+            first [ SizeSurvey, TrapLog, BurrowSurvey, InflowSurvey, CanalNet, CanalWatch ]
 
         "none" ->
             []

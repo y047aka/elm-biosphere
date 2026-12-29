@@ -52,6 +52,8 @@ module Domain.World exposing
     , diggers
     , haulers
     , netters
+    , bundleSpots
+    , burrowCounts
     , waterTemperature
     )
 
@@ -129,6 +131,7 @@ type alias World =
     , disturbance : Disturbance
     , clarity : Clarity
     , matedShare : Float
+    , lifted : List ( WaterCell, Float ) -- 最後の1日に、引き上げた人工水草ごとに捕れた数（画面の表示用）
     , landed : List ( WaterCell, Float ) -- 最後の1日に、罠ごとに捕れた数（時計回り。画面の表示用）
     , brought : Int -- 前の池までに得て、持ってきたポイント（習得に使った分も含む）
     , learned : List Skill -- 習得したスキル（新しい順）
@@ -368,6 +371,7 @@ init site opening carried seedValue =
             , clarity = Water.initialClarity
             , matedShare = Crayfish.matedShare 1000
             , landed = []
+            , lifted = []
             , learned = []
             , brought = carried.points
             , fence = []
@@ -585,7 +589,7 @@ step world =
             stepEcology world
 
         w2 =
-            watchQuiet <| monthly <| weekly (tendTraps <| sundayClass <| squadDig <| clubSearch <| followWater <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
+            watchQuiet <| monthly <| weekly (tendTraps <| sundayClass <| squadDig <| liftBundles <| clubSearch <| followWater <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
     in
     narrate before w2 ecoStories
         |> Tuple.mapFirst refreshPlan
@@ -1556,7 +1560,7 @@ runTraps tileOf act dd traps patches =
                                 |> List.filterMap (\d -> Pond.offset d (Pond.cellOf wc) |> Maybe.andThen Pond.water)
                                 |> List.foldl fishAt ( ps, Trap.holding trap )
                     in
-                    ( ps_, WaterDict.insert wc (Trap.emptied trap |> Trap.fill inside_) filled )
+                    ( ps_, WaterDict.insert wc (Trap.emptied trap |> Trap.fill inside_ |> Trap.logged trap) filled )
         )
         ( patches, traps )
         traps
@@ -2219,7 +2223,7 @@ tendTraps w =
                         case Pond.waterCells acc.site |> List.filter (\o -> not (WaterDict.member o others) && standsAlone others o && not (insideFence o acc)) |> List.map (\o -> ( worth o, o )) |> List.sortBy (Tuple.first >> negate) |> List.head of
                             Just ( rich, to ) ->
                                 if rich > worthMoving * poor && rich > 0 then
-                                    { acc | traps = WaterDict.insert to trap others, shifted = List.filter (\e -> e.now /= c) acc.shifted }
+                                    { acc | traps = WaterDict.insert to (Trap.moved trap) others, shifted = List.filter (\e -> e.now /= c) acc.shifted }
 
                                 else
                                     acc
@@ -2289,6 +2293,118 @@ clubSearch w =
 
     else
         w
+
+
+{-| 人工水草を沈めてある所：岸ぎわの浅いマスに、池をひと回りするように散らす（水草の囲いの中は除く）
+-}
+bundleSpots : World -> List WaterCell
+bundleSpots w =
+    if knows WeedBundles w then
+        let
+            shallows =
+                Pond.waterCells w.site
+                    |> List.filter (\c -> (Pond.waterTile c).shore /= Offshore && (Pond.waterTile c).baseDepth < 0.8 && not (insideFence c w))
+                    |> List.sortBy Pond.bearing
+
+            n =
+                portion w (Skill.bundles w.site)
+        in
+        List.range 0 (n - 1)
+            |> List.filterMap (\k -> List.drop (k * List.length shallows // max 1 n) shallows |> List.head)
+
+    else
+        []
+
+
+{-| 人工水草：1束につき2週間に1度、仲間が網で受けながら引き上げる。日をずらして順に回る。
+すき間に隠れていた小型の個体が、まわり1マスの分まで捕れる。割合は仮定
+-}
+liftBundles : World -> World
+liftBundles w0 =
+    let
+        w =
+            { w0 | lifted = [] }
+
+        dd =
+            drawdownNow w
+
+        wet c =
+            Pond.footing dd (Pond.waterTile c) /= Exposed
+
+        spots =
+            bundleSpots w
+
+        due k =
+            modBy 14 (Calendar.daysElapsed w.date + k * 14 // max 1 (List.length spots)) == 0
+
+        act =
+            Crayfish.activity (waterTemperature w)
+
+        hiding cl =
+            case cl of
+                Juvenile ->
+                    0.4
+
+                Subadult ->
+                    0.25
+
+                Adult Medium Active ->
+                    0.03
+
+                _ ->
+                    0
+
+        lift c acc =
+            let
+                around =
+                    c :: Pond.neighbors c |> List.filter wet
+
+                found cell =
+                    Crayfish.map (\cl v -> v * hiding cl * (0.3 + 0.7 * act)) (patchAt cell acc).crayfish
+
+                all =
+                    List.foldl (found >> Crayfish.add) Crayfish.empty around
+
+                -- 1束に隠れられる数には限りがある
+                room_ =
+                    bundleRoom / (bundleRoom + Crayfish.total all)
+
+                take cell =
+                    WaterMap.update cell (\p -> { p | crayfish = Crayfish.sub p.crayfish (Crayfish.scale room_ (found cell)) })
+            in
+            { acc
+                | patches = List.foldl take acc.patches around
+                , caught = Catches.record ByClub (Crayfish.scale room_ all) acc.caught
+                , lifted = ( c, room_ * Crayfish.total all ) :: acc.lifted
+            }
+    in
+    if workers w > 0 && trapsWorking w then
+        List.indexedMap Tuple.pair spots
+            |> List.filter (\( k, c ) -> due k && wet c)
+            |> List.foldl (Tuple.second >> lift) w
+
+    else
+        w
+
+
+bundleRoom : Float
+bundleRoom =
+    40
+
+
+{-| 巣穴の調査：巣穴の多いマスと、その数（多い順に6か所まで）。巣穴1つに1匹とみなす（仮定）
+-}
+burrowCounts : World -> List ( WaterCell, Int )
+burrowCounts w =
+    if knows BurrowSurvey w then
+        Pond.waterCells w.site
+            |> List.map (\c -> ( c, round (burrowedAt c w) ))
+            |> List.filter (\( _, n ) -> n >= 1)
+            |> List.sortBy (Tuple.second >> negate)
+            |> List.take 6
+
+    else
+        []
 
 
 {-| たも網を持って池に入っている仲間の数。協力者が増えても1人のまま
@@ -2872,7 +2988,7 @@ applyCommand cmd w =
                         Err InsideFence
 
                     else
-                        Ok ( { w | traps = w.traps |> WaterDict.remove from |> WaterDict.insert to trap }, [] )
+                        Ok ( { w | traps = w.traps |> WaterDict.remove from |> WaterDict.insert to (Trap.moved trap) }, [] )
 
         DecideWinter winter ->
             if w.plan == Nothing then

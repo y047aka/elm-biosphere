@@ -1,7 +1,7 @@
 module View.Scene.Models exposing
     ( Model
     , beetle, burrow, cage, carp, continuous, crayfish, dragonfly, egret, funa, juvenile, loach, medaka, scorpion, snail
-    , pads, weeds, canalNet
+    , pads, weeds, canalNet, bundle
     , fence, tub, tubSpots
     , damFlowers, digger, hauler, netter, person, landscape, rice
     , bush, hut, shaded
@@ -308,6 +308,28 @@ buoy paint =
     List.concat
         [ stick 4 White ( 0.012, 0.012 ) ( 0, 0, 0.42 ) ( 0, 0, 0.8 )
         , ball 8 5 paint |> grow 0.1 |> move 0 0 0.86
+        ]
+
+
+{-| 人工水草：のりの養殖網を束ねたもの。水面の浮きで場所が分かる
+-}
+bundle : Model
+bundle =
+    unshaded
+        [ List.range 1 14
+            |> List.concatMap
+                (\k ->
+                    let
+                        a =
+                            toFloat k * 2.4
+
+                        r =
+                            0.14 + 0.28 * hash (k * 17)
+                    in
+                    stick 4 Pine ( 0.06, 0.025 ) ( 0.1 * cos a, 0.1 * sin a, 0.05 ) ( r * cos a, r * sin a, 0.3 + 0.3 * hash (k * 5) )
+                )
+        , stick 4 White ( 0.012, 0.012 ) ( 0, 0, 0.42 ) ( 0, 0, 0.7 )
+        , ball 8 5 ShirtYellow |> grow 0.12 |> move 0 0 0.76
         ]
 
 

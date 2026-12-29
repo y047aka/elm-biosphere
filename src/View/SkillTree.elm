@@ -69,9 +69,6 @@ branchLabel b =
         Research ->
             "研究"
 
-        Channel ->
-            "水路"
-
         Restoring ->
             "水辺"
 
@@ -90,9 +87,6 @@ branchClass b =
 
         Research ->
             "branch-research"
-
-        Channel ->
-            "branch-canal"
 
         Restoring ->
             "branch-restore"
@@ -239,7 +233,7 @@ edges w skills =
                     line ( toFloat Skill.columns / 2, 0.2 ) ( x, 1.4 ) cls
 
                 Just p ->
-                    line ( Skill.column p + 0.5, t + 0.4 ) ( x, t + 1.4 ) cls
+                    line ( Skill.column p + 0.5, toFloat (Skill.tier p) + 1.4 ) ( x, t + 1.4 ) cls
     in
     Svg.svg [ A.class "tree-edges", A.viewBox ("0 0 " ++ String.fromInt Skill.columns ++ " " ++ String.fromInt (Skill.rows + 1)), A.preserveAspectRatio "none" ]
         (List.map edge skills)

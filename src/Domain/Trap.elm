@@ -8,6 +8,9 @@ module Domain.Trap exposing
     , held
     , fullness
     , fill
+    , logged
+    , perDay
+    , moved
     , emptied
     , catchment
     , attraction
@@ -31,7 +34,7 @@ import Domain.Pond exposing (Shore(..))
 
 
 type Trap
-    = Trap { kind : TrapKind, gear : Gear, inside : Census }
+    = Trap { kind : TrapKind, gear : Gear, inside : Census, log : List Float } -- log：最近の7日に入った数（新しい順）。いっぱいで休んだ日は除く
 
 
 {-| 中に大きな個体がいるとき、小さな個体がどうするか
@@ -79,7 +82,7 @@ spec k =
 -}
 set : Gear -> TrapKind -> Trap
 set gear k =
-    Trap { kind = k, gear = gear, inside = Crayfish.empty }
+    Trap { kind = k, gear = gear, inside = Crayfish.empty, log = [] }
 
 
 {-| 道具の改良を、置いてある罠にも反映する
@@ -159,6 +162,36 @@ fullness trap =
 fill : Census -> Trap -> Trap
 fill entered (Trap t) =
     Trap { t | inside = Crayfish.add t.inside entered }
+
+
+{-| その日に入った数を書きとめる。`before` は、その日の始めの罠。
+ほとんどいっぱいで休んでいた日は、場所の良し悪しが分からないので書かない
+-}
+logged : Trap -> Trap -> Trap
+logged before ((Trap t) as after) =
+    if fullness before > 0.9 then
+        after
+
+    else
+        Trap { t | log = List.take 7 (held after - held before :: t.log) }
+
+
+{-| 最近の7日の、1日あたりに入った数。いまの場所に置いてから3日たつまでは、まだ分からない
+-}
+perDay : Trap -> Maybe Float
+perDay (Trap t) =
+    if List.length t.log < 3 then
+        Nothing
+
+    else
+        Just (List.sum t.log / toFloat (List.length t.log))
+
+
+{-| 別の場所へ移した：記録をつけ直す
+-}
+moved : Trap -> Trap
+moved (Trap t) =
+    Trap { t | log = [] }
 
 
 emptied : Trap -> Trap

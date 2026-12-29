@@ -416,6 +416,7 @@ view scene config given =
                   else
                     -- 池干しの間は、協力者が引き上げている
                     []
+                , bundles frame world
                 , fence frame (configFor world.site) world
                 , tubs frame world
                 , if world.waterway /= Nothing && World.knows CanalNet world then
@@ -1122,6 +1123,30 @@ movedTo config world from =
         |> Maybe.andThen (\to -> World.movedFence from to world |> Result.toMaybe)
 
 
+{-| 沈めた人工水草。罠と重ならないよう、マスの端に寄せる
+-}
+bundles : Frame -> World -> List (Entity Space)
+bundles frame world =
+    let
+        dd =
+            World.drawdownNow world
+    in
+    if World.trapsWorking world then
+        World.bundleSpots world
+            |> List.filter (\c -> Pond.footing dd (Pond.waterTile c) /= Exposed)
+            |> List.map
+                (\c ->
+                    let
+                        ( x, y ) =
+                            Ground.centerOf (Pond.waterTile c)
+                    in
+                    put frame Models.bundle { x = x - 0.3, y = y + 0.3, z = Ground.levelAt dd - 0.5, heading = x, size = 1 }
+                )
+
+    else
+        []
+
+
 {-| 避難ビオトープの容器を、堤の下の道に並べる
 -}
 tubs : Frame -> World -> List (Entity Space)
@@ -1291,7 +1316,7 @@ tallies frame dayProgress world =
                         [ Svg.text words ]
             in
             if k >= 0 && k < 1 then
-                [ if count > 0 then
+                [ if count > 0 && World.knows InflowSurvey world then
                     Just (rising "entered" ( x, y ) (String.fromInt count ++ "匹が池へ"))
 
                   else
@@ -1745,7 +1770,9 @@ pondOverlay frame config world =
                 |> (\( dry, wet ) -> List.map (hitArea corners config world) dry ++ List.map (hitArea corners config world) wet)
             )
         , Svg.g [] (dropMark corners config world)
+        , Svg.g [] (burrowMarks frame above world)
         , Svg.g [] (counts frame above config world)
+        , Svg.g [] (trapLogs frame above config world)
         , Svg.g [] (gains above config.dayProgress world)
         , Svg.g [] (tallies frame config.dayProgress world)
         , Svg.g [] (List.map (popup above) config.popups)
@@ -2005,13 +2032,92 @@ counts frame above config world =
         []
 
 
+{-| 罠ごとの記録：最近の7日に、1日あたり何匹入ったかを、罠の下に書く。
+池の罠の平均と比べて、よく入る罠と入りの悪い罠を塗り分ける
+-}
+trapLogs : Frame -> Above -> Config msg -> World -> List (Svg msg)
+trapLogs frame above config world =
+    let
+        rates =
+            WaterDict.toList world.traps |> List.filterMap (\( c, tr ) -> Trap.perDay tr |> Maybe.map (Tuple.pair c))
+
+        mean =
+            List.sum (List.map Tuple.second rates) / toFloat (max 1 (List.length rates))
+
+        words n =
+            if n < 9.95 then
+                String.fromFloat (toFloat (round (n * 10)) / 10)
+
+            else
+                String.fromInt (round n)
+
+        grade n =
+            if mean < 0.05 then
+                ""
+
+            else if n >= 1.5 * mean then
+                " good"
+
+            else if n <= 0.5 * mean then
+                " poor"
+
+            else
+                ""
+
+        -- 罠の多い2つの池では、込み合わないよう、目立って良い罠と悪い罠だけに書く
+        worthSaying ( _, n ) =
+            not (Pond.paired world.site) || grade n /= ""
+
+        draw ( c, n ) =
+            let
+                ( x, y ) =
+                    above (Pond.waterTile c) 0.55
+            in
+            Svg.text_
+                [ A.x (f x)
+                , A.y (f (y + 13 * frame.stage.label))
+                , A.textAnchor "middle"
+                , A.class ("survey" ++ grade n)
+                ]
+                [ Svg.text (words n ++ "/日") ]
+    in
+    if World.knows TrapLog world && World.trapsWorking world then
+        List.filter (\( c, _ ) -> config.carrying /= Just (CarryTrap c)) rates |> List.filter worthSaying |> List.map draw
+
+    else
+        []
+
+
+{-| 巣穴の調査：巣穴の多い所に、その数を書く
+-}
+burrowMarks : Frame -> Above -> World -> List (Svg msg)
+burrowMarks frame above world =
+    World.burrowCounts world
+        |> List.map
+            (\( c, n ) ->
+                let
+                    ( x, y ) =
+                        above (Pond.waterTile c) 0.1
+
+                    -- 罠があるマスでは、罠の数字をよけて左へ
+                    aside =
+                        if WaterDict.member c world.traps then
+                            -34
+
+                        else
+                            0
+                in
+                Svg.text_ [ A.x (f (x + aside * frame.stage.label)), A.y (f (y + 4 * frame.stage.label)), A.textAnchor "middle", A.class "survey" ] [ Svg.text ("🕳️" ++ String.fromInt n) ]
+            )
+
+
 {-| 罠で捕れた数を、その罠の上に浮かべる。1日のうちに時計回りに順に出す
 -}
 gains : Above -> Float -> World -> List (Svg msg)
 gains above progress world =
     let
         shown =
-            List.filter (\( _, got ) -> got >= 0.5) world.landed
+            List.filter (\( _, got ) -> got >= 0.5) (world.landed ++ world.lifted)
 
         n =
             toFloat (List.length shown)

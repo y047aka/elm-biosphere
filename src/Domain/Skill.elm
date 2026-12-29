@@ -1,7 +1,7 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
-    , Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, column, columns, rows
-    , label, icon, description, cages, conversions, people, carp, stopping, squadSize
+    , Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, beside, column, columns, rows
+    , label, icon, description, cages, bundles, conversions, people, carp, stopping, squadSize
     , Deed(..), deed, evidence
     , pointsFrom, caughtFor
     )
@@ -10,7 +10,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, column, columns, rows, label, icon, description, cages, conversions, people, carp, stopping, squadSize
+@docs Skill, Branch, Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, beside, column, columns, rows, label, icon, description, cages, bundles, conversions, people, carp, stopping, squadSize
 
 
 # 1度だけのこと
@@ -44,8 +44,12 @@ type Skill
     | FinerMesh -- 2段目：細かい網目
     | TwinRooms -- 3段目：明るい部屋と暗い部屋をつないだ罠に作り変える
     | SundayClass -- 夏の日曜ごとの親子教室
-    | TrapScouts -- 仲間が、罠をザリガニの多い所へ移す（罠の再配置）
-    | SizeSurvey -- 捕った個体の大きさの記録から、残りの数を大人と子どもに分けて推定する
+    | SizeSurvey -- 調査：捕った個体の大きさの記録から、残りの数を大人と子どもに分けて推定する
+    | WeedBundles -- 対策：人工水草を沈めて、小型の個体を捕る
+    | TrapLog -- 調査：罠1個ごとの捕れ方
+    | TrapScouts -- 対策：仲間が、罠をザリガニの多い所へ移す（罠の再配置）
+    | BurrowSurvey -- 調査：岸のどこに巣穴が多いか
+    | InflowSurvey -- 調査：水路から何匹入ってくるか
     | WinterLowering -- 冬に水位を途中まで下げる
     | DrainingTogether -- 池干しに合わせて捕獲する
     | SheetFence -- 池のまわりを波板で囲う
@@ -63,8 +67,7 @@ type Branch
     = Searching
     | Trapping
     | Community -- 地域
-    | Research -- 研究
-    | Channel -- 水路
+    | Research -- 研究：調査を縦に、対応する対策をその横に並べる
     | Restoring
 
 
@@ -98,9 +101,11 @@ starting site =
                     , StrongerBait
                     , FinerMesh
                     , SundayClass
-                    , WinterLowering
-                    , TrapScouts
                     , SizeSurvey
+                    , TrapLog
+                    , TrapScouts
+                    , BurrowSurvey
+                    , WinterLowering
                     , WeedFence
                     , RefugeTub
                     , DrainingTogether
@@ -128,18 +133,22 @@ all =
     , TwinRooms
     , SundayClass
     , DrainingTogether
-    , WinterLowering
-    , TrapScouts
     , SizeSurvey
+    , WeedBundles
+    , TrapLog
+    , TrapScouts
+    , BurrowSurvey
+    , WinterLowering
     , SheetFence
+    , InflowSurvey
+    , CanalNet
+    , CanalWatch
     , WeedFence
     , RefugeTub
     , CarpRelease
     , MoreCarp
     , ManyCarp
     , CrowdedCarp
-    , CanalNet
-    , CanalWatch
     ]
 
 
@@ -158,13 +167,15 @@ opensAt skill =
             ValleyPond
 
         Research ->
-            ValleyPond
+            -- 水路のある池で、いちばん下の段が開く
+            if List.member skill [ InflowSurvey, CanalNet, CanalWatch ] then
+                FringePond
+
+            else
+                ValleyPond
 
         Restoring ->
             ValleyPond
-
-        Channel ->
-            FringePond
 
 
 {-| その池で習得できるか
@@ -194,7 +205,7 @@ stage site =
 -}
 limbs : List (List Branch)
 limbs =
-    [ [ Searching, Trapping ], [ Community, Research, Restoring, Channel ] ]
+    [ [ Searching, Trapping ], [ Community, Research, Restoring ] ]
 
 
 type alias Node =
@@ -253,7 +264,7 @@ nodeAt site skill =
             Node Trapping (Just CageTrapping) 4 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。"
 
         TrapScouts ->
-            Node Research (Just WinterLowering) 3 "🧭" "罠の再配置" "仲間が週に1度、協力者1人につき1個まで、入りの悪いかご罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。"
+            Node Research (Just TrapLog) 3 "🧭" "罠の再配置" "仲間が週に1度、協力者1人につき1個まで、入りの悪いかご罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。"
 
         StrongerBait ->
             Node Trapping (Just CageTrapping) 3 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。中も広げ、30匹まで入る。"
@@ -271,16 +282,36 @@ nodeAt site skill =
             Node Searching (Just SkilledNetting) 3 "👥" "網を任せる" ("身につけた技を仲間に教え、いっしょに捕る。" ++ joining NetSquad ++ "そのうち1人が、たも網を持って池に入り、毎日1か所ずつ、あなたと同じ腕前で浅場を探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。")
 
         SizeSurvey ->
-            Node Research (Just TrapScouts) 2 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
+            Node Research Nothing 1 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
+
+        WeedBundles ->
+            Node Research (Just SizeSurvey) 2 "🌿" "人工水草" ("のりの養殖網を束ねた人工水草を、岸ぎわの" ++ String.fromInt (bundles site) ++ "か所に沈める。すき間に隠れた稚ザリやSサイズを、仲間が2週間に1度、網で受けながら引き上げる（「仲間の網」に数える）。いっしょに入った虫やエビは、その場で放す。")
+
+        TrapLog ->
+            Node Research (Just SizeSurvey) 1 "📝" "罠ごとの記録" ("罠1個ごとに、1日あたり何匹入ったかを記録する。最近の7日の平均が、"
+                    ++ (if Pond.paired site then
+                            "目立ってよく入る罠（緑）と、入りの悪い罠（赤）の下に出る。"
+
+                        else
+                            "罠の下に出る。よく入る罠は緑、入りの悪い罠は赤で書く。"
+                       )
+                    ++ "いっぱいで休んだ日は除く。動かす罠を選ぶ目安になる。"
+                )
+
+        BurrowSurvey ->
+            Node Research (Just TrapLog) 1 "🕳️" "巣穴の調査" "岸の土手を見て回り、巣穴を数える。巣穴の多い場所と、その数が、池の絵に出る。巣穴には、冬ごもりの個体や、卵を抱えたメスがひそんでいる。"
+
+        InflowSurvey ->
+            Node Research (Just BurrowSurvey) 1 "🌾" "入ってくる道の調査" "水路から池へ入ってくるザリガニを数える。いつ、何匹入ったかが、水路の出口と季節のレポートに出る。"
 
         WinterLowering ->
-            Node Research Nothing 2 "📉" "冬の水位下げ" "農業用水を使わない冬の間、水を途中まで下げて、サギの歩ける浅場を作る。サギがザリガニを食べに来て（食べた数も捕獲数に入る）、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移して続けられる。毎年10月中旬に、行うかを決める。"
+            Node Research (Just BurrowSurvey) 2 "📉" "冬の水位下げ" "農業用水を使わない冬の間、水を途中まで下げて、サギの歩ける浅場を作る。サギがザリガニを食べに来て（食べた数も捕獲数に入る）、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移して続けられる。毎年10月中旬に、行うかを決める。"
 
         DrainingTogether ->
             Node Community (Just SundayClass) 3 "🚰" "池干しと捕獲" ("地域の行事として池干し（底の泥を出して水をためる量を保つための作業）を行い、残った水たまりでまとめて捕る。水草の種が目をさまし、コイも取り除ける。毎年10月中旬に、行うかを決める。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
 
         SheetFence ->
-            Node Research (Just SizeSurvey) 2 "🚧" "波板の囲い" "池干しや冬の水位下げで水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
+            Node Research (Just WinterLowering) 2 "🚧" "波板の囲い" "池干しや冬の水位下げで水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
 
         WeedFence ->
             Node Restoring Nothing 3 "🥬" "水草の囲い" ("協力者が、浅場の1か所（約" ++ metres Restoring.plotWidth ++ "×" ++ metres Restoring.plotHeight ++ "m）を細かい網で囲い、水草の苗を植える。食べられずに育ち、池じゅうへ広がるもとになる。ドラッグで苗ごと動かせる。")
@@ -289,10 +320,10 @@ nodeAt site skill =
             Node Restoring (Just WeedFence) 2 "🪣" "避難ビオトープ" ("池のそばに、水草を植えた容器を" ++ String.fromInt Restoring.tubs ++ "つ置き、ザリガニを抑えきれない間の避難先にする。春〜夏に、ヤゴとミズカマキリが少しずつ増える。")
 
         CanalNet ->
-            Node Channel Nothing 3 "🌾" "水路の網 I" ("水路の、池に入る手前に網を仕掛ける。上ってくるザリガニの" ++ caughtShare CanalNet ++ "が網に入り、協力者が回収する。")
+            Node Research (Just InflowSurvey) 3 "🕸️" "水路の網 I" ("水路の、池に入る手前に網を仕掛ける。上ってくるザリガニの" ++ caughtShare CanalNet ++ "が網に入り、協力者が回収する。")
 
         CanalWatch ->
-            Node Channel (Just CanalNet) 4 "🌾" "水路の網 II" ("協力者が水路をこまめに見回り、網のすき間や脇をふさぐ。網に入る割合が、" ++ caughtShare CanalWatch ++ "に上がる。")
+            Node Research (Just CanalNet) 4 "🕸️" "水路の網 II" ("協力者が水路をこまめに見回り、網のすき間や脇をふさぐ。網に入る割合が、" ++ caughtShare CanalWatch ++ "に上がる。")
 
         CarpRelease ->
             Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ released site ++ "放す。稚ザリを食べるのでザリガニは減り、食べた数も捕獲数に入る。一方で、コイは国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
@@ -329,6 +360,13 @@ released site =
 metres : Int -> String
 metres squares =
     String.fromInt (round (2.5 * toFloat squares))
+
+
+{-| 人工水草を沈める数（2つの池では合わせて。仮定）
+-}
+bundles : Site -> Int
+bundles site =
+    doubled site 8
 
 
 {-| 水路の網で捕れる割合（仮定）
@@ -490,6 +528,18 @@ evidence skill =
         TrapScouts ->
             Just "農林水産省の手引きは、捕獲の進み具合に合わせて、罠の場所を見直していく必要があるとしています。実証調査では、水ぎわの植物のそばや、水の出入りがある所でよく捕れました。"
 
+        WeedBundles ->
+            Just "農林水産省の手引きは、人工水草を、小型の個体（頭から胸までが20mm以下）に効く漁具としています。実証調査でも、罠では大型、人工水草では小型がおもに捕れました。"
+
+        TrapLog ->
+            Just "農林水産省の手引きは、罠の数や手間あたりに捕れた数を記録し、罠の場所や数を見直しながら続けることが重要だとしています。"
+
+        BurrowSurvey ->
+            Just "環境省の手引きは、巣穴が現れる時期に合わせて捕る方法を紹介しています。宮城県の水田地帯では、8月から9月下旬に巣穴が増えます。"
+
+        InflowSurvey ->
+            Just "宮城県のあるため池では、5か月間に、水が流れ込む所の網で1,024匹が捕れました。陸を歩いて外から来たのは24匹でした。"
+
         SizeSurvey ->
             Just "捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、大きく外れることもあります。農林水産省の手引きでは、捕れる個体が小さくなることも、減ってきた目安の1つです。"
 
@@ -507,6 +557,13 @@ branch =
 parent : Skill -> Maybe Skill
 parent =
     node >> .parent
+
+
+{-| 先に習得するスキルの真下ではなく、横に並べるか（研究の枝：調査は縦に、対策はその横に）
+-}
+beside : Skill -> Bool
+beside skill =
+    branch skill == Research && not (List.member skill [ SizeSurvey, TrapLog, BurrowSurvey, InflowSurvey ])
 
 
 {-| ツリーの絵での横の位置（株ごと。枝分かれの上の段は、下の2つの真ん中）
@@ -536,23 +593,26 @@ column skill =
             4.5
 
         SundayClass ->
-            0.5
+            0
 
-        WinterLowering ->
-            1.5
+        SizeSurvey ->
+            1
 
         WeedFence ->
-            2.5
+            4
 
         CarpRelease ->
-            3.5
-
-        CanalNet ->
-            4.5
+            5
 
         _ ->
-            -- 残りは、先に習得するスキルの真下
-            parent skill |> Maybe.map column |> Maybe.withDefault 0
+            -- 残りは、先に習得するスキルの真下か、すぐ右
+            (parent skill |> Maybe.map column |> Maybe.withDefault 0)
+                + (if beside skill then
+                    1
+
+                   else
+                    0
+                  )
 
 
 columns : Int
@@ -578,7 +638,11 @@ tier : Skill -> Int
 tier skill =
     case parent skill of
         Just p ->
-            1 + tier p
+            if beside skill then
+                tier p
+
+            else
+                1 + tier p
 
         Nothing ->
             0
