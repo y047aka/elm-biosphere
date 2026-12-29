@@ -561,7 +561,7 @@ units world =
     in
     { adult = unitFor 150 totals.active
     , juvenile = unitFor 120 totals.immature
-    , burrow = unitFor 60 (totals.burrowed + Crayfish.brooding (World.crayfishCensus world))
+    , burrow = unitFor 60 (List.sum (List.map (\c -> World.burrowedAt c world) (Pond.waterCells world.site)))
     }
 
 
@@ -900,7 +900,7 @@ crayfish frame unit world =
                     , some Models.crayfish 0.56 23 (Crayfish.get (Adult Medium Active) p) unit.adult t
                     , some Models.juvenile 0.75 41 (Crayfish.get Subadult p) unit.juvenile t
                     , some Models.juvenile 0.5 37 (Crayfish.get Juvenile p) unit.juvenile t
-                    , List.range 1 (dotCount (t.seed * 7) (Crayfish.burrowed p + Crayfish.brooding p) unit.burrow)
+                    , List.range 1 (dotCount (t.seed * 7) (World.burrowedAt c world) unit.burrow)
                         |> List.map
                             (\k ->
                                 let
@@ -919,45 +919,44 @@ crayfish frame unit world =
             )
 
 
-{-| 冬に水位を下げている間、浅い所に来るサギ。12日ごとに立つ場所を変える
+{-| 冬の水位下げや池干しの間、浅い所に来るサギ。12日ごとに立つ場所を変える
 -}
 egrets : Frame -> World -> List (Entity Space)
 egrets frame world =
-    case world.water of
-        Domain.Water.Low _ ->
-            let
-                wading =
-                    Pond.waterCells world.site
-                        |> List.map Pond.waterTile
-                        |> List.filter
-                            (\t ->
-                                let
-                                    depth =
-                                        t.baseDepth - World.drawdownNow world
-                                in
-                                depth > 0.05 && depth < 0.3
-                            )
-                        |> Array.fromList
+    if Domain.Water.drawsEgrets world.water then
+        let
+            wading =
+                Pond.waterCells world.site
+                    |> List.map Pond.waterTile
+                    |> List.filter
+                        (\t ->
+                            let
+                                depth =
+                                    t.baseDepth - World.drawdownNow world
+                            in
+                            depth > 0.05 && depth < 0.3
+                        )
+                    |> Array.fromList
 
-                stand k =
-                    let
-                        turnOf =
-                            floor (frame.moment / 12 + hash (k * 7)) * 41 + k * 1009
-                    in
-                    Array.get (floor (hash turnOf * toFloat (Array.length wading))) wading
-                        |> Maybe.map
-                            (\t ->
-                                let
-                                    ( x, y ) =
-                                        Ground.centerOf t
-                                in
-                                put frame Models.egret { x = x, y = y, z = Ground.height frame.site x y, heading = 6.28 * hash (turnOf + 3), size = 1 }
-                            )
-            in
-            List.range 1 3 |> List.filterMap stand
+            stand k =
+                let
+                    turnOf =
+                        floor (frame.moment / 12 + hash (k * 7)) * 41 + k * 1009
+                in
+                Array.get (floor (hash turnOf * toFloat (Array.length wading))) wading
+                    |> Maybe.map
+                        (\t ->
+                            let
+                                ( x, y ) =
+                                    Ground.centerOf t
+                            in
+                            put frame Models.egret { x = x, y = y, z = Ground.height frame.site x y, heading = 6.28 * hash (turnOf + 3), size = 1 }
+                        )
+        in
+        List.range 1 3 |> List.filterMap stand
 
-        _ ->
-            []
+    else
+        []
 
 
 natives : Frame -> World -> List (Entity Space)
@@ -1440,7 +1439,7 @@ netWork frame world =
         []
 
 
-{-| 「巣穴掘りを任せる」を習得してから、掘る季節（9月〜2月）に、岸辺の土手をシャベルで掘って回る協力者
+{-| 「巣穴掘りを任せる」を習得してから、岸辺の土手をシャベルで掘って回る協力者
 （網の協力者とは逆に回る。この動きは数に影響しない）
 -}
 burrowWork : Frame -> World -> List (Entity Space)

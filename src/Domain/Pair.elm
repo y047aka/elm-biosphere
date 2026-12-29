@@ -31,10 +31,21 @@ type alias Pair =
 -}
 begin : Date -> Skill.Kit -> Int -> Pair
 begin opening kit seed =
-    { upper = World.init FringePond opening kit seed
-    , lower = World.init LakePond opening kit (seed + 1)
+    let
+        joined w =
+            { w | crew = (\crew -> { crew | volunteers = crew.volunteers + helpers }) w.crew }
+    in
+    { upper = joined (World.init FringePond opening kit seed)
+    , lower = joined (World.init LakePond opening kit (seed + 1))
     }
         |> (\pair -> allot ((pair.upper.crew.volunteers + 1) // 2) pair)
+
+
+{-| 2つの池の手入れに加わる、地元の人の数（親子教室と合わせて10人。5人ずつに分けて始める）
+-}
+helpers : Int
+helpers =
+    5
 
 
 {-| 里はずれの池に回している人数。残りの人は、下の大きな池にいる

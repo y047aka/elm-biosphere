@@ -1,7 +1,7 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
     , Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, beside, column, columns, rows
-    , label, icon, description, cages, bundles, conversions, people, carp, stopping, squadSize
+    , label, icon, description, cages, bundles, people, carp, stopping
     , Deed(..), deed, evidence
     , pointsFrom, caughtFor
     )
@@ -10,7 +10,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, beside, column, columns, rows, label, icon, description, cages, bundles, conversions, people, carp, stopping, squadSize
+@docs Skill, Branch, Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, beside, column, columns, rows, label, icon, description, cages, bundles, people, carp, stopping
 
 
 # 1度だけのこと
@@ -229,16 +229,16 @@ nodeAt : Site -> Skill -> Node
 nodeAt site skill =
     case skill of
         SkilledNetting ->
-            Node Searching (Just DipNetting) 2 "🥅" "たも網 II" "網さばきが上達し、1回に捕れる数の上限が、「たも網 I」の2倍になる。石や水草の陰など、ザリガニのいそうな所も分かり、1.5倍見つけやすくなる。"
+            Node Searching (Just DipNetting) 2 "🥅" "たも網 II" "網さばきが上達し、1回に捕れる数の上限が、「たも網 I」の2倍の6匹になる。"
 
         DipNetting ->
-            Node Searching Nothing 2 "🥅" "たも網 I" "手掴みの代わりに、たも網で探る。1回に捕れる数の上限が6倍になり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。"
+            Node Searching Nothing 2 "🥅" "たも網 I" "手掴みの代わりに、たも網で探る。1回に3匹まで捕れるようになり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。"
 
         BurrowDigging ->
-            Node Searching (Just DipNetting) 2 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。冬ごもりの個体や、巣穴にいる抱卵メスは、罠にも網にもほとんど入らない。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
+            Node Searching (Just DipNetting) 2 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。1年を通して使え、昼間に巣穴で休んでいる個体、冬ごもりの個体、抱卵メスが捕れる。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
 
         BurrowSquad ->
-            Node Searching (Just BurrowDigging) 3 "🧑‍🌾" "巣穴掘りを任せる" ("掘り方を仲間に教える。9月〜2月に、協力者" ++ String.fromInt squadSize ++ "人に1回ぶん、巣穴の多い所を毎日掘ってくれる。冬ごもりの個体や、巣穴にいる抱卵メスが捕れる。")
+            Node Searching (Just BurrowDigging) 3 "🧑‍🌾" "巣穴掘りを任せる" "掘り方を仲間に教える。シャベルを持った1人が、1年を通して、巣穴の多い所を毎日1か所ずつ掘ってくれる。"
 
         CageTrapping ->
             Node Trapping Nothing 2 "🪤" "かご罠" ("かご罠" ++ String.fromInt (cages site CageTrapping) ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。数字は、いま中にいる数。クリックで回収する。15匹でいっぱいになり、それ以上入らない。ドラッグで場所を変えられる。")
@@ -264,22 +264,22 @@ nodeAt site skill =
             Node Trapping (Just CageTrapping) 4 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。"
 
         TrapScouts ->
-            Node Research (Just TrapLog) 3 "🧭" "罠の再配置" "仲間が週に1度、協力者1人につき1個まで、入りの悪いかご罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。"
+            Node Research (Just TrapLog) 3 "🧭" "罠の再配置" "仲間が週に1度、入りの悪い罠を5個まで、ザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。"
 
         StrongerBait ->
-            Node Trapping (Just CageTrapping) 3 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。中も広げ、30匹まで入る。"
+            Node Trapping (Just CageTrapping) 3 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。中に入る数は15匹のまま。"
 
         FinerMesh ->
             Node Trapping (Just StrongerBait) 4 "🔧" "罠の改良 II" "すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
 
         TwinRooms ->
-            Node Trapping (Just FinerMesh) 5 "🔧" "罠の改良 III" ("まわりにザリガニが多い罠" ++ String.fromInt (conversions site) ++ "個を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）")
+            Node Trapping (Just FinerMesh) 5 "🔧" "罠の改良 III" "すべての罠を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）"
 
         SundayClass ->
             Node Community Nothing 1 "🎣" "日曜の親子教室" ("6〜9月の日曜ごとに、親子が岸辺でザリガニを釣る。よく釣れるのは大きな個体。" ++ joining SundayClass ++ "釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
 
         NetSquad ->
-            Node Searching (Just SkilledNetting) 3 "👥" "網を任せる" ("身につけた技を仲間に教え、いっしょに捕る。" ++ joining NetSquad ++ "そのうち1人が、たも網を持って池に入り、毎日1か所ずつ、あなたと同じ腕前で浅場を探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。")
+            Node Searching (Just SkilledNetting) 3 "👥" "網を任せる" "身につけた技を仲間に教える。たも網を持った1人が池に入り、毎日1か所ずつ、あなたと同じ腕前で浅場を探ってくれる。"
 
         SizeSurvey ->
             Node Research Nothing 1 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
@@ -311,7 +311,7 @@ nodeAt site skill =
             Node Research (Just BurrowSurvey) 2 "📉" "冬の水位下げ" "農業用水を使わない冬の間、水を途中まで下げて、サギの歩ける浅場を作る。サギがザリガニを食べに来て（食べた数も捕獲数に入る）、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移して続けられる。毎年10月中旬に、行うかを決める。"
 
         DrainingTogether ->
-            Node Community (Just SundayClass) 3 "🚰" "池干しと捕獲" ("地域の行事として池干し（底の泥を出して水をためる量を保つための作業）を行い、残った水たまりでまとめて捕る。水草の種が目をさまし、コイも取り除ける。毎年10月中旬に、行うかを決める。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
+            Node Community (Just SundayClass) 3 "🚰" "池干しと捕獲" "地域の行事として池干し（底の泥を出して水をためる量を保つための作業）を行い、残った水たまりでまとめて捕る。水草の種が目をさまし、コイも取り除ける。浅くなった所にはサギも来て、ザリガニを食べる（食べた数も捕獲数に入る）。毎年10月中旬に、行うかを決める。"
 
         SheetFence ->
             Node Research (Just LandSurvey) 2 "🚧" "波板の囲い" "池干しや冬の水位下げで水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
@@ -326,7 +326,7 @@ nodeAt site skill =
             Node Research (Just InflowSurvey) 3 "🕸️" "水路の網" ("水路の、池に入る手前に網を仕掛ける。上ってくるザリガニの" ++ caughtShare CanalNet ++ "が網に入る。協力者が見回って、入ったものを回収し、網のすき間をふさぐ。")
 
         CarpRelease ->
-            Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ released site ++ "放す。稚ザリを食べるのでザリガニは減り、食べた数も捕獲数に入る。一方で、コイは国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
+            Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ released site ++ "放す。大きさを問わず、巣穴の外にいるザリガニを食べる。食べた数も捕獲数に入る。一方で、コイは国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
 
         MoreCarp ->
             Node Restoring (Just CarpRelease) 1 "🐟" "コイの放流 II" (moreCarp site)
@@ -342,7 +342,7 @@ nodeAt site skill =
 -}
 moreCarp : Site -> String
 moreCarp site =
-    "コイをさらに" ++ released site ++ "放す。食べられる稚ザリが増えるぶん、水の濁りと、水草・水生昆虫・貝への害も大きくなる。取り除けるのは、池干しのときだけ。"
+    "コイをさらに" ++ released site ++ "放す。食べられるザリガニが増えるぶん、水の濁りと、水草・水生昆虫・貝への害も大きくなる。取り除けるのは、池干しのときだけ。"
 
 
 released : Site -> String
@@ -366,7 +366,7 @@ metres squares =
 -}
 bundles : Site -> Int
 bundles site =
-    doubled site 8
+    doubled site 5
 
 
 {-| 水路の網で捕れる割合（仮定）
@@ -384,13 +384,6 @@ stopping skill =
 caughtShare : Skill -> String
 caughtShare skill =
     String.fromInt (round (10 * stopping skill)) ++ "割"
-
-
-{-| 巣穴掘りを任せる：1日に1か所を掘るのに要る人数（仮定）
--}
-squadSize : Int
-squadSize =
-    5
 
 
 {-| 協力者の増え方の説明
@@ -428,13 +421,6 @@ cages site skill =
             0
 
 
-{-| 「罠の改良 III」で改造するかご罠の数
--}
-conversions : Site -> Int
-conversions site =
-    doubled site M.conversionSet
-
-
 {-| 2つの池を並行して手入れするときは、罠を2池分（2倍）持つ
 -}
 doubled : Site -> Int -> Int
@@ -453,12 +439,6 @@ people skill =
     case skill of
         SundayClass ->
             2
-
-        NetSquad ->
-            4
-
-        DrainingTogether ->
-            5
 
         _ ->
             0

@@ -6,6 +6,7 @@ module Domain.Water exposing
     , level
     , isLowered
     , isDrained
+    , drawsEgrets
     , startDraining
     , kaiboriSeason
     , label
@@ -30,7 +31,7 @@ module Domain.Water exposing
 
 冬の水位下げは「満水 → 下げる → 低いまま → 戻す → 満水」と進む。池干しと違って水は残り、2月の終わりまで続く。
 
-@docs Regime, Event, Winter, advance, level, isLowered, isDrained, startDraining, kaiboriSeason, label
+@docs Regime, Event, Winter, advance, level, isLowered, isDrained, drawsEgrets, startDraining, kaiboriSeason, label
 
 
 # 濁り
@@ -235,6 +236,18 @@ isLowered regime =
 
         _ ->
             False
+
+
+{-| サギが来るか：冬の水位下げで浅くしている間と、池干しの水抜きから注水まで
+-}
+drawsEgrets : Regime -> Bool
+drawsEgrets regime =
+    case regime of
+        Low _ ->
+            True
+
+        _ ->
+            isDrained regime
 
 
 {-| 池干しの途中か（水抜きから、満水に戻るまで）。罠は引き上げてあり、池では作業ができない

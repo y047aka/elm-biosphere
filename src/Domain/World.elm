@@ -54,6 +54,7 @@ module Domain.World exposing
     , netters
     , bundleSpots
     , burrowCounts
+    , burrowedAt
     , waterTemperature
     )
 
@@ -894,19 +895,19 @@ stepEcology world =
                 )
                 afterEvent.patches
 
-        -- 冬に水位を下げた池：浅い所では、巣穴の外にいるものがサギに食べられる
+        -- 冬に水位を下げた池と、池干しの池：浅い所では、巣穴の外にいるものがサギに食べられる
         egretsTake foot =
             Crayfish.map
                 (\cl v ->
-                    case ( water, foot, cl ) of
-                        ( _, _, Adult _ InBurrow ) ->
+                    case ( foot, cl ) of
+                        ( _, Adult _ InBurrow ) ->
                             0
 
-                        ( _, _, Adult _ Brooding ) ->
+                        ( _, Adult _ Brooding ) ->
                             0
 
-                        ( Water.Low _, Submerged depth, _ ) ->
-                            if depth < wading then
+                        ( Submerged depth, _ ) ->
+                            if Water.drawsEgrets water && depth < wading then
                                 v * egrets
 
                             else
@@ -1679,7 +1680,7 @@ narrate before w extra =
                 , when (classDay w) CatchRules
                 , when (doy == 180) SummerFalling
                 , when (doy == 253 && Skill.taught w.site DrainingTogether && not (knows WinterLowering w && knows DrainingTogether w)) WinterTalkComing
-                , when (w.water == Water.Low 7) EgretsCome
+                , when (w.water == Water.Low 7 || w.water == Water.Dry 3) EgretsCome
                 , when (w.waterway /= Nothing && doy == Waterway.climbingStarts) ClimbersCome
                 , case aim w of
                     Recover ->
@@ -2093,14 +2094,10 @@ allot share w0 =
         w =
             { w0 | share = share }
 
-        ( twins, single ) =
+        kept =
             WaterDict.toList w.traps
                 |> List.sortBy (\( c, _ ) -> negate (Crayfish.total (patchAt c w).crayfish))
-                |> List.partition (\( _, t ) -> Trap.kind t == ContinuousTrap)
-
-        kept =
-            List.take (portion w (Skill.conversions w.site)) twins
-                |> (\ts -> ts ++ List.take (trapsOwned w - List.length ts) single)
+                |> List.take (trapsOwned w)
 
         -- 引き上げる罠の中身は、そのとき回収する
         lifted =
@@ -2190,7 +2187,7 @@ followWater w =
         returned
 
 
-{-| 罠の再配置：週に1度、仲間が、入りの悪い罠をザリガニの多い所へ移す。協力者1人につき1個まで。
+{-| 罠の再配置：週に1度、仲間が、入りの悪い罠をザリガニの多い所へ移す。1つの池で5個まで。
 十分に良い所（`worthMoving` 倍）がなければ動かさないので、プレイヤーの置き方が良ければそのまま残る。
 ほかの罠と上下左右に並ぶ所へは移さない（プレイヤーがドラッグして並べるのは自由）
 -}
@@ -2238,10 +2235,17 @@ tendTraps w =
                     Nothing ->
                         acc
         in
-        List.foldl moveOne w (List.range 1 (min (workers w) (WaterDict.size w.traps)))
+        List.foldl moveOne w (List.range 1 (min tendedAtOnce (WaterDict.size w.traps)))
 
     else
         w
+
+
+{-| 1度に移す罠の数
+-}
+tendedAtOnce : Int
+tendedAtOnce =
+    5
 
 
 {-| 上下左右のマスに、罠がないか
@@ -2274,7 +2278,11 @@ readyTraps w =
         better =
             { placed | traps = WaterDict.map (Trap.regear (gear w)) placed.traps }
     in
-    { better | traps = List.foldl (\( c, trap ) -> WaterDict.insert c (Trap.upgrade trap)) better.traps (conversionTargets better) }
+    if knows TwinRooms w then
+        { better | traps = WaterDict.map Trap.upgrade better.traps }
+
+    else
+        better
 
 
 {-| 1回に捕れる数の上限の倍率。巣穴掘りには効かない
@@ -2382,7 +2390,7 @@ liftBundles w0 =
                 , lifted = ( c, room_ * Crayfish.total all ) :: acc.lifted
             }
     in
-    if workers w > 0 && trapsWorking w then
+    if trapsWorking w then
         List.indexedMap Tuple.pair spots
             |> List.filter (\( k, c ) -> due k && wet c)
             |> List.foldl (Tuple.second >> lift) w
@@ -2411,34 +2419,34 @@ burrowCounts w =
         []
 
 
-{-| たも網を持って池に入っている仲間の数。協力者が増えても1人のまま
+{-| たも網を持って池に入っている仲間の数。協力者の数によらず1人
 -}
 netters : World -> Int
 netters w =
     if knows NetSquad w && trapsWorking w then
-        min 1 (workers w)
+        1
 
     else
         0
 
 
-{-| 罠を見て回っている仲間の数（罠を任せる）。協力者が増えても1人のまま
+{-| 罠を見て回っている仲間の数（罠を任せる）。協力者の数によらず1人
 -}
 haulers : World -> Int
 haulers w =
     if knows TrapSquad w && trapsWorking w && WaterDict.size w.traps > 0 then
-        clamp 0 1 (workers w - netters w)
+        1
 
     else
         0
 
 
-{-| 巣穴を掘って回っている仲間の数（巣穴掘りを任せる）。掘る季節だけ、代表の1人
+{-| 巣穴を掘って回っている仲間の数（巣穴掘りを任せる）。協力者の数によらず1人
 -}
 diggers : World -> Int
 diggers w =
     if digsNow w then
-        clamp 0 1 (workers w - netters w - haulers w)
+        1
 
     else
         0
@@ -2446,7 +2454,7 @@ diggers w =
 
 digsNow : World -> Bool
 digsNow w =
-    knows BurrowSquad w && Calendar.within ( 243, 58 ) w.date && trapsWorking w
+    knows BurrowSquad w && trapsWorking w
 
 
 netSpots : Int
@@ -2454,25 +2462,19 @@ netSpots =
     1
 
 
-{-| 巣穴掘りを任せる：9月〜2月に、協力者が巣穴の多い所を掘る。端数の人は、何日かに1度掘る
+{-| 巣穴掘りを任せる：仲間1人が、巣穴の多い所を毎日1か所掘る
 -}
 squadDig : World -> World
 squadDig w =
     if digsNow w then
         let
-            dd =
-                drawdownNow w
-
-            teams =
-                (workers w + modBy Skill.squadSize (Calendar.daysElapsed w.date)) // Skill.squadSize
-
             promise c =
                 burrowedAt c w * wariness c w
         in
         Pond.waterCells w.site
-            |> List.filter (\c -> burrowedAt c w >= digSign && M.reach Spade (Pond.footing dd (Pond.waterTile c)) /= Nothing)
+            |> List.filter (\c -> burrowedAt c w >= digSign)
             |> List.sortBy (promise >> negate)
-            |> List.take teams
+            |> List.take 1
             |> List.foldl (\c acc -> catchAround ByDigging Spade c acc |> Result.withDefault acc) w
 
     else
@@ -2760,7 +2762,8 @@ digSign =
     0.05
 
 
-{-| そのマスの巣穴にいる個体（巣穴にこもった成体と抱卵メス）
+{-| そのマスの、掘れる巣穴にいる個体：巣穴にこもった成体、抱卵メス、昼間に岸の巣穴で休んでいる成体。
+シャベルの届かない深い所は0
 -}
 burrowedAt : WaterCell -> World -> Float
 burrowedAt i w =
@@ -2768,17 +2771,11 @@ burrowedAt i w =
         c =
             (patchAt i w).crayfish
     in
-    Crayfish.burrowed c + Crayfish.brooding c
+    if M.reach Spade (Pond.footing (drawdownNow w) (Pond.waterTile i)) == Nothing then
+        0
 
-
-{-| 改造するかご罠：置いてあるかご罠のうち、そのマスの成体が多い順に、2部屋の罠が `conversionSet` 個になるまで
--}
-conversionTargets : World -> List ( WaterCell, Trap )
-conversionTargets w =
-    WaterDict.toList w.traps
-        |> List.filter (\( _, t ) -> Trap.kind t == CageTrap)
-        |> List.sortBy (\( c, _ ) -> negate (Crayfish.adultsTotal (patchAt c w).crayfish))
-        |> List.take (portion w (Skill.conversions w.site) * (if knows TwinRooms w then 1 else 0) - trapsPlaced ContinuousTrap w)
+    else
+        Crayfish.burrowed c + Crayfish.brooding c + Crayfish.daytimeRest (Pond.waterTile i).shore * Crayfish.active c
 
 
 {-| 罠を置く場所：水があって罠のない岸辺のマスのうち、置いてある罠からいちばん離れた所。
@@ -3032,62 +3029,110 @@ catchAround means tool center w =
         act =
             Crayfish.activity (waterTemperature w)
 
-        -- たも網に慣れると、石や水草の陰の個体も見つけやすい
-        insight =
-            if knows SkilledNetting w then
-                1.5
-
-            else
-                1
-
-        -- 道具が届くマスだけ（届かないマスは `reach` が `Nothing` を返して除かれる）
-        reachable =
-            footprint tool center
-                |> List.filterMap (\c -> M.reach tool (Pond.footing dd (Pond.waterTile c)) |> Maybe.map (Tuple.pair c))
-
-        takeFrom ( wc, eff ) ( ps, total ) =
+        found eff =
             let
                 p =
-                    WaterMap.get wc ps
-
-                c =
-                    p.crayfish
+                    patchAt center w
 
                 -- 水草が茂っていると見つけにくい
                 k =
-                    (1 - 0.5 * p.plant) * (0.5 + 0.5 * act) * insight
-
-                -- 見つかる数（区分ごと）
-                found =
-                    case tool of
-                        Spade ->
-                            -- 巣穴を掘る：水草や水温によらず、巣穴の個体をねらう
-                            Crayfish.map (\cl v -> v * Crayfish.digRate cl * eff.adult) c
-
-                        _ ->
-                            Crayfish.map (\cl v -> v * Crayfish.catchRate (M.bias tool) eff cl * k) c
-
-                caught =
-                    pick (M.pickCap tool * handiness tool w) (Disturbance.catchability wc w.disturbance) found
+                    (1 - 0.5 * p.plant) * (0.5 + 0.5 * act)
             in
-            ( WaterMap.set wc { p | crayfish = Crayfish.sub c caught } ps
-            , Crayfish.add total caught
-            )
-    in
-    if List.isEmpty reachable then
-        Err OutOfReach
+            case tool of
+                Spade ->
+                    -- 巣穴を掘る：水草や水温によらず、巣穴の個体をねらう
+                    Crayfish.map (\cl v -> v * Crayfish.digRate (Pond.waterTile center).shore cl * eff.adult) p.crayfish
 
-    else
-        let
-            ( patches, got ) =
-                List.foldl takeFrom ( w.patches, Crayfish.empty ) reachable
-        in
-        Ok
-            { w
-                | patches = patches
-                , caught = Catches.record means got w.caught
-                , disturbance = Disturbance.disturb (List.map Tuple.first reachable) w.disturbance
-            }
+                _ ->
+                    Crayfish.map (\cl v -> v * Crayfish.catchRate (M.bias tool) eff cl * k) p.crayfish
+    in
+    case M.reach tool (Pond.footing dd (Pond.waterTile center)) of
+        Nothing ->
+            Err OutOfReach
+
+        Just eff ->
+            let
+                expected =
+                    pick (M.pickCap tool * handiness tool w) (Disturbance.catchability center w.disturbance) (found eff)
+
+                ( classes, seed ) =
+                    Random.step (landing expected) w.seed
+
+                ( patches, got ) =
+                    List.foldl (takeOne center) ( w.patches, Crayfish.empty ) classes
+            in
+            Ok
+                { w
+                    | patches = patches
+                    , seed = seed
+                    , caught = Catches.record means got w.caught
+                    , disturbance = Disturbance.disturb [ center ] w.disturbance
+                }
+
+
+{-| 捕れる見こみ（期待値）から、何匹捕れるかと、その大きさをくじで決める。捕れる数はいつも整数で、
+手掴みなら、1匹を捕まえるか、逃げられるか
+-}
+landing : Crayfish.Census -> Random.Generator (List Class)
+landing expected =
+    let
+        x =
+            Crayfish.total expected
+
+        sure =
+            floor x
+    in
+    case List.map (\cl -> ( Crayfish.get cl expected, cl )) Crayfish.allClasses |> List.filter (Tuple.first >> (<) 0) of
+        first :: rest ->
+            Random.float 0 1
+                |> Random.andThen
+                    (\u ->
+                        Random.list
+                            (if u < x - toFloat sure then
+                                sure + 1
+
+                             else
+                                sure
+                            )
+                            (Random.weighted first rest)
+                    )
+
+        [] ->
+            Random.constant []
+
+
+{-| その大きさの個体を1匹、池から取り除く。マスごとの数は期待値（小数）なので、
+そのマスで1匹に足りない分は、池じゅうの同じ大きさのものから、あるだけ引く
+-}
+takeOne : WaterCell -> Class -> ( WaterMap Patch, Crayfish.Census ) -> ( WaterMap Patch, Crayfish.Census )
+takeOne cell cl ( patches, got ) =
+    let
+        here =
+            Crayfish.get cl (WaterMap.get cell patches).crayfish
+
+        elsewhere =
+            max 0 (WaterMap.sum (.crayfish >> Crayfish.get cl) patches - here)
+
+        near =
+            min 1 here
+
+        far =
+            min (1 - near) elsewhere
+
+        without p =
+            { p | crayfish = Crayfish.update cl (\v -> max 0 (v - near)) p.crayfish }
+
+        thinned =
+            if far > 0 then
+                WaterMap.map (\p -> { p | crayfish = Crayfish.update cl ((*) (1 - far / elsewhere)) p.crayfish }) patches
+                    |> WaterMap.update cell (\p -> { p | crayfish = Crayfish.set cl here p.crayfish })
+
+            else
+                patches
+    in
+    ( WaterMap.update cell without thinned
+    , Crayfish.update cl ((+) 1) got
+    )
 
 
 {-| 見つけた個体を1匹ずつ捕る（飽和型）。1回に捕れる数は `cap` で頭打ちになり、

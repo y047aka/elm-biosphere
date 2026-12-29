@@ -49,7 +49,7 @@ type alias Spec =
     , juvenileQ : Float
     , adultCap : Float -- 1日に入る成体（M・L）の上限
     , juvenileCap : Float -- 1日に入る稚ザリガニ・Sの上限
-    , capacity : Float -- 入りきる数（匹）。かご罠は、改良するまでは `plainCapacity`
+    , capacity : Float -- 入りきる数（匹）
     , crowding : Crowding
     , pull : Float -- 周りから呼び寄せる強さ（活発なとき）
     , reach : Int -- 何マス先の個体まで呼び込んで捕るか（0なら置いたマスだけ）
@@ -71,7 +71,7 @@ spec : TrapKind -> Spec
 spec k =
     case k of
         CageTrap ->
-            { adultQ = 1.0, juvenileQ = 0.06, adultCap = 20, juvenileCap = 10, capacity = 30, crowding = SmallOnesAvoid, pull = 5, reach = 0 }
+            { adultQ = 1.0, juvenileQ = 0.06, adultCap = 20, juvenileCap = 10, capacity = 15, crowding = SmallOnesAvoid, pull = 5, reach = 0 }
 
         ContinuousTrap ->
             { adultQ = 0.8, juvenileQ = 0.015, adultCap = 60, juvenileCap = 40, capacity = 200, crowding = NoEffect, pull = 12, reach = 1 }
@@ -220,21 +220,9 @@ catchment k =
     ( 0, 0 ) :: others
 
 
-{-| 改良する前のかご罠に入りきる数
--}
-plainCapacity : Float
-plainCapacity =
-    15
-
-
 capacity : Trap -> Float
 capacity (Trap t) =
-    case ( t.kind, t.gear ) of
-        ( CageTrap, PlainGear ) ->
-            plainCapacity
-
-        _ ->
-            (spec t.kind).capacity
+    (spec t.kind).capacity
 
 
 {-| あと何匹入るか

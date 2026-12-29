@@ -28,9 +28,7 @@ module Domain.Management exposing
     , chargeOf
     , useCharge
     , recharge
-    , rechargeSpeed
     , Gear(..)
-    , conversionSet
     , initialVolunteers
     , Refusal(..)
     , refusalText
@@ -72,15 +70,15 @@ module Domain.Management exposing
 
 方法ごとに、使える回数の決まり方が違う。
 
-@docs Usage, Charged, ChargeSpec, Charge, usage, chargeSpec, Crew, initialCrew, chargeOf, useCharge, recharge, rechargeSpeed
+@docs Usage, Charged, ChargeSpec, Charge, usage, chargeSpec, Crew, initialCrew, chargeOf, useCharge, recharge
 
 
 # 改良と協力者
 
-罠の改良（餌・網目・2部屋の罠）は1段ずつ進む。協力者は、地域の枝のスキルや「網を任せる」で増える。
-2部屋の罠は、置いてあるかご罠を改造して作る。
+罠の改良（餌・網目・2部屋の罠）は1段ずつ進む。協力者は、日曜の親子教室で増える。
+3段目では、すべてのかご罠を2部屋の罠に改造する。
 
-@docs Gear, conversionSet, initialVolunteers
+@docs Gear, initialVolunteers
 
 
 # 操作を断る理由
@@ -152,7 +150,7 @@ methodDescription method =
             "網で浅場〜中深の水草ぎわをすくう。稚ザリもまとめて捕れる。"
 
         Catch Spade ->
-            "岸の泥や浅場を掘って、巣穴にこもったザリガニを捕まえる。冬ごもりの個体や、巣穴にいる抱卵メスは罠にも網にもほとんど入らないので、最後の数匹を減らすのに役立つ。巣穴（池の絵の黒い点）がある、水深60cm未満の浅い所でしか使えない。手間がかかるので、使うと準備中になる。"
+            "岸の泥や浅場を掘って、巣穴にこもったザリガニを捕まえる。昼間に巣穴で休んでいる個体、冬ごもりの個体、抱卵メスが捕れる。罠にも網にもほとんど入らないものがいるので、最後の数匹を減らすのに役立つ。巣穴（池の絵の黒い点）がある、水深60cm未満の浅い所でしか使えない。手間がかかるので、使うと準備中になる。"
 
         Derby ->
             "夏の日曜ごとに、親子でザリガニ釣り。岸辺の大きな個体がよく釣れ、参加者が仲間に加わる。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。"
@@ -198,7 +196,7 @@ pickCap tool =
             1
 
         DipNet ->
-            6
+            3
 
         Spade ->
             3
@@ -323,7 +321,7 @@ usage method =
             OncePerSeason
 
 
-{-| ためておける回数と、1回分の回復にかかる日数（協力者3人のとき）
+{-| ためておける回数と、1回分の回復にかかる日数
 -}
 type alias ChargeSpec =
     { max : Int
@@ -378,13 +376,6 @@ setCharge charged c crew =
             { crew | digDays = c }
 
 
-{-| 協力者が多いほどチャージの回復が速い（3人で1倍、10人で約2倍）
--}
-rechargeSpeed : Crew -> Float
-rechargeSpeed crew =
-    0.55 + 0.15 * toFloat crew.volunteers
-
-
 {-| チャージ制なら1回分使う。チャージがなければ、次の回復までの日数を添えて断る
 -}
 useCharge : Method -> Crew -> Result Refusal Crew
@@ -399,7 +390,7 @@ useCharge method crew =
                 Ok (setCharge charged { c | stock = c.stock - 1 } crew)
 
             else
-                Err (NoCharge method ((1 - c.progress) * (chargeSpec charged).rechargeDays / rechargeSpeed crew))
+                Err (NoCharge method ((1 - c.progress) * (chargeSpec charged).rechargeDays))
 
         _ ->
             Ok crew
@@ -410,9 +401,6 @@ useCharge method crew =
 recharge : Crew -> Crew
 recharge crew =
     let
-        speed =
-            rechargeSpeed crew
-
         step charged acc =
             let
                 spec =
@@ -427,7 +415,7 @@ recharge crew =
             else
                 let
                     p =
-                        c.progress + speed / spec.rechargeDays
+                        c.progress + 1 / spec.rechargeDays
                 in
                 if p >= 1 then
                     setCharge charged
@@ -458,14 +446,7 @@ type Gear
     | StrongBaitFineMesh -- 2段目：さらに細かい網目で、小さな個体も逃がさない
 
 
-{-| 「罠の改良 III」を習得したときに改造するかご罠の数
--}
-conversionSet : Int
-conversionSet =
-    5
-
-
-{-| 始めの協力者の数。このあとは、地域の枝のスキルや「網を任せる」で増える
+{-| 始めの協力者の数。このあとは、日曜の親子教室で増える
 -}
 initialVolunteers : Int
 initialVolunteers =
@@ -575,7 +556,7 @@ refusalText r =
             "囲いの中には罠を置けません"
 
         NoCharge method days ->
-            methodLabel method ++ "は準備中です（あと約" ++ String.fromInt (max 1 (ceiling days)) ++ "日）。協力者が増えると準備が速くなります"
+            methodLabel method ++ "は準備中です（あと約" ++ String.fromInt (max 1 (ceiling days)) ++ "日）"
 
         OutOfSeason why ->
             why

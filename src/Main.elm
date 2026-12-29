@@ -1005,7 +1005,7 @@ learnedToast skill =
             "水路から入った数が、水路の出口とレポートに出ます"
 
         TrapScouts ->
-            "これからは、仲間が週に1度、罠の場所を見直します"
+            "これからは、仲間が週に1度、入りの悪い罠を5個まで移します"
 
         _ ->
             if Skill.carp skill > 0 then
@@ -2130,7 +2130,7 @@ belongingsPanel w =
                 [ handChip, spadeChip, trapChip ]
             )
         , div [ class "crew" ]
-            [ text ((if Pond.paired w.site then "👥 この池に来ている協力者 " else "👥 協力者 ") ++ String.fromInt (World.workers w) ++ "人（「地域」の枝のスキルや「網を任せる」で増える）") ]
+            [ text ((if Pond.paired w.site then "👥 この池に来ている協力者 " else "👥 協力者 ") ++ String.fromInt (World.workers w) ++ "人") ]
         , PondScene.legend
         ]
 

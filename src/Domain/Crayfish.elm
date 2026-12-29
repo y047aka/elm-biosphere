@@ -26,6 +26,7 @@ module Domain.Crayfish exposing
     , brooding
     , catchRate
     , digRate
+    , daytimeRest
     , Bias(..)
     , Habitat
     , activity
@@ -453,8 +454,8 @@ buildFactor bias build =
 {-| 巣穴を掘ったときの見つけやすさ。巣穴にこもった成体と抱卵メスがねらい。
 巣穴の外を歩いている成体はたまたま捕れる程度で、稚ザリガニとSは泥と一緒に逃げてしまう（仮定）
 -}
-digRate : Class -> Float
-digRate cl =
+digRate : Shore -> Class -> Float
+digRate shore cl =
     case cl of
         Juvenile ->
             0
@@ -463,13 +464,25 @@ digRate cl =
             0
 
         Adult _ Active ->
-            0.1
+            0.8 * daytimeRest shore
 
         Adult _ InBurrow ->
             0.8
 
         Adult _ Brooding ->
             0.8
+
+
+{-| 動く季節の成体のうち、昼間は岸の巣穴にひそんでいる割合（仮定）。
+夜行性で、日中は巣穴に潜むことが多い（農林水産省の手引き23ページ）
+-}
+daytimeRest : Shore -> Float
+daytimeRest shore =
+    if shore == Offshore then
+        0
+
+    else
+        0.5
 
 
 {-| 抱卵メスの捕れやすさ（活動中の成体を1として、仮定）。
@@ -676,7 +689,7 @@ growthDays =
     { toSubadult = 30, toAdult = 15, toLarge = 180 }
 
 
-{-| 狙われやすさ（共食い・コイによる捕食）。小さいほど食べられやすい（仮定）
+{-| 狙われやすさ（共食い）。小さいほど食べられやすい（仮定）
 -}
 preyFactor : { juvenile : Float, subadult : Float }
 preyFactor =
@@ -696,18 +709,16 @@ carpToll h cl =
                 Submerged _ ->
                     rate * h.activity * h.carp
     in
+    -- 巣穴の外にいれば、大きさによらず同じ割合（仮定）
     case cl of
-        Juvenile ->
-            toll (0.004 * preyFactor.juvenile)
-
-        Subadult ->
-            toll (0.004 * preyFactor.subadult)
-
-        Adult _ Active ->
-            toll 0.0004
-
-        Adult _ _ ->
+        Adult _ InBurrow ->
             0
+
+        Adult _ Brooding ->
+            0
+
+        _ ->
+            toll 0.0036
 
 
 {-| 成長・死亡（1日分）と、死亡のうちコイに食べられた数。産卵と稚ザリの放出は `brood`。

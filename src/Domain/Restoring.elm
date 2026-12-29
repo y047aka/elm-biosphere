@@ -30,14 +30,14 @@ module Domain.Restoring exposing
 -}
 plotWidth : Int
 plotWidth =
-    6
+    4
 
 
 {-| 囲いの縦のマス数
 -}
 plotHeight : Int
 plotHeight =
-    4
+    3
 
 
 {-| 囲いができる深さ（m）。これより浅いマスだけ
