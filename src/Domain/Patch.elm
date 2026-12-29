@@ -9,6 +9,7 @@ module Domain.Patch exposing
     , sprout
     , growPlant
     , move
+    , adultMobility
     , runTraps
     , releaseBroods
     , keepOut
@@ -324,6 +325,13 @@ shoreBonus s =
             1
 
 
+{-| 1日に隣のマスへ動く、活動中の成体の割合（最も活発なとき）
+-}
+adultMobility : Float
+adultMobility =
+    0.6
+
+
 {-| 囲いの中（`fenced`）へは入れず、中にいたものは外へ出ていく
 -}
 move : Site -> (WaterCell -> Tile) -> Float -> Float -> List WaterCell -> WaterDict Trap -> WaterMap Patch -> WaterMap Patch
@@ -432,7 +440,7 @@ move site tileOf act dd fenced traps patches =
                     Just 0.2
 
                 Adult _ Active ->
-                    Just 0.6
+                    Just adultMobility
 
                 Adult _ InBurrow ->
                     Nothing

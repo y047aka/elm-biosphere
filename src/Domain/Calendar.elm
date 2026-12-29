@@ -16,6 +16,7 @@ module Domain.Calendar exposing
     , daysBetween
     , isWeekStart
     , month
+    , partOfMonth
     , next
     , season
     , seasonLabel
@@ -149,6 +150,30 @@ month date =
             dayOfYear date
     in
     List.length (List.filter (\s -> s <= doy) monthStarts)
+
+
+{-| 通日（1月1日を0とする）を「7月下旬」のように表す
+-}
+partOfMonth : Int -> String
+partOfMonth doy =
+    let
+        started =
+            List.filter (\s -> s <= doy) monthStarts
+
+        day =
+            doy - (List.maximum started |> Maybe.withDefault 0) + 1
+    in
+    String.fromInt (List.length started)
+        ++ "月"
+        ++ (if day <= 10 then
+                "上旬"
+
+            else if day <= 20 then
+                "中旬"
+
+            else
+                "下旬"
+           )
 
 
 dayOfMonth : Date -> Int

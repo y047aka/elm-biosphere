@@ -37,6 +37,9 @@ module Domain.Crayfish exposing
     , demography
     , brood
     , broodSize
+    , broodSuccess
+    , spawnPeriod
+    , hidingBelow
     , matedShare
     , matingSeasonEnd
     , isBreedingRelease
@@ -594,7 +597,14 @@ isBreedingRelease doy =
 -}
 spawnWindows : List { from : Int, to : Int, share : Float }
 spawnWindows =
-    [ { from = 205, to = 300, share = 1 } ]
+    [ { from = spawnPeriod.from, to = spawnPeriod.to, share = 1 } ]
+
+
+{-| 産卵の時期の始まりと終わり（通日）
+-}
+spawnPeriod : { from : Int, to : Int }
+spawnPeriod =
+    { from = 205, to = 300 }
 
 
 spawnRate : Int -> Float
@@ -656,6 +666,13 @@ type alias Habitat =
     }
 
 
+{-| 水温がこれを下回ると巣穴にこもり始め、これ以上になると出てくる（℃。仮定）
+-}
+hidingBelow : Float
+hidingBelow =
+    13
+
+
 {-| 巣穴への出入り。
 -}
 burrow : Habitat -> Crayfish -> Crayfish
@@ -668,7 +685,7 @@ burrow h c =
             if h.temperature < 10 then
                 0.06
 
-            else if h.temperature < 13 then
+            else if h.temperature < hidingBelow then
                 0.02
 
             else
@@ -706,7 +723,7 @@ burrow h c =
                     0
 
                 Submerged _ ->
-                    if h.temperature >= 13 && not h.draining then
+                    if h.temperature >= hidingBelow && not h.draining then
                         0.08 * h.activity
 
                     else

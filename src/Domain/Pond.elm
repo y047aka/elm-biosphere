@@ -27,6 +27,7 @@ module Domain.Pond exposing
     , Tile
     , Zone(..)
     , cellArea
+    , cellSide
     , cols
     , footing
     , isWater
@@ -81,11 +82,18 @@ rows =
     16
 
 
+{-| 1マスの一辺（m）
+-}
+cellSide : Float
+cellSide =
+    2.5
+
+
 {-| 1マスの面積（m²）
 -}
 cellArea : Float
 cellArea =
-    6.25
+    cellSide * cellSide
 
 
 {-| どの池か

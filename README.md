@@ -7,6 +7,8 @@
 ## 遊び方
 
 ```bash
+# 調査資料（docs/research/）を直したときだけ：ゲームの「資料」を作り直す（Node.js）
+node tools/build-library.js
 # ビルド（Elm 0.19.1）
 elm make src/Main.elm --optimize --output=docs/elm.js
 # docs/index.html をブラウザで開く
@@ -268,7 +270,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 
 | モジュール | 役割 |
 |---|---|
-| `Domain.Library`・`View.Library` | メニューの「資料」。生態や捕獲についての要約と出典（[方針](docs/design/library.md)） |
+| `Domain.Library`・`View.Library` | メニューの「資料」。生態や捕獲について分かっていることと出典。文（`Domain.Library.Text`）は調査資料から自動で作る（[方針](docs/design/library.md)） |
 | `View.PondScene` | 立体の池。下の4つを組み合わせて1枚にする |
 | `View.Scene.Frame` | 池の絵の土台。カメラ、作っておく風景、立体を置く位置 |
 | `View.Scene.Creatures` | 水草・ザリガニ・在来の生きもの・サギの配置 |
