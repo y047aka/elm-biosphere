@@ -31,7 +31,7 @@ speed =
 -}
 pause : Float
 pause =
-    1
+    2
 
 
 {-| 歩いて入れる深さ（m、仮定）

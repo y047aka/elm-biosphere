@@ -1963,12 +1963,12 @@ ripple above p =
                 [ Svg.ellipse
                     [ A.cx (f x)
                     , A.cy (f y)
-                    , A.rx (f (6 + 30 * k))
-                    , A.ry (f ((6 + 30 * k) * 0.64))
+                    , A.rx (f (5 + 19 * k))
+                    , A.ry (f ((5 + 19 * k) * 0.64))
                     , A.fill "none"
                     , A.stroke "#fff"
-                    , A.strokeWidth (f (3.2 * (1 - k)))
-                    , A.opacity (f (1 - k))
+                    , A.strokeWidth (f (2 * (1 - k)))
+                    , A.opacity (f (0.6 * (1 - k)))
                     , A.pointerEvents "none"
                     ]
                     []
@@ -1977,7 +1977,7 @@ ripple above p =
             else
                 []
     in
-    List.concatMap ring [ 0, 220, 440 ]
+    List.concatMap ring [ 0, 300 ]
 
 
 hitArea : (Tile -> String) -> Config msg -> World -> Tile -> Svg msg

@@ -19568,7 +19568,7 @@ var $author$project$Domain$World$gatherAt = F2(
 			i,
 			dug);
 	});
-var $author$project$Domain$Walker$pause = 1;
+var $author$project$Domain$Walker$pause = 2;
 var $author$project$Domain$Walker$speed = 0.75;
 var $author$project$Domain$Walker$wadeable = 1;
 var $author$project$Domain$World$walk = F3(
@@ -36577,15 +36577,15 @@ var $author$project$View$PondScene$ripple = F2(
 							$elm$svg$Svg$Attributes$cy(
 							$author$project$View$PondScene$f(y)),
 							$elm$svg$Svg$Attributes$rx(
-							$author$project$View$PondScene$f(6 + (30 * k))),
+							$author$project$View$PondScene$f(5 + (19 * k))),
 							$elm$svg$Svg$Attributes$ry(
-							$author$project$View$PondScene$f((6 + (30 * k)) * 0.64)),
+							$author$project$View$PondScene$f((5 + (19 * k)) * 0.64)),
 							$elm$svg$Svg$Attributes$fill('none'),
 							$elm$svg$Svg$Attributes$stroke('#fff'),
 							$elm$svg$Svg$Attributes$strokeWidth(
-							$author$project$View$PondScene$f(3.2 * (1 - k))),
+							$author$project$View$PondScene$f(2 * (1 - k))),
 							$elm$svg$Svg$Attributes$opacity(
-							$author$project$View$PondScene$f(1 - k)),
+							$author$project$View$PondScene$f(0.6 * (1 - k))),
 							$elm$svg$Svg$Attributes$pointerEvents('none')
 						]),
 					_List_Nil)
@@ -36595,7 +36595,7 @@ var $author$project$View$PondScene$ripple = F2(
 			$elm$core$List$concatMap,
 			ring,
 			_List_fromArray(
-				[0, 220, 440]));
+				[0, 300]));
 	});
 var $author$project$View$PondScene$stirred = F3(
 	function (above, world, c) {
