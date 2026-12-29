@@ -185,7 +185,7 @@ ownPerson frame world =
             []
 
 
-{-| 「巣穴掘りを任せる」を習得してから、岸辺の土手をシャベルで掘って回る協力者
+{-| 「巣穴掘りを任せる」を習得してから、水の引いた所をシャベルで掘って回る協力者
 （網の協力者とは逆に回る。この動きは数に影響しない）
 -}
 burrowWork : Frame -> World -> List (Entity Space)
@@ -196,7 +196,7 @@ burrowWork frame world =
                 World.drawdownNow world
 
             bank c =
-                List.length (Pond.neighbors c) < 4 && Management.reach Spade (Pond.footing dd (Pond.waterTile c)) /= Nothing
+                Management.reach Spade (Pond.footing dd (Pond.waterTile c)) /= Nothing
         in
         makeRounds frame
             { spots = workplaces bank world

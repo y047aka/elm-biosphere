@@ -2073,7 +2073,9 @@ diggers w =
 
 digsNow : World -> Bool
 digsNow w =
-    knows BurrowSquad w && trapsWorking w
+    knows BurrowSquad w
+        && trapsWorking w
+        && List.any (\c -> diggable c w) (Pond.waterCells w.site)
 
 
 netSpots : Int
@@ -2081,7 +2083,7 @@ netSpots =
     1
 
 
-{-| 巣穴掘りを任せる：仲間1人が、巣穴の多い所を毎日1か所掘る
+{-| 巣穴掘りを任せる：水の引いた所があれば、仲間1人が、巣穴の多い所を毎日1か所掘る
 -}
 squadDig : World -> World
 squadDig w =
@@ -2091,7 +2093,7 @@ squadDig w =
                 burrowedAt c w * wariness c w
         in
         Pond.waterCells w.site
-            |> List.filter (\c -> burrowedAt c w >= digSign)
+            |> List.filter (\c -> diggable c w && burrowedAt c w >= digSign)
             |> List.sortBy (promise >> negate)
             |> List.take 1
             |> List.foldl (\c acc -> catchAround ByDigging Spade c acc |> Result.withDefault acc) w
@@ -2296,8 +2298,15 @@ digSign =
     0.05
 
 
-{-| そのマスの、掘れる巣穴にいる個体：巣穴にこもった成体、抱卵メス、昼間に岸の巣穴で休んでいる成体。
-シャベルの届かない深い所は0
+{-| 巣穴を掘れるマスか。水のない所だけで、水の中では掘れない
+-}
+diggable : WaterCell -> World -> Bool
+diggable i w =
+    M.reach Spade (Pond.footing (drawdownNow w) (Pond.waterTile i)) /= Nothing
+
+
+{-| そのマスの巣穴にいる個体：巣穴にこもった成体、抱卵メス、昼間に岸の巣穴で休んでいる成体。
+巣穴の見つからない深い所（60cm以上、仮定）は0
 -}
 burrowedAt : WaterCell -> World -> Float
 burrowedAt i w =
@@ -2305,7 +2314,7 @@ burrowedAt i w =
         c =
             (patchAt i w).crayfish
     in
-    if M.reach Spade (Pond.footing (drawdownNow w) (Pond.waterTile i)) == Nothing then
+    if (Pond.waterTile i).baseDepth - drawdownNow w >= 0.6 then
         0
 
     else
@@ -2512,13 +2521,13 @@ requirePond w =
         Err WaterBusy
 
 
-{-| そのマスを探る。シャベルがあり、巣穴の個体がいれば先に掘る。掘った巣穴の騒ぎは、続けて使う網の妨げにはしない
+{-| そのマスを探る。シャベルがあり、水の引いた所に巣穴の個体がいれば先に掘る。掘った巣穴の騒ぎは、続けて使う網の妨げにはしない
 -}
 gatherAt : WaterCell -> World -> Result Refusal World
 gatherAt i w =
     let
         dug =
-            if knows BurrowDigging w && burrowedAt i w >= digSign then
+            if knows BurrowDigging w && diggable i w && burrowedAt i w >= digSign then
                 catchAround ByDigging Spade i w
                     |> Result.map (\w_ -> { w_ | disturbance = w.disturbance })
                     |> Result.withDefault w
