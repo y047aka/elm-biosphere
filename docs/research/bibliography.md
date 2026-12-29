@@ -103,7 +103,7 @@
 |---|---|---|---|---|
 | R39 | 環境省「アメリカザリガニの問題」. <br> https://www.env.go.jp/nature/amezari_mondai.html | 行政資料 | 要旨 | 04, 05, 07 |
 | R40 | 宮城県大崎市のため池における住民主体の低密度管理（令和5年度 生物多様性保全推進支援事業）. <br> https://www.biodic.go.jp/biodiversity/activity/local_gov/hozen/r5images/268_r5_shinaimotsugo_amerikazarigani.pdf <br>（令和6年度 https://www.biodic.go.jp/biodiversity/activity/local_gov/hozen/r6images/268_r6_kyushinainuma.pdf ） | 行政資料（事業報告） | 要旨 | 06, 07 |
-| R41 | 水田ビオトープでの駆除区・対照区比較によるトンボ類の回復. 日本応用動物昆虫学会 講演要旨 PS02-89. <br> https://pub-files.atlas.jp/fs/public/odokon68/ver_2/abstract/ja/PS02-89.pdf | 学会要旨 | 要旨 | 05, 07 |
+| R41 | 水田ビオトープでの駆除区・対照区比較によるトンボ類の回復. 日本応用動物昆虫学会 講演要旨 PS02-89. <br> https://pub-files.atlas.jp/fs/public/odokon68/ver_2/abstract/ja/PS02-89.pdf （2026年12月の時点では、閲覧できない） | 学会要旨 | 要旨 | 05, 07 |
 
 ### 回復を手伝う方法（[設計案](../design/recovery-aids.md)で参照）
 

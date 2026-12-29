@@ -11,6 +11,7 @@ import Domain.Calendar as Calendar exposing (Date, Season(..))
 import Domain.Catches as Catches
 import Domain.Command exposing (Command(..))
 import Domain.Crayfish as Crayfish
+import Domain.Library exposing (Topic(..))
 import Domain.Management as M exposing (Method(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives
 import Domain.Pair as Pair exposing (Pair)
@@ -34,6 +35,7 @@ import View.Charts as Charts
 import View.Format as Format
 import View.Harvest as Harvest
 import View.Layer as Layer exposing (Layer)
+import View.Library as Library
 import View.MapScene as MapScene exposing (Condition)
 import View.Overlay as Overlay exposing (Carrying(..))
 import View.PondScene as PondScene
@@ -100,6 +102,7 @@ type Tab
     | SkillTab (Maybe Skill) -- スキルツリーと、説明を見ているスキル
     | ShoreTab -- 在来の生きものと、水草・透明度・コイ
     | EventTab
+    | LibraryTab Topic -- 生態や捕獲についての資料と、読んでいる項目
 
 
 {-| 池の見た目の準備。色と地面の画像を季節ごとに作る
@@ -1359,16 +1362,19 @@ menuView model =
                         ]
                         [ span [ class "tab-icon" ] [ text icon ], span [] [ text label ] ]
 
-                ( isReport, isSkill ) =
+                ( isReport, isSkill, isLibrary ) =
                     case tab of
                         ReportTab _ ->
-                            ( True, False )
+                            ( True, False, False )
 
                         SkillTab _ ->
-                            ( False, True )
+                            ( False, True, False )
+
+                        LibraryTab _ ->
+                            ( False, False, True )
 
                         _ ->
-                            ( False, False )
+                            ( False, False, False )
             in
             div [ class "overlay" ]
                 [ div [ class "dialog menu", attribute "role" "dialog", attribute "aria-label" "ポーズメニュー" ]
@@ -1378,6 +1384,7 @@ menuView model =
                             , tabButton "🌳" "スキル" isSkill (SkillTab Nothing)
                             , tabButton "🌿" "水辺" (tab == ShoreTab) ShoreTab
                             , tabButton "📜" "できごと" (tab == EventTab) EventTab
+                            , tabButton "📖" "資料" isLibrary (LibraryTab LifeCycle)
                             ]
                         , button [ class "start menu-close", attribute "aria-label" "池にもどる", onClick (Open NoPanel) ]
                             [ text "▶", span [ class "menu-close-word" ] [ text " 池にもどる" ] ]
@@ -1400,6 +1407,9 @@ menuView model =
 
                         EventTab ->
                             logView model
+
+                        LibraryTab topic ->
+                            Library.view { onSelect = LibraryTab >> Menu >> Open } topic
                     ]
                 ]
 
