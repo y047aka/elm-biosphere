@@ -12,7 +12,7 @@ import Domain.Calendar as Calendar exposing (Date, Season(..))
 import Domain.Catches as Catches exposing (Catches, Means(..))
 import Domain.Command exposing (Command(..))
 import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), State(..))
-import Domain.Management as M exposing (Method(..), Tool(..), TrapKind(..), Usage(..))
+import Domain.Management as M exposing (Method(..), Tool(..), TrapKind(..))
 import Domain.Water as Water exposing (Winter(..))
 import Domain.Trap as Trap
 import Domain.WaterDict as WaterDict
@@ -2039,57 +2039,23 @@ toastView model =
 
 
 
-{-| いまの持ち物と、協力者の人数、池の中の模型1つが何匹を表すか
+{-| いまの持ち物と、池の中の模型1つが何匹を表すか
 -}
 belongingsPanel : World -> Html Msg
 belongingsPanel w =
     let
-        crew =
-            w.crew
-
-        -- チャージ制のもの：●●○ と次の1回分までの進み具合
-        usageView method extra =
-            case M.usage method of
-                Charged charged ->
-                    let
-                        c =
-                            M.chargeOf charged crew
-
-                        maxStock =
-                            (M.chargeSpec charged).max
-                    in
-                    span [ class "charge" ]
-                        [ span [ class "pips" ] [ text (String.repeat c.stock "●" ++ String.repeat (maxStock - c.stock) "○") ]
-                        , if c.stock < maxStock then
-                            div [ class "bar charge-bar" ] [ div [ class "fill", style "width" (pct c.progress) ] [] ]
-
-                          else
-                            text ""
-                        ]
-
-                _ ->
-                    span [ class "tool-cost" ] [ text extra ]
-
-        isEmpty method =
-            case M.usage method of
-                Charged charged ->
-                    (M.chargeOf charged crew).stock == 0
-
-                _ ->
-                    False
-
         hand =
             World.hand w
 
-        -- 状態を示すチップ（押すものではない）。チャージ制のものは ●●○ を添える
+        -- 状態を示すチップ（押すものではない）
         chip icon name method extra =
             div
-                [ classList [ ( "tool", True ), ( "chip", True ), ( "empty", isEmpty method ) ]
+                [ class "tool chip"
                 , title (M.methodDescription method)
                 ]
                 [ span [ class "tool-icon" ] [ text icon ]
                 , span [ class "tool-name" ] [ text name ]
-                , usageView method extra
+                , span [ class "tool-cost" ] [ text extra ]
                 ]
 
         -- 探る道具：手に持っているもの（素手 → たも網）
@@ -2099,7 +2065,7 @@ belongingsPanel w =
 
         spadeChip =
             if World.knows BurrowDigging w then
-                chip "⛏️" "シャベル" (Catch Spade) ""
+                chip "⛏️" "シャベル" (Catch Spade) "巣穴があれば掘る"
 
             else
                 text ""
@@ -2123,7 +2089,7 @@ belongingsPanel w =
                     )
     in
     div [ class "panel belongings" ]
-        [ h3 [] [ text "🎒 持ち物と協力者" ]
+        [ h3 [] [ text "🎒 持ち物" ]
         , div [ class "tools" ]
             (if Pond.paired w.site then
                 -- 自分では捕らないステージ
@@ -2132,8 +2098,11 @@ belongingsPanel w =
              else
                 [ handChip, spadeChip, trapChip ]
             )
-        , div [ class "crew" ]
-            [ text ((if Pond.paired w.site then "👥 この池に来ている協力者 " else "👥 協力者 ") ++ String.fromInt (World.workers w) ++ "人") ]
+        , if Pond.paired w.site then
+            div [ class "crew" ] [ text ("👥 この池に来ている仲間 " ++ String.fromInt (World.workers w) ++ "人") ]
+
+          else
+            text ""
         , PondScene.legend
         ]
 

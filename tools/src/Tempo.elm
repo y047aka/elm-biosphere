@@ -42,7 +42,6 @@ type alias Day =
     , points : Int -- 得たスキルポイントの合計
     , learned : List String
     , report : List String -- この日に出た季節のレポートの、題と困りごと
-    , volunteers : Int
     , plants : Float
     , clear : Float -- 透明度（cm）
     , carp : Int
@@ -113,7 +112,6 @@ oneDay c g =
 
             else
                 []
-        , volunteers = after.crew.volunteers
         , plants = World.plantCover after
         , clear = World.transparency after
         , carp = after.carp

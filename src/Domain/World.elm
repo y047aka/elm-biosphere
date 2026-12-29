@@ -37,7 +37,6 @@ module Domain.World exposing
     , wariness
     , transparency
     , turbidity
-    , footprint
     , plantCover
     , step
     , totalCaught
@@ -75,7 +74,7 @@ import Domain.Catches as Catches exposing (Catches, Means(..))
 import Domain.Command exposing (Command(..))
 import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), Crayfish, State(..))
 import Domain.Disturbance as Disturbance exposing (Disturbance)
-import Domain.Management as M exposing (Crew, Method(..), Refusal(..), Tool(..), TrapKind(..))
+import Domain.Management as M exposing (Method(..), Refusal(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..), Natives)
 import Domain.Pond as Pond exposing (Site, Footing(..), Shore(..), Tile, WaterCell)
 import Domain.Progress as Progress exposing (Aim(..), Phase(..))
@@ -118,7 +117,6 @@ type alias World =
     , carp : Int
     , water : Water.Regime
     , traps : WaterDict Trap
-    , crew : Crew
     , caught : Catches
     , history : List Snapshot
     , told : List Story
@@ -358,7 +356,6 @@ init site opening carried seedValue =
             , carp = 0
             , water = Full
             , traps = WaterDict.empty
-            , crew = M.initialCrew
             , caught = Catches.empty
             , history = []
             , told = []
@@ -592,7 +589,7 @@ step world =
             stepEcology world
 
         w2 =
-            watchQuiet <| monthly <| weekly (tendTraps <| sundayClass <| squadDig <| liftBundles <| clubSearch <| followWater <| readyTraps { w1 | crew = M.recharge w1.crew, disturbance = Disturbance.calmDown w1.disturbance })
+            watchQuiet <| monthly <| weekly (tendTraps <| sundayClass <| squadDig <| liftBundles <| clubSearch <| followWater <| readyTraps { w1 | disturbance = Disturbance.calmDown w1.disturbance })
     in
     narrate before w2 ecoStories
         |> Tuple.mapFirst refreshPlan
@@ -1975,10 +1972,7 @@ learn : Skill -> World -> World
 learn s w =
     let
         known =
-            { w | learned = s :: w.learned, carp = w.carp + released, crew = { crew | volunteers = crew.volunteers + Skill.people s } }
-
-        crew =
-            w.crew
+            { w | learned = s :: w.learned, carp = w.carp + released }
 
         -- 里はずれの小さな池には放さない。メダカがいなくなると戻れず、目標に届かなくなる
         released =
@@ -2079,11 +2073,11 @@ portion w n =
         part here
 
 
-{-| この池に来ている協力者の数
+{-| この池に来ている仲間の数（2つの池に分けるステージだけ）
 -}
 workers : World -> Int
 workers w =
-    portion w w.crew.volunteers
+    w.share.here
 
 
 {-| 分け方を変える。多すぎる罠は、まわりにザリガニの少ないものから引き上げる
@@ -2891,14 +2885,6 @@ decideWinter winter w =
             Ok ( { w | plan = Nothing }, [] )
 
 
-{-| チャージ制の方法なら1回分使う（それ以外はそのまま）
--}
-withCharge : Method -> World -> Result Refusal World
-withCharge method w =
-    M.useCharge method w.crew
-        |> Result.map (\crew -> { w | crew = crew })
-
-
 {-| 手で探って捕った分を、どの手段として記録するか
 -}
 handMeans : M.Hand -> Means
@@ -2916,27 +2902,18 @@ applyCommand cmd w =
     case cmd of
         Gather i ->
             let
-                -- シャベルがあり、巣穴の個体がいて、準備ができていれば先に掘る
-                ( dug, didDig ) =
+                -- シャベルがあり、巣穴の個体がいれば先に掘る。掘った巣穴の騒ぎは、続けて使う網の妨げにはしない
+                dug =
                     if knows BurrowDigging w && burrowedAt i w >= digSign then
-                        withCharge (Catch Spade) w
-                            |> Result.andThen (catchAround ByDigging Spade i)
-                            |> Result.map (\w_ -> ( w_, True ))
-                            |> Result.withDefault ( w, False )
+                        catchAround ByDigging Spade i w
+                            |> Result.map (\w_ -> { w_ | disturbance = w.disturbance })
+                            |> Result.withDefault w
 
                     else
-                        ( w, False )
+                        w
             in
-            case catchAround (handMeans (hand w)) (M.handTool (hand w)) i dug of
-                Ok w_ ->
-                    Ok ( w_, [] )
-
-                Err r ->
-                    if didDig then
-                        Ok ( dug, [] )
-
-                    else
-                        Err r
+            catchAround (handMeans (hand w)) (M.handTool (hand w)) i dug
+                |> Result.map (\w_ -> ( w_, [] ))
 
         Learn s ->
             learnable s w
@@ -3010,15 +2987,7 @@ requirePond w =
         Err WaterBusy
 
 
-{-| 道具の範囲にある池のマス（盤面の外や陸は含まない）
--}
-footprint : Tool -> WaterCell -> List WaterCell
-footprint tool center =
-    M.footprint tool
-        |> List.filterMap (\d -> Pond.offset d (Pond.cellOf center) |> Maybe.andThen Pond.water)
-
-
-{-| クリックしたマスの周囲（道具ごとの範囲）で捕獲する
+{-| クリックしたマスで捕獲する
 -}
 catchAround : Means -> Tool -> WaterCell -> World -> Result Refusal World
 catchAround means tool center w =
@@ -3171,7 +3140,7 @@ sundayClass w =
 
             -- 岸辺で活動しているLのうち、1回で釣れる割合（仮定）
             rate =
-                0.08 * Crayfish.activity (waterTemperature w) * toFloat (workers w) / toFloat (max 1 w.crew.volunteers)
+                0.08 * Crayfish.activity (waterTemperature w) * toFloat w.share.here / toFloat (max 1 w.share.among)
 
             ( patches, got ) =
                 mapWaterWithCatch

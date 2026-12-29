@@ -1,4 +1,4 @@
-module Domain.Pair exposing (Pair, begin, step, apply, settled, posted)
+module Domain.Pair exposing (Pair, begin, step, apply, settled, posted, people)
 
 {-| 水路でつながった2つの池を、一緒に手入れする（3つ目のステージ）。
 
@@ -10,7 +10,7 @@ module Domain.Pair exposing (Pair, begin, step, apply, settled, posted)
     （実際の大きな池は、ここで描く池より10倍以上広く、上る分は全体のごく一部になる）
   - 水生昆虫は、もう1つの池からも飛んでくる
 
-@docs Pair, begin, step, apply, settled, posted
+@docs Pair, begin, step, apply, settled, posted, people
 
 -}
 
@@ -31,21 +31,17 @@ type alias Pair =
 -}
 begin : Date -> Skill.Kit -> Int -> Pair
 begin opening kit seed =
-    let
-        joined w =
-            { w | crew = (\crew -> { crew | volunteers = crew.volunteers + helpers }) w.crew }
-    in
-    { upper = joined (World.init FringePond opening kit seed)
-    , lower = joined (World.init LakePond opening kit (seed + 1))
-    }
-        |> (\pair -> allot ((pair.upper.crew.volunteers + 1) // 2) pair)
+    allot (people // 2)
+        { upper = World.init FringePond opening kit seed
+        , lower = World.init LakePond opening kit (seed + 1)
+        }
 
 
-{-| 2つの池の手入れに加わる、地元の人の数（親子教室と合わせて10人。5人ずつに分けて始める）
+{-| 2つの池の手入れに加わる、地元の人の数
 -}
-helpers : Int
-helpers =
-    5
+people : Int
+people =
+    10
 
 
 {-| 里はずれの池に回している人数。残りの人は、下の大きな池にいる
@@ -60,14 +56,11 @@ posted pair =
 allot : Int -> Pair -> Pair
 allot n pair =
     let
-        everyone =
-            pair.upper.crew.volunteers
-
         up =
-            clamp 0 everyone n
+            clamp 0 people n
     in
-    { upper = World.allot { here = up, among = everyone, rest = False } pair.upper
-    , lower = World.allot { here = everyone - up, among = everyone, rest = True } pair.lower
+    { upper = World.allot { here = up, among = people, rest = False } pair.upper
+    , lower = World.allot { here = people - up, among = people, rest = True } pair.lower
     }
 
 

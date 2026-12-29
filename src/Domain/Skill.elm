@@ -1,7 +1,7 @@
 module Domain.Skill exposing
     ( Skill(..), Branch(..)
     , Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, beside, column, columns, rows
-    , label, icon, description, cages, bundles, people, carp, stopping
+    , label, icon, description, cages, bundles, carp, stopping
     , Deed(..), deed, evidence
     , pointsFrom, caughtFor
     )
@@ -10,7 +10,7 @@ module Domain.Skill exposing
 
 どのスキルも1度だけ習得し、枝の上のものから順に習得する。
 
-@docs Skill, Branch, Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, beside, column, columns, rows, label, icon, description, cages, bundles, people, carp, stopping
+@docs Skill, Branch, Kit, starting, all, opensAt, taught, limbs, branch, parent, cost, tier, beside, column, columns, rows, label, icon, description, cages, bundles, carp, stopping
 
 
 # 1度だけのこと
@@ -237,7 +237,7 @@ nodeAt site skill =
             Node Searching Nothing 2 "🥅" "たも網 I" "手掴みの代わりに、たも網で探る。1回に3匹まで捕れるようになり、稚ザリもまとめてすくえる。岸から、少し深い所にも届く。"
 
         BurrowDigging ->
-            Node Searching (Just DipNetting) 2 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。1年を通して使え、昼間に巣穴で休んでいる個体、冬ごもりの個体、抱卵メスが捕れる。巣穴のある浅い所を探ると、準備ができていれば先に掘る。"
+            Node Searching (Just DipNetting) 2 "⛏️" "巣穴掘り" "水ぎわに入り、シャベルで巣穴を掘る。1年を通して使え、昼間に巣穴で休んでいる個体、冬ごもりの個体、抱卵メスが捕れる。巣穴のある浅い所を探ると、先に掘ってから網を使う。"
 
         BurrowSquad ->
             Node Searching (Just BurrowDigging) 3 "🧑‍🌾" "巣穴掘りを任せる" "掘り方を仲間に教える。シャベルを持った1人が、1年を通して、巣穴の多い所を毎日1か所ずつ掘ってくれる。"
@@ -278,7 +278,7 @@ nodeAt site skill =
             Node Trapping (Just FinerMesh) 5 "🔧" "罠の改良 III" "すべての罠を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）"
 
         SundayClass ->
-            Node Community Nothing 1 "🎣" "日曜の親子教室" ("6〜9月の日曜ごとに、親子が岸辺でザリガニを釣る。よく釣れるのは大きな個体。" ++ joining SundayClass ++ "釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。")
+            Node Community Nothing 1 "🎣" "日曜の親子教室" "6〜9月の日曜ごとに、親子が岸辺でザリガニを釣る。よく釣れるのは大きな個体。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。"
 
         NetSquad ->
             Node Searching (Just SkilledNetting) 3 "👥" "網を任せる" "身につけた技を仲間に教える。たも網を持った1人が池に入り、毎日1か所ずつ、あなたと同じ腕前で浅場を探ってくれる。"
@@ -391,13 +391,6 @@ caughtShare skill =
     String.fromInt (round (10 * stopping skill)) ++ "割"
 
 
-{-| 協力者の増え方の説明
--}
-joining : Skill -> String
-joining skill =
-    "協力者が" ++ String.fromInt (people skill) ++ "人増える。"
-
-
 {-| 罠を増やすスキルの説明の始まり：合わせて何個になるか
 -}
 moreCages : Site -> Skill -> String
@@ -435,18 +428,6 @@ doubled site n =
 
     else
         n
-
-
-{-| 習得すると増える協力者の数
--}
-people : Skill -> Int
-people skill =
-    case skill of
-        SundayClass ->
-            2
-
-        _ ->
-            0
 
 
 {-| 習得したときに放すコイの数

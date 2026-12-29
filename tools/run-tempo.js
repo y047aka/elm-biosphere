@@ -32,7 +32,7 @@ function report(seed, { runs }) {
   runs.forEach((d) => { for (; seen < d.learned.length; seen++) learned.push(d.day + "日:" + d.learned[d.learned.length - 1 - seen]); });
   console.log(`種${seed} 習得 ` + learned.join(" "));
   runs.filter((d) => d.report.length).forEach((d) => console.log("    " + d.report[0] + "：" + (d.report.slice(1).join(" / ") || "困りごとなし")));
-  console.log(`    低密度${day((d) => d.adults < start * 0.1)}日 根絶${day((d) => d.total <= 0)}日 目標の達成${day((d) => d.goals.every((g) => g >= 1))}日 協力者${last.volunteers}人 ポイント${last.points}`);
+  console.log(`    低密度${day((d) => d.adults < start * 0.1)}日 根絶${day((d) => d.total <= 0)}日 目標の達成${day((d) => d.goals.every((g) => g >= 1))}日 ポイント${last.points}`);
   console.log("    " + [120, 180, 365, 450, last.day].map((d) => `${d}日 回復${pct(at(d).recovery)}% 水草${pct(at(d).plants)}% 透明度${Math.round(at(d).clear)}cm`).join(" | "));
   console.log(`    虫(ゲンゴ ミズカ ヤゴ)${last.insects.map((x) => x.toFixed(0)).join("/")}`);
 }

@@ -96,7 +96,7 @@ split plan day pair =
             Pair.posted pair
 
         everyone =
-            pair.upper.crew.volunteers
+            Pair.people
 
         quarters n =
             round (toFloat (everyone * n) / 4)

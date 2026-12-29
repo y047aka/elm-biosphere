@@ -42,8 +42,8 @@
 | 池干し（かいぼり）と冬の水位下げの効き目・弱点 | [06](06-removal-methods.md)、[02](02-tolerance-and-burrows.md) |
 | 夏の水位の低下 | [09](09-ponds-and-paddies.md)、[08](08-assumptions.md) |
 | コイ放流の副作用、天敵 | [04](04-water-and-plants.md)、[05](05-native-species.md)、[06](06-removal-methods.md) |
-| クリア条件（根絶・低密度での回復）、協力者 | [07](07-recovery-cases.md) |
-| アンロック・チャージ・罠の上限などのバランス | [08](08-assumptions.md) |
+| クリア条件（根絶・低密度での回復） | [07](07-recovery-cases.md) |
+| スキル・罠の上限などのバランス | [08](08-assumptions.md) |
 
 ## このフォルダの位置づけ
 

@@ -1188,9 +1188,17 @@ someone k =
 volunteers : Frame -> World -> List (Entity Space)
 volunteers frame world =
     let
+        -- 1つの池だけを手入れするときの人数は、飾り
+        present =
+            if Pond.paired world.site then
+                World.workers world
+
+            else
+                5
+
         -- 池に入っている人の分だけ、堤の列は短くなる
         n =
-            World.workers world - World.netters world - World.haulers world - World.diggers world
+            present - World.netters world - World.haulers world - World.diggers world
 
         -- 並び始めの位置と、並べる幅。小さな池では、堤のまんなかに寄せる
         ( west, breadth ) =

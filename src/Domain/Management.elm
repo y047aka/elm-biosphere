@@ -11,25 +11,11 @@ module Domain.Management exposing
     , maxTraps
     , methodLabel
     , methodDescription
-    , trapLabel
     , Efficiency
     , pickCap
     , bias
-    , footprint
     , reach
-    , Usage(..)
-    , Charged(..)
-    , ChargeSpec
-    , Charge
-    , usage
-    , chargeSpec
-    , Crew
-    , initialCrew
-    , chargeOf
-    , useCharge
-    , recharge
     , Gear(..)
-    , initialVolunteers
     , Refusal(..)
     , refusalText
     )
@@ -53,7 +39,7 @@ module Domain.Management exposing
 
 最初は「手掴み」だけ。ほかの方法は、スキルツリー（`Domain.Skill`）で習得すると使えるようになる。
 
-@docs Method, Tool, TrapKind, methodLabel, methodDescription, trapLabel
+@docs Method, Tool, TrapKind, methodLabel, methodDescription
 
 
 # 探る道具と罠の数
@@ -63,22 +49,15 @@ module Domain.Management exposing
 
 # 道具の性質
 
-@docs Efficiency, pickCap, bias, footprint, reach
+@docs Efficiency, pickCap, bias, reach
 
 
-# 使用の制限
+# 罠の改良
 
-方法ごとに、使える回数の決まり方が違う。
-
-@docs Usage, Charged, ChargeSpec, Charge, usage, chargeSpec, Crew, initialCrew, chargeOf, useCharge, recharge
-
-
-# 改良と協力者
-
-罠の改良（餌・網目・2部屋の罠）は1段ずつ進む。協力者は、日曜の親子教室で増える。
+罠の改良（餌・網目・2部屋の罠）は1段ずつ進む。
 3段目では、すべてのかご罠を2部屋の罠に改造する。
 
-@docs Gear, initialVolunteers
+@docs Gear
 
 
 # 操作を断る理由
@@ -150,10 +129,10 @@ methodDescription method =
             "網で浅場〜中深の水草ぎわをすくう。稚ザリもまとめて捕れる。"
 
         Catch Spade ->
-            "岸の泥や浅場を掘って、巣穴にこもったザリガニを捕まえる。昼間に巣穴で休んでいる個体、冬ごもりの個体、抱卵メスが捕れる。罠にも網にもほとんど入らないものがいるので、最後の数匹を減らすのに役立つ。巣穴（池の絵の黒い点）がある、水深60cm未満の浅い所でしか使えない。手間がかかるので、使うと準備中になる。"
+            "岸の泥や浅場を掘って、巣穴にこもったザリガニを捕まえる。昼間に巣穴で休んでいる個体、冬ごもりの個体、抱卵メスが捕れる。罠にも網にもほとんど入らないものがいるので、最後の数匹を減らすのに役立つ。巣穴（池の絵の黒い点）がある、水深60cm未満の浅い所でしか使えない。"
 
         Derby ->
-            "夏の日曜ごとに、親子でザリガニ釣り。岸辺の大きな個体がよく釣れ、参加者が仲間に加わる。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。"
+            "夏の日曜ごとに、親子でザリガニ釣り。岸辺の大きな個体がよく釣れる。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。"
 
         SetTrap CageTrap ->
             "餌で誘い込むかご罠。大きな個体ばかり入り、中に大きな個体がいると小さな個体は怖がって入らない。いっぱいになるとそれ以上入らないので、こまめに回収する。「罠を任せる」を習得すると、仲間が毎日回収してくれる。ドラッグで動かせる。現実の罠は、餌も日ごとに効かなくなる。"
@@ -163,16 +142,6 @@ methodDescription method =
 
         Kaibori ->
             "秋〜冬の農閑期に池の水を抜いて干す、ため池の管理作業。もともとは底にたまった泥を出して、貯められる水の量を保つために行い、ふだんより多くの人手が要る。浅場のザリガニは干上がり、残った水たまりで一網打尽にできる。ただし巣穴に潜った個体は生き残る。コイも回収される。"
-
-
-trapLabel : TrapKind -> String
-trapLabel kind =
-    case kind of
-        CageTrap ->
-            "かご罠"
-
-        ContinuousTrap ->
-            "2部屋の罠"
 
 
 
@@ -216,21 +185,6 @@ bias tool =
 
         Spade ->
             Crayfish.Unbiased
-
-
-{-| 1回に捕獲する範囲（クリックしたマスからの相対位置）
--}
-footprint : Tool -> List ( Int, Int )
-footprint tool =
-    case tool of
-        Hands ->
-            [ ( 0, 0 ) ]
-
-        DipNet ->
-            [ ( 0, 0 ) ]
-
-        Spade ->
-            [ ( 0, 0 ) ]
 
 
 {-| その足場で道具が届くか。届かなければ `Nothing`
@@ -280,161 +234,6 @@ reach tool foot =
 
 
 
--- USAGE
-
-
-{-| 使える回数の決まり方
--}
-type Usage
-    = Unlimited -- 何度でも
-    | Charged Charged -- ためておける回数があり、日数で回復する
-    | TrapSlots -- 持っている個数まで置ける
-    | OncePerSeason -- 年1回
-    | SummerSundays -- 夏の日曜ごと
-
-
-{-| チャージ制のもの
--}
-type Charged
-    = DigDays
-
-
-usage : Method -> Usage
-usage method =
-    case method of
-        Catch Hands ->
-            Unlimited
-
-        Catch DipNet ->
-            Unlimited
-
-        Catch Spade ->
-            Charged DigDays
-
-        Derby ->
-            SummerSundays
-
-        SetTrap _ ->
-            TrapSlots
-
-        Kaibori ->
-            OncePerSeason
-
-
-{-| ためておける回数と、1回分の回復にかかる日数
--}
-type alias ChargeSpec =
-    { max : Int
-    , rechargeDays : Float
-    }
-
-
-chargeSpec : Charged -> ChargeSpec
-chargeSpec charged =
-    case charged of
-        DigDays ->
-            { max = 3, rechargeDays = 2 }
-
-
-{-| `stock` 回まで続けて使え、`progress` が1に達すると1回分回復する
--}
-type alias Charge =
-    { stock : Int
-    , progress : Float
-    }
-
-
-{-| 協力者と、チャージ制のものの残り
--}
-type alias Crew =
-    { volunteers : Int
-    , digDays : Charge
-    }
-
-
-full : Charged -> Charge
-full charged =
-    { stock = (chargeSpec charged).max, progress = 0 }
-
-
-initialCrew : Crew
-initialCrew =
-    { volunteers = initialVolunteers, digDays = full DigDays }
-
-
-chargeOf : Charged -> Crew -> Charge
-chargeOf charged crew =
-    case charged of
-        DigDays ->
-            crew.digDays
-
-
-setCharge : Charged -> Charge -> Crew -> Crew
-setCharge charged c crew =
-    case charged of
-        DigDays ->
-            { crew | digDays = c }
-
-
-{-| チャージ制なら1回分使う。チャージがなければ、次の回復までの日数を添えて断る
--}
-useCharge : Method -> Crew -> Result Refusal Crew
-useCharge method crew =
-    case usage method of
-        Charged charged ->
-            let
-                c =
-                    chargeOf charged crew
-            in
-            if c.stock > 0 then
-                Ok (setCharge charged { c | stock = c.stock - 1 } crew)
-
-            else
-                Err (NoCharge method ((1 - c.progress) * (chargeSpec charged).rechargeDays))
-
-        _ ->
-            Ok crew
-
-
-{-| 1日分の回復
--}
-recharge : Crew -> Crew
-recharge crew =
-    let
-        step charged acc =
-            let
-                spec =
-                    chargeSpec charged
-
-                c =
-                    chargeOf charged crew
-            in
-            if c.stock >= spec.max then
-                acc
-
-            else
-                let
-                    p =
-                        c.progress + 1 / spec.rechargeDays
-                in
-                if p >= 1 then
-                    setCharge charged
-                        { stock = c.stock + 1
-                        , progress =
-                            if c.stock + 1 >= spec.max then
-                                0
-
-                            else
-                                p - 1
-                        }
-                        acc
-
-                else
-                    setCharge charged { c | progress = p } acc
-    in
-    List.foldl step crew [ DigDays ]
-
-
 -- UPGRADES
 
 
@@ -445,12 +244,6 @@ type Gear
     | StrongBait -- 1段目：よく誘う餌
     | StrongBaitFineMesh -- 2段目：さらに細かい網目で、小さな個体も逃がさない
 
-
-{-| 始めの協力者の数。このあとは、日曜の親子教室で増える
--}
-initialVolunteers : Int
-initialVolunteers =
-    3
 
 
 -- GATHERER
@@ -523,7 +316,6 @@ type Refusal
     | NotTaughtHere String -- まだ習得できないスキル：習得できるようになる池の名前
     | NeedsSkill String -- 先に習得するスキルの名前
     | NotEnoughPoints Int -- 足りないスキルポイント
-    | NoCharge Method Float
     | OutOfSeason String
     | WaterBusy
     | NotSubmerged
@@ -554,9 +346,6 @@ refusalText r =
 
         InsideFence ->
             "囲いの中には罠を置けません"
-
-        NoCharge method days ->
-            methodLabel method ++ "は準備中です（あと約" ++ String.fromInt (max 1 (ceiling days)) ++ "日）"
 
         OutOfSeason why ->
             why

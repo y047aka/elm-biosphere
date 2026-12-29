@@ -37,7 +37,6 @@ module Domain.Pond exposing
     , allTiles
     , waterTileCount
     , zone
-    , zoneLabel
     )
 
 {-| ため池の地形。
@@ -661,19 +660,6 @@ zone depth =
 
     else
         Deep
-
-
-zoneLabel : Zone -> String
-zoneLabel z =
-    case z of
-        Shallows ->
-            "浅場"
-
-        Open ->
-            "中深"
-
-        Deep ->
-            "深場"
 
 
 {-| 光が届く深さほど水草（沈水・浮葉植物）が茂ることができる。
