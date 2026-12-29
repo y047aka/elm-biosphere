@@ -107,33 +107,17 @@ upgrade (Trap t) =
 meshFactor : Trap -> Crayfish.Class -> Float
 meshFactor (Trap t) cl =
     case ( t.gear, cl ) of
-        ( StrongBaitFineMesh, Crayfish.Adult Crayfish.Medium _ ) ->
+        ( FineMesh, Crayfish.Adult Crayfish.Medium _ ) ->
             2.5
 
-        ( StrongBaitFineMesh, Crayfish.Juvenile ) ->
+        ( FineMesh, Crayfish.Juvenile ) ->
             1.9
 
-        ( StrongBaitFineMesh, Crayfish.Subadult ) ->
+        ( FineMesh, Crayfish.Subadult ) ->
             1.9
 
         _ ->
             1
-
-
-strongBait : Gear -> Bool
-strongBait gear =
-    gear /= PlainGear
-
-
-{-| においの強い餌による、誘う力の倍率（仮定）
--}
-lureBoost : Trap -> Float
-lureBoost (Trap t) =
-    if strongBait t.gear then
-        1.6
-
-    else
-        1
 
 
 {-| いま中にいるザリガニ
@@ -242,7 +226,7 @@ attraction act place ((Trap t) as trap) =
         1
 
     else
-        1 + (spec t.kind).pull * act * lureBoost trap * siting place
+        1 + (spec t.kind).pull * act * siting place
 
 
 {-| 罠を置いた場所
@@ -287,7 +271,7 @@ fish activity place { inside, here } ((Trap t) as trap) =
             spec t.kind
 
         k =
-            activity * lureBoost trap * siting place
+            activity * siting place
 
         left =
             space inside trap

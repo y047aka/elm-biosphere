@@ -1616,12 +1616,6 @@ learn s w =
         ManyCages ->
             readyTraps known
 
-        CageNetwork ->
-            readyTraps known
-
-        StrongerBait ->
-            readyTraps known
-
         FinerMesh ->
             readyTraps known
 
@@ -1663,10 +1657,7 @@ hand w =
 gear : World -> M.Gear
 gear w =
     if knows FinerMesh w then
-        M.StrongBaitFineMesh
-
-    else if knows StrongerBait w then
-        M.StrongBait
+        M.FineMesh
 
     else
         M.PlainGear

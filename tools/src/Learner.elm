@@ -50,10 +50,10 @@ order name =
     let
         traps =
             if String.endsWith "+gear" name then
-                [ StrongerBait, FinerMesh, TwinRooms, MoreCages, TrapSquad, TrapScouts, ManyCages, CageNetwork ]
+                [ FinerMesh, TwinRooms, MoreCages, TrapSquad, TrapScouts, ManyCages ]
 
             else
-                [ MoreCages, TrapSquad, TrapScouts, ManyCages, CageNetwork, StrongerBait, FinerMesh, TwinRooms ]
+                [ MoreCages, TrapSquad, TrapScouts, ManyCages, FinerMesh, TwinRooms ]
 
         -- 罠の1つ目・2つ目…の間に、ほかの枝を1つずつはさむ（調査は、10月に水位を下げられるよう続けて進める）
         mixed =

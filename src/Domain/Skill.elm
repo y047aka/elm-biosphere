@@ -38,11 +38,9 @@ type Skill
     | CageTrapping -- 最初のかご罠
     | MoreCages -- かご罠を増やす（2段目）
     | ManyCages -- 3段目
-    | CageNetwork -- 4段目：岸をかご罠で囲む
     | TrapSquad -- 仲間が、罠を毎日回収する
-    | StrongerBait -- 罠の改良1段目：においの強い餌
-    | FinerMesh -- 2段目：細かい網目
-    | TwinRooms -- 3段目：明るい部屋と暗い部屋をつないだ罠に作り変える
+    | FinerMesh -- 罠の改良1段目：細かい網目
+    | TwinRooms -- 2段目：明るい部屋と暗い部屋をつないだ罠に作り変える
     | SundayClass -- 夏の日曜ごとの親子教室
     | SizeSurvey -- 調査：捕った個体の大きさの記録から、残りの数を大人と子どもに分けて推定する
     | WeedBundles -- 対策：人工水草を沈めて、小型の個体を捕る
@@ -98,7 +96,6 @@ starting site =
                     , TrapSquad
                     , MoreCages
                     , ManyCages
-                    , StrongerBait
                     , FinerMesh
                     , SundayClass
                     , SizeSurvey
@@ -125,11 +122,9 @@ all =
     , BurrowSquad
     , CageTrapping
     , MoreCages
-    , StrongerBait
     , TrapSquad
     , ManyCages
     , FinerMesh
-    , CageNetwork
     , TwinRooms
     , SundayClass
     , DrainingTogether
@@ -249,31 +244,17 @@ nodeAt site skill =
         ManyCages ->
             Node Trapping (Just MoreCages) 4 "➕" "罠を増やす II" (moreCages site skill ++ "岸のすき間が、さらに埋まる。")
 
-        CageNetwork ->
-            Node Trapping (Just ManyCages) 5 "➕" "罠を増やす III" (moreCages site skill
-                    ++ (if Pond.paired site then
-                            ""
-
-                        else
-                            "約9mおきに並び、"
-                       )
-                    ++ "岸のどこにいても近くに罠がある。"
-                )
-
         TrapSquad ->
             Node Trapping (Just CageTrapping) 3 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。"
 
         TrapScouts ->
             Node Research (Just TrapLog) 3 "🧭" "罠の再配置" "仲間が週に1度、入りの悪い罠を5個まで、ザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。"
 
-        StrongerBait ->
-            Node Trapping (Just CageTrapping) 3 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。中に入る数は15匹のまま。"
-
         FinerMesh ->
-            Node Trapping (Just StrongerBait) 4 "🔧" "罠の改良 II" "すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
+            Node Trapping (Just CageTrapping) 4 "🔧" "罠の改良 I" "すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
 
         TwinRooms ->
-            Node Trapping (Just FinerMesh) 5 "🔧" "罠の改良 III" "すべての罠を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）"
+            Node Trapping (Just FinerMesh) 5 "🔧" "罠の改良 II" "すべての罠を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）"
 
         SundayClass ->
             Node Community Nothing 1 "🎣" "日曜の親子教室" "6〜9月の日曜ごとに、親子が岸辺で、釣りとたも網でザリガニを捕る。大きな個体も稚ザリも捕れる。捕まえたザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。"
@@ -393,7 +374,7 @@ moreCages site skill =
     "かご罠を" ++ String.fromInt (doubled site M.cagesPerStep) ++ "個増やし、合わせて" ++ String.fromInt (cages site skill) ++ "個にする。"
 
 
-{-| そのスキルまで習得したときの、罠の合計（1段ごとに `M.cagesPerStep` 個ずつ、`M.maxTraps` 個まで）
+{-| そのスキルまで習得したときの、罠の合計（1段ごとに `M.cagesPerStep` 個ずつ）
 -}
 cages : Site -> Skill -> Int
 cages site skill =
@@ -406,9 +387,6 @@ cages site skill =
 
         ManyCages ->
             doubled site (3 * M.cagesPerStep)
-
-        CageNetwork ->
-            doubled site M.maxTraps
 
         _ ->
             0
@@ -547,7 +525,7 @@ column skill =
         MoreCages ->
             2.5
 
-        StrongerBait ->
+        FinerMesh ->
             3.5
 
         TrapSquad ->

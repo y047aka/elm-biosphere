@@ -78,7 +78,7 @@ skills strategy =
             [ DipNetting, SkilledNetting, BurrowDigging ]
 
         TrapsOnly ->
-            [ CageTrapping, MoreCages, StrongerBait, FinerMesh, ManyCages, CageNetwork, TwinRooms ]
+            [ CageTrapping, MoreCages, FinerMesh, ManyCages, TwinRooms ]
 
         _ ->
             Learner.order "mixed"
@@ -270,8 +270,5 @@ gear g =
         M.PlainGear ->
             "0"
 
-        M.StrongBait ->
+        M.FineMesh ->
             "1"
-
-        M.StrongBaitFineMesh ->
-            "2"

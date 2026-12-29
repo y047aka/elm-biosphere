@@ -8,7 +8,6 @@ module Domain.Management exposing
     , handIcon
     , toolIcon
     , cagesPerStep
-    , maxTraps
     , methodLabel
     , methodDescription
     , Efficiency
@@ -44,7 +43,7 @@ module Domain.Management exposing
 
 # 探る道具と罠の数
 
-@docs Hand, handTool, handLabel, handIcon, toolIcon, cagesPerStep, maxTraps
+@docs Hand, handTool, handLabel, handIcon, toolIcon, cagesPerStep
 
 
 # 道具の性質
@@ -54,7 +53,7 @@ module Domain.Management exposing
 
 # 罠の改良
 
-罠の改良（餌・網目・2部屋の罠）は1段ずつ進む。
+罠の改良（網目・2部屋の罠）は1段ずつ進む。
 3段目では、すべてのかご罠を2部屋の罠に改造する。
 
 @docs Gear
@@ -235,8 +234,7 @@ reach tool foot =
 -}
 type Gear
     = PlainGear
-    | StrongBait -- 1段目：よく誘う餌
-    | StrongBaitFineMesh -- 2段目：さらに細かい網目で、小さな個体も逃がさない
+    | FineMesh -- 1段目：細かい網目で、小さな個体も逃がさない
 
 
 
@@ -277,14 +275,6 @@ handIcon hand =
 cagesPerStep : Int
 cagesPerStep =
     5
-
-
-{-| 持てる罠の上限（かご罠と2部屋の罠の合計）。
-池の岸は約175mなので、並べると約9m間隔になる（防除マニュアルの目安は約10m間隔）
--}
-maxTraps : Int
-maxTraps =
-    4 * cagesPerStep
 
 
 toolIcon : Tool -> String
