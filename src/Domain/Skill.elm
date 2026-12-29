@@ -274,7 +274,7 @@ nodeAt site skill =
             Node Research (Just TrapScouts) 2 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
 
         WinterLowering ->
-            Node Research Nothing 2 "📉" "冬の水位下げ" "農業用水を使わない冬の間、水を途中まで下げて、サギの歩ける浅場を作る。サギがザリガニを食べに来て、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移して続けられる。毎年10月中旬に、行うかを決める。"
+            Node Research Nothing 2 "📉" "冬の水位下げ" "農業用水を使わない冬の間、水を途中まで下げて、サギの歩ける浅場を作る。サギがザリガニを食べに来て（食べた数も捕獲数に入る）、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移して続けられる。毎年10月中旬に、行うかを決める。"
 
         DrainingTogether ->
             Node Community (Just SundayClass) 3 "🚰" "池干しと捕獲" ("地域の行事として池干し（底の泥を出して水をためる量を保つための作業）を行い、残った水たまりでまとめて捕る。水草の種が目をさまし、コイも取り除ける。毎年10月中旬に、行うかを決める。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
@@ -295,7 +295,7 @@ nodeAt site skill =
             Node Channel (Just CanalNet) 4 "🌾" "水路の網 II" ("協力者が水路をこまめに見回り、網のすき間や脇をふさぐ。網に入る割合が、" ++ caughtShare CanalWatch ++ "に上がる。")
 
         CarpRelease ->
-            Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ released site ++ "放す。稚ザリを食べるのでザリガニは減るが、コイも国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
+            Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ released site ++ "放す。稚ザリを食べるのでザリガニは減り、食べた数も捕獲数に入る。一方で、コイは国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
 
         MoreCarp ->
             Node Restoring (Just CarpRelease) 1 "🐟" "コイの放流 II" (moreCarp site)

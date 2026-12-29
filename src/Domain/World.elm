@@ -591,11 +591,11 @@ step world =
         |> Tuple.mapFirst refreshPlan
 
 
-{-| 捕った数。罠に入って、まだ回収していない分も含む
+{-| 人が捕った数。罠に入って、まだ回収していない分も含む（「1匹も捕れない日」を数えるので、コイやサギに食べられた分は入れない）
 -}
 trappedOrCaught : World -> Float
 trappedOrCaught w =
-    totalCaught w + heldInTraps w
+    Catches.byPeople w.caught + heldInTraps w
 
 
 {-| 1匹も捕れない日を数える。ザリガニの動く季節に、探るか罠を置いた日だけを数え、何もしなかった日は飛ばす
@@ -859,8 +859,14 @@ stepEcology world =
                         h =
                             habitatOf t p
 
+                        ( alive, byCarp ) =
+                            Crayfish.demography h p.crayfish
+
+                        byEgrets =
+                            egretsTake h.footing alive
+
                         survived =
-                            Crayfish.demography h p.crayfish |> winterLoss h.footing
+                            Crayfish.sub alive byEgrets |> dryOut h.footing
 
                         ( crayfish, released ) =
                             Crayfish.brood h { mated = mated, gathering = gathering } survived
@@ -876,32 +882,36 @@ stepEcology world =
                     ( { plant = growPlant temperature act seeds (Water.isDrained water) (insideFence c world) (carpCrowd afterEvent) world.clarity t h.footing p
                       , crayfish = crayfish
                       }
-                    , ( released, stranded )
+                    , { released = released, stranded = stranded, byCarp = byCarp, byEgrets = byEgrets }
                     )
                 )
                 afterEvent.patches
 
-        -- 冬に水位を下げた池：浅い所ではサギに食べられ、干上がった巣穴は乾く
-        winterLoss foot =
+        -- 冬に水位を下げた池：浅い所では、巣穴の外にいるものがサギに食べられる
+        egretsTake foot =
+            Crayfish.map
+                (\cl v ->
+                    case ( water, foot, cl ) of
+                        ( _, _, Adult _ InBurrow ) ->
+                            0
+
+                        ( _, _, Adult _ Brooding ) ->
+                            0
+
+                        ( Water.Low _, Submerged depth, _ ) ->
+                            if depth < wading then
+                                v * egrets
+
+                            else
+                                0
+
+                        _ ->
+                            0
+                )
+
+        -- 干上がった巣穴は乾く
+        dryOut foot =
             case ( water, foot ) of
-                ( Water.Low _, Submerged depth ) ->
-                    if depth < wading then
-                        Crayfish.map
-                            (\cl v ->
-                                case cl of
-                                    Adult _ InBurrow ->
-                                        v
-
-                                    Adult _ Brooding ->
-                                        v
-
-                                    _ ->
-                                        v * (1 - egrets)
-                            )
-
-                    else
-                        identity
-
                 ( Water.Low _, Exposed ) ->
                     Crayfish.map
                         (\cl v ->
@@ -919,14 +929,17 @@ stepEcology world =
                 _ ->
                     identity
 
+        eatenBy whom =
+            WaterMap.foldl (\_ ( _, day ) -> Crayfish.add (whom day)) Crayfish.empty grownAndReleased
+
         strandedToday =
-            WaterMap.sum (Tuple.second >> Tuple.second) grownAndReleased
+            WaterMap.sum (Tuple.second >> .stranded) grownAndReleased
 
         -- 5b. 稚ザリの誕生：子を放った母親の数からくじでひと腹ずつ決め、巣穴のまわりに加える
         ( ( spawned, broods ), spawnSeed ) =
             Random.step
                 (releaseBroods world.site dd
-                    (WaterMap.map (Tuple.second >> Tuple.first) grownAndReleased)
+                    (WaterMap.map (Tuple.second >> .released) grownAndReleased)
                     (WaterMap.map Tuple.first grownAndReleased)
                 )
                 afterEvent.seed
@@ -945,6 +958,7 @@ stepEcology world =
                     , seed = spawnSeed
                     , matedShare = mated
                     , kaiboriStranded = afterEvent.kaiboriStranded + strandedToday
+                    , caught = Catches.eaten { carp = eatenBy .byCarp, egrets = eatenBy .byEgrets } afterEvent.caught
                 }
 
         -- 6. 在来種
@@ -1766,7 +1780,7 @@ seasonReport w =
                             )
                 , troubles =
                     Trouble.choose (List.take 3 w.reports |> List.concatMap .troubles)
-                        (signs report.season report.days (Catches.total report.caught) w)
+                        (signs report.season report.days (Catches.byPeople report.caught) w)
             }
         ]
 

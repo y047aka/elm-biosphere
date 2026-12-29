@@ -1,7 +1,7 @@
 module Domain.Catches exposing
     ( Catches, Means(..), allMeans, label, icon
-    , empty, record, haul, since
-    , got, census, total
+    , empty, record, haul, eaten, since
+    , got, census, total, byPeople, byAnimals
     , effort
     , Row, table, sumRows
     )
@@ -9,11 +9,11 @@ module Domain.Catches exposing
 {-| 捕獲の記録：どの手段で、どの大きさのザリガニを、どれだけの手間で捕ったか。
 
 現実の池では、残っているザリガニの数は数えられない。分かるのは捕った数と、かけた手間だけなので、
-画面にはこの記録を見せる。
+画面にはこの記録を見せる。放したコイや、水位を下げた池に来るサギに食べられた分も、捕獲数に含める（数え方はゲームとしての仮定）。
 
 @docs Catches, Means, allMeans, label, icon
-@docs empty, record, haul, since
-@docs got, census, total
+@docs empty, record, haul, eaten, since
+@docs got, census, total, byPeople, byAnimals
 @docs effort
 @docs Row, table, sumRows
 
@@ -33,11 +33,13 @@ type Means
     | ByDerby
     | ByDraining -- 池干しと、水を下げるときに波板で止めた分
     | ByWaterway -- 水路の網で捕った
+    | ByCarp -- コイに食べられた
+    | ByEgrets -- サギに食べられた
 
 
 allMeans : List Means
 allMeans =
-    [ ByHand, ByNet, ByClub, ByDigging, ByTrap, ByDerby, ByDraining, ByWaterway ]
+    [ ByHand, ByNet, ByClub, ByDigging, ByTrap, ByDerby, ByDraining, ByWaterway, ByCarp, ByEgrets ]
 
 
 label : Means -> String
@@ -67,6 +69,12 @@ label means =
         ByWaterway ->
             "水路"
 
+        ByCarp ->
+            "コイによる捕食"
+
+        ByEgrets ->
+            "サギによる捕食"
+
 
 icon : Means -> String
 icon means =
@@ -95,6 +103,12 @@ icon means =
         ByWaterway ->
             "🕸️"
 
+        ByCarp ->
+            "🐟"
+
+        ByEgrets ->
+            "🐦"
+
 
 {-| 手段ごとの累計
 -}
@@ -108,6 +122,8 @@ type Catches
         , derby : Entry
         , draining : Entry
         , waterway : Entry
+        , carp : Entry
+        , egrets : Entry
         }
 
 
@@ -123,7 +139,7 @@ empty =
         none =
             { got = Crayfish.empty, effort = 0 }
     in
-    Catches { hand = none, net = none, club = none, digging = none, trap = none, derby = none, draining = none, waterway = none }
+    Catches { hand = none, net = none, club = none, digging = none, trap = none, derby = none, draining = none, waterway = none, carp = none, egrets = none }
 
 
 entry : Means -> Catches -> Entry
@@ -152,6 +168,12 @@ entry means (Catches c) =
 
         ByWaterway ->
             c.waterway
+
+        ByCarp ->
+            c.carp
+
+        ByEgrets ->
+            c.egrets
 
 
 {-| 手間1回分（罠なら1個1日分）の捕獲を書き足す。捕れなかったときも、手間は数える
@@ -187,6 +209,12 @@ record means caught (Catches c) =
 
             ByWaterway ->
                 { c | waterway = more c.waterway }
+
+            ByCarp ->
+                { c | carp = more c.carp }
+
+            ByEgrets ->
+                { c | egrets = more c.egrets }
         )
 
 
@@ -199,6 +227,17 @@ haul caught (Catches c) =
             c.trap
     in
     Catches { c | trap = { trap | got = Crayfish.add trap.got caught } }
+
+
+{-| その日にコイとサギに食べられた分を書き足す。人の手間はかからない
+-}
+eaten : { carp : Census, egrets : Census } -> Catches -> Catches
+eaten prey (Catches c) =
+    let
+        more caught e =
+            { e | got = Crayfish.add e.got caught }
+    in
+    Catches { c | carp = more prey.carp c.carp, egrets = more prey.egrets c.egrets }
 
 
 {-| `since before now`：`before` のあとに捕った分だけの記録
@@ -218,6 +257,8 @@ since (Catches before) (Catches now) =
         , derby = diff .derby
         , draining = diff .draining
         , waterway = diff .waterway
+        , carp = diff .carp
+        , egrets = diff .egrets
         }
 
 
@@ -238,6 +279,20 @@ census c =
 total : Catches -> Float
 total =
     census >> Crayfish.total
+
+
+{-| コイとサギに食べられた数
+-}
+byAnimals : Catches -> Float
+byAnimals c =
+    Crayfish.total (got ByCarp c) + Crayfish.total (got ByEgrets c)
+
+
+{-| 人が捕まえた数
+-}
+byPeople : Catches -> Float
+byPeople c =
+    total c - byAnimals c
 
 
 {-| かけた手間（探る・掘るは回数、罠は「個数 × 日数」）

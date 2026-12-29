@@ -1436,6 +1436,11 @@ pairTable columns =
                   else
                     text ""
                 , row (season ++ "の捕獲") (\_ r -> int (Catches.total r.caught - Crayfish.total (Catches.got ByWaterway r.caught)) ++ "匹")
+                , if List.any (\( _, r ) -> Catches.byAnimals r.caught >= 0.5) columns then
+                    row "うち、コイ・サギによる捕食" (\_ r -> int (Catches.byAnimals r.caught) ++ "匹")
+
+                  else
+                    text ""
                 ]
             ]
         , case climbed of
@@ -2155,6 +2160,12 @@ meansLayers =
 
                 ByWaterway ->
                     "#ec4647"
+
+                ByCarp ->
+                    "#0096a8"
+
+                ByEgrets ->
+                    "#8aa800"
     in
     List.map (\means -> { name = Catches.label means, color = color means, pick = Catches.got means >> Crayfish.total }) Catches.allMeans
 
@@ -2674,6 +2685,7 @@ reportTable w r =
         , p [ class "report-caught" ]
             [ text ("🦞 この" ++ Calendar.seasonLabel r.season ++ "に捕獲したザリガニ ")
             , Html.strong [] [ text (int (Catches.total r.caught) ++ "匹") ]
+            , text (preyNote (Catches.byAnimals r.caught))
             ]
         , if w.waterway /= Nothing then
             p [ class "report-caught" ]
@@ -2684,6 +2696,17 @@ reportTable w r =
           else
             text ""
         ]
+
+
+{-| 捕獲数のうち、コイとサギに食べられた分の断り書き（なければ空）
+-}
+preyNote : Float -> String
+preyNote n =
+    if n >= 0.5 then
+        "（うち、コイ・サギによる捕食 " ++ int n ++ "匹）"
+
+    else
+        ""
 
 
 {-| 各地の活動の紹介
@@ -2876,7 +2899,9 @@ closingView worlds =
                 (String.join "と" (List.map (.site >> Pond.siteName) worlds)
                     ++ "と水路で、合わせて"
                     ++ int (total World.totalCaught)
-                    ++ "匹を捕獲しました。水路を上って小さな池に入ったザリガニは"
+                    ++ "匹を捕獲しました"
+                    ++ preyNote (total (.caught >> Catches.byAnimals))
+                    ++ "。水路を上って小さな池に入ったザリガニは"
                     ++ String.fromInt entered
                     ++ "匹"
                     ++ (if stopped >= 1 then
@@ -2956,7 +2981,7 @@ finalEvaluation worlds =
     div [ class "evaluation" ]
         [ div [ class "stars" ] [ text (String.repeat stars "★" ++ String.repeat (3 - stars) "☆") ]
         , p [] [ text (String.fromInt (Progress.years site) ++ "年間の活動お疲れさまでした。" ++ message) ]
-        , p [] [ text ("捕獲したザリガニ " ++ int (List.sum (List.map World.totalCaught worlds)) ++ "匹"
+        , p [] [ text ("捕獲したザリガニ " ++ int (List.sum (List.map World.totalCaught worlds)) ++ "匹" ++ preyNote (List.sum (List.map (.caught >> Catches.byAnimals) worlds))
                     ++ (if aim == Recover then
                             " ／ 回復目標 " ++ String.fromInt (metIn goals) ++ "/" ++ String.fromInt (List.length goals) ++ " 達成"
 

@@ -683,9 +683,36 @@ preyFactor =
     { juvenile = 0.9, subadult = 0.4 }
 
 
-{-| 成長・死亡（1日分）。産卵と稚ザリの放出は `brood`。
+{-| コイに食べられる割合（1日あたり）。水のあるマスで、巣穴の外にいるものだけ
 -}
-demography : Habitat -> Crayfish -> Crayfish
+carpToll : Habitat -> Class -> Float
+carpToll h cl =
+    let
+        toll rate =
+            case h.footing of
+                Exposed ->
+                    0
+
+                Submerged _ ->
+                    rate * h.activity * h.carp
+    in
+    case cl of
+        Juvenile ->
+            toll (0.004 * preyFactor.juvenile)
+
+        Subadult ->
+            toll (0.004 * preyFactor.subadult)
+
+        Adult _ Active ->
+            toll 0.0004
+
+        Adult _ _ ->
+            0
+
+
+{-| 成長・死亡（1日分）と、死亡のうちコイに食べられた数。産卵と稚ザリの放出は `brood`。
+-}
+demography : Habitat -> Crayfish -> ( Crayfish, Census )
 demography h c =
     let
         act =
@@ -712,14 +739,13 @@ demography h c =
         refuge =
             1 + 4 * h.plant
 
-        -- 成熟前の死亡：基礎死亡 + 成体による共食い + 成熟前どうしの競合 + コイによる捕食。
-        -- 共食いとコイに狙われるのは、おもに稚ザリガニ
+        -- 成熟前の死亡：基礎死亡 + 成体による共食い + 成熟前どうしの競合（コイによる捕食は `carpToll`）。
+        -- 共食いで狙われるのは、おもに稚ザリガニ
         immatureMortality prey =
             0.003
                 + 0.008 * act
                 + 0.006 * act * adultsHere / refuge * prey
                 + 0.0006 * act * youngHere / refuge
-                + 0.004 * act * h.carp * prey
                 + (if submerged then
                     0
 
@@ -744,7 +770,6 @@ demography h c =
             0.0011
                 + 0.0004 * act * adultsHere
                 + foodShortage
-                + 0.0004 * act * h.carp
                 + (if submerged then
                     0
 
@@ -771,25 +796,30 @@ demography h c =
         broodingMortality =
             burrowMortality + 0.0004 * act * adultsHere
 
+        mortality cl =
+            carpToll h cl
+                + (case cl of
+                    Juvenile ->
+                        immatureMortality preyFactor.juvenile
+
+                    Subadult ->
+                        immatureMortality preyFactor.subadult
+
+                    Adult _ Active ->
+                        adultMortality
+
+                    Adult _ InBurrow ->
+                        burrowMortality
+
+                    Adult _ Brooding ->
+                        broodingMortality
+                  )
+
         dying cl =
-            get cl c
-                * min 1
-                    (case cl of
-                        Juvenile ->
-                            immatureMortality preyFactor.juvenile
+            get cl c * min 1 (mortality cl)
 
-                        Subadult ->
-                            immatureMortality preyFactor.subadult
-
-                        Adult _ Active ->
-                            adultMortality
-
-                        Adult _ InBurrow ->
-                            burrowMortality
-
-                        Adult _ Brooding ->
-                            broodingMortality
-                    )
+        eaten =
+            map (\cl v -> v * carpToll h cl / max 1 (mortality cl)) c
 
         -- 育って入ってくる数 − 育って出ていく数
         growing cl =
@@ -809,7 +839,7 @@ demography h c =
                 Adult _ _ ->
                     0
     in
-    map (\cl v -> max 0 (v + growing cl - dying cl)) c
+    ( map (\cl v -> max 0 (v + growing cl - dying cl)) c, eaten )
 
 
 {-| 抱卵が終わり始める日（通日、9月10日ごろ）。
