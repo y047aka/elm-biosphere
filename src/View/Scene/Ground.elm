@@ -1,4 +1,4 @@
-module View.Scene.Ground exposing (Look, Valley(..), valleyOf, pondsIn, isUpper, upperOf, lowerOf, besideCanal, canal, canalLevel, climb, bedOf, centerOf, extent, height, image, inPaddy, lay, levelAt, origin, riceRow, shoreAt, terraceRows, terrain, waterVertices)
+module View.Scene.Ground exposing (Look, Valley(..), valleyOf, pondsIn, isUpper, upperOf, lowerOf, besideCanal, canal, canalLevel, climb, bedOf, centerOf, spotOf, extent, height, image, inPaddy, lay, levelAt, origin, riceRow, shoreAt, terraceRows, terrain, waterVertices)
 
 {-| 立体の池の地形。
 
@@ -109,6 +109,13 @@ origin site =
 centerOf : Tile -> ( Float, Float )
 centerOf t =
     ( toFloat t.x - 11.5, 7.5 - toFloat t.y )
+
+
+{-| 盤面のマスの座標（小数も可）→ その池の座標
+-}
+spotOf : ( Float, Float ) -> ( Float, Float )
+spotOf ( x, y ) =
+    ( x - 11.5, 7.5 - y )
 
 
 {-| 深さ（m）→ 池底の高さ

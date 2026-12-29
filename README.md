@@ -135,6 +135,17 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 - **クリア条件（棚田の小さな池）**：根絶。いなくなっても、すぐには分かりません。1匹も捕れない日が30日続くと（ザリガニの動く季節に、探るか罠を置いた日だけを数えます）、みんなで一斉に調べ、見つからなければ「根絶を確認」です。まだ残っていれば、数えなおします。総合評価は丸3年がたった春のレポートに付きます。
 - メニューの「レポート」で、捕獲数の積み上げ棒（大きさごとは月別。手段ごとは季節別で、季節の中を大きさ別の棒に分ける）を確認できます。在来の生きもの・水草・透明度・コイの推移は「水辺」にあります。
 
+### 行き先の指示（谷あいの池で試作中）
+
+谷あいの池では、連打の代わりに、自分の人物（青い服）の行き先を決めます。
+
+- マスを押すと、そこへ1日4マスの速さで歩きます。歩いている間は捕れません。
+- 着くと、まわり9マス（道具の届く所だけ）を1日に4か所ずつ順に探ります。1か所で捕れる数や警戒の仕組みは、自分で押して探るのと同じです。範囲の中の罠も回収します。
+- 自分からは別の場所へ移りません。人物の上に、この7日にそこで捕った数が出ます（罠の分は入りません）。
+- 離れた罠は、いままでどおり押して回収します。
+
+最初の池は、これまでどおりマスを押して自分で探ります。3つ目のステージは変わりません。
+
 ### 情報レイヤー
 
 左上の「🎨 情報」を押すと、池のマスを1つの観点で塗り分けて見られます。見ている間も時間は進み、いつもどおり操作できます。マスを指す（スマホでは触れる）と、その値が出ます。
@@ -210,6 +221,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | `Command` | プレイヤーの操作：`Gather WaterCell`・`Learn Skill`・`MoveTrap`・`MoveFence`・`DecideKaibori Bool` |
 | `Water` | `Regime = Full \| Draining Int \| Dry Int \| Refilling Int`, `Event = DryReached \| RefillComplete`, `Clarity`（不透明型：濁りと底泥の締まり） |
 | `Disturbance` | `Disturbance`（不透明型：マスごとの警戒） |
+| `Walker` | `Walker`（行き先を指示して探らせる、自分の人物。位置・行き先・この7日の捕獲数）。動かすのは `World.walk` |
 | `CatchMap` | `CatchMap`（不透明型：マスごとの捕獲数。この30日と累計） |
 | `Catches` | `Catches`（不透明型：捕獲の記録）, `Means`（手段。仲間の網の分は手掴みと分ける）, `record`・`since`・`table`。手段ごとに、大きさの内訳（`Census`）とかけた手間を持つ |
 | `Progress` | `Phase = HighDensity \| Declining \| LowDensity \| Eradicated`（内部の判定だけに使い、画面には出さない）, `Goal`, `Aim = Recover \| Eradicate`（池ごとの目標） |
@@ -224,7 +236,7 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 型の設計で心がけていること：
 
 - **ありえない組み合わせを書けないようにする**：捕獲の方法を `Method = Catch Tool | SetTrap TrapKind | Derby | Kaibori` に分けたので、
-  `PlaceTrap` には罠（`TrapKind`）しか渡せません。池をクリックしたときの操作は `Gather WaterCell`（探る）1つだけで、どの道具で捕るかは習得したスキルが決めます。
+  `PlaceTrap` には罠（`TrapKind`）しか渡せません。池をクリックしたときの操作は `Gather WaterCell`（探る）1つだけで（谷あいの池では `SendTo WaterCell`：行き先の指示）、どの道具で捕るかは習得したスキルが決めます。
   改造のように「その場で起きる」ものはスキルの習得（`Learn Skill`）、池干しは節目の決定（`DecideKaibori Bool`）なので、マスを指す操作がそもそもありません。
 - **習得したスキルだけを持ち、残りは計算する**：`World` が持つのは `learned : List Skill` だけです。手の道具（`World.hand`）、罠の改良の段階（`World.gear`）、残りのポイント（`World.pointsLeft`）はそこから計算するので、食い違うことがありません。
 - **1度だけ行うことも、習得したかどうかから決める**：避難ビオトープは `World.knows RefugeTub`、罠の数は習得した「罠を増やす」の段で決まり、「習得したのに置いていない」という状態がありません。

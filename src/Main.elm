@@ -898,6 +898,9 @@ click cell model =
                 if World.insideFence c model.world then
                     ( { model | toast = Just { text = "水草の囲いです。ドラッグで動かせます", age = 0 } }, Cmd.none )
 
+                else if model.world.walker /= Nothing then
+                    ( command (SendTo c) Nothing model, Cmd.none )
+
                 else
                     ( command (Gather c) (Just cell) model, Cmd.none )
 
@@ -1095,18 +1098,46 @@ advance dt model =
     if running model then
         let
             -- 1コマで進むのは最大0.25日。タブを離れていた間の時間はまとめて進めない
+            passed =
+                min 250 dt / 1000 * daysPerSecond
+
             progress =
-                model.accumulator + min 250 dt / 1000 * daysPerSecond
+                model.accumulator + passed
+
+            walked =
+                walkOn passed model
         in
         if progress >= 1 then
-            day { model | accumulator = progress - 1 }
+            day { walked | accumulator = progress - 1 }
 
         else
-            { model | accumulator = progress }
+            { walked | accumulator = progress }
 
     else
         model
 
+
+
+{-| 自分の人物を動かし、探ったマスに波紋と捕った数を出す
+-}
+walkOn : Float -> Model -> Model
+walkOn days model =
+    let
+        ( world, found ) =
+            World.walk days model.world
+
+        popup ( c, n ) =
+            { cell = Pond.cellOf c
+            , text =
+                if n >= 0.5 then
+                    "+" ++ String.fromInt (round n) ++ "匹"
+
+                else
+                    ""
+            , age = 0
+            }
+    in
+    { model | world = world, popups = List.map popup found ++ model.popups }
 
 
 {-| 1日進める
@@ -1926,7 +1957,7 @@ mapCard map =
             p [ class "hint" ] [ text "始めると、地域は最初の様子に戻ります。" ]
         , Html.details []
             [ Html.summary [] [ text "遊びかた" ]
-            , p [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
+            , p [] [ text "🖱️ 小さな池では、マスを押してザリガニを捕まえる。谷あいのため池では、押した所へ自分の人物が歩き、まわりのマスを探り続ける" ]
             , p [] [ text "🌳 スキルツリーで、できることを増やす" ]
             , p [] [ text "📋 日付や捕獲した数を押すと、季節のレポートや水辺の記録が開く（時間が止まります）" ]
             ]
@@ -2165,7 +2196,15 @@ belongingsPanel w =
         -- 探る道具：手に持っているもの（素手 → たも網）
         handChip =
             chip (M.handIcon hand) (M.handLabel hand) (Catch (M.handTool hand))
-                "クリックで探る"
+                (if w.walker /= Nothing then
+                    "行き先のまわりを探る"
+
+                 else if Pond.paired w.site then
+                    "仲間が使う"
+
+                 else
+                    "クリックで探る"
+                )
 
         spadeChip =
             if World.knows BurrowDigging w then
