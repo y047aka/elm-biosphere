@@ -52,11 +52,11 @@ type Skill
     | InflowSurvey -- 調査：水路から何匹入ってくるか
     | WinterLowering -- 冬に水位を途中まで下げる
     | DrainingTogether -- 池干しに合わせて捕獲する
+    | LandSurvey -- 調査：水を下げたとき、陸へ何匹逃げるか
     | SheetFence -- 池のまわりを波板で囲う
     | WeedFence -- 水草の囲いを1か所に作る
     | RefugeTub -- 避難ビオトープの容器を置く
     | CanalNet -- 水路の網
-    | CanalWatch -- 2段目：毎日見回って、すき間をふさぐ
     | CarpRelease -- コイを放す（取り消せない）。段ごとに同じ数ずつ
     | MoreCarp -- 2段目
     | ManyCarp -- 3段目
@@ -139,10 +139,10 @@ all =
     , TrapScouts
     , BurrowSurvey
     , WinterLowering
-    , SheetFence
     , InflowSurvey
     , CanalNet
-    , CanalWatch
+    , LandSurvey
+    , SheetFence
     , WeedFence
     , RefugeTub
     , CarpRelease
@@ -167,8 +167,8 @@ opensAt skill =
             ValleyPond
 
         Research ->
-            -- 水路のある池で、いちばん下の段が開く
-            if List.member skill [ InflowSurvey, CanalNet, CanalWatch ] then
+            -- 水路のある池で、下の2段が開く
+            if List.member skill [ InflowSurvey, CanalNet, LandSurvey, SheetFence ] then
                 FringePond
 
             else
@@ -304,6 +304,9 @@ nodeAt site skill =
         InflowSurvey ->
             Node Research (Just BurrowSurvey) 1 "🌾" "入ってくる道の調査" "水路から池へ入ってくるザリガニを数える。いつ、何匹入ったかが、水路の出口と季節のレポートに出る。"
 
+        LandSurvey ->
+            Node Research (Just InflowSurvey) 1 "👣" "陸の移動の調査" "池のまわりを見回り、池干しや冬の水位下げのあいだに、陸へ逃げたザリガニを数える。逃げた数が、季節のレポートに出る。逃げたものの多くは、水が戻ると池に帰ってくる。"
+
         WinterLowering ->
             Node Research (Just BurrowSurvey) 2 "📉" "冬の水位下げ" "農業用水を使わない冬の間、水を途中まで下げて、サギの歩ける浅場を作る。サギがザリガニを食べに来て（食べた数も捕獲数に入る）、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移して続けられる。毎年10月中旬に、行うかを決める。"
 
@@ -311,7 +314,7 @@ nodeAt site skill =
             Node Community (Just SundayClass) 3 "🚰" "池干しと捕獲" ("地域の行事として池干し（底の泥を出して水をためる量を保つための作業）を行い、残った水たまりでまとめて捕る。水草の種が目をさまし、コイも取り除ける。毎年10月中旬に、行うかを決める。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
 
         SheetFence ->
-            Node Research (Just WinterLowering) 2 "🚧" "波板の囲い" "池干しや冬の水位下げで水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
+            Node Research (Just LandSurvey) 2 "🚧" "波板の囲い" "池干しや冬の水位下げで水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
 
         WeedFence ->
             Node Restoring Nothing 3 "🥬" "水草の囲い" ("協力者が、浅場の1か所（約" ++ metres Restoring.plotWidth ++ "×" ++ metres Restoring.plotHeight ++ "m）を細かい網で囲い、水草の苗を植える。食べられずに育ち、池じゅうへ広がるもとになる。ドラッグで苗ごと動かせる。")
@@ -320,10 +323,7 @@ nodeAt site skill =
             Node Restoring (Just WeedFence) 2 "🪣" "避難ビオトープ" ("池のそばに、水草を植えた容器を" ++ String.fromInt Restoring.tubs ++ "つ置き、ザリガニを抑えきれない間の避難先にする。春〜夏に、ヤゴとミズカマキリが少しずつ増える。")
 
         CanalNet ->
-            Node Research (Just InflowSurvey) 3 "🕸️" "水路の網 I" ("水路の、池に入る手前に網を仕掛ける。上ってくるザリガニの" ++ caughtShare CanalNet ++ "が網に入り、協力者が回収する。")
-
-        CanalWatch ->
-            Node Research (Just CanalNet) 4 "🕸️" "水路の網 II" ("協力者が水路をこまめに見回り、網のすき間や脇をふさぐ。網に入る割合が、" ++ caughtShare CanalWatch ++ "に上がる。")
+            Node Research (Just InflowSurvey) 3 "🕸️" "水路の網" ("水路の、池に入る手前に網を仕掛ける。上ってくるザリガニの" ++ caughtShare CanalNet ++ "が網に入る。協力者が見回って、入ったものを回収し、網のすき間をふさぐ。")
 
         CarpRelease ->
             Node Restoring Nothing 1 "🐟" "コイの放流 I" ("コイを" ++ released site ++ "放す。稚ザリを食べるのでザリガニは減り、食べた数も捕獲数に入る。一方で、コイは国内外来種で、水生昆虫やタニシなどの貝を食べ、水草を掘り返して水を濁らせる。取り除けるのは、池干しのときだけ。")
@@ -375,10 +375,7 @@ stopping : Skill -> Float
 stopping skill =
     case skill of
         CanalNet ->
-            0.5
-
-        CanalWatch ->
-            0.9
+            0.7
 
         _ ->
             0
@@ -522,6 +519,9 @@ evidence skill =
         DrainingTogether ->
             Just "農林水産省の手引きは、池干しを一斉に捕獲する絶好の機会とし、地域のイベントにすることも提案しています。一方、コイなどの天敵が減って、ザリガニが増える可能性も挙げています。"
 
+        LandSurvey ->
+            Just "アメリカザリガニは陸も歩き、数百m離れた水辺へ移った例も知られています。環境省の手引きには、地面に埋めたバケツで、歩くザリガニを捕る例があります。"
+
         SheetFence ->
             Just "ため池の水を抜くとき、水域のまわりをシートで囲い、周辺へ広がるのを防いだ例があります。"
 
@@ -563,7 +563,7 @@ parent =
 -}
 beside : Skill -> Bool
 beside skill =
-    branch skill == Research && not (List.member skill [ SizeSurvey, TrapLog, BurrowSurvey, InflowSurvey ])
+    branch skill == Research && not (List.member skill [ SizeSurvey, TrapLog, BurrowSurvey, InflowSurvey, LandSurvey ])
 
 
 {-| ツリーの絵での横の位置（株ごと。枝分かれの上の段は、下の2つの真ん中）
@@ -620,11 +620,11 @@ columns =
     6
 
 
-{-| 段の数
+{-| そのスキルたちが並ぶ段の数
 -}
-rows : Int
-rows =
-    1 + (List.map tier all |> List.maximum |> Maybe.withDefault 0)
+rows : List Skill -> Int
+rows skills =
+    1 + (List.map tier skills |> List.maximum |> Maybe.withDefault 0)
 
 
 cost : Skill -> Int

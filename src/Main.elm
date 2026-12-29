@@ -998,6 +998,9 @@ learnedToast skill =
         BurrowSurvey ->
             "池の絵に、巣穴の多い場所と数が出ます"
 
+        LandSurvey ->
+            "次に水を下げるとき、陸へ逃げた数がレポートに出ます"
+
         InflowSurvey ->
             "水路から入った数が、水路の出口とレポートに出ます"
 
@@ -1450,6 +1453,11 @@ pairTable columns =
                 , row (season ++ "の捕獲") (\_ r -> int (Catches.total r.caught - Crayfish.total (Catches.got ByWaterway r.caught)) ++ "匹")
                 , if List.any (\( _, r ) -> Catches.byAnimals r.caught >= 0.5) columns then
                     row "うち、コイ・サギによる捕食" (\_ r -> int (Catches.byAnimals r.caught) ++ "匹")
+
+                  else
+                    text ""
+                , if List.any (\( w, r ) -> World.knows LandSurvey w && r.end.strayed > r.start.strayed) columns then
+                    row "陸へ逃げた" (\_ r -> String.fromInt (r.end.strayed - r.start.strayed) ++ "匹")
 
                   else
                     text ""

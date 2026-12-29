@@ -235,7 +235,7 @@ edges w skills =
                 Just p ->
                     line ( Skill.column p + 0.5, toFloat (Skill.tier p) + 1.4 ) ( x, t + 1.4 ) cls
     in
-    Svg.svg [ A.class "tree-edges", A.viewBox ("0 0 " ++ String.fromInt Skill.columns ++ " " ++ String.fromInt (Skill.rows + 1)), A.preserveAspectRatio "none" ]
+    Svg.svg [ A.class "tree-edges", A.viewBox ("0 0 " ++ String.fromInt Skill.columns ++ " " ++ String.fromInt (Skill.rows skills + 1)), A.style ("height: calc(" ++ String.fromInt (Skill.rows skills + 1) ++ " * var(--step))"), A.preserveAspectRatio "none" ]
         (List.map edge skills)
 
 

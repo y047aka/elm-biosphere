@@ -140,6 +140,7 @@ type alias World =
     , plan : Maybe Plan -- 季節の節目で決めること（決めるまで時間は止まる）
     , kaiboriAsked : List Int -- 池干しをするか聞いた年（1シーズンに1回だけ聞く）
     , kaiboriStranded : Float -- 今回の池干しで干上がって死んだ数
+    , strayed : Float -- 水を下げたときに陸へ逃げた数の累計（波板で捕った分も含む）
     , ashore : Crayfish.Census -- 水を下げたときに陸へ逃げ、水が戻るのを待っている数
     , shifted : List { now : WaterCell, home : WaterCell } -- 水位が下がり、仲間が水ぎわへ移した罠の、いまの場所と元の場所
     , quiet : Quiet
@@ -380,6 +381,7 @@ init site opening carried seedValue =
             , kaiboriAsked = []
             , kaiboriStranded = 0
             , ashore = Crayfish.empty
+            , strayed = 0
             , shifted = []
             , quiet = { days = 0, caught = 0, effort = 0 }
             , waterway =
@@ -790,6 +792,7 @@ stepEcology world =
                             else
                                 identity
                            )
+                , strayed = world.strayed + Crayfish.total fled
                 , ashore =
                     if walled then
                         world.ashore
@@ -1739,7 +1742,7 @@ applyStory s w =
 
 emptyMark : Report.Mark
 emptyMark =
-    { date = "", plantCover = 0, transparency = 0, recovery = 0, entered = 0, remaining = Nothing }
+    { date = "", plantCover = 0, transparency = 0, recovery = 0, entered = 0, strayed = 0, remaining = Nothing }
 
 
 markNow : World -> Report.Mark
@@ -1748,6 +1751,7 @@ markNow w =
     , plantCover = round (plantCover w * 100)
     , transparency = round (transparency w)
     , recovery = round (recovery w * 100)
+    , strayed = round w.strayed
     , entered = Maybe.map Waterway.enteredSoFar w.waterway |> Maybe.withDefault 0
     , remaining = estimate w |> Maybe.map (Crayfish.total >> Report.approximate)
     }

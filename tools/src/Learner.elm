@@ -58,7 +58,7 @@ order name =
         mixed =
             [ DipNetting, CageTrapping, WeedFence, SundayClass, SkilledNetting, RefugeTub ]
                 ++ List.concat (interleave (List.map List.singleton traps) [ [ NetSquad ], [ SizeSurvey, TrapLog, BurrowSurvey, WinterLowering ], [ DrainingTogether ], [ BurrowDigging ] ])
-                ++ [ BurrowSquad, WeedBundles, SheetFence, InflowSurvey, CanalNet, CanalWatch ]
+                ++ [ BurrowSquad, WeedBundles, InflowSurvey, CanalNet, LandSurvey, SheetFence ]
 
         first some =
             some ++ List.filter (\s -> not (List.member s some)) mixed
@@ -87,10 +87,10 @@ order name =
             first [ SundayClass, DrainingTogether ]
 
         "sheet" ->
-            first [ SizeSurvey, TrapLog, BurrowSurvey, WinterLowering, SheetFence ]
+            first [ SizeSurvey, TrapLog, BurrowSurvey, WinterLowering, InflowSurvey, LandSurvey, SheetFence ]
 
         "level" ->
-            first [ SizeSurvey, TrapLog, BurrowSurvey, WinterLowering, SheetFence, SundayClass, DrainingTogether ]
+            first [ SizeSurvey, TrapLog, BurrowSurvey, WinterLowering, InflowSurvey, LandSurvey, SheetFence, SundayClass, DrainingTogether ]
 
         "bundles" ->
             first [ SizeSurvey, WeedBundles ]
@@ -99,7 +99,7 @@ order name =
             first [ WeedFence, RefugeTub ]
 
         "canal" ->
-            first [ SizeSurvey, TrapLog, BurrowSurvey, InflowSurvey, CanalNet, CanalWatch ]
+            first [ SizeSurvey, TrapLog, BurrowSurvey, InflowSurvey, CanalNet ]
 
         "none" ->
             []

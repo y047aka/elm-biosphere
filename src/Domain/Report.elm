@@ -21,6 +21,7 @@ type alias Mark =
     , transparency : Int -- 透明度（cm）
     , recovery : Int -- 池の回復（%）
     , entered : Int -- 水路から池に入った数の累計（水路でつながる池だけ）
+    , strayed : Int -- 水を下げたときに陸へ逃げた数の累計
     , remaining : Maybe Int -- 残っているザリガニの推定（推定するスキルがあるときだけ）
     }
 
