@@ -1727,7 +1727,7 @@ allot share w0 =
     readyTraps { landed | traps = List.foldl (\( c, t ) -> WaterDict.insert c t) WaterDict.empty kept }
 
 
-{-| 水位が下がったとき、仲間が罠と捕る場所を水ぎわに合わせるか（夏の農業用水でも、冬の水位下げでも。池干しの間は引き上げておく）
+{-| 水位が下がったとき、仲間が罠を水ぎわに合わせるか（夏の農業用水でも、冬の水位下げでも。池干しの間は引き上げておく）
 -}
 followsWater : World -> Bool
 followsWater w =
@@ -2042,7 +2042,7 @@ burrowCounts w =
 -}
 netters : World -> Int
 netters w =
-    if knows NetSquad w && trapsWorking w then
+    if knows NetSquad w then
         1
 
     else
@@ -2111,9 +2111,9 @@ searchShallows n from w =
         dd =
             drawdownNow w
 
-        -- 水位に合わせるなら、いまの浅場。合わせないなら、いつもの浅場（干上がっていることもある）
+        -- 水位が下がっていれば、いまの浅場（池干しの間は、残った水たまり）
         shallow c =
-            if dd > 0 && followsWater w then
+            if dd > 0 then
                 case Pond.footing dd (Pond.waterTile c) of
                     Submerged depth ->
                         depth < 0.4

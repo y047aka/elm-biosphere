@@ -17742,7 +17742,7 @@ var $author$project$Domain$Disturbance$calmDown = function (_v0) {
 };
 var $author$project$Domain$World$netSpots = 1;
 var $author$project$Domain$World$netters = function (w) {
-	return (A2($author$project$Domain$World$knows, 2, w) && $author$project$Domain$World$trapsWorking(w)) ? 1 : 0;
+	return A2($author$project$Domain$World$knows, 2, w) ? 1 : 0;
 };
 var $author$project$Domain$Management$OutOfReach = {$: 7};
 var $author$project$Domain$Crayfish$Grasping = 1;
@@ -18071,9 +18071,6 @@ var $author$project$Domain$World$catchAround = F4(
 					}));
 		}
 	});
-var $author$project$Domain$World$followsWater = function (w) {
-	return ($author$project$Domain$World$drawdownNow(w) > 0) && (!$author$project$Domain$Water$isDrained(w.f7));
-};
 var $author$project$Domain$Management$Bare = 0;
 var $author$project$Domain$Management$Net = 1;
 var $author$project$Domain$World$hand = function (w) {
@@ -18101,7 +18098,7 @@ var $author$project$Domain$World$searchShallows = F3(
 	function (n, from, w) {
 		var dd = $author$project$Domain$World$drawdownNow(w);
 		var shallow = function (c) {
-			if ((dd > 0) && $author$project$Domain$World$followsWater(w)) {
+			if (dd > 0) {
 				var _v0 = A2(
 					$author$project$Domain$Pond$footing,
 					dd,
@@ -18160,6 +18157,9 @@ var $author$project$Domain$World$clubSearch = function (w) {
 		$author$project$Domain$World$netSpots,
 		$author$project$Domain$Calendar$daysElapsed(w.iH) * 11,
 		w) : w;
+};
+var $author$project$Domain$World$followsWater = function (w) {
+	return ($author$project$Domain$World$drawdownNow(w) > 0) && (!$author$project$Domain$Water$isDrained(w.f7));
 };
 var $author$project$Domain$World$followWater = function (w) {
 	var dd = $author$project$Domain$World$drawdownNow(w);
