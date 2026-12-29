@@ -10,7 +10,7 @@ module View.Harvest exposing
 
 import Domain.Calendar as Calendar
 import Domain.Catches as Catches exposing (Catches, Means(..))
-import Domain.Crayfish as Crayfish exposing (Build(..), Class(..))
+import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), State(..))
 import Domain.Report as Report exposing (Report)
 import Domain.World as World exposing (World)
 import Html exposing (Html, div, h3, p, span, text)
@@ -223,6 +223,59 @@ harvestPanel { title, ongoing } harvest =
                 , countsLine sizeLayers (sizeCounts harvest.caught)
                 ]
 
+        -- その月に捕れた分の平均。1匹に満たない月は点を打たない
+        meanByMonth =
+            let
+                point m =
+                    let
+                        mean =
+                            if totalOf m.caught > 0 then
+                                Crayfish.meanLength (Catches.census m.caught)
+
+                            else
+                                Nothing
+                    in
+                    { group = yearOf m
+                    , tick = String.fromInt (Calendar.month m.lastDay)
+                    , detail =
+                        yearOf m
+                            ++ "の"
+                            ++ monthOf m
+                            ++ "："
+                            ++ (case mean of
+                                    Just v ->
+                                        "平均 約" ++ centimeters v
+
+                                    Nothing ->
+                                        "捕獲なし"
+                               )
+                    , value = mean
+                    }
+
+                centimeters v =
+                    Format.fixed1 v ++ "cm"
+
+                size class =
+                    String.fromFloat (Crayfish.bodyLength class) ++ "cm"
+            in
+            div [ class "harvest-chart harvest-mean" ]
+                [ span [ class "section-label" ] [ text "平均の大きさ（月別、全長cm）" ]
+                , Charts.line { label = "捕獲したザリガニの、月別の平均の大きさ", color = "#7a5230", top = 10, show = centimeters } (List.map point months)
+                , p [ class "hint" ]
+                    [ text
+                        ("稚ザリ "
+                            ++ size Juvenile
+                            ++ "・S "
+                            ++ size Subadult
+                            ++ "・M "
+                            ++ size (Adult Medium Active)
+                            ++ "・L "
+                            ++ size (Adult Large Active)
+                            ++ "に換算した目安です。抱卵メスは、MかLの大きさで計算しています。"
+                        )
+                    ]
+                ]
+
         -- 色の見本を兼ねて、これまでの合計を横に並べる
         countsLine layers counts =
             let
@@ -268,7 +321,7 @@ harvestPanel { title, ongoing } harvest =
 
           else
             div []
-                [ div [ class "harvest-charts" ] [ sizesByMonth, meansBySeason ]
+                [ div [ class "harvest-charts" ] [ sizesByMonth, meanByMonth, meansBySeason ]
                 , p [ class "hint" ] [ text (String.concat notes) ]
                 ]
         ]

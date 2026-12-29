@@ -1,9 +1,10 @@
-module View.Charts exposing (Column, columns, sparkline, stacked)
+module View.Charts exposing (Column, Point, columns, line, sparkline, stacked)
 
 {-| 小さなグラフ。
 
   - `sparkline`・`stacked`：ある時点の数（個体数など）の推移を示す折れ線と、積み上げの面
   - `columns`：期間ごとの数を比べる積み上げ棒
+  - `line`：期間ごとの値の折れ線（`columns` と期間の位置がそろう）
 
 -}
 
@@ -202,9 +203,6 @@ columns label all =
                 |> List.head
                 |> Maybe.map Tuple.first
 
-        gridline v =
-            div [ class "columns-line", style "bottom" (percent v) ] [ span [] [ text (String.fromInt (round v)) ] ]
-
         segment part =
             div [ class "columns-part", style "height" (percent part.value), style "background" part.color ] []
 
@@ -231,42 +229,150 @@ columns label all =
                 [ div [ class "column-bars" ] (List.indexedMap (barOf i) c.bars)
                 , span [ class "column-tick" ] [ text c.tick ]
                 ]
+    in
+    div [ classList [ ( "columns", True ), ( "split", List.any (\c -> List.length c.bars > 1) all ), ( "many", List.length everyBar > 24 ), ( "dense", List.length everyBar > 48 ) ], attribute "role" "group", attribute "aria-label" label ]
+        [ grid top
+        , div [ class "columns-groups" ] (List.map (yearGroup (\c -> List.length c.bars) column) (yearGroups all))
+        ]
 
-        -- 続いている同じ年の棒をまとめる
-        groups =
+
+{-| 折れ線の1点。`value` がなければ、そこで線を切る
+-}
+type alias Point =
+    { group : String, tick : String, detail : String, value : Maybe Float }
+
+
+{-| 期間ごとの値の折れ線。下端は0、上端は `top`。数字は、いちばん新しい点にだけ書く
+-}
+line : { label : String, color : String, top : Float, show : Float -> String } -> List Point -> Html msg
+line { label, color, top, show } all =
+    let
+        n =
+            List.length all
+
+        newest =
+            all
+                |> List.indexedMap Tuple.pair
+                |> List.filter (\( _, p ) -> p.value /= Nothing)
+                |> List.reverse
+                |> List.head
+                |> Maybe.map Tuple.first
+
+        -- 線が下がってきた先の数字は、線に重ならないように点の下に書く
+        falling =
+            case all |> List.filterMap .value |> List.reverse of
+                now :: before :: _ ->
+                    now < before
+
+                _ ->
+                    False
+
+        place i v =
+            String.fromFloat (toFloat i + 0.5) ++ "," ++ String.fromFloat (100 - 100 * v / top)
+
+        -- 値のない期間で切った、続いている点の列
+        runs =
             List.foldr
-                (\( i, c ) acc ->
-                    case acc of
-                        ( name, members ) :: rest ->
-                            if name == c.group then
-                                ( name, ( i, c ) :: members ) :: rest
+                (\( i, p ) acc ->
+                    case ( p.value, acc ) of
+                        ( Just v, run :: rest ) ->
+                            (place i v :: run) :: rest
 
-                            else
-                                ( c.group, [ ( i, c ) ] ) :: acc
+                        ( Just v, [] ) ->
+                            [ [ place i v ] ]
 
-                        [] ->
-                            [ ( c.group, [ ( i, c ) ] ) ]
+                        ( Nothing, _ ) ->
+                            [] :: acc
                 )
                 []
                 (List.indexedMap Tuple.pair all)
 
-        group ( name, members ) =
-            let
-                count =
-                    String.fromInt (List.length members)
-            in
-            div
-                [ class "columns-group"
-                , style "flex-grow" count
-                , style "max-width" (String.fromInt (List.sum (List.map (\( _, c ) -> 20 + 24 * List.length c.bars) members)) ++ "px")
-                ]
-                [ div [ class "columns-row" ] (List.map column members)
-                , div [ class "columns-name" ] [ text name ]
+        stroke run =
+            Svg.polyline [ A.points (String.join " " run), A.fill "none", A.stroke color, A.strokeWidth "2", A.strokeLinejoin "round", A.strokeLinecap "round", attribute "vector-effect" "non-scaling-stroke" ] []
+
+        column ( i, p ) =
+            div [ class "column", title p.detail, attribute "role" "img", attribute "aria-label" p.detail ]
+                [ div [ class "column-bars" ]
+                    [ div [ class "line-plot" ]
+                        (case p.value of
+                            Just v ->
+                                let
+                                    height =
+                                        style "bottom" (String.fromFloat (100 * v / top) ++ "%")
+                                in
+                                [ span [ class "line-dot", height, style "background" color ] []
+                                , if newest == Just i then
+                                    span [ classList [ ( "column-cap line-cap", True ), ( "below", falling ) ], height ] [ text (show v) ]
+
+                                  else
+                                    text ""
+                                ]
+
+                            Nothing ->
+                                []
+                        )
+                    ]
+                , span [ class "column-tick" ] [ text p.tick ]
                 ]
     in
-    div [ classList [ ( "columns", True ), ( "split", List.any (\c -> List.length c.bars > 1) all ), ( "many", List.length everyBar > 24 ), ( "dense", List.length everyBar > 48 ) ], attribute "role" "group", attribute "aria-label" label ]
-        [ div [ class "columns-grid" ] (List.map gridline [ 0, top / 2, top ])
-        , div [ class "columns-groups" ] (List.map group groups)
+    div [ classList [ ( "columns", True ), ( "many", n > 24 ) ], attribute "role" "group", attribute "aria-label" label ]
+        [ grid top
+        , div [ class "line-layer", style "max-width" (String.fromInt (n * periodWidth 1) ++ "px") ]
+            [ Svg.svg [ A.viewBox ("0 0 " ++ String.fromInt (max 1 n) ++ " 100"), A.preserveAspectRatio "none" ] (List.map stroke (List.filter (\run -> List.length run > 1) runs)) ]
+        , div [ class "columns-groups" ] (List.map (yearGroup (always 1) column) (yearGroups all))
+        ]
+
+
+{-| 目盛りの線（0・半分・上端）
+-}
+grid : Float -> Html msg
+grid top =
+    let
+        gridline v =
+            div [ class "columns-line", style "bottom" (String.fromFloat (100 * v / top) ++ "%") ] [ span [] [ text (String.fromInt (round v)) ] ]
+    in
+    div [ class "columns-grid" ] (List.map gridline [ 0, top / 2, top ])
+
+
+{-| 続いている同じ年の期間をまとめる。期間には、始めからの番号を付ける
+-}
+yearGroups : List { period | group : String } -> List ( String, List ( Int, { period | group : String } ) )
+yearGroups all =
+    List.foldr
+        (\( i, c ) acc ->
+            case acc of
+                ( name, members ) :: rest ->
+                    if name == c.group then
+                        ( name, ( i, c ) :: members ) :: rest
+
+                    else
+                        ( c.group, [ ( i, c ) ] ) :: acc
+
+                [] ->
+                    [ ( c.group, [ ( i, c ) ] ) ]
+        )
+        []
+        (List.indexedMap Tuple.pair all)
+
+
+{-| 1つの期間の幅の上限（px）。棒の本数で決まる
+-}
+periodWidth : Int -> Int
+periodWidth bars =
+    20 + 24 * bars
+
+
+{-| 1年分の期間を横に並べ、下に年の名前を書く
+-}
+yearGroup : (period -> Int) -> (( Int, period ) -> Html msg) -> ( String, List ( Int, period ) ) -> Html msg
+yearGroup barCount column ( name, members ) =
+    div
+        [ class "columns-group"
+        , style "flex-grow" (String.fromInt (List.length members))
+        , style "max-width" (String.fromInt (List.sum (List.map (Tuple.second >> barCount >> periodWidth) members)) ++ "px")
+        ]
+        [ div [ class "columns-row" ] (List.map column members)
+        , div [ class "columns-name" ] [ text name ]
         ]
 
 

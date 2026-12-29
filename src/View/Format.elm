@@ -1,5 +1,5 @@
 module View.Format exposing
-    ( int
+    ( fixed1, int
     , pct
     , approx
     , pixels
@@ -16,6 +16,17 @@ import Domain.Report as Report
 pixels : Float -> String
 pixels v =
     String.fromInt (round v) ++ "px"
+
+
+{-| 小数第1位まで（5 → 5.0）
+-}
+fixed1 : Float -> String
+fixed1 v =
+    let
+        tenths =
+            round (v * 10)
+    in
+    String.fromInt (tenths // 10) ++ "." ++ String.fromInt (modBy 10 tenths)
 
 
 {-| 推定した数

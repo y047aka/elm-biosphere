@@ -24,6 +24,8 @@ module Domain.Crayfish exposing
     , burrowed
     , adultsOf
     , withoutBrood
+    , bodyLength
+    , meanLength
     , brooding
     , catchRate
     , digRate
@@ -396,6 +398,39 @@ adultsOf build c =
 withoutBrood : Build -> Census -> Float
 withoutBrood build c =
     get (Adult build Active) c + get (Adult build InBurrow) c
+
+
+{-| 段階ごとの、代表の全長（cm）。
+
+1匹ずつの大きさは計算していないので、平均の大きさを示すときだけ、この値に換算する。
+生態の計算には使わない。値は仮定（docs/research/08-assumptions.md）。
+
+-}
+bodyLength : Class -> Float
+bodyLength class =
+    case class of
+        Juvenile ->
+            2.5
+
+        Subadult ->
+            5
+
+        Adult Medium _ ->
+            7
+
+        Adult Large _ ->
+            9
+
+
+{-| 平均の全長（cm）。1匹もいなければ Nothing
+-}
+meanLength : Census -> Maybe Float
+meanLength c =
+    if total c > 0 then
+        Just (foldl (\class n sum -> sum + n * bodyLength class) 0 c / total c)
+
+    else
+        Nothing
 
 
 {-| 大きさによる捕れやすさの偏り
