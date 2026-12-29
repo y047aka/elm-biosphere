@@ -5,13 +5,13 @@ module View.SkillTree exposing (Config, view)
 -}
 
 import Domain.Management as M
-import Domain.Pond exposing (Site(..))
+import Domain.Pond exposing (Site)
 import Domain.Skill as Skill exposing (Branch(..), Deed(..), Skill)
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, p, span, text)
 import Html.Attributes exposing (attribute, class, classList, disabled, style)
 import Html.Events exposing (onClick)
-import Svg exposing (Svg)
+import Svg
 import Svg.Attributes as A
 
 

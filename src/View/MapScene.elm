@@ -13,7 +13,7 @@ import Axis3d
 import BoundingBox3d
 import Camera3d exposing (Camera3d)
 import Direction3d
-import Domain.Calendar exposing (Season(..))
+import Domain.Calendar exposing (Season)
 import Domain.Pond as Pond exposing (Site(..))
 import Html exposing (Html)
 import Html.Attributes as H

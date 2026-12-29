@@ -367,6 +367,7 @@ continuous =
         [ box Metal ( 0.86, 0.48, 0.44 ) ]
 
 
+
 -- RECOVERY AIDS
 
 
@@ -450,6 +451,7 @@ tubSpots site =
 
         LakePond ->
             [ ( 4.3, -6.95 ), ( 5.5, -7.05 ), ( 8.7, -6.95 ) ]
+
 
 
 -- PEOPLE

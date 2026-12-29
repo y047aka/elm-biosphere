@@ -195,6 +195,7 @@ type alias SeasonStart =
     }
 
 
+
 -- RECORDS
 
 
@@ -334,6 +335,7 @@ haulAll w =
     List.foldl (Tuple.first >> haulAt) w (WaterDict.toList w.traps)
 
 
+
 -- INIT
 
 
@@ -431,6 +433,7 @@ init site opening carried seedValue =
         |> (\w -> { w | carp = 0 })
         |> (\w -> { w | seasonStart = seasonStartOf w })
         |> recordSnapshot
+
 
 
 -- QUERIES
@@ -618,6 +621,7 @@ room w =
 carpCrowd : World -> Float
 carpCrowd w =
     toFloat w.carp / room w
+
 
 
 -- DAILY STEP
@@ -1049,6 +1053,7 @@ shelter doy w =
             |> bump WaterScorpion Restoring.tubScorpion
 
 
+
 -- WATER MANAGEMENT
 
 
@@ -1145,6 +1150,7 @@ comeBack w =
     }
 
 
+
 -- PLANTS
 
 
@@ -1182,6 +1188,7 @@ sight w =
 turbidity : World -> Float
 turbidity w =
     Water.turbidity w.clarity
+
 
 
 -- WEEKLY
@@ -1229,6 +1236,7 @@ recordSnapshot w =
             }
                 :: w.history
     }
+
 
 
 -- STORIES
@@ -1476,6 +1484,7 @@ signs season days caught w =
     }
 
 
+
 -- COMMANDS
 
 
@@ -1492,6 +1501,7 @@ apply cmd w =
 narrateCommand : World -> List Story -> ( World, List Story )
 narrateCommand w stories =
     ( { w | told = w.told ++ List.filter (\s -> s == CarpReleased || s == CatchRules) stories }, stories )
+
 
 
 -- SKILLS
@@ -2160,6 +2170,7 @@ refreshPlan w =
         w
 
 
+
 -- LEAVING
 
 
@@ -2168,6 +2179,7 @@ refreshPlan w =
 leave : World -> World
 leave w =
     { w | traps = WaterDict.empty, shifted = [], fence = [], plan = Nothing }
+
 
 
 -- FENCES

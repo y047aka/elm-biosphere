@@ -6,25 +6,22 @@ module Main exposing (main)
 import Browser
 import Browser.Dom
 import Browser.Events
-import Dict
 import Domain.Activity as Activity
 import Domain.Calendar as Calendar exposing (Date, Season(..))
-import Domain.Catches as Catches exposing (Catches, Means(..))
+import Domain.Catches as Catches
 import Domain.Command exposing (Command(..))
-import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), State(..))
+import Domain.Crayfish as Crayfish
 import Domain.Management as M exposing (Method(..), Tool(..), TrapKind(..))
-import Domain.Water as Water exposing (Winter(..))
-import Domain.Trap as Trap
-import Domain.WaterDict as WaterDict
-import Domain.Natives as Natives exposing (Native(..))
+import Domain.Natives as Natives
 import Domain.Pair as Pair exposing (Pair)
 import Domain.Pond as Pond exposing (Cell, Footing(..), Site, WaterCell)
-import Domain.Progress as Progress exposing (Aim(..), Phase(..))
+import Domain.Progress as Progress exposing (Aim(..))
 import Domain.Report as Report exposing (Report)
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Story(..))
-import Domain.Trouble as Trouble
-import Domain.Waterway as Waterway
+import Domain.Trap as Trap
+import Domain.Water as Water exposing (Winter(..))
+import Domain.WaterDict as WaterDict
 import Domain.World as World exposing (World)
 import Html exposing (Html, button, div, h1, h2, h3, p, span, text)
 import Html.Attributes exposing (attribute, class, classList, style, title)
@@ -34,9 +31,14 @@ import Json.Decode
 import Process
 import Task
 import View.Charts as Charts
+import View.Format as Format
+import View.Harvest as Harvest
 import View.Layer as Layer exposing (Layer)
 import View.MapScene as MapScene exposing (Condition)
-import View.PondScene as PondScene exposing (Carrying(..))
+import View.Overlay as Overlay exposing (Carrying(..))
+import View.PondScene as PondScene
+import View.Report as ReportView
+import View.Scene.Frame as Frame
 import View.Scene.Ground as Ground
 import View.Scene.Palette as Palette
 import View.SkillTree as SkillTree
@@ -180,12 +182,12 @@ type alias Model =
     , hover : Maybe Cell -- 動かしているものの行き先
     , carrying : Maybe Carrying -- ドラッグで動かしている罠・囲い
     , pondRect : Maybe { x : Float, y : Float, width : Float } -- タッチの座標からマスを求めるための池の位置
-    , popups : List PondScene.Popup
+    , popups : List Overlay.Popup
     , looks : Looks
     , layout : Layout
     , map : Map
-    , place : Maybe PondScene.Place -- 谷の風景（まだ作っていなければ Nothing）
-    , stage : PondScene.Stage
+    , place : Maybe Frame.Place -- 谷の風景（まだ作っていなければ Nothing）
+    , stage : Frame.Stage
     , panel : Panel -- 開いている画面（開いている間は時間が止まる）
     , layer : Maybe Layer -- 池に重ねて見ている情報
     , choosingLayer : Bool -- 情報レイヤーの一覧を開いているか
@@ -223,7 +225,7 @@ init flags =
 
 {-| 地図の画面。`place` は、作ってあればその池の風景
 -}
-titled : Map -> Date -> Maybe PondScene.Place -> Site -> Skill.Kit -> Flags -> Model
+titled : Map -> Date -> Maybe Frame.Place -> Site -> Skill.Kit -> Flags -> Model
 titled map opening place site kit flags =
     let
         ( layout, stage ) =
@@ -327,7 +329,7 @@ enter greeting opening kit site model =
                     p
 
                 _ ->
-                    PondScene.prepare valley
+                    Frame.prepare valley
 
         fresh =
             titled model.map opening (Just place) site kit next
@@ -420,30 +422,29 @@ recorded model =
                     "回復の目標を達成しました"
 
                 else
-                    "ザリガニを" ++ int (World.totalCaught w) ++ "匹捕獲しました"
+                    "ザリガニを" ++ Format.int (World.totalCaught w) ++ "匹捕獲しました"
             , done = allSettled model
             }
     in
     { map | records = List.map fresh (tended model) ++ List.filter (\old -> List.all (\w -> w.site /= old.site) (tended model)) map.records }
 
 
-
 {-| ステージごとの、谷の写し方
 -}
-shotOf : Site -> PondScene.Shot
+shotOf : Site -> Frame.Shot
 shotOf site =
     case site of
         Pond.TerracePond ->
-            PondScene.Upper
+            Frame.Upper
 
         Pond.ValleyPond ->
-            PondScene.Lower
+            Frame.Lower
 
         Pond.FringePond ->
-            PondScene.Both
+            Frame.Both
 
         Pond.LakePond ->
-            PondScene.Both
+            Frame.Both
 
 
 {-| 画面の形に合わせたパネルの置き方。どの形でも、池を画面いっぱいに描き、上端にだけ表示を重ねる
@@ -457,12 +458,12 @@ type Layout
 {-| 画面の大きさから、パネルの置き方と池の写し方を決める。
 パネルの高さは docs/index.html の CSS（.wide・.low・.tall）と揃えること
 -}
-arrange : PondScene.Shot -> Flags -> ( Layout, PondScene.Stage )
+arrange : Frame.Shot -> Flags -> ( Layout, Frame.Stage )
 arrange shot screen =
     let
         on layout top bottom =
             ( layout
-            , PondScene.stage shot { width = screen.width, height = screen.height, top = top, bottom = bottom, pixelRatio = screen.pixelRatio }
+            , Frame.stage shot { width = screen.width, height = screen.height, top = top, bottom = bottom, pixelRatio = screen.pixelRatio }
             )
     in
     if screen.width < 0.95 * screen.height || screen.width < 700 then
@@ -576,7 +577,7 @@ update msg model =
 
         PrepareFirstPond ->
             if model.place == Nothing && model.screen == MapScreen && model.map.journey == Nothing then
-                ( { model | place = Just (PondScene.prepare (Ground.valleyOf Pond.firstSite)) }, loadLooks (Ground.valleyOf Pond.firstSite) )
+                ( { model | place = Just (Frame.prepare (Ground.valleyOf Pond.firstSite)) }, loadLooks (Ground.valleyOf Pond.firstSite) )
 
             else
                 ( model, Cmd.none )
@@ -685,68 +686,13 @@ update msg model =
             ( { model | hover = cell }, Cmd.none )
 
         ClickCell cell ->
-            click cell model
+            ( click cell model, Cmd.none )
 
         PressCell cell ->
-            -- 罠や囲いのあるマスで押したら、ドラッグを始める（そのまま離せば普通のクリック）
-            case ( model.carrying, Pond.water cell, worldAt cell model ) of
-                ( Nothing, Just c, Just w ) ->
-                    if WaterDict.member c w.traps then
-                        ( { model | carrying = Just (CarryTrap c), hover = Just cell }, Cmd.none )
-
-                    else if World.insideFence c w then
-                        ( { model | carrying = Just (CarryFence c), hover = Just cell }, Cmd.none )
-
-                    else
-                        ( model, Cmd.none )
-
-                _ ->
-                    ( model, Cmd.none )
+            ( press cell model, Cmd.none )
 
         DropOnCell cell ->
-            let
-                released =
-                    { model | carrying = Nothing }
-
-                home =
-                    case model.carrying of
-                        Just (CarryTrap from) ->
-                            Pond.siteOf (Pond.cellOf from)
-
-                        Just (CarryFence from) ->
-                            Pond.siteOf (Pond.cellOf from)
-
-                        Nothing ->
-                            Pond.siteOf cell
-            in
-            if Pond.siteOf cell /= home then
-                ( { released | toast = Just { text = "動かせるのは、同じ池の中だけです", age = 0 } }, Cmd.none )
-
-            else
-                case ( model.carrying, Pond.water cell ) of
-                    ( Just (CarryTrap from), Just to ) ->
-                        if from == to then
-                            -- 同じマスで離した：クリックとして扱う（click イベントが続いて届く）
-                            ( released, Cmd.none )
-
-                        else
-                            ( command (MoveTrap from to) Nothing released, Cmd.none )
-
-                    ( Just (CarryTrap _), Nothing ) ->
-                        ( { released | toast = Just { text = M.refusalText M.NotSubmerged, age = 0 } }, Cmd.none )
-
-                    ( Just (CarryFence from), Just to ) ->
-                        if from == to then
-                            ( released, Cmd.none )
-
-                        else
-                            ( command (MoveFence from to) Nothing released, Cmd.none )
-
-                    ( Just (CarryFence _), Nothing ) ->
-                        ( { released | toast = Just { text = M.refusalText M.NotShallow, age = 0 } }, Cmd.none )
-
-                    _ ->
-                        ( model, Cmd.none )
+            ( drop cell model, Cmd.none )
 
         DropOutside ->
             -- 池の絵の外で離した：罠も囲いも元の場所のまま
@@ -758,10 +704,10 @@ update msg model =
         TouchStartCell cell ->
             -- 指で罠や囲いに触れた：ドラッグを始め、指の座標をマスに直すために池の位置を測る
             let
-                ( m, _ ) =
-                    update (PressCell cell) model
+                pressed =
+                    press cell model
             in
-            ( { m | hover = Just cell }, Task.attempt GotPondRect (Browser.Dom.getElement "pond-svg") )
+            ( { pressed | hover = Just cell }, Task.attempt GotPondRect (Browser.Dom.getElement "pond-svg") )
 
         GotPondRect result ->
             case result of
@@ -775,38 +721,7 @@ update msg model =
             ( { model | hover = touchedCell model ( px, py ) }, Cmd.none )
 
         TouchEndAt px py ->
-            let
-                lifted =
-                    case model.carrying of
-                        Just (CarryTrap from) ->
-                            Just from
-
-                        Just (CarryFence from) ->
-                            Just from
-
-                        _ ->
-                            Nothing
-            in
-            case ( lifted, touchedCell model ( px, py ) ) of
-                ( Just from, Just cell ) ->
-                    if Pond.cellOf from == cell then
-                        -- 指を動かさずに離した：タップ（クリックと同じ）
-                        update (ClickCell cell) { model | carrying = Nothing }
-
-                    else
-                        update (DropOnCell cell) model
-
-                ( Just from, Nothing ) ->
-                    if model.pondRect == Nothing then
-                        -- 池の位置をまだ測れていない（すばやいタップ）：タップとして扱う
-                        update (ClickCell (Pond.cellOf from)) { model | carrying = Nothing }
-
-                    else
-                        -- 池の外で離した
-                        update DropOutside model
-
-                _ ->
-                    ( { model | carrying = Nothing }, Cmd.none )
+            ( liftFinger (touchedCell model ( px, py )) model, Cmd.none )
 
         Issue cmd ->
             ( command cmd Nothing model, Cmd.none )
@@ -857,72 +772,143 @@ holdsTrap c w =
 
 {-| 池を押したとき：罠があれば回収する。ほかの所では、操作のしかたを知らせる
 -}
-click : Cell -> Model -> ( Model, Cmd Msg )
+click : Cell -> Model -> Model
 click cell model =
     let
         site =
             Pond.siteOf cell
+
+        fenced =
+            Maybe.map2 World.insideFence (Pond.water cell) (worldAt cell model) == Just True
+
+        trapped =
+            Maybe.map2 (\c w -> WaterDict.member c w.traps) (Pond.water cell) (worldAt cell model) == Just True
     in
-    if Maybe.map2 holdsTrap (Pond.water cell) (worldAt cell model) == Just True then
-        case Pond.water cell of
-            Just c ->
-                ( command (Haul c) (Just cell) model, Cmd.none )
+    case ( Pond.water cell, Maybe.map2 holdsTrap (Pond.water cell) (worldAt cell model) ) of
+        ( Just c, Just True ) ->
+            command (Haul c) (Just cell) model
 
-            Nothing ->
-                ( model, Cmd.none )
+        ( water, _ ) ->
+            if model.partner /= Nothing then
+                if fenced then
+                    notify "水草の囲いです。ドラッグで動かせます" model
 
-    else if model.partner /= Nothing then
-        ( { model
-            | toast =
-                Just
-                    { text =
-                        case ( Pond.water cell, worldAt cell model ) of
-                            ( Just c, Just w ) ->
-                                if World.insideFence c w then
-                                    "水草の囲いです。ドラッグで動かせます"
-
-                                else if WaterDict.member c w.traps then
-                                    "罠はドラッグで動かせます。別の池へは、名札の「＋」で回します"
-
-                                else
-                                    "ここでは、捕獲は仲間と罠に任せています"
-
-                            _ ->
-                                "ここでは、捕獲は仲間と罠に任せています"
-                    , age = 0
-                    }
-          }
-        , Cmd.none
-        )
-
-    else if model.world.site /= site then
-        ( { model
-            | toast =
-                Just
-                    { text =
-                        case site of
-                            Pond.TerracePond ->
-                                "棚田の小さな池です。いまは谷あいのため池を手入れしています"
-
-                            _ ->
-                                Pond.siteName site ++ "は、この池の次に手入れします"
-                    , age = 0
-                    }
-          }
-        , Cmd.none
-        )
-
-    else
-        case Pond.water cell of
-            Nothing ->
-                ( model, Cmd.none )
-
-            Just c ->
-                if World.insideFence c model.world then
-                    ( { model | toast = Just { text = "水草の囲いです。ドラッグで動かせます", age = 0 } }, Cmd.none )
+                else if trapped then
+                    notify "罠はドラッグで動かせます。別の池へは、名札の「＋」で回します" model
 
                 else
-                    ( { model | toast = Just { text = "WASD・矢印キーで歩くと、進む先のザリガニを探ります", age = 0 } }, Cmd.none )
+                    notify "ここでは、捕獲は仲間と罠に任せています" model
+
+            else if model.world.site /= site then
+                case site of
+                    Pond.TerracePond ->
+                        notify "棚田の小さな池です。いまは谷あいのため池を手入れしています" model
+
+                    _ ->
+                        notify (Pond.siteName site ++ "は、この池の次に手入れします") model
+
+            else if water == Nothing then
+                model
+
+            else if fenced then
+                notify "水草の囲いです。ドラッグで動かせます" model
+
+            else
+                notify "WASD・矢印キーで歩くと、進む先のザリガニを探ります" model
+
+
+{-| 罠や囲いのあるマスで押したら、ドラッグを始める（そのまま離せば普通のクリック）
+-}
+press : Cell -> Model -> Model
+press cell model =
+    case ( model.carrying, Pond.water cell, worldAt cell model ) of
+        ( Nothing, Just c, Just w ) ->
+            if WaterDict.member c w.traps then
+                { model | carrying = Just (CarryTrap c), hover = Just cell }
+
+            else if World.insideFence c w then
+                { model | carrying = Just (CarryFence c), hover = Just cell }
+
+            else
+                model
+
+        _ ->
+            model
+
+
+{-| 動かしているものを、そのマスで離す。動かせるのは、同じ池の中だけ
+-}
+drop : Cell -> Model -> Model
+drop cell model =
+    let
+        released =
+            { model | carrying = Nothing }
+
+        home =
+            model.carrying |> Maybe.map (Overlay.carriedFrom >> Pond.cellOf >> Pond.siteOf)
+    in
+    case model.carrying of
+        Nothing ->
+            model
+
+        Just carried ->
+            if home /= Just (Pond.siteOf cell) then
+                notify "動かせるのは、同じ池の中だけです" released
+
+            else if Pond.cellOf (Overlay.carriedFrom carried) == cell then
+                -- 同じマスで離した：クリックとして扱う（click イベントが続いて届く）
+                released
+
+            else
+                case ( carried, Pond.water cell ) of
+                    ( CarryTrap from, Just to ) ->
+                        command (MoveTrap from to) Nothing released
+
+                    ( CarryTrap _, Nothing ) ->
+                        notify (M.refusalText M.NotSubmerged) released
+
+                    ( CarryFence from, Just to ) ->
+                        command (MoveFence from to) Nothing released
+
+                    ( CarryFence _, Nothing ) ->
+                        notify (M.refusalText M.NotShallow) released
+
+
+{-| 指を離した。`touched` は、指の下のマス
+-}
+liftFinger : Maybe Cell -> Model -> Model
+liftFinger touched model =
+    let
+        released =
+            { model | carrying = Nothing }
+    in
+    case ( Maybe.map Overlay.carriedFrom model.carrying, touched ) of
+        ( Just from, Just cell ) ->
+            if Pond.cellOf from == cell then
+                -- 指を動かさずに離した：タップ（クリックと同じ）
+                click cell released
+
+            else
+                drop cell model
+
+        ( Just from, Nothing ) ->
+            if model.pondRect == Nothing then
+                -- 池の位置をまだ測れていない（すばやいタップ）：タップとして扱う
+                click (Pond.cellOf from) released
+
+            else
+                -- 池の外で離した
+                released
+
+        _ ->
+            released
+
+
+{-| 画面の下に、短い知らせを出す
+-}
+notify : String -> Model -> Model
+notify words model =
+    { model | toast = Just { text = words, age = 0 } }
 
 
 command : Command -> Maybe Cell -> Model -> Model
@@ -992,7 +978,7 @@ command cmd spotted model =
             receive stories { after | popups = popups, toast = toast }
 
         Err refusal ->
-            { model | toast = Just { text = M.refusalText refusal, age = 0 } }
+            notify (M.refusalText refusal) model
 
 
 tending : Pair -> Model -> Model
@@ -1130,7 +1116,6 @@ advance dt model =
         model
 
 
-
 {-| 自分の人物を動かし、捕れたマスに波紋と数を出す
 -}
 walkOn : Float -> Model -> Model
@@ -1222,7 +1207,6 @@ subscriptions model =
                 -- 池の外で離したらドラッグをやめる
                 Browser.Events.onMouseUp (Json.Decode.succeed DropOutside)
         ]
-
 
 
 {-| WASDと矢印キー。日本語入力や配列によらないよう、キーの場所（`code`）で見分ける。
@@ -1465,8 +1449,8 @@ reportTab ago model =
                         text ""
 
                       else
-                        div [ class "panel" ] [ reportTable w r ]
-                    , harvestNow w
+                        div [ class "panel" ] [ ReportView.reportTable w r ]
+                    , Harvest.harvestNow w
                     , remainingPanel w
                     , goalsPanel model
                     , div [ class "stack" ] [ conditionPanel w, belongingsPanel w ]
@@ -1485,10 +1469,10 @@ reportTab ago model =
                             text ""
 
                           else
-                            reportTable w r
+                            ReportView.reportTable w r
                          )
-                            :: List.map (\t -> p [] [ text t ]) (Report.changes r) ++ reportTroubles r)
-                    , harvestAt r w
+                            :: List.map (\t -> p [] [ text t ]) (Report.changes r) ++ ReportView.reportTroubles r)
+                    , Harvest.harvestAt r w
                     ]
                 ]
 
@@ -1530,67 +1514,7 @@ pairPanel reportOf model =
         text ""
 
     else
-        div [ class "panel pair-panel" ] [ pairTable (List.filterMap (\w -> reportOf w |> Maybe.map (Tuple.pair w)) (tended model)) ]
-
-
-pairTable : List ( World, Report ) -> Html Msg
-pairTable columns =
-    let
-        row label cell =
-            Html.tr [] (Html.th [] [ text label ] :: List.map (\( w, r ) -> Html.td [] [ text (cell w r) ]) columns)
-
-        change unit pick _ r =
-            String.fromInt (pick r.start) ++ " → " ++ String.fromInt (pick r.end) ++ unit
-
-        about_ n =
-            Maybe.map String.fromInt n |> Maybe.withDefault "–"
-
-        climbed =
-            columns
-                |> List.filter (\( w, _ ) -> w.waterway /= Nothing && World.knows InflowSurvey w)
-                |> List.map (\( _, r ) -> ( r.end.entered - r.start.entered, Catches.got ByWaterway r.caught |> Crayfish.total ))
-                |> List.head
-
-        season =
-            List.head columns |> Maybe.map (\( _, r ) -> Calendar.seasonLabel r.season) |> Maybe.withDefault ""
-    in
-    div [ class "season-report" ]
-        [ Html.table [ class "pair-table" ]
-            [ Html.thead [] [ Html.tr [] (Html.th [] [] :: List.map (\( w, _ ) -> Html.th [] [ text (Pond.siteName w.site) ]) columns) ]
-            , Html.tbody []
-                [ row "池の回復" (change "%" .recovery)
-                , row "水草" (change "%" .plantCover)
-                , row "透明度" (change "cm" .transparency)
-                , if List.any (\( _, r ) -> r.end.remaining /= Nothing) columns then
-                    row "残りの推定" (\_ r -> about_ r.start.remaining ++ " → " ++ about_ r.end.remaining ++ "匹")
-
-                  else
-                    text ""
-                , row (season ++ "の捕獲") (\_ r -> int (Catches.total r.caught - Crayfish.total (Catches.got ByWaterway r.caught)) ++ "匹")
-                , if List.any (\( _, r ) -> Catches.byAnimals r.caught >= 0.5) columns then
-                    row "うち、コイ・サギによる捕食" (\_ r -> int (Catches.byAnimals r.caught) ++ "匹")
-
-                  else
-                    text ""
-                , if List.any (\( w, r ) -> World.knows LandSurvey w && r.end.strayed > r.start.strayed) columns then
-                    row "陸へ逃げた" (\_ r -> String.fromInt (r.end.strayed - r.start.strayed) ++ "匹")
-
-                  else
-                    text ""
-                ]
-            ]
-        , case climbed of
-            Just ( entered, netted ) ->
-                p [ class "report-caught" ]
-                    [ text "🌾 水路を上って小さな池に入った "
-                    , Html.strong [] [ text (String.fromInt entered ++ "匹") ]
-                    , text "　網で捕獲した "
-                    , Html.strong [] [ text (int netted ++ "匹") ]
-                    ]
-
-            Nothing ->
-                text ""
-        ]
+        div [ class "panel pair-panel" ] [ ReportView.pairTable (List.filterMap (\w -> reportOf w |> Maybe.map (Tuple.pair w)) (tended model)) ]
 
 
 {-| 区切りの知らせを閉じて続けたあとも、レポートから次へ進めるボタン
@@ -1638,7 +1562,7 @@ treeButton w =
 
           else
             text ""
-        , div [ class "ware-progress", style "width" (pct (World.nextPoint w).progress) ] []
+        , div [ class "ware-progress", style "width" (Format.pct (World.nextPoint w).progress) ] []
         ]
 
 
@@ -1916,8 +1840,8 @@ mapView model =
             in
             button
                 [ classList [ ( "map-pin", True ), ( "selected", site == map.selected ) ]
-                , style "left" (pixels at.x)
-                , style "top" (pixels at.y)
+                , style "left" (Format.pixels at.x)
+                , style "top" (Format.pixels at.y)
                 , attribute "aria-pressed" (if site == map.selected then "true" else "false")
                 , onClick (SelectPond site)
                 ]
@@ -1952,11 +1876,6 @@ mapView model =
                             []
                )
         )
-
-
-pixels : Float -> String
-pixels v =
-    String.fromInt (round v) ++ "px"
 
 
 recordOf : Site -> Map -> Maybe Record
@@ -2117,7 +2036,7 @@ catchesView worlds =
                     known ->
                         let
                             count pick =
-                                approx (List.sum (List.map pick known))
+                                Format.approx (List.sum (List.map pick known))
                         in
                         [ span [ class "pill-note" ] [ text ("残り 大人約" ++ count Crayfish.adultsTotal ++ "・子ども約" ++ count Crayfish.immature ++ "匹") ] ]
 
@@ -2135,18 +2054,11 @@ catchesView worlds =
         ]
         [ div [ class "catches-head" ]
             [ span [] [ text "🦞 捕獲", span [ class "caught-word" ] [ text "したザリガニ" ] ]
-            , span [] [ span [ class "num" ] [ text (int (List.sum (List.map World.totalCaught worlds))) ], text "匹", span [ class "pill-more", attribute "aria-hidden" "true" ] [ text " ›" ] ]
+            , span [] [ span [ class "num" ] [ text (Format.int (List.sum (List.map World.totalCaught worlds))) ], text "匹", span [ class "pill-more", attribute "aria-hidden" "true" ] [ text " ›" ] ]
             ]
         , line "catches-sub" (lastWeek ++ remaining)
         , line "weekly-bars" (List.map bar (List.reverse weeks))
         ]
-
-
-{-| 推定した数
--}
-approx : Float -> String
-approx =
-    Report.approximate >> String.fromInt
 
 
 {-| 時間を止めずに知らせるできごとを、8日（約8秒）のあいだ1行ずつ、3つまで出す。押すと解説が開く。
@@ -2199,37 +2111,10 @@ conditionPanel w =
         , div [ class "stat", title "表層水温。ザリガニの活性を左右します" ]
             [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃（ザリガニは" ++ activityText ++ "）") ]
         , div [ class "stat", title "水の透明度。ザリガニやコイが泥をかき回すと濁り、水草が戻ると澄みます。濁ると光が届かず水草が育ちにくくなります" ]
-            [ text ("🌊 " ++ Water.label w.water ++ "・水は" ++ clarityText (World.transparency w)) ]
+            [ text ("🌊 " ++ Water.label w.water ++ "・水は" ++ Format.clarityText (World.transparency w)) ]
         , div [ class "stat", title "濁っているほど、手や網で探るときにザリガニを見つけにくくなります" ]
-            [ text ("🔍 透明度 " ++ String.fromInt (round (World.transparency w)) ++ "cm・見つけやすさは" ++ sightText (World.sight w)) ]
+            [ text ("🔍 透明度 " ++ String.fromInt (round (World.transparency w)) ++ "cm・見つけやすさは" ++ Format.sightText (World.sight w)) ]
         ]
-
-
-sightText : Float -> String
-sightText sight =
-    if sight < 0.9 then
-        "低い"
-
-    else if sight < 1.2 then
-        "ふつう"
-
-    else
-        "高い"
-
-
-clarityText : Float -> String
-clarityText cm =
-    if cm < 30 then
-        "泥色"
-
-    else if cm < 60 then
-        "濁っている"
-
-    else if cm < 100 then
-        "やや澄んでいる"
-
-    else
-        "底まで見える"
 
 
 touchedCell : Model -> ( Float, Float ) -> Maybe Cell
@@ -2245,7 +2130,6 @@ toastView model =
 
         Nothing ->
             text ""
-
 
 
 {-| いまの持ち物と、池の中の模型1つが何匹を表すか
@@ -2316,284 +2200,8 @@ belongingsPanel w =
         ]
 
 
-pct : Float -> String
-pct ratio =
-    String.fromFloat (100 * clamp 0 1 ratio) ++ "%"
-
-
 
 -- PANELS
-
-
-{-| 積み上げグラフの1層。色と名前と、週ごとの記録から値を取り出す関数
--}
-type alias Stack record =
-    { name : String, color : String, pick : record -> Float }
-
-
-{-| 手段の色。隣り合う色が、色覚の違いによらず見分けられる並びにしてある（順番を変えたら、確かめなおす）
--}
-meansLayers : List (Stack Catches)
-meansLayers =
-    let
-        color means =
-            case means of
-                ByHand ->
-                    "#257de0"
-
-                ByNet ->
-                    "#f47230"
-
-                ByClub ->
-                    "#00b894"
-
-                ByDigging ->
-                    "#f2a600"
-
-                ByTrap ->
-                    "#ee7fac"
-
-                ByDerby ->
-                    "#008a17"
-
-                ByDraining ->
-                    "#6a4ce2"
-
-                ByWaterway ->
-                    "#ec4647"
-
-                ByCarp ->
-                    "#0096a8"
-
-                ByEgrets ->
-                    "#8aa800"
-    in
-    List.map (\means -> { name = Catches.label means, color = color means, pick = Catches.got means >> Crayfish.total }) Catches.allMeans
-
-
-sizeLayers : List (Stack Crayfish.Census)
-sizeLayers =
-    [ { name = "稚ザリ", color = "#eda092", pick = Crayfish.get Juvenile }
-    , { name = "S", color = "#df6f5e", pick = Crayfish.get Subadult }
-    , { name = "M", color = "#bd3a30", pick = Crayfish.adultsOf Medium }
-    , { name = "L", color = "#7d1010", pick = Crayfish.adultsOf Large }
-    ]
-
-
-{-| 積み上げグラフと凡例（いまの数と割合）。`records` は古い順。凡例は、グラフの積み上げと同じく上から並べる
--}
-layeredChart : String -> List (Stack record) -> List ( String, Int ) -> List record -> Html Msg
-layeredChart name layers counts records =
-    let
-        used =
-            present counts layers
-    in
-    div [ class "crayfish-chart" ]
-        [ div [ style "height" "110px" ]
-            [ Charts.stacked { w = 240, h = 110, label = name } (List.map (\layer -> { color = layer.color, values = List.map layer.pick records }) used) ]
-        , legend used counts
-        ]
-
-
-{-| 1匹でも数えた層だけ
--}
-present : List ( String, Int ) -> List (Stack record) -> List (Stack record)
-present counts =
-    List.filter (\layer -> countOf layer.name counts > 0)
-
-
-countOf : String -> List ( String, Int ) -> Int
-countOf name counts =
-    counts |> List.filter (\( n, _ ) -> n == name) |> List.map Tuple.second |> List.sum
-
-
-{-| 凡例：層の名前・数・割合。グラフの積み上げと同じく上から並べる
--}
-legend : List (Stack record) -> List ( String, Int ) -> Html Msg
-legend layers counts =
-    let
-        whole =
-            List.sum (List.map Tuple.second counts)
-
-        row layer =
-            div [ class "legend-group" ]
-                [ span [ class "legend-item legend-name" ] [ span [ class "swatch", style "background" layer.color ] [], text layer.name ]
-                , span [ class "num legend-total" ] [ text (String.fromInt (countOf layer.name counts) ++ "匹") ]
-                , span [ class "num" ] [ text (int (100 * toFloat (countOf layer.name counts) / toFloat (max 1 whole)) ++ "%") ]
-                ]
-    in
-    div [ class "chart-legend" ] (List.map row (List.reverse layers))
-
-
-{-| 期間ごとの捕獲数。上は大きさごとに月別、下は手段ごとに季節別（大きさで棒を分ける）。凡例の数は、これまでの合計
--}
-harvestPanel : { title : String, ongoing : Bool } -> World.Harvest -> Html Msg
-harvestPanel { title, ongoing } harvest =
-    let
-        -- 続けて遊んで長くなったら、棒が細くなりすぎないように新しい6年分だけを描く
-        seasons =
-            List.reverse (List.take 24 harvest.seasons)
-
-        months =
-            List.reverse (List.take 72 harvest.months)
-
-        nameOf r =
-            String.fromInt r.year ++ "年目の" ++ Calendar.seasonLabel r.season
-
-        monthOf m =
-            String.fromInt (Calendar.month m.lastDay) ++ "月"
-
-        yearOf m =
-            String.fromInt (Calendar.gameYear m.lastDay) ++ "年目"
-
-        meansCounts caught =
-            Catches.table caught |> List.map (Tuple.mapBoth Catches.label .total)
-
-        sizesOf row =
-            [ ( "稚ザリ", row.juvenile ), ( "S", row.subadult ), ( "M", row.medium ), ( "L", row.large ) ]
-
-        sizeCounts caught =
-            sizesOf (Catches.sumRows (Catches.table caught))
-
-        listed counts =
-            counts |> List.filter (\( _, n ) -> n > 0) |> List.map (\( n, k ) -> n ++ String.fromInt k) |> String.join "・"
-
-        whole =
-            Catches.sumRows (Catches.table harvest.caught)
-
-        detailOf name sum counts =
-            name
-                ++ "："
-                ++ String.fromInt sum
-                ++ "匹"
-                ++ (if sum > 0 then
-                        "（" ++ listed counts ++ "）"
-
-                    else
-                        ""
-                   )
-
-        totalOf caught =
-            (Catches.sumRows (Catches.table caught)).total
-
-        -- 季節ごとに、大きさ別の棒を並べ、それぞれを手段で積み上げる
-        meansBySeason =
-            let
-                used =
-                    present (meansCounts harvest.caught) meansLayers
-
-                colored =
-                    List.map2 Tuple.pair Catches.allMeans meansLayers
-                        |> List.filter (\( _, layer ) -> List.member layer.name (List.map .name used))
-
-                bar caught size ( _, n ) =
-                    { name = String.left 1 size.name
-                    , sum = n
-                    , parts = List.map (\( means, layer ) -> { color = layer.color, value = size.pick (Catches.got means caught) }) colored
-                    }
-
-                column r =
-                    { group = String.fromInt r.year ++ "年目"
-                    , tick = Calendar.seasonLabel r.season
-                    , detail = detailOf (nameOf r) (totalOf r.caught) (sizeCounts r.caught)
-                    , bars = List.map2 (bar r.caught) sizeLayers (sizeCounts r.caught)
-                    }
-            in
-            div [ class "harvest-chart harvest-seasons" ]
-                [ span [ class "section-label" ] [ text "手段ごと（季節別）" ]
-                , span [ class "hint" ] [ text "　左から稚ザリ・S・M・L" ]
-                , Charts.columns "手段ごとの、季節別・大きさ別の捕獲数" (List.map column seasons)
-                , countsLine used (meansCounts harvest.caught)
-                ]
-
-        sizesByMonth =
-            let
-                column m =
-                    { group = yearOf m
-                    , tick = String.fromInt (Calendar.month m.lastDay)
-                    , detail = detailOf (yearOf m ++ "の" ++ monthOf m) (totalOf m.caught) (sizeCounts m.caught)
-                    , bars =
-                        [ { name = ""
-                          , sum = totalOf m.caught
-                          , parts = List.map (\layer -> { color = layer.color, value = layer.pick (Catches.census m.caught) }) sizeLayers
-                          }
-                        ]
-                    }
-            in
-            div [ class "harvest-chart harvest-months" ]
-                [ span [ class "section-label" ] [ text "大きさごと（月別）" ]
-                , Charts.columns "大きさごとの、月別の捕獲数" (List.map column months)
-                , countsLine sizeLayers (sizeCounts harvest.caught)
-                ]
-
-        -- 色の見本を兼ねて、これまでの合計を横に並べる
-        countsLine layers counts =
-            let
-                count layer =
-                    span [ class "legend-item" ]
-                        [ span [ class "swatch", style "background" layer.color ] [], text layer.name, span [ class "num" ] [ text (String.fromInt (countOf layer.name counts)) ] ]
-            in
-            div [ class "legend-items counts-line" ] (List.map count layers)
-
-        notes =
-            [ if List.length harvest.seasons > 24 then
-                "グラフは新しい6年分です。"
-
-              else
-                ""
-            , case harvest.seasons |> List.reverse |> List.head of
-                Just r ->
-                    if not (ongoing && List.length harvest.seasons == 1) && r.days < 60 && List.length harvest.seasons <= 24 then
-                        "始めの春は、5月だけの数です。"
-
-                    else
-                        ""
-
-                Nothing ->
-                    ""
-            , case ( ongoing, harvest.months ) of
-                ( True, m :: _ ) ->
-                    "右端の" ++ Calendar.seasonLabel (Calendar.season m.lastDay) ++ "と" ++ monthOf m ++ "は、まだ途中です。"
-
-                _ ->
-                    ""
-            , if whole.brooding > 0 then
-                "M・Lのうち、抱卵メスは" ++ String.fromInt whole.brooding ++ "匹。"
-
-              else
-                ""
-            ]
-    in
-    div [ class "panel harvest" ]
-        [ div [ class "panel-head" ] [ h3 [] [ text ("🦞 " ++ title) ], span [ class "num" ] [ text (String.fromInt whole.total ++ "匹") ] ]
-        , if whole.total == 0 then
-            p [ class "hint" ] [ text "まだ記録がありません" ]
-
-          else
-            div []
-                [ div [ class "harvest-charts" ] [ sizesByMonth, meansBySeason ]
-                , p [ class "hint" ] [ text (String.concat notes) ]
-                ]
-        ]
-
-
-{-| きょうまでの捕獲のグラフ
--}
-harvestNow : World -> Html Msg
-harvestNow w =
-    harvestPanel { title = "これまでの捕獲", ongoing = True } (World.harvestSoFar w)
-
-
-{-| レポートの季節の終わりまでの捕獲のグラフ
--}
-harvestAt : Report -> World -> Html Msg
-harvestAt r w =
-    harvestPanel { title = String.fromInt r.year ++ "年目の" ++ Calendar.seasonLabel r.season ++ "までの捕獲", ongoing = False } (World.harvestUntil r w)
-
-
-int : Float -> String
-int x =
-    String.fromInt (round x)
 
 
 goalsPanel : Model -> Html Msg
@@ -2654,9 +2262,9 @@ goalsPanel model =
                                 ++ g.label
                             )
                         ]
-                    , span [ class "num" ] [ text (int g.current ++ " / " ++ int g.target ++ g.unit) ]
+                    , span [ class "num" ] [ text (Format.int g.current ++ " / " ++ Format.int g.target ++ g.unit) ]
                     ]
-                , div [ class "bar" ] [ div [ class "fill", style "width" (pct (g.current / g.target)) ] [] ]
+                , div [ class "bar" ] [ div [ class "fill", style "width" (Format.pct (g.current / g.target)) ] [] ]
                 ]
     in
     div [ class "panel" ]
@@ -2677,16 +2285,16 @@ remainingPanel w =
                     w.history |> List.filter .surveyed |> List.reverse |> List.map .crayfish
             in
             div [ class "panel remaining" ]
-                [ div [ class "panel-head" ] [ h3 [] [ text "📊 残りの推定" ], span [ class "num" ] [ text ("約" ++ approx (Crayfish.total now) ++ "匹") ] ]
+                [ div [ class "panel-head" ] [ h3 [] [ text "📊 残りの推定" ], span [ class "num" ] [ text ("約" ++ Format.approx (Crayfish.total now) ++ "匹") ] ]
                 , if List.length records < 2 then
                     p [ class "hint" ] [ text "推移のグラフは、記録が2週分たまると出ます。" ]
 
                   else
-                    layeredChart "残っているザリガニの推定"
-                        sizeLayers
-                        (List.map (\layer -> ( layer.name, Report.approximate (layer.pick now) )) sizeLayers)
+                    Harvest.layeredChart "残っているザリガニの推定"
+                        Harvest.sizeLayers
+                        (List.map (\layer -> ( layer.name, Report.approximate (layer.pick now) )) Harvest.sizeLayers)
                         records
-                , p [ class "hint" ] [ text ("推定を始めてからの推移（週に1回更新）。M・Lのうち、抱卵メスは約" ++ approx (Crayfish.brooding now) ++ "匹") ]
+                , p [ class "hint" ] [ text ("推定を始めてからの推移（週に1回更新）。M・Lのうち、抱卵メスは約" ++ Format.approx (Crayfish.brooding now) ++ "匹") ]
                 ]
 
         Nothing ->
@@ -2708,7 +2316,7 @@ shoreTab w =
                 ]
 
         native n color =
-            series (Natives.label n) color (\s -> Natives.get n s.natives) (int (Natives.get n w.natives))
+            series (Natives.label n) color (\s -> Natives.get n s.natives) (Format.int (Natives.get n w.natives))
     in
     div [ class "more shore" ]
         [ div [ class "panel" ]
@@ -2718,8 +2326,8 @@ shoreTab w =
         , div [ class "panel" ]
             [ h3 [] [ text "🌿 水草・透明度・コイ" ]
             , div [ class "shore-series" ]
-                [ series "水草の被度" "#3f8f3a" (\s -> s.plantCover * 100) (int (World.plantCover w * 100) ++ "%")
-                , series "透明度" "#4a90b8" .transparency (int (World.transparency w) ++ "cm")
+                [ series "水草の被度" "#3f8f3a" (\s -> s.plantCover * 100) (Format.int (World.plantCover w * 100) ++ "%")
+                , series "透明度" "#4a90b8" .transparency (Format.int (World.transparency w) ++ "cm")
                 , series "コイ" "#b26a1e" (\s -> toFloat s.carp) (String.fromInt w.carp)
                 ]
             ]
@@ -2847,104 +2455,6 @@ planView model =
             text ""
 
 
-{-| 季節のレポートの表：季節のはじめと終わりの池を並べ、捕獲の総数を添える（手段や大きさの内訳はグラフで見る）
--}
-reportTable : World -> Report -> Html Msg
-reportTable w r =
-    let
-        row label unit f =
-            Html.tr []
-                [ Html.th [] [ text label ]
-                , Html.td [] [ text (String.fromInt (f r.start) ++ unit) ]
-                , Html.td [] [ text "→" ]
-                , Html.td [] [ text (String.fromInt (f r.end) ++ unit) ]
-                ]
-
-        remainingText mark =
-            mark.remaining |> Maybe.map (\n -> "約" ++ String.fromInt n ++ "匹") |> Maybe.withDefault "–"
-    in
-    div [ class "season-report" ]
-        [ Html.table []
-            [ Html.thead [] [ Html.tr [] [ Html.th [] [], Html.th [] [ text r.start.date ], Html.th [] [], Html.th [] [ text r.end.date ] ] ]
-            , Html.tbody []
-                [ row "池の回復" "%" .recovery
-                , row "水草" "%" .plantCover
-                , row "透明度" "cm" .transparency
-                , case r.end.remaining of
-                    Just _ ->
-                        Html.tr []
-                            [ Html.th [] [ text "残りの推定" ]
-                            , Html.td [] [ text (remainingText r.start) ]
-                            , Html.td [] [ text "→" ]
-                            , Html.td [] [ text (remainingText r.end) ]
-                            ]
-
-                    Nothing ->
-                        text ""
-                ]
-            ]
-        , p [ class "report-caught" ]
-            [ text ("🦞 この" ++ Calendar.seasonLabel r.season ++ "に捕獲したザリガニ ")
-            , Html.strong [] [ text (int (Catches.total r.caught) ++ "匹") ]
-            , text (preyNote (Catches.byAnimals r.caught))
-            ]
-        , if w.waterway /= Nothing && World.knows InflowSurvey w then
-            p [ class "report-caught" ]
-                [ text "🌾 水路を上って池に入った "
-                , Html.strong [] [ text (String.fromInt (r.end.entered - r.start.entered) ++ "匹") ]
-                ]
-
-          else
-            text ""
-        ]
-
-
-{-| 捕獲数のうち、コイとサギに食べられた分の断り書き（なければ空）
--}
-preyNote : Float -> String
-preyNote n =
-    if n >= 0.5 then
-        "（うち、コイ・サギによる捕食 " ++ int n ++ "匹）"
-
-    else
-        ""
-
-
-{-| 各地の活動の紹介
--}
-activityView : Activity.Activity -> Html Msg
-activityView a =
-    div [ class "activity" ]
-        [ h3 [] [ text "実際の活動から" ]
-        , p [] [ Html.strong [] [ text (a.place ++ "　" ++ a.title) ] ]
-        , p [] [ text a.body ]
-        , p [ class "activity-source" ] [ text Activity.source ]
-        ]
-
-
-{-| 季節のレポートの、池の困りごと。起きた事実だけを書き、手だてには触れない
--}
-reportTroubles : Report -> List (Html Msg)
-reportTroubles r =
-    if List.isEmpty r.troubles then
-        []
-
-    else
-        [ div [ class "report-troubles" ]
-            (h3 [] [ text "池の困りごと" ]
-                :: List.map
-                    (\t ->
-                        p []
-                            [ Html.strong [] [ text (Trouble.icon t ++ " " ++ Trouble.headline t) ]
-                            , Html.br [] []
-                            , text (Trouble.explanation t)
-                            ]
-                    )
-                    r.troubles
-            )
-        ]
-
-
 dialogView : Model -> Html Msg
 dialogView model =
     case model.dialog of
@@ -2973,14 +2483,14 @@ dialogView model =
                     case story of
                         SeasonEnded r ->
                             if r.final then
-                                [ finalEvaluation (tended model) ]
+                                [ ReportView.finalEvaluation (tended model) ]
 
                             else
                                 []
 
                         EcosystemRecovered _ ->
                             if last then
-                                [ closingView (tended model) ]
+                                [ ReportView.closingView (tended model) ]
 
                             else
                                 []
@@ -3041,12 +2551,12 @@ dialogView model =
                         ++ (case story of
                                 SeasonEnded r ->
                                     if model.partner /= Nothing then
-                                        [ pairTable reports, div [ class "pair-notes" ] (List.map pondNotes reports) ]
+                                        [ ReportView.pairTable reports, div [ class "pair-notes" ] (List.map ReportView.pondNotes reports) ]
 
                                     else
                                     [ div [ class "report-columns" ]
-                                        [ div [] (reportTable model.world r :: paragraphs ++ reportTroubles r)
-                                        , harvestAt r model.world
+                                        [ div [] (ReportView.reportTable model.world r :: paragraphs ++ ReportView.reportTroubles r)
+                                        , Harvest.harvestAt r model.world
                                         ]
                                     ]
 
@@ -3056,7 +2566,7 @@ dialogView model =
                         ++ final
                         ++ (if last && isReport && List.length model.world.reports <= 4 then
                                 -- 始めの1年だけ、季節ごとに1つずつ
-                                [ activityView (Activity.forSeason (Calendar.season model.world.date)) ]
+                                [ ReportView.activityView (Activity.forSeason (Calendar.season model.world.date)) ]
 
                             else
                                 []
@@ -3067,141 +2577,3 @@ dialogView model =
 
         [] ->
             text ""
-
-
-{-| 2つの池の季節のレポートで、池ごとに添える文
--}
-pondNotes : ( World, Report ) -> Html Msg
-pondNotes ( w, r ) =
-    div [ class "pond-notes" ]
-        (h3 [] [ text (Pond.siteName w.site) ]
-            :: List.map (\t -> p [] [ text t ]) (Report.changes r)
-            ++ reportTroubles r
-        )
-
-
-{-| 最後の池が回復したときの終わり：点数は付けず、起きたことと、実際の活動への入り口をまとめる
--}
-closingView : List World -> Html Msg
-closingView worlds =
-    let
-        total each =
-            List.sum (List.map each worlds)
-
-        entered =
-            total (.waterway >> Maybe.map Waterway.enteredSoFar >> Maybe.withDefault 0)
-
-        stopped =
-            total (.caught >> Catches.got ByWaterway >> Crayfish.total)
-    in
-    div [ class "closing" ]
-        [ p []
-            [ text
-                (String.join "と" (List.map (.site >> Pond.siteName) worlds)
-                    ++ "と水路で、合わせて"
-                    ++ int (total World.totalCaught)
-                    ++ "匹を捕獲しました"
-                    ++ preyNote (total (.caught >> Catches.byAnimals))
-                    ++ "。水路を上って小さな池に入ったザリガニは"
-                    ++ String.fromInt entered
-                    ++ "匹"
-                    ++ (if stopped >= 1 then
-                            "、水路の網で捕獲したザリガニは" ++ int stopped ++ "匹です。"
-
-                        else
-                            "です。"
-                       )
-                )
-            ]
-        , activityView Activity.closing
-        , h3 [] [ text "参加してみたいと思ったら" ]
-        , p [] [ text "ザリガニの捕獲は、少なくとも数年は続けることが大切とされています。自治体や自然観察の施設、保全団体の催しが、最初の入り口になります。" ]
-        , p [] [ text "自分たちで始めるときは、池の持ち主や管理者の許可が要ります。使う道具や地域によっては、都道府県の許可も要ります。捕まえたザリガニを、生きたまま野外に放すことは法律で禁じられています。" ]
-        ]
-
-
-finalEvaluation : List World -> Html Msg
-finalEvaluation worlds =
-    let
-        goals =
-            List.concatMap World.goals worlds
-
-        metIn =
-            List.filter (\g -> g.current >= g.target) >> List.length
-
-        site =
-            List.head worlds |> Maybe.map .site |> Maybe.withDefault Pond.firstSite
-
-        aim =
-            Progress.aim site
-
-        -- 2つの池を手入れするステージでは、進みの遅いほうの池で決める
-        stars =
-            List.map starsOf worlds |> List.minimum |> Maybe.withDefault 0
-
-        starsOf w =
-            if World.eradicated w then
-                3
-
-            else
-                case ( aim, World.currentPhase w ) of
-                    ( _, Declining ) ->
-                        1
-
-                    ( _, HighDensity ) ->
-                        0
-
-                    _ ->
-                        -- 低密度。根絶が目標の池では、確かめていなければここまで
-                        if aim == Recover && metIn (World.goals w) >= 4 then
-                            3
-
-                        else
-                            2
-
-        message =
-            case ( stars, aim ) of
-                ( 3, Recover ) ->
-                    "すばらしい！ため池はよみがえりました。"
-
-                ( 3, Eradicate ) ->
-                    "すばらしい！この池のザリガニを根絶しました。"
-
-                ( 2, Recover ) ->
-                    "ザリガニを低密度に抑えられています。この調子で続けましょう。"
-
-                ( 2, Eradicate ) ->
-                    "ザリガニはずっと少なくなりましたが、根絶は確かめられていません。最後の数匹まで追いましょう。"
-
-                ( 1, _ ) ->
-                    "ザリガニは減ってきましたが、まだ十分ではありません。稚ザリ対策や池干しを組み合わせてみましょう。"
-
-                _ ->
-                    "ザリガニの勢いは衰えていません。繁殖力の高さを上回る捕獲が必要です。"
-    in
-    div [ class "evaluation" ]
-        [ div [ class "stars" ] [ text (String.repeat stars "★" ++ String.repeat (3 - stars) "☆") ]
-        , p [] [ text (String.fromInt (Progress.years site) ++ "年間の活動お疲れさまでした。" ++ message) ]
-        , p [] [ text ("捕獲したザリガニ " ++ int (List.sum (List.map World.totalCaught worlds)) ++ "匹" ++ preyNote (List.sum (List.map (.caught >> Catches.byAnimals) worlds))
-                    ++ (if aim == Recover then
-                            " ／ 回復目標 " ++ String.fromInt (metIn goals) ++ "/" ++ String.fromInt (List.length goals) ++ " 達成"
-
-                        else
-                            ""
-                       )
-                )
-            ]
-        , p [ class "hint" ]
-            [ text
-                (if Pond.nextSite site == Nothing then
-                    "このまま、池の手入れを続けることもできます。"
-
-                 else
-                    if Maybe.map Pond.paired (Pond.nextSite site) == Just True then
-                        "いまの結果のままで、次へ進めます。"
-
-                    else
-                        "いまの結果のままで、次へ進めます。習得したスキルと、残ったポイントも持っていきます。"
-                )
-            ]
-        ]

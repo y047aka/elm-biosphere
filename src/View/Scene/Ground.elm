@@ -13,9 +13,8 @@ module View.Scene.Ground exposing (Look, Valley(..), valleyOf, pondsIn, isUpper,
 
 import Array exposing (Array)
 import Domain.Calendar exposing (Season(..))
-import Domain.Pond as Pond exposing (Cell, Site(..), Terrain(..), Tile)
+import Domain.Pond as Pond exposing (Site(..), Terrain(..), Tile)
 import Domain.Waterway as Waterway
-import Length exposing (Meters)
 import Point3d
 import Scene3d.Mesh as Mesh
 import TriangularMesh

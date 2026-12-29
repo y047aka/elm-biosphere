@@ -15,8 +15,7 @@ module View.Scene.Shape exposing
 
 -}
 
-import Length exposing (Meters)
-import Point3d exposing (Point3d)
+import Point3d
 import Scene3d.Mesh as Mesh
 import TriangularMesh
 import Vector3d
@@ -205,6 +204,7 @@ blade paint w ( x, y, z ) =
             { x = px, y = py, z = pz, nx = 0, ny = -0.45, nz = 0.89, u = Palette.column paint, v = v }
     in
     [ ( at -w 0 0 0.1, at w 0 0 0.1, at x y z 1 ) ]
+
 
 
 -- TRANSFORMS

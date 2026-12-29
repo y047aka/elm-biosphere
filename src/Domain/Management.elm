@@ -67,7 +67,7 @@ module Domain.Management exposing
 -}
 
 import Domain.Crayfish as Crayfish
-import Domain.Pond exposing (Footing(..), WaterCell)
+import Domain.Pond exposing (Footing(..))
 
 
 
@@ -304,6 +304,7 @@ toolIcon tool =
 
         Spade ->
             "⛏️"
+
 
 
 -- REFUSALS

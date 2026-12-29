@@ -19,7 +19,7 @@ module Domain.Catches exposing
 
 -}
 
-import Domain.Crayfish as Crayfish exposing (Build(..), Census, Class(..), State(..))
+import Domain.Crayfish as Crayfish exposing (Build(..), Census, Class(..))
 
 
 {-| 捕獲の手段（記録の分け方）

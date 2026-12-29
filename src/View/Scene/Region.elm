@@ -12,7 +12,6 @@ module View.Scene.Region exposing (Spot, extent, height, image, poolScale, poolV
 import Array exposing (Array)
 import Domain.Calendar exposing (Season(..))
 import Domain.Pond exposing (Site(..))
-import Length exposing (Meters)
 import Point3d
 import Scene3d.Mesh as Mesh
 import TriangularMesh

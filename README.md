@@ -219,13 +219,15 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | `Command` | プレイヤーの操作：`Haul WaterCell`・`Allot Int`・`Learn Skill`・`MoveFence`・`MoveTrap`・`DecideWinter Winter` |
 | `Water` | `Regime = Full \| Draining Int \| Dry Int \| Refilling Int`, `Event = DryReached \| RefillComplete`, `Clarity`（不透明型：濁りと底泥の締まり） |
 | `Disturbance` | `Disturbance`（不透明型：マスごとの警戒） |
-| `Walker` | `Walker`（キーで歩かせる、自分の人物。位置・向き・最後に探ったマス）。動かすのは `World.walk` |
+| `Walker` | `Walker`（キーで歩かせる、自分の人物。位置・向き・最後に探ったマス）。歩くのは `advance`、進む先を探って捕るのは `World.walk` |
 | `CatchMap` | `CatchMap`（不透明型：マスごとの捕獲数。この30日と累計） |
 | `Catches` | `Catches`（不透明型：捕獲の記録）, `Means`（手段。仲間の網の分は手掴みと分ける）, `record`・`since`・`table`。手段ごとに、大きさの内訳（`Census`）とかけた手間を持つ |
 | `Progress` | `Phase = HighDensity \| Declining \| LowDensity \| Eradicated`（内部の判定だけに使い、画面には出さない）, `Goal`, `Aim = Recover \| Eradicate`（池ごとの目標） |
 | `Report` | `Report`（季節のレポート）, `Mark`（ある日の池の様子）, `changes : Report -> List String` |
 | `Trouble` | `Trouble`（困りごと）, `Signs`（ひと季節で分かること）, `choose : List Trouble -> Signs -> List Trouble` |
 | `Story` | `Story`（出来事と解説文）, `Recurrence = Once \| EveryTime` |
+| `Patch` | `Patch`（1マスの水草とザリガニ）と、その増減・移動・罠への入り方。`World` を知らず、要るものだけを受け取る |
+| `Plot` | 囲いを置ける浅場の区画（池ごと） |
 | `World` | `step : World -> (World, List Story)`, `apply : Command -> World -> Result Refusal (World, List Story)` |
 | `Trap` | `Trap`（不透明型：罠の種類・改良の段階）, `Crowding = SmallOnesAvoid \| NoEffect`, `fish`（1日分の捕獲） |
 
@@ -266,7 +268,13 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 
 | モジュール | 役割 |
 |---|---|
-| `View.PondScene` | 立体の池。カメラ、季節の日差し、生きもの・罠・人の配置と、操作を受ける透明な SVG |
+| `View.PondScene` | 立体の池。下の4つを組み合わせて1枚にする |
+| `View.Scene.Frame` | 池の絵の土台。カメラ、作っておく風景、立体を置く位置 |
+| `View.Scene.Creatures` | 水草・ザリガニ・在来の生きもの・サギの配置 |
+| `View.Scene.Crew` | 堤で待つ人、仕事をして回る仲間、自分の人物 |
+| `View.Overlay` | 絵の上に重ねる透明な SVG。操作の受け取りと、数や印 |
+| `View.Harvest` / `View.Report` | 捕獲のグラフ／季節のレポートと総合評価 |
+| `View.Format` | 画面に出す数と、その言いかえ |
 | `View.MapScene` | 地域の地図。3つの池の様子、道を歩く仲間、池に寄っていくカメラ |
 | `View.Scene.Region` | 地図の地形・棚田・集落・木と、季節ごとの地面の絵 |
 | `View.Scene.Lens` | 池と地図に共通の、カメラと季節の光 |
