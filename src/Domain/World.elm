@@ -3128,8 +3128,8 @@ pick cap catchability found =
         Crayfish.scale (cap / (cap + x) * catchability) found
 
 
-{-| 日曜の親子教室：6〜9月に、7日に1度、岸辺で釣る。釣れるのは、餌に寄ってくるおもにL。
-2つの池があるときは、仲間と同じ割合で分かれて釣る
+{-| 日曜の親子教室：6〜9月に、7日に1度、岸辺で、釣りとたも網で捕る。大きさは問わず、巣穴の中のものは捕れない。
+2つの池があるときは、仲間と同じ割合で分かれる
 -}
 sundayClass : World -> World
 sundayClass w =
@@ -3138,7 +3138,7 @@ sundayClass w =
             dd =
                 drawdownNow w
 
-            -- 岸辺で活動しているLのうち、1回で釣れる割合（仮定）
+            -- 岸辺で活動しているもののうち、1回で捕れる割合（仮定）
             rate =
                 0.08 * Crayfish.activity (waterTemperature w) * toFloat w.share.here / toFloat (max 1 w.share.among)
 
@@ -3148,16 +3148,7 @@ sundayClass w =
                         if t.shore /= Offshore && Pond.footing dd t /= Exposed then
                             let
                                 caught =
-                                    Crayfish.map
-                                        (\cl v ->
-                                            case cl of
-                                                Adult _ Active ->
-                                                    v * rate * Crayfish.catchRate Crayfish.Baited { adult = 1, juvenile = 0 } cl
-
-                                                _ ->
-                                                    0
-                                        )
-                                        p.crayfish
+                                    Crayfish.map (\cl v -> v * rate * Crayfish.catchRate Crayfish.Unbiased { adult = 1, juvenile = 1 } cl) p.crayfish
                             in
                             ( { p | crayfish = Crayfish.sub p.crayfish caught }, caught )
 

@@ -10478,7 +10478,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					'罠の改良 III',
 					'すべての罠を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）');
 			case 13:
-				return A6($author$project$Domain$Skill$Node, 2, $elm$core$Maybe$Nothing, 1, '🎣', '日曜の親子教室', '6〜9月の日曜ごとに、親子が岸辺でザリガニを釣る。よく釣れるのは大きな個体。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。');
+				return A6($author$project$Domain$Skill$Node, 2, $elm$core$Maybe$Nothing, 1, '🎣', '日曜の親子教室', '6〜9月の日曜ごとに、親子が岸辺で、釣りとたも網でザリガニを捕る。大きな個体も稚ザリも捕れる。捕まえたザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。');
 			case 2:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -18899,16 +18899,11 @@ var $author$project$Domain$World$sundayClass = function (w) {
 							$author$project$Domain$Crayfish$map,
 							F2(
 								function (cl, v) {
-									if ((cl.$ === 2) && (!cl.b)) {
-										var _v2 = cl.b;
-										return (v * rate) * A3(
-											$author$project$Domain$Crayfish$catchRate,
-											2,
-											{gc: 1, c9: 0},
-											cl);
-									} else {
-										return 0;
-									}
+									return (v * rate) * A3(
+										$author$project$Domain$Crayfish$catchRate,
+										0,
+										{gc: 1, c9: 1},
+										cl);
 								}),
 							p.a);
 						return _Utils_Tuple2(
@@ -23622,7 +23617,7 @@ var $author$project$Domain$Story$body = function (story) {
 					return $author$project$Domain$Natives$label(n) + 'がこの池から姿を消しました。環境が良くなれば、周辺から戻ってくるかもしれません。';
 				}
 			case 25:
-				return '6月から9月まで、日曜ごとに親子が岸辺でザリガニを釣ります。よく釣れるのは、餌に寄ってくる大きな個体です。\n\n神奈川県の自然環境保全センター（厚木市）では、6〜9月の土・日・祝日に、訪れた人がザリガニを釣る催しを行っています。';
+				return '6月から9月まで、日曜ごとに親子が岸辺で、釣りとたも網でザリガニを捕ります。釣りには大きな個体が寄ってきて、稚ザリはたも網ですくえます。\n\n神奈川県の自然環境保全センター（厚木市）では、6〜9月の土・日・祝日に、訪れた人がザリガニを釣る催しを行っています。';
 			case 26:
 				return '池の中のアメリカザリガニがいなくなりました！\n\n実際の池では、捕獲がゼロの状態が何年も続くことを確認して初めて「根絶」と判断します。また、近くの水路や池からの再侵入を防ぐことも大切です。';
 			case 27:
@@ -25731,7 +25726,7 @@ var $author$project$Domain$Story$title = function (story) {
 		case 16:
 			return '干した池底から水草が芽吹いた';
 		case 18:
-			return '釣ったザリガニはどうする？';
+			return '捕まえたザリガニはどうする？';
 		case 17:
 			return 'コイを放流しました';
 		case 19:
@@ -30839,7 +30834,7 @@ var $author$project$Domain$Management$methodDescription = function (method) {
 					return '岸の泥や浅場を掘って、巣穴にこもったザリガニを捕まえる。昼間に巣穴で休んでいる個体、冬ごもりの個体、抱卵メスが捕れる。罠にも網にもほとんど入らないものがいるので、最後の数匹を減らすのに役立つ。巣穴（池の絵の黒い点）がある、水深60cm未満の浅い所でしか使えない。';
 			}
 		case 2:
-			return '夏の日曜ごとに、親子でザリガニ釣り。岸辺の大きな個体がよく釣れる。釣ったザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。';
+			return '夏の日曜ごとに、親子が岸辺で、釣りとたも網でザリガニを捕る。大きな個体も稚ザリも捕れる。捕まえたザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。';
 		case 1:
 			if (!method.a) {
 				var _v4 = method.a;
@@ -32994,7 +32989,7 @@ var $author$project$Domain$Story$headline = function (story) {
 		case 2:
 			return 'ポイントが貯まった。スキルを選ぼう';
 		case 18:
-			return '釣ったザリガニを別の場所へ放すのは法律で禁止';
+			return '捕まえたザリガニを別の場所へ放すのは法律で禁止';
 		case 17:
 			return 'コイを放流。稚ザリのほか、在来の虫や貝も食べる';
 		case 27:
