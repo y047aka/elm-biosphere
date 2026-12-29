@@ -10384,7 +10384,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					2,
 					'⛏️',
 					'巣穴掘り',
-					'水の引いた所で、シャベルを使って巣穴を掘る（水の中では掘れない）。昼間に巣穴で休んでいる個体、冬ごもりの個体、抱卵メスが捕れる。巣穴のある所を探ると、先に掘ってから網を使う。' + ((site === 1) ? 'この池で水が引くのは、田んぼへ水を送る夏の間の、岸の1か所だけ。' : '水が引くのは、田んぼへ水を送る夏と、冬に水を下げたとき。'));
+					'シャベルで巣穴を掘る。池のふちの1マスは、水があっても掘れる。沖では、水の引いた所だけで掘れる。昼間に巣穴で休んでいる個体、冬ごもりの個体、抱卵メスが捕れる。巣穴のある所を探ると、先に掘ってから網を使う。');
 			case 4:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -10393,7 +10393,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					3,
 					'🧑‍🌾',
 					'巣穴掘りを任せる',
-					'掘り方を仲間に教える。シャベルを持った1人が、水の引いた所があるときに、巣穴の多い所を毎日1か所ずつ掘ってくれる。');
+					'掘り方を仲間に教える。シャベルを持った1人が、池のふちや水の引いた所で、巣穴の多い所を毎日1か所ずつ掘ってくれる。');
 			case 5:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -17745,6 +17745,7 @@ var $author$project$Domain$World$netters = function (w) {
 	return A2($author$project$Domain$World$knows, 2, w) ? 1 : 0;
 };
 var $author$project$Domain$Management$OutOfReach = {$: 7};
+var $author$project$Domain$Management$Spade = 2;
 var $author$project$Domain$Crayfish$Grasping = 1;
 var $author$project$Domain$Management$bias = function (tool) {
 	switch (tool) {
@@ -17791,6 +17792,16 @@ var $author$project$Domain$Crayfish$digRate = F2(
 				}
 		}
 	});
+var $author$project$Domain$World$diggable = F2(
+	function (i, w) {
+		var t = $author$project$Domain$Pond$waterTile(i);
+		return (t.eB !== 2) || _Utils_eq(
+			A2(
+				$author$project$Domain$Pond$footing,
+				$author$project$Domain$World$drawdownNow(w),
+				t),
+			$author$project$Domain$Pond$Exposed);
+	});
 var $author$project$Domain$Disturbance$disturb = F2(
 	function (cells, _v0) {
 		var d = _v0;
@@ -17810,7 +17821,6 @@ var $author$project$Domain$Disturbance$disturb = F2(
 			d,
 			cells);
 	});
-var $author$project$Domain$Management$Spade = 2;
 var $author$project$Domain$World$handiness = F2(
 	function (tool, w) {
 		return (A2($author$project$Domain$World$knows, 1, w) && (tool !== 2)) ? 2 : 1;
@@ -17991,7 +18001,10 @@ var $author$project$Domain$World$temperatureAt = F2(
 	});
 var $author$project$Domain$World$catchAround = F4(
 	function (means, tool, center, w) {
-		var dd = $author$project$Domain$World$drawdownNow(w);
+		var footing = ((tool === 2) && A2($author$project$Domain$World$diggable, center, w)) ? $author$project$Domain$Pond$Exposed : A2(
+			$author$project$Domain$Pond$footing,
+			$author$project$Domain$World$drawdownNow(w),
+			$author$project$Domain$Pond$waterTile(center));
 		var act = $author$project$Domain$Crayfish$activity(
 			A2($author$project$Domain$World$temperatureAt, center, w));
 		var found = function (eff) {
@@ -18022,13 +18035,7 @@ var $author$project$Domain$World$catchAround = F4(
 					p.n);
 			}
 		};
-		var _v0 = A2(
-			$author$project$Domain$Management$reach,
-			tool,
-			A2(
-				$author$project$Domain$Pond$footing,
-				dd,
-				$author$project$Domain$Pond$waterTile(center)));
+		var _v0 = A2($author$project$Domain$Management$reach, tool, footing);
 		if (_v0.$ === 1) {
 			return $elm$core$Result$Err($author$project$Domain$Management$OutOfReach);
 		} else {
@@ -19097,30 +19104,13 @@ var $author$project$Domain$World$refreshPlan = function (w) {
 var $author$project$Domain$World$burrowedAt = F2(
 	function (i, w) {
 		var c = A2($author$project$Domain$World$patchAt, i, w).n;
-		return (($author$project$Domain$Pond$waterTile(i).iw - $author$project$Domain$World$drawdownNow(w)) >= 0.6) ? 0 : (($author$project$Domain$Crayfish$burrowed(c) + $author$project$Domain$Crayfish$brooding(c)) + ($author$project$Domain$Crayfish$daytimeRest(
+		return (($author$project$Domain$Pond$waterTile(i).eB === 2) && (($author$project$Domain$Pond$waterTile(i).iw - $author$project$Domain$World$drawdownNow(w)) >= 0.6)) ? 0 : (($author$project$Domain$Crayfish$burrowed(c) + $author$project$Domain$Crayfish$brooding(c)) + ($author$project$Domain$Crayfish$daytimeRest(
 			$author$project$Domain$Pond$waterTile(i).eB) * $author$project$Domain$Crayfish$active(c)));
 	});
 var $author$project$Domain$World$digSign = 0.05;
-var $author$project$Domain$World$diggable = F2(
-	function (i, w) {
-		return !_Utils_eq(
-			A2(
-				$author$project$Domain$Management$reach,
-				2,
-				A2(
-					$author$project$Domain$Pond$footing,
-					$author$project$Domain$World$drawdownNow(w),
-					$author$project$Domain$Pond$waterTile(i))),
-			$elm$core$Maybe$Nothing);
-	});
 var $author$project$Domain$Skill$BurrowSquad = 4;
 var $author$project$Domain$World$digsNow = function (w) {
-	return A2($author$project$Domain$World$knows, 4, w) && A2(
-		$elm$core$List$any,
-		function (c) {
-			return A2($author$project$Domain$World$diggable, c, w);
-		},
-		$author$project$Domain$Pond$waterCells(w.b));
+	return A2($author$project$Domain$World$knows, 4, w);
 };
 var $author$project$Domain$World$wariness = F2(
 	function (c, w) {
@@ -24049,7 +24039,7 @@ var $author$project$Domain$Story$body = function (story) {
 			case 8:
 				return '大きなザリガニは、小さな稚ザリを食べてしまいます（共食い）。そのため、罠や釣りで大きな個体ばかりを捕ると、共食いが減って稚ザリが生き残りやすくなる「補償作用」が起こることがあります。\n\n稚ザリも捕れる「たも網」や、細目のトラップを組み合わせることが大切です。';
 			case 9:
-				return '池のザリガニは、始めのころよりずっと少なくなりました。\n\n数が少なくなると、メスが交尾相手に出会えない「アリー効果」が働き、繁殖が追いつかなくなります。ここで手を緩めず捕獲を続けることが根絶への近道です。\n\nただし、餌で誘う罠に入るのは、おもに大きな個体です。英国の川でザリガニ（シグナルザリガニ）を調べた研究では、ふつうの罠に入る大きさの個体は全体の2.3%しかおらず、繁殖できるのに罠にはほとんど入らない大きさの個体もいました。罠で数を減らすことはできても、罠だけで根絶するのはむずかしいのです。このゲームでも、成熟したばかりの小さな成体は罠にほとんど入らず、罠で大きな成体を減らすほど、残るのは小さなMサイズになります。ここからは、たも網で浅場を探したり、水の引いた所で巣穴を掘ったり、池干しをしたりと、ほかの方法も組み合わせましょう。水草や在来生物の回復にも注目しましょう。';
+				return '池のザリガニは、始めのころよりずっと少なくなりました。\n\n数が少なくなると、メスが交尾相手に出会えない「アリー効果」が働き、繁殖が追いつかなくなります。ここで手を緩めず捕獲を続けることが根絶への近道です。\n\nただし、餌で誘う罠に入るのは、おもに大きな個体です。英国の川でザリガニ（シグナルザリガニ）を調べた研究では、ふつうの罠に入る大きさの個体は全体の2.3%しかおらず、繁殖できるのに罠にはほとんど入らない大きさの個体もいました。罠で数を減らすことはできても、罠だけで根絶するのはむずかしいのです。このゲームでも、成熟したばかりの小さな成体は罠にほとんど入らず、罠で大きな成体を減らすほど、残るのは小さなMサイズになります。ここからは、たも網で浅場を探したり、シャベルで巣穴を掘ったり、池干しをしたりと、ほかの方法も組み合わせましょう。水草や在来生物の回復にも注目しましょう。';
 			case 10:
 				return '池の水を抜き始めました。水位が下がると、浅場が干上がり、ザリガニや魚は残った水たまりに集まります。\n\nザリガニの一部は乾燥を避けて巣穴に逃げ込みます。水がなくても湿った巣穴の中で生き延びられるのが、アメリカザリガニの手強いところです。';
 			case 11:
@@ -31875,7 +31865,7 @@ var $author$project$Domain$Management$methodDescription = function (method) {
 					return '網で浅場〜中深の水草ぎわをすくう。稚ザリもまとめて捕れる。';
 				default:
 					var _v3 = method.a;
-					return '水の引いた所を掘って、巣穴にこもったザリガニを捕まえる。昼間に巣穴で休んでいる個体、冬ごもりの個体、抱卵メスが捕れる。罠にも網にもほとんど入らないものがいるので、最後の数匹を減らすのに役立つ。巣穴（池の絵の黒い点）があっても、水の中では掘れない。';
+					return '池のふちや水の引いた所を掘って、巣穴にこもったザリガニを捕まえる。昼間に巣穴で休んでいる個体、冬ごもりの個体、抱卵メスが捕れる。罠にも網にもほとんど入らないものがいるので、最後の数匹を減らすのに役立つ。沖の巣穴（池の絵の黒い点）は、水の中では掘れない。';
 			}
 		case 2:
 			return '夏の日曜ごとに、親子が岸辺で、釣りとたも網でザリガニを捕る。大きな個体も稚ザリも捕れる。捕まえたザリガニは持ち帰る（別の場所に放すことは法律で禁止されている）。';
@@ -31965,7 +31955,7 @@ var $author$project$Main$belongingsPanel = function (w) {
 		'⛏️',
 		'シャベル',
 		$author$project$Domain$Management$Catch(2),
-		'水の引いた所で掘る') : $elm$html$Html$text('');
+		'池のふちと、水の引いた所で掘る') : $elm$html$Html$text('');
 	var trapChip = (!$author$project$Domain$WaterDict$size(w.ie)) ? $elm$html$Html$text('') : A4(
 		chip,
 		'🪤',
@@ -34648,15 +34638,7 @@ var $author$project$View$Scene$Crew$burrowWork = F2(
 		if ($author$project$Domain$World$diggers(world) > 0) {
 			var dd = $author$project$Domain$World$drawdownNow(world);
 			var bank = function (c) {
-				return !_Utils_eq(
-					A2(
-						$author$project$Domain$Management$reach,
-						2,
-						A2(
-							$author$project$Domain$Pond$footing,
-							dd,
-							$author$project$Domain$Pond$waterTile(c))),
-					$elm$core$Maybe$Nothing);
+				return A2($author$project$Domain$World$diggable, c, world) && (($author$project$Domain$Pond$waterTile(c).iw - dd) < 0.6);
 			};
 			return A2(
 				$author$project$View$Scene$Crew$makeRounds,

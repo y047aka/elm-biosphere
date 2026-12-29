@@ -55,7 +55,7 @@ module Domain.World exposing
     , netters
     , bundleSpots
     , burrowCounts
-    , burrowedAt
+    , burrowedAt, diggable
     , waterTemperature
     , temperatureAt
     )
@@ -2073,7 +2073,7 @@ diggers w =
 
 digsNow : World -> Bool
 digsNow w =
-    knows BurrowSquad w && List.any (\c -> diggable c w) (Pond.waterCells w.site)
+    knows BurrowSquad w
 
 
 netSpots : Int
@@ -2081,7 +2081,7 @@ netSpots =
     1
 
 
-{-| 巣穴掘りを任せる：水の引いた所があれば、仲間1人が、巣穴の多い所を毎日1か所掘る
+{-| 巣穴掘りを任せる：仲間1人が、掘れるマスのうち巣穴の多い所を、毎日1か所掘る
 -}
 squadDig : World -> World
 squadDig w =
@@ -2296,15 +2296,19 @@ digSign =
     0.05
 
 
-{-| 巣穴を掘れるマスか。水のない所だけで、水の中では掘れない
+{-| 巣穴を掘れるマスか。池のふちの1マス（岸に接するマス）は、水深によらず掘れる。沖は、水のない所だけ
 -}
 diggable : WaterCell -> World -> Bool
 diggable i w =
-    M.reach Spade (Pond.footing (drawdownNow w) (Pond.waterTile i)) /= Nothing
+    let
+        t =
+            Pond.waterTile i
+    in
+    t.shore /= Offshore || Pond.footing (drawdownNow w) t == Exposed
 
 
 {-| そのマスの巣穴にいる個体：巣穴にこもった成体、抱卵メス、昼間に岸の巣穴で休んでいる成体。
-巣穴の見つからない深い所（60cm以上、仮定）は0
+沖の深い所（60cm以上、仮定）では巣穴が見つからないので0
 -}
 burrowedAt : WaterCell -> World -> Float
 burrowedAt i w =
@@ -2312,7 +2316,7 @@ burrowedAt i w =
         c =
             (patchAt i w).crayfish
     in
-    if (Pond.waterTile i).baseDepth - drawdownNow w >= 0.6 then
+    if (Pond.waterTile i).shore == Offshore && (Pond.waterTile i).baseDepth - drawdownNow w >= 0.6 then
         0
 
     else
@@ -2519,7 +2523,7 @@ requirePond w =
         Err WaterBusy
 
 
-{-| そのマスを探る。シャベルがあり、水の引いた所に巣穴の個体がいれば先に掘る。掘った巣穴の騒ぎは、続けて使う網の妨げにはしない
+{-| そのマスを探る。シャベルがあり、掘れるマスに巣穴の個体がいれば先に掘る。掘った巣穴の騒ぎは、続けて使う網の妨げにはしない
 -}
 gatherAt : WaterCell -> World -> Result Refusal World
 gatherAt i w =
@@ -2592,8 +2596,13 @@ walk way days w =
 catchAround : Means -> Tool -> WaterCell -> World -> Result Refusal World
 catchAround means tool center w =
     let
-        dd =
-            drawdownNow w
+        footing =
+            if tool == Spade && diggable center w then
+                -- ふちの巣穴は、水があっても、干上がった所と同じように掘れる（仮定）
+                Exposed
+
+            else
+                Pond.footing (drawdownNow w) (Pond.waterTile center)
 
         act =
             Crayfish.activity (temperatureAt center w)
@@ -2615,7 +2624,7 @@ catchAround means tool center w =
                 _ ->
                     Crayfish.map (\cl v -> v * Crayfish.catchRate (M.bias tool) eff cl * k) p.crayfish
     in
-    case M.reach tool (Pond.footing dd (Pond.waterTile center)) of
+    case M.reach tool footing of
         Nothing ->
             Err OutOfReach
 

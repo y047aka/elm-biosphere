@@ -13,7 +13,7 @@ module View.Scene.Crew exposing
 -}
 
 import Array exposing (Array)
-import Domain.Management as Management exposing (Tool(..))
+import Domain.Management as Management
 import Domain.Pond as Pond exposing (Site(..), WaterCell)
 import Domain.WaterDict as WaterDict
 import Domain.World as World exposing (World)
@@ -185,7 +185,7 @@ ownPerson frame world =
             []
 
 
-{-| 「巣穴掘りを任せる」を習得してから、水の引いた所をシャベルで掘って回る協力者
+{-| 「巣穴掘りを任せる」を習得してから、池のふちと水の引いた所をシャベルで掘って回る協力者（絵では、深いふちには立たせない）
 （網の協力者とは逆に回る。この動きは数に影響しない）
 -}
 burrowWork : Frame -> World -> List (Entity Space)
@@ -196,7 +196,7 @@ burrowWork frame world =
                 World.drawdownNow world
 
             bank c =
-                Management.reach Spade (Pond.footing dd (Pond.waterTile c)) /= Nothing
+                World.diggable c world && (Pond.waterTile c).baseDepth - dd < 0.6
         in
         makeRounds frame
             { spots = workplaces bank world

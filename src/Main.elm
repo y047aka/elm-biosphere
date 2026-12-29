@@ -2158,7 +2158,7 @@ belongingsPanel w =
 
         spadeChip =
             if World.knows BurrowDigging w then
-                chip "⛏️" "シャベル" (Catch Spade) "水の引いた所で掘る"
+                chip "⛏️" "シャベル" (Catch Spade) "池のふちと、水の引いた所で掘る"
 
             else
                 text ""
