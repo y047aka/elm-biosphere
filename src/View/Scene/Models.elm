@@ -468,7 +468,7 @@ person shirt =
         )
 
 
-{-| たも網を両手で構えた協力者。網は前の水面に向ける
+{-| たも網を両手で構えた協力者。網は、すぐ前のマスの水面に届く長さにする
 -}
 netter : Paint -> Model
 netter shirt =
@@ -482,7 +482,7 @@ netter shirt =
                 a =
                     toFloat k * pi / 5
             in
-            ( 1.12 + 0.24 * cos a, 0.21 * sin a, 0.36 + 0.05 * cos a )
+            ( 0.8 + 0.22 * cos a, 0.2 * sin a, 0.36 + 0.05 * cos a )
     in
     figure shirt
         (List.concat
@@ -490,9 +490,9 @@ netter shirt =
             , stick 6 shirt ( 0.06, 0.05 ) ( 0, -0.15, 0.6 ) ( 0.12, -0.1, 0.62 )
             , hand 0.31 0.05 0.53
             , hand 0.13 -0.05 0.62
-            , stick 5 Wood ( 0.022, 0.022 ) ( -0.12, 0, 0.72 ) ( 0.9, 0, 0.33 )
+            , stick 5 Wood ( 0.022, 0.022 ) ( -0.08, 0, 0.74 ) ( 0.6, 0, 0.35 )
             , List.range 0 9 |> List.concatMap (\k -> stick 4 WoodDark ( 0.022, 0.022 ) (rim k) (rim (k + 1)))
-            , lathe 10 White [ ( 0.03, -0.16, 0.5 ), ( 0.13, -0.1, 0.7 ), ( 0.21, 0, 1 ) ] |> move 1.12 0 0.36
+            , lathe 10 White [ ( 0.03, -0.16, 0.5 ), ( 0.13, -0.1, 0.7 ), ( 0.2, 0, 1 ) ] |> move 0.8 0 0.36
             ]
         )
 

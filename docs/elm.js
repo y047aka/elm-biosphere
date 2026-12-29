@@ -35813,8 +35813,8 @@ var $author$project$View$Scene$Models$netter = function (shirt) {
 	var rim = function (k) {
 		var a = (k * $elm$core$Basics$pi) / 5;
 		return _Utils_Tuple3(
-			1.12 + (0.24 * $elm$core$Basics$cos(a)),
-			0.21 * $elm$core$Basics$sin(a),
+			0.8 + (0.22 * $elm$core$Basics$cos(a)),
+			0.2 * $elm$core$Basics$sin(a),
 			0.36 + (0.05 * $elm$core$Basics$cos(a)));
 	};
 	var hand = F3(
@@ -35856,8 +35856,8 @@ var $author$project$View$Scene$Models$netter = function (shirt) {
 					5,
 					9,
 					_Utils_Tuple2(0.022, 0.022),
-					_Utils_Tuple3(-0.12, 0, 0.72),
-					_Utils_Tuple3(0.9, 0, 0.33)),
+					_Utils_Tuple3(-0.08, 0, 0.74),
+					_Utils_Tuple3(0.6, 0, 0.35)),
 					A2(
 					$elm$core$List$concatMap,
 					function (k) {
@@ -35872,7 +35872,7 @@ var $author$project$View$Scene$Models$netter = function (shirt) {
 					A2($elm$core$List$range, 0, 9)),
 					A4(
 					$author$project$View$Scene$Shape$move,
-					1.12,
+					0.8,
 					0,
 					0.36,
 					A3(
@@ -35883,7 +35883,7 @@ var $author$project$View$Scene$Models$netter = function (shirt) {
 							[
 								_Utils_Tuple3(0.03, -0.16, 0.5),
 								_Utils_Tuple3(0.13, -0.1, 0.7),
-								_Utils_Tuple3(0.21, 0, 1)
+								_Utils_Tuple3(0.2, 0, 1)
 							])))
 				])));
 };
