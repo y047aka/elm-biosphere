@@ -146,10 +146,6 @@ apply cmd pair =
                 World.apply cmd pair.upper |> Result.map (\( w, stories ) -> ( { pair | upper = w }, List.map (Tuple.pair FringePond) stories ))
     in
     case cmd of
-        Gather _ ->
-            -- 捕獲は、仲間と罠に任せる
-            Ok ( pair, [] )
-
         Allot n ->
             Ok ( allot n pair, [] )
 

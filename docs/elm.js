@@ -17364,18 +17364,18 @@ var $author$project$Main$GotPondRect = function (a) {
 	return {$: 16, a: a};
 };
 var $author$project$Domain$Command$Learn = function (a) {
-	return {$: 3, a: a};
+	return {$: 2, a: a};
 };
 var $author$project$Main$Menu = function (a) {
 	return {$: 1, a: a};
 };
 var $author$project$Domain$Command$MoveFence = F2(
 	function (a, b) {
-		return {$: 4, a: a, b: b};
+		return {$: 3, a: a, b: b};
 	});
 var $author$project$Domain$Command$MoveTrap = F2(
 	function (a, b) {
-		return {$: 5, a: a, b: b};
+		return {$: 4, a: a, b: b};
 	});
 var $author$project$Domain$Story$MovedOn = function (a) {
 	return {$: 1, a: a};
@@ -21923,11 +21923,8 @@ var $author$project$Main$arrive = F2(
 			},
 			A5($author$project$Main$enter, journey.c8, journey.ds, journey.ei, journey.cQ, there));
 	});
-var $author$project$Domain$Command$Gather = function (a) {
-	return {$: 0, a: a};
-};
 var $author$project$Domain$Command$Haul = function (a) {
-	return {$: 1, a: a};
+	return {$: 0, a: a};
 };
 var $author$project$Domain$Story$CarpReleased = {$: 17};
 var $author$project$Domain$Management$InsideFence = {$: 11};
@@ -22217,15 +22214,7 @@ var $author$project$Domain$World$relocate = F2(
 var $author$project$Domain$World$applyCommand = F2(
 	function (cmd, w) {
 		switch (cmd.$) {
-			case 0:
-				var i = cmd.a;
-				return A2(
-					$elm$core$Result$map,
-					function (w_) {
-						return _Utils_Tuple2(w_, _List_Nil);
-					},
-					A2($author$project$Domain$World$gatherAt, i, w));
-			case 3:
+			case 2:
 				var s = cmd.a;
 				return A2(
 					$elm$core$Result$map,
@@ -22238,10 +22227,10 @@ var $author$project$Domain$World$applyCommand = F2(
 								$author$project$Domain$Story$CarpReleased));
 					},
 					A2($author$project$Domain$World$learnable, s, w));
-			case 2:
+			case 1:
 				return $elm$core$Result$Ok(
 					_Utils_Tuple2(w, _List_Nil));
-			case 4:
+			case 3:
 				var from = cmd.a;
 				var to = cmd.b;
 				return A2(
@@ -22257,7 +22246,7 @@ var $author$project$Domain$World$applyCommand = F2(
 							return A3($author$project$Domain$World$movedFence, from, to, w);
 						},
 						$author$project$Domain$World$requirePond(w)));
-			case 1:
+			case 0:
 				var c = cmd.a;
 				var _v3 = A2($author$project$Domain$WaterDict$get, c, w.$9);
 				if (_v3.$ === 1) {
@@ -22270,7 +22259,7 @@ var $author$project$Domain$World$applyCommand = F2(
 							A2($author$project$Domain$World$haulAt, c, w),
 							_List_Nil)));
 				}
-			case 5:
+			case 4:
 				var from = cmd.a;
 				var to = cmd.b;
 				var _v4 = A2($author$project$Domain$WaterDict$get, from, w.$9);
@@ -22402,26 +22391,23 @@ var $author$project$Domain$Pair$apply = F2(
 				A2($author$project$Domain$World$apply, cmd, pair.O));
 		};
 		switch (cmd.$) {
-			case 0:
-				return $elm$core$Result$Ok(
-					_Utils_Tuple2(pair, _List_Nil));
-			case 2:
+			case 1:
 				var n = cmd.a;
 				return $elm$core$Result$Ok(
 					_Utils_Tuple2(
 						A2($author$project$Domain$Pair$allot, n, pair),
 						_List_Nil));
-			case 3:
+			case 2:
 				return both;
-			case 6:
+			case 5:
 				return both;
-			case 1:
+			case 0:
 				var c = cmd.a;
 				return A2(
 					$elm$core$Result$map,
 					$elm$core$Tuple$mapFirst($author$project$Domain$Pair$inform),
 					at(c));
-			case 5:
+			case 4:
 				var from = cmd.a;
 				return at(from);
 			default:
@@ -22577,7 +22563,7 @@ var $author$project$Main$command = F3(
 				_v4$4:
 				while (true) {
 					switch (cmd.$) {
-						case 6:
+						case 5:
 							if (cmd.a === 2) {
 								var _v5 = cmd.a;
 								return $elm$core$Maybe$Just(
@@ -22585,17 +22571,17 @@ var $author$project$Main$command = F3(
 							} else {
 								break _v4$4;
 							}
-						case 3:
+						case 2:
 							var skill = cmd.a;
 							return $elm$core$Maybe$Just(
 								{
 									s: 0,
 									V: $author$project$Domain$Skill$icon(skill) + (' ' + $author$project$Main$learnedToast(skill))
 								});
-						case 4:
+						case 3:
 							return $elm$core$Maybe$Just(
 								{s: 0, V: '囲いを動かしました'});
-						case 5:
+						case 4:
 							var c = cmd.b;
 							return $elm$core$Maybe$Just(
 								{
@@ -22618,14 +22604,10 @@ var $author$project$Main$command = F3(
 				return model.N;
 			}();
 			var missed = function () {
-				switch (cmd.$) {
-					case 0:
-						var cell = cmd.a;
-						return (A2($author$project$Domain$World$wariness, cell, model.b) < 0.6) ? '警戒して隠れた…' : '逃げられた…';
-					case 1:
-						return 'まだ空です';
-					default:
-						return '';
+				if (!cmd.$) {
+					return 'まだ空です';
+				} else {
+					return '';
 				}
 			}();
 			var gained = $author$project$Main$caughtInAll(after) - $author$project$Main$caughtInAll(model);
@@ -22755,14 +22737,7 @@ var $author$project$Main$click = F2(
 				} else {
 					var _v3 = $author$project$Domain$Pond$water(cell);
 					if (_v3.$ === 1) {
-						return _Utils_Tuple2(
-							_Utils_update(
-								model,
-								{
-									N: $elm$core$Maybe$Just(
-										{s: 0, V: '池の中を選んでください'})
-								}),
-							$elm$core$Platform$Cmd$none);
+						return _Utils_Tuple2(model, $elm$core$Platform$Cmd$none);
 					} else {
 						var c = _v3.a;
 						return A2($author$project$Domain$World$insideFence, c, model.b) ? _Utils_Tuple2(
@@ -22773,11 +22748,12 @@ var $author$project$Main$click = F2(
 										{s: 0, V: '水草の囲いです。ドラッグで動かせます'})
 								}),
 							$elm$core$Platform$Cmd$none) : _Utils_Tuple2(
-							A3(
-								$author$project$Main$command,
-								$author$project$Domain$Command$Gather(c),
-								$elm$core$Maybe$Just(cell),
-								model),
+							_Utils_update(
+								model,
+								{
+									N: $elm$core$Maybe$Just(
+										{s: 0, V: 'WASD・矢印キーで歩くと、進む先のザリガニを探ります'})
+								}),
 							$elm$core$Platform$Cmd$none);
 					}
 				}
@@ -24081,7 +24057,7 @@ var $author$project$Domain$Story$body = function (story) {
 			case 1:
 				var to = story.a.cQ;
 				var done = story.a.iS;
-				return (to === 2) ? ((done ? '谷あいのため池には、水草とトンボが戻ってきました。その話を聞いて、里はずれから相談が来ました。' : '谷あいのため池の手入れは、まだ途中です。そこで学んだことを持って、里はずれの池へ向かいます。') + ('\n\n季節がめぐり、次の春が来ました。' + ($author$project$Domain$Story$twinPonds + '\n\nこれまでに習得したスキルは、仲間たちが受けついで使います。'))) : ((done ? '棚田の小さな池では、最後の1匹まで捕りきりました。その話を聞いて、谷あいのため池から相談が来ました。' : '棚田の小さな池では、根絶を確かめるところまでは届きませんでした。そこで学んだことを持って、谷あいのため池へ向かいます。') + '\n\n季節がめぐり、次の春が来ました。ここでもアメリカザリガニが増えすぎて、水草が食べ尽くされ、在来の生きものが姿を消しつつあります。広さは小さな池の7倍以上、深さは倍以上。最後の1匹まで追うのは、ずっとむずかしくなります。\n\nこの池では、WASD・矢印キーで自分の人物を歩かせると、進む先を探ります。マスをクリックして捕まえることもできます。\n\n根絶できなくても、できることがあります。目標は、ザリガニを低密度に抑えて、水草と在来の生きものを取り戻すことです（根絶でも達成です）。\n\n小さな池で磨いた技と、残ったポイントはそのまま使えます。ここからは、罠を増やす、仲間を集める、水辺を手入れする、も選べます。捕れる数が多いので、1ポイントに要る数も増えます。');
+				return (to === 2) ? ((done ? '谷あいのため池には、水草とトンボが戻ってきました。その話を聞いて、里はずれから相談が来ました。' : '谷あいのため池の手入れは、まだ途中です。そこで学んだことを持って、里はずれの池へ向かいます。') + ('\n\n季節がめぐり、次の春が来ました。' + ($author$project$Domain$Story$twinPonds + '\n\nこれまでに習得したスキルは、仲間たちが受けついで使います。'))) : ((done ? '棚田の小さな池では、最後の1匹まで捕りきりました。その話を聞いて、谷あいのため池から相談が来ました。' : '棚田の小さな池では、根絶を確かめるところまでは届きませんでした。そこで学んだことを持って、谷あいのため池へ向かいます。') + '\n\n季節がめぐり、次の春が来ました。ここでもアメリカザリガニが増えすぎて、水草が食べ尽くされ、在来の生きものが姿を消しつつあります。広さは小さな池の7倍以上、深さは倍以上。最後の1匹まで追うのは、ずっとむずかしくなります。\n\nこの池では、WASD・矢印キーで自分の人物を歩かせると、進む先のザリガニを探ります。先に罠があれば回収します。\n\n根絶できなくても、できることがあります。目標は、ザリガニを低密度に抑えて、水草と在来の生きものを取り戻すことです（根絶でも達成です）。\n\n小さな池で磨いた技と、残ったポイントはそのまま使えます。ここからは、罠を増やす、仲間を集める、水辺を手入れする、も選べます。捕れる数が多いので、1ポイントに要る数も増えます。');
 			case 31:
 				return '池の水は、堤の下の水路を通って、下の大きな池へ流れています。その水路を、大きな池のザリガニが逆にさかのぼってきます。\n\n宮城県のため池では、水路の網で1回に捕れる数が、7月までは40匹以下だったのに、8〜10月は120〜220匹に増えました。9〜11月には、子を抱えたメスも多く入りました。';
 			case 0:
@@ -24090,7 +24066,7 @@ var $author$project$Domain$Story$body = function (story) {
 						var _v1 = story.a;
 						return '谷をせき止めた、約' + ($elm$core$String$fromInt(
 							10 * $elm$core$Basics$round(
-								$author$project$Domain$Pond$squareMeters(0) / 10)) + 'm²のため池です。特定外来生物アメリカザリガニが増えすぎて、水草が食べ尽くされ、メダカやゲンゴロウなどの在来の生きものが姿を消しつつあります。\n\n棚田の小さな池で習得できるスキルは、すべて習得したところから始めます。この池では、WASD・矢印キーで自分の人物を歩かせると、進む先を探ります。先に罠があれば回収します。マスをクリックして捕まえることもできます。捕まえた数が「スキルポイント」になります。罠・仲間・水辺の枝から、できることを増やしましょう。\n\n目標は、ザリガニを根絶するか、低密度に抑えて水草と在来生物を回復させることです。');
+								$author$project$Domain$Pond$squareMeters(0) / 10)) + 'm²のため池です。特定外来生物アメリカザリガニが増えすぎて、水草が食べ尽くされ、メダカやゲンゴロウなどの在来の生きものが姿を消しつつあります。\n\n棚田の小さな池で習得できるスキルは、すべて習得したところから始めます。この池では、WASD・矢印キーで自分の人物を歩かせると、進む先のザリガニを探ります。先に罠があれば回収します。捕まえた数が「スキルポイント」になります。罠・仲間・水辺の枝から、できることを増やしましょう。\n\n目標は、ザリガニを根絶するか、低密度に抑えて水草と在来生物を回復させることです。');
 					case 3:
 						var _v2 = story.a;
 						var $temp$story = $author$project$Domain$Story$Welcome(2);
@@ -24103,7 +24079,7 @@ var $author$project$Domain$Story$body = function (story) {
 						var _v4 = story.a;
 						return '棚田に水を送る、約' + ($elm$core$String$fromInt(
 							10 * $elm$core$Basics$round(
-								$author$project$Domain$Pond$squareMeters(1) / 10)) + ('m²の小さな池です。ここでもアメリカザリガニが増え、水草がすっかりなくなりました。\n\nこの池の目標は根絶です。最後の1匹まで捕りきりましょう。捕まえた数が「スキルポイント」になります。マスをクリックするか、WASD・矢印キーで自分の人物を歩かせて捕まえます。歩くと、進む先を探ります。\n\nまずは自分の腕を磨く池です。ここで習得したスキルは、次の池でも使えます。\n\nいなくなったことは、目では分かりません。1匹も捕れない日が' + ($elm$core$String$fromInt($author$project$Domain$Progress$quietDays) + '日続いたら、みんなで一斉に調べます。\n\n環境省の手引きによると、根絶に至った例はほとんどありません。その数少ない例の1つは、約230m²のため池です。罠を置き続けて見回り、翌年の春から夏には見つからなくなりました。')));
+								$author$project$Domain$Pond$squareMeters(1) / 10)) + ('m²の小さな池です。ここでもアメリカザリガニが増え、水草がすっかりなくなりました。\n\nこの池の目標は根絶です。最後の1匹まで捕りきりましょう。WASD・矢印キーで自分の人物を歩かせると、進む先のザリガニを探ります。捕まえた数が「スキルポイント」になります。\n\nまずは自分の腕を磨く池です。ここで習得したスキルは、次の池でも使えます。\n\nいなくなったことは、目では分かりません。1匹も捕れない日が' + ($elm$core$String$fromInt($author$project$Domain$Progress$quietDays) + '日続いたら、みんなで一斉に調べます。\n\n環境省の手引きによると、根絶に至った例はほとんどありません。その数少ない例の1つは、約230m²のため池です。罠を置き続けて見回り、翌年の春から夏には見つからなくなりました。')));
 				}
 			case 2:
 				return 'ザリガニを捕まえた数が、スキルポイントになりました。「スキル」のツリーを開き、どこから伸ばすかを選びましょう。\n\nすべてを習得するのは大変なので、いま池に要るものから選びましょう。';
@@ -27362,14 +27338,14 @@ var $author$project$Main$mapCard = function (map) {
 						_List_Nil,
 						_List_fromArray(
 							[
-								$elm$html$Html$text('🖱️ 池をクリックしてザリガニを捕まえる')
+								$elm$html$Html$text('⌨️ 1つ目と2つ目の池では、WASD・矢印キーで自分の人物を歩かせる。歩くと、進む先のザリガニを探る')
 							])),
 						A2(
 						$elm$html$Html$p,
 						_List_Nil,
 						_List_fromArray(
 							[
-								$elm$html$Html$text('⌨️ 1つ目と2つ目の池では、WASD・矢印キーで自分の人物を歩かせて、進む先を探ることもできる')
+								$elm$html$Html$text('🪤 罠はクリックで回収し、ドラッグで動かす')
 							])),
 						A2(
 						$elm$html$Html$p,
@@ -32030,7 +32006,7 @@ var $author$project$Main$belongingsPanel = function (w) {
 		$author$project$Domain$Management$handLabel(hand),
 		$author$project$Domain$Management$Catch(
 			$author$project$Domain$Management$handTool(hand)),
-		(!_Utils_eq(w.bW, $elm$core$Maybe$Nothing)) ? '歩く先かクリックで探る' : ($author$project$Domain$Pond$paired(w.c) ? '仲間が使う' : 'クリックで探る'));
+		'歩く先を探る');
 	var spadeChip = A2($author$project$Domain$World$knows, 3, w) ? A4(
 		chip,
 		'⛏️',
@@ -34229,7 +34205,7 @@ var $author$project$Main$newsView = function (model) {
 				_Utils_ap(main_, minor))));
 };
 var $author$project$Domain$Command$DecideWinter = function (a) {
-	return {$: 6, a: a};
+	return {$: 5, a: a};
 };
 var $author$project$Domain$Water$DrainPond = 1;
 var $author$project$Main$Issue = function (a) {
@@ -34363,7 +34339,7 @@ var $author$project$Main$TouchStartCell = function (a) {
 	return {$: 15, a: a};
 };
 var $author$project$Domain$Command$Allot = function (a) {
-	return {$: 2, a: a};
+	return {$: 1, a: a};
 };
 var $author$project$Main$plateView = F2(
 	function (_v0, w) {

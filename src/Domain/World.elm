@@ -40,6 +40,7 @@ module Domain.World exposing
     , turbidity
     , plantCover
     , step
+    , gatherAt
     , walk
     , totalCaught
     , weeklyCatches
@@ -2975,9 +2976,6 @@ handMeans h =
 applyCommand : Command -> World -> Result Refusal ( World, List Story )
 applyCommand cmd w =
     case cmd of
-        Gather i ->
-            gatherAt i w |> Result.map (\w_ -> ( w_, [] ))
-
         Learn s ->
             learnable s w
                 |> Result.map (\_ -> ( learn s w, when (Skill.carp s > 0 && not (List.member CarpReleased w.told)) CarpReleased ))
@@ -3174,7 +3172,7 @@ walk ( dx, dy ) days w =
                         ( { w | walker = Just moved }, [] )
 
 
-{-| クリックしたマスで捕獲する
+{-| そのマスで捕獲する
 -}
 catchAround : Means -> Tool -> WaterCell -> World -> Result Refusal World
 catchAround means tool center w =

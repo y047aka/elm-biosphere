@@ -19,7 +19,7 @@ import Domain.Story as Story
 import Domain.Water exposing (Winter(..))
 import Domain.World as World exposing (World)
 import Domain.Skill as Skill exposing (Skill(..))
-import Learner exposing (try)
+import Learner exposing (gather, try)
 
 
 port output : String -> Cmd msg
@@ -114,7 +114,7 @@ dig w =
         |> List.filter (\( _, n ) -> n >= 0.05)
         |> List.sortBy (Tuple.second >> negate)
         |> List.take 3
-        |> List.foldl (\( c, _ ) acc -> try (Gather c) acc) w
+        |> List.foldl (\( c, _ ) acc -> gather c acc) w
 
 
 shallowSpots : World -> List WaterCell
@@ -191,7 +191,7 @@ useGearsAt day w0 =
         spotFor k =
             List.drop (modBy (max 1 (List.length spots)) (day * 7 + k * 13)) spots |> List.head |> Maybe.withDefault (Pond.anyWaterCell w0.site)
     in
-    List.foldl (\k acc -> try (Gather (spotFor k)) acc) w0 (List.range 0 9)
+    List.foldl (\k acc -> gather (spotFor k) acc) w0 (List.range 0 9)
 
 
 integrated : Int -> World -> World

@@ -855,7 +855,7 @@ holdsTrap c w =
     World.haulsByHand w && WaterDict.member c w.traps
 
 
-{-| 池を押したとき：罠があれば回収し、なければそこを探る
+{-| 池を押したとき：罠があれば回収する。ほかの所では、操作のしかたを知らせる
 -}
 click : Cell -> Model -> ( Model, Cmd Msg )
 click cell model =
@@ -915,14 +915,14 @@ click cell model =
     else
         case Pond.water cell of
             Nothing ->
-                ( { model | toast = Just { text = "池の中を選んでください", age = 0 } }, Cmd.none )
+                ( model, Cmd.none )
 
             Just c ->
                 if World.insideFence c model.world then
                     ( { model | toast = Just { text = "水草の囲いです。ドラッグで動かせます", age = 0 } }, Cmd.none )
 
                 else
-                    ( command (Gather c) (Just cell) model, Cmd.none )
+                    ( { model | toast = Just { text = "WASD・矢印キーで歩くと、進む先のザリガニを探ります", age = 0 } }, Cmd.none )
 
 
 command : Command -> Maybe Cell -> Model -> Model
@@ -946,13 +946,6 @@ command cmd spotted model =
 
                 missed =
                     case cmd of
-                        Gather cell ->
-                            if World.wariness cell model.world < 0.6 then
-                                "警戒して隠れた…"
-
-                            else
-                                "逃げられた…"
-
                         Haul _ ->
                             "まだ空です"
 
@@ -2037,8 +2030,8 @@ mapCard map =
             p [ class "hint" ] [ text "始めると、地域は最初の様子に戻ります。" ]
         , Html.details []
             [ Html.summary [] [ text "遊びかた" ]
-            , p [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
-            , p [] [ text "⌨️ 1つ目と2つ目の池では、WASD・矢印キーで自分の人物を歩かせて、進む先を探ることもできる" ]
+            , p [] [ text "⌨️ 1つ目と2つ目の池では、WASD・矢印キーで自分の人物を歩かせる。歩くと、進む先のザリガニを探る" ]
+            , p [] [ text "🪤 罠はクリックで回収し、ドラッグで動かす" ]
             , p [] [ text "🌳 スキルツリーで、できることを増やす" ]
             , p [] [ text "📋 日付や捕獲した数を押すと、季節のレポートや水辺の記録が開く（時間が止まります）" ]
             ]
@@ -2277,15 +2270,7 @@ belongingsPanel w =
         -- 探る道具：手に持っているもの（素手 → たも網）
         handChip =
             chip (M.handIcon hand) (M.handLabel hand) (Catch (M.handTool hand))
-                (if w.walker /= Nothing then
-                    "歩く先かクリックで探る"
-
-                 else if Pond.paired w.site then
-                    "仲間が使う"
-
-                 else
-                    "クリックで探る"
-                )
+                "歩く先を探る"
 
         spadeChip =
             if World.knows BurrowDigging w then

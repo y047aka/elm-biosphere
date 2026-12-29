@@ -1,10 +1,11 @@
-module Learner exposing (haul, haulFirst, learn, order, try, winter)
+module Learner exposing (gather, haul, haulFirst, learn, order, try, winter)
 
 {-| 自動プレイヤーの習得：決めた順番で、ポイントが足りるたびに次のスキルを習得する（足りなければ貯めて待つ）
 -}
 
 import Domain.Command exposing (Command(..))
 import Domain.Management exposing (Refusal(..))
+import Domain.Pond exposing (WaterCell)
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Trap as Trap
 import Domain.Water exposing (Winter(..))
@@ -144,6 +145,11 @@ winter w =
 
 {-| できない操作は、何もしなかったことにする
 -}
+gather : WaterCell -> World -> World
+gather c w =
+    World.gatherAt c w |> Result.withDefault w
+
+
 try : Command -> World -> World
 try cmd w =
     World.apply cmd w |> Result.map Tuple.first |> Result.withDefault w

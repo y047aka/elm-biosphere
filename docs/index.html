@@ -170,7 +170,7 @@
     .tall .news { font-size: 12px; padding: 6px 11px; border-radius: 14px; }
 
     .pond-svg { position: absolute; inset: 0; display: block; width: 100%; height: 100%; user-select: none; -webkit-user-select: none; }
-    .pond-svg .hit { cursor: crosshair; }
+    .pond-svg .hit { cursor: default; }
     .pond-svg .trap-count { pointer-events: none; }
     .pond-svg .trap-count.by-hand { pointer-events: auto; cursor: pointer; }
     .pond-svg .trap-count rect { fill: #fffdf6; stroke: #7a5a34; stroke-width: 1.2; }
@@ -210,7 +210,8 @@
     .autumn { --haze: rgba(255,226,186,.5); --sunbeam: rgba(255,214,140,.38); }
     .winter { --haze: rgba(238,244,252,.62); --sunbeam: rgba(255,250,240,.26); }
     .pond-svg polygon.hit, .pond-svg polygon.land { fill: transparent; }
-    .pond-svg polygon.hit:hover { fill: rgba(255,255,255,.2); stroke: rgba(255,255,255,.9); stroke-width: 1.4; stroke-linejoin: round; }
+    /* 押して動かせるものと、情報レイヤーで値を読むマスだけ、枠を出す */
+    .pond-svg polygon.has-trap:hover, .pond-svg.dragging polygon.hit:hover, .layered .pond-svg polygon.hit:hover { fill: rgba(255,255,255,.2); stroke: rgba(255,255,255,.9); stroke-width: 1.4; stroke-linejoin: round; }
     .pond-svg.dragging polygon.hit, .pond-svg.dragging polygon.land { cursor: grabbing; }
     .pond-note { height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; line-height: 1.8; color: var(--muted); }
     /* 池の名札（3つ目のステージ）：来ている仲間と罠の数、分け方を変えるボタン */

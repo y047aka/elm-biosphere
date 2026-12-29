@@ -17,7 +17,7 @@ import Domain.Report as Report
 import Domain.Trouble as Trouble
 import Domain.World as World exposing (World)
 import Domain.Skill as Skill
-import Learner exposing (try)
+import Learner exposing (gather, try)
 
 
 port tempoOut : { runs : List Day } -> Cmd msg
@@ -154,4 +154,4 @@ search n day w0 =
                 |> List.head
                 |> Maybe.withDefault (Pond.anyWaterCell w0.site)
     in
-    List.foldl (\k -> try (Gather (spot k))) w0 (List.range 0 (n - 1))
+    List.foldl (\k -> gather (spot k)) w0 (List.range 0 (n - 1))
