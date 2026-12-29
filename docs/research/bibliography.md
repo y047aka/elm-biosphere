@@ -25,6 +25,10 @@
 | R49 | Luong, Q.-T., Shiraishi, R., Kawai, T., Katsuhara, K. R. & Nakata, K. Reproductive biology of the introduced red-swamp crayfish *Procambarus clarkii* in western Japan. *Journal of Crustacean Biology* 43(4) ruad063 (2023). <br> https://academic.oup.com/jcb/article/43/4/ruad063/7334409 | 論文 | 要約のみ（本文は取得できず） | 01 |
 | R50 | Frutiger, A. et al. How to control unwanted populations of *Procambarus clarkii* in Central Europe? *Freshwater Crayfish* 12 (1999). <br> https://www.astacology.org/docs/fc/FC12/0614_Frutiger_etal_1999_FC12.pdf | 論文 | 要約のみ（本文は取得できず） | 01 |
 | R51 | 農林水産省 農村振興局「農村地域におけるアメリカザリガニ防除の手引」(2026). <br> https://www.maff.go.jp/j/nousin/kankyo/kankyo_hozen/attach/pdf/nouson_amezari-40.pdf | 行政資料（手引き） | [R62] と同じ題名・発行年月の手引き。このファイルは大きく取得できず、要約のみ。原文は [R62] で確認する | 01 |
+| R90 | 東海農政局・愛知県農業総合試験場「水田地域におけるアメリカザリガニ防除の手引」(2026年3月). <br> https://www.pref.aichi.jp/uploaded/attachment/611454.pdf | 行政資料（手引き） | 検索結果の要約のみ | 01 |
+| R91 | McClain, W. R. "Spawning Date and Potential Contribution to Yield from Winter-Burrowing *Procambarus clarkii* in Crawfish Aquaculture Ponds" *Journal of Shellfish Research* 29(1): 7–12 (2010). <br> https://doi.org/10.2983/035.029.0129 | 論文 | 検索結果の要約のみ（本文は取得できず） | 01 |
+| R92 | Peruzza, L. et al. "Reproductive plasticity of a *Procambarus clarkii* population living 10°C below its thermal optimum" *Aquatic Invasions* (2015). <br> http://www.aquaticinvasions.net/2015/AI_2015_Peruzza_etal.pdf | 論文 | 方法・結果の、捕獲数と抱卵メスの節 | 01 |
+| R93 | Barkhuizen, L. M. et al. *BioInvasions Records* 11(1): 181–191 (2022). 南アフリカ Mimosa ダムの調査. <br> https://www.reabic.net/journals/bir/2022/1/BIR_2022_Barkhuizen_etal.pdf | 論文 | 結果・考察の該当箇所 | 01 |
 | R52 | 環境省「条件付特定外来生物（アカミミガメ・アメリカザリガニ）」「アメリカザリガニ」. <br> https://www.env.go.jp/nature/intro/2outline/regulation/jokentsuki.html <br> https://www.env.go.jp/nature/intro/2outline/attention/amezari.html | 行政資料 | 要約（検索結果） | README（捕まえたザリガニの扱い） |
 
 ## B. 温度・巣穴・乾燥への耐性

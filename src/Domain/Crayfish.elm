@@ -23,6 +23,7 @@ module Domain.Crayfish exposing
     , active
     , burrowed
     , adultsOf
+    , withoutBrood
     , brooding
     , catchRate
     , digRate
@@ -385,6 +386,16 @@ adultsOf build c =
     [ Active, InBurrow, Brooding ]
         |> List.map (\state -> get (Adult build state) c)
         |> List.sum
+
+
+{-| 大きさごとの成体のうち、抱卵メスを除いた数。
+
+抱卵メスを1つの項目として数えるときに使う（M・Lと二重に数えないため）
+
+-}
+withoutBrood : Build -> Census -> Float
+withoutBrood build c =
+    get (Adult build Active) c + get (Adult build InBurrow) c
 
 
 {-| 大きさによる捕れやすさの偏り

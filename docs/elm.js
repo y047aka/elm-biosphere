@@ -24768,6 +24768,16 @@ var $author$project$View$Harvest$present = function (counts) {
 			return A2($author$project$View$Harvest$countOf, layer.fl, counts) > 0;
 		});
 };
+var $author$project$Domain$Crayfish$withoutBrood = F2(
+	function (build, c) {
+		return A2(
+			$author$project$Domain$Crayfish$get,
+			A2($author$project$Domain$Crayfish$Adult, build, 0),
+			c) + A2(
+			$author$project$Domain$Crayfish$get,
+			A2($author$project$Domain$Crayfish$Adult, build, 1),
+			c);
+	});
 var $author$project$View$Harvest$sizeLayers = _List_fromArray(
 	[
 		{
@@ -24783,13 +24793,14 @@ var $author$project$View$Harvest$sizeLayers = _List_fromArray(
 		{
 		iE: '#bd3a30',
 		fl: 'M',
-		jN: $author$project$Domain$Crayfish$adultsOf(0)
+		jN: $author$project$Domain$Crayfish$withoutBrood(0)
 	},
 		{
 		iE: '#7d1010',
 		fl: 'L',
-		jN: $author$project$Domain$Crayfish$adultsOf(1)
-	}
+		jN: $author$project$Domain$Crayfish$withoutBrood(1)
+	},
+		{iE: '#3b6fb5', fl: '抱卵メス', jN: $author$project$Domain$Crayfish$brooding}
 	]);
 var $author$project$Domain$Catches$sumRows = function (rows) {
 	var sum = function (f) {
@@ -24888,10 +24899,11 @@ var $author$project$Domain$Catches$table = function (c) {
 					[
 						A2($author$project$Domain$Crayfish$get, $author$project$Domain$Crayfish$Juvenile, caught),
 						A2($author$project$Domain$Crayfish$get, $author$project$Domain$Crayfish$Subadult, caught),
-						A2($author$project$Domain$Crayfish$adultsOf, 0, caught),
-						A2($author$project$Domain$Crayfish$adultsOf, 1, caught)
+						A2($author$project$Domain$Crayfish$withoutBrood, 0, caught),
+						A2($author$project$Domain$Crayfish$withoutBrood, 1, caught),
+						$author$project$Domain$Crayfish$brooding(caught)
 					]));
-			if ((((_v1.b && _v1.b.b) && _v1.b.b.b) && _v1.b.b.b.b) && (!_v1.b.b.b.b.b)) {
+			if (((((_v1.b && _v1.b.b) && _v1.b.b.b) && _v1.b.b.b.b) && _v1.b.b.b.b.b) && (!_v1.b.b.b.b.b.b)) {
 				var juvenile = _v1.a;
 				var _v2 = _v1.b;
 				var subadult = _v2.a;
@@ -24899,18 +24911,9 @@ var $author$project$Domain$Catches$table = function (c) {
 				var medium = _v3.a;
 				var _v4 = _v3.b;
 				var large = _v4.a;
-				return {
-					cQ: A2(
-						$elm$core$Basics$min,
-						medium + large,
-						$elm$core$Basics$round(
-							$author$project$Domain$Crayfish$brooding(caught))),
-					c4: juvenile,
-					c5: large,
-					de: medium,
-					dw: subadult,
-					eI: n
-				};
+				var _v5 = _v4.b;
+				var brooding = _v5.a;
+				return {cQ: brooding, c4: juvenile, c5: large, de: medium, dw: subadult, eI: n};
 			} else {
 				return {cQ: 0, c4: 0, c5: 0, de: 0, dw: 0, eI: n};
 			}
@@ -24952,7 +24955,8 @@ var $author$project$View$Harvest$harvestPanel = F2(
 					_Utils_Tuple2('稚ザリ', row.c4),
 					_Utils_Tuple2('S', row.dw),
 					_Utils_Tuple2('M', row.de),
-					_Utils_Tuple2('L', row.c5)
+					_Utils_Tuple2('L', row.c5),
+					_Utils_Tuple2('抱卵メス', row.cQ)
 				]);
 		};
 		var sizeCounts = function (caught) {
@@ -24995,7 +24999,7 @@ var $author$project$View$Harvest$harvestPanel = F2(
 					return '';
 				}
 			}(),
-				(whole.cQ > 0) ? ('M・Lのうち、抱卵メスは' + ($elm$core$String$fromInt(whole.cQ) + '匹。')) : ''
+				(whole.cQ > 0) ? '抱卵メスは、MやLには数えていません。' : ''
 			]);
 		var meansCounts = function (caught) {
 			return A2(
@@ -25157,7 +25161,7 @@ var $author$project$View$Harvest$harvestPanel = F2(
 							]),
 						_List_fromArray(
 							[
-								$elm$html$Html$text('　左から稚ザリ・S・M・L')
+								$elm$html$Html$text('　左から稚ザリ・S・M・L・抱卵メス')
 							])),
 						A2(
 						$author$project$View$Charts$columns,
@@ -32580,9 +32584,7 @@ var $author$project$Main$remainingPanel = function (w) {
 						]),
 					_List_fromArray(
 						[
-							$elm$html$Html$text(
-							'推定を始めてからの推移（週に1回更新）。M・Lのうち、抱卵メスは約' + ($author$project$View$Format$approx(
-								$author$project$Domain$Crayfish$brooding(now)) + '匹'))
+							$elm$html$Html$text('推定を始めてからの推移（週に1回更新）。抱卵メスは、MやLには数えていません。')
 						]))
 				]));
 	} else {

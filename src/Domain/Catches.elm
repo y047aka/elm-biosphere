@@ -268,7 +268,7 @@ effort means c =
     (entry means c).effort
 
 
-{-| 表の1行。M・Lには抱卵メスを含み、`brooding` はそのうちの抱卵メスの数
+{-| 表の1行。抱卵メスは大きさによらず `brooding` に数え、M・Lには含めない（5つの和が `total`）
 -}
 type alias Row =
     { juvenile : Int
@@ -297,13 +297,13 @@ table c =
                 caught =
                     got means c
             in
-            case apportion n [ Crayfish.get Juvenile caught, Crayfish.get Subadult caught, Crayfish.adultsOf Medium caught, Crayfish.adultsOf Large caught ] of
-                [ juvenile, subadult, medium, large ] ->
+            case apportion n [ Crayfish.get Juvenile caught, Crayfish.get Subadult caught, Crayfish.withoutBrood Medium caught, Crayfish.withoutBrood Large caught, Crayfish.brooding caught ] of
+                [ juvenile, subadult, medium, large, brooding ] ->
                     { juvenile = juvenile
                     , subadult = subadult
                     , medium = medium
                     , large = large
-                    , brooding = min (medium + large) (round (Crayfish.brooding caught))
+                    , brooding = brooding
                     , total = n
                     }
 

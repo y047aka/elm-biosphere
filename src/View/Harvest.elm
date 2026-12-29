@@ -65,12 +65,15 @@ meansLayers =
     List.map (\means -> { name = Catches.label means, color = color means, pick = Catches.got means >> Crayfish.total }) Catches.allMeans
 
 
+{-| 大きさごとの層と、抱卵メスの層。抱卵メスはMかLの大きさだが、M・Lには数えない
+-}
 sizeLayers : List (Stack Crayfish.Census)
 sizeLayers =
     [ { name = "稚ザリ", color = "#eda092", pick = Crayfish.get Juvenile }
     , { name = "S", color = "#df6f5e", pick = Crayfish.get Subadult }
-    , { name = "M", color = "#bd3a30", pick = Crayfish.adultsOf Medium }
-    , { name = "L", color = "#7d1010", pick = Crayfish.adultsOf Large }
+    , { name = "M", color = "#bd3a30", pick = Crayfish.withoutBrood Medium }
+    , { name = "L", color = "#7d1010", pick = Crayfish.withoutBrood Large }
+    , { name = "抱卵メス", color = "#3b6fb5", pick = Crayfish.brooding }
     ]
 
 
@@ -144,7 +147,7 @@ harvestPanel { title, ongoing } harvest =
             Catches.table caught |> List.map (Tuple.mapBoth Catches.label .total)
 
         sizesOf row =
-            [ ( "稚ザリ", row.juvenile ), ( "S", row.subadult ), ( "M", row.medium ), ( "L", row.large ) ]
+            [ ( "稚ザリ", row.juvenile ), ( "S", row.subadult ), ( "M", row.medium ), ( "L", row.large ), ( "抱卵メス", row.brooding ) ]
 
         sizeCounts caught =
             sizesOf (Catches.sumRows (Catches.table caught))
@@ -195,7 +198,7 @@ harvestPanel { title, ongoing } harvest =
             in
             div [ class "harvest-chart harvest-seasons" ]
                 [ span [ class "section-label" ] [ text "手段ごと（季節別）" ]
-                , span [ class "hint" ] [ text "　左から稚ザリ・S・M・L" ]
+                , span [ class "hint" ] [ text "　左から稚ザリ・S・M・L・抱卵メス" ]
                 , Charts.columns "手段ごとの、季節別・大きさ別の捕獲数" (List.map column seasons)
                 , countsLine used (meansCounts harvest.caught)
                 ]
@@ -252,7 +255,7 @@ harvestPanel { title, ongoing } harvest =
                 _ ->
                     ""
             , if whole.brooding > 0 then
-                "M・Lのうち、抱卵メスは" ++ String.fromInt whole.brooding ++ "匹。"
+                "抱卵メスは、MやLには数えていません。"
 
               else
                 ""

@@ -2294,7 +2294,7 @@ remainingPanel w =
                         Harvest.sizeLayers
                         (List.map (\layer -> ( layer.name, Report.approximate (layer.pick now) )) Harvest.sizeLayers)
                         records
-                , p [ class "hint" ] [ text ("推定を始めてからの推移（週に1回更新）。M・Lのうち、抱卵メスは約" ++ Format.approx (Crayfish.brooding now) ++ "匹") ]
+                , p [ class "hint" ] [ text "推定を始めてからの推移（週に1回更新）。抱卵メスは、MやLには数えていません。" ]
                 ]
 
         Nothing ->
