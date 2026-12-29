@@ -19559,8 +19559,8 @@ var $author$project$Domain$World$gatherAt = F2(
 			i,
 			dug);
 	});
-var $author$project$Domain$Walker$pause = 0.25;
-var $author$project$Domain$Walker$speed = 3;
+var $author$project$Domain$Walker$pause = 0.5;
+var $author$project$Domain$Walker$speed = 1.5;
 var $author$project$Domain$Walker$wadeable = 1;
 var $author$project$Domain$World$walk = F3(
 	function (_v0, days, w) {
@@ -37199,13 +37199,13 @@ var $author$project$View$PondScene$ownPerson = F2(
 		var _v0 = world.bW;
 		if (!_v0.$) {
 			var walker = _v0.a;
-			var swing = (walker.h3 < 0.3) ? (0.5 * $elm$core$Basics$sin(((walker.h3 / 0.3) * 2) * $elm$core$Basics$pi)) : 0;
+			var swing = (walker.h3 < 0.6) ? (0.5 * $elm$core$Basics$sin(((walker.h3 / 0.6) * 2) * $elm$core$Basics$pi)) : 0;
 			var model = (!$author$project$Domain$World$hand(world)) ? $author$project$View$PondScene$someone(0) : A2(
 				$elm$core$Maybe$withDefault,
 				$author$project$View$Scene$Models$crayfish,
 				A2($elm$core$Array$get, 2, $author$project$View$PondScene$netters));
 			var bob = walker.hx ? (0.05 * $elm$core$Basics$abs(
-				$elm$core$Basics$sin(frame.ii * 9))) : 0;
+				$elm$core$Basics$sin(frame.ii * 5))) : 0;
 			var _v1 = $author$project$View$Scene$Ground$spotOf(walker.gn);
 			var x = _v1.a;
 			var y = _v1.b;

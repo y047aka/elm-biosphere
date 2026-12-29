@@ -24,14 +24,14 @@ type alias Walker =
 -}
 speed : Float
 speed =
-    3
+    1.5
 
 
 {-| 探ってから、次に探れるまでの日数（仮定）。その場で向きを変え続けても、たくさんは探れない
 -}
 pause : Float
 pause =
-    0.25
+    0.5
 
 
 {-| 歩いて入れる深さ（m、仮定）
