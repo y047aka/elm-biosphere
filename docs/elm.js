@@ -19669,6 +19669,7 @@ var $author$project$Domain$World$walk = F3(
 								}),
 							_List_Nil);
 					} else {
+						var sinceSwing = (_Utils_cmp(moved.h3, 1.5 * $author$project$Domain$Walker$pause) > 0) ? 0 : moved.h3;
 						var searched = A2(
 							$elm$core$Result$withDefault,
 							w,
@@ -19684,7 +19685,7 @@ var $author$project$Domain$World$walk = F3(
 											{
 												gj: $elm$core$Maybe$Just(c),
 												hV: $author$project$Domain$Walker$pause,
-												h3: 0
+												h3: sinceSwing
 											}))
 								}),
 							_List_fromArray(

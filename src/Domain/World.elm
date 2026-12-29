@@ -3083,7 +3083,7 @@ walk ( dx, dy ) days w =
                     sqrt (dx * dx + dy * dy)
 
                 waited =
-                    { walker | rest = max 0 (walker.rest - days), sinceSearch = min 9 (walker.sinceSearch + days), moving = False }
+                    { walker | rest = max 0 (walker.rest - days), sinceSwing = min 9 (walker.sinceSwing + days), moving = False }
             in
             if size == 0 then
                 ( { w | walker = Just waited }, [] )
@@ -3157,8 +3157,16 @@ walk ( dx, dy ) days w =
 
                                     else
                                         searched
+
+                                -- 続けて探っている間は、1回おきに振る
+                                sinceSwing =
+                                    if moved.sinceSwing > 1.5 * Walker.pause then
+                                        0
+
+                                    else
+                                        moved.sinceSwing
                             in
-                            ( { hauled | walker = Just { moved | ahead = Just c, rest = Walker.pause, sinceSearch = 0 } }
+                            ( { hauled | walker = Just { moved | ahead = Just c, rest = Walker.pause, sinceSwing = sinceSwing } }
                             , [ ( c, totalCaught hauled - totalCaught w ) ]
                             )
 

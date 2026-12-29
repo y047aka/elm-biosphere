@@ -15,7 +15,7 @@ type alias Walker =
     , moving : Bool -- 歩いているか
     , ahead : Maybe WaterCell -- 最後に探ったマス。岸や深みに当たって進めない間は、同じマスを続けては探らない
     , rest : Float -- 次に探れるまでの日数
-    , sinceSearch : Float -- 最後に探ってからの日数（網を振る動きに使う）
+    , sinceSwing : Float -- 最後に網を振ってからの日数。せわしなく見えないよう、振るのは2回探るごとに1回
     , walked : Bool -- 一度でも歩いたか（始めだけ、操作を示す）
     }
 
@@ -62,7 +62,7 @@ start site =
     , moving = False
     , ahead = Nothing
     , rest = 0
-    , sinceSearch = 9
+    , sinceSwing = 9
     , walked = False
     }
 

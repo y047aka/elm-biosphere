@@ -1450,7 +1450,7 @@ netWork frame world =
         []
 
 
-{-| キーで歩かせる、自分の人物。ほかの人と違い、`World.walk` が動かした、いまの位置に立つ。探ったときに網をひと振りする
+{-| キーで歩かせる、自分の人物。ほかの人と違い、`World.walk` が動かした、いまの位置に立つ。2回探るごとに、網をひと振りする
 -}
 ownPerson : Frame -> World -> List (Entity Space)
 ownPerson frame world =
@@ -1464,8 +1464,8 @@ ownPerson frame world =
                     Ground.spotOf walker.at
 
                 swing =
-                    if walker.sinceSearch < 0.5 then
-                        0.5 * sin (walker.sinceSearch / 0.5 * 2 * pi)
+                    if walker.sinceSwing < 0.5 then
+                        0.5 * sin (walker.sinceSwing / 0.5 * 2 * pi)
 
                     else
                         0
