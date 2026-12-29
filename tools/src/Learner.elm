@@ -49,16 +49,16 @@ order name =
     let
         traps =
             if String.endsWith "+gear" name then
-                [ TrapSquad, StrongerBait, FinerMesh, TwinRooms, MoreCages, SizeSurvey, TrapScouts, ManyCages, CageNetwork ]
+                [ StrongerBait, FinerMesh, TwinRooms, MoreCages, TrapSquad, TrapScouts, ManyCages, CageNetwork ]
 
             else
-                [ TrapSquad, MoreCages, SizeSurvey, TrapScouts, ManyCages, CageNetwork, StrongerBait, FinerMesh, TwinRooms ]
+                [ MoreCages, TrapSquad, TrapScouts, ManyCages, CageNetwork, StrongerBait, FinerMesh, TwinRooms ]
 
         -- 罠の1つ目・2つ目…の間に、ほかの枝を1つずつはさむ
         mixed =
             [ DipNetting, CageTrapping, WeedFence, SundayClass, SkilledNetting, RefugeTub ]
-                ++ interleave traps [ NetSquad, DrainingTogether, WinterLowering, BurrowDigging ]
-                ++ [ BurrowSquad, SheetFence, CanalNet, CanalWatch ]
+                ++ interleave traps [ NetSquad, WinterLowering, DrainingTogether, BurrowDigging ]
+                ++ [ BurrowSquad, SizeSurvey, SheetFence, CanalNet, CanalWatch ]
 
         first some =
             some ++ List.filter (\s -> not (List.member s some)) mixed
@@ -87,10 +87,10 @@ order name =
             first [ SundayClass, DrainingTogether ]
 
         "sheet" ->
-            first [ WinterLowering, SheetFence ]
+            first [ WinterLowering, TrapScouts, SizeSurvey, SheetFence ]
 
         "level" ->
-            first [ WinterLowering, SheetFence, SundayClass, DrainingTogether ]
+            first [ WinterLowering, TrapScouts, SizeSurvey, SheetFence, SundayClass, DrainingTogether ]
 
         "restore" ->
             first [ WeedFence, RefugeTub ]

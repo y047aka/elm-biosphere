@@ -44,7 +44,7 @@ type Skill
     | FinerMesh -- 2段目：細かい網目
     | TwinRooms -- 3段目：明るい部屋と暗い部屋をつないだ罠に作り変える
     | SundayClass -- 夏の日曜ごとの親子教室
-    | TrapScouts -- 仲間が、罠をザリガニの多い所へ移す（罠の配置を見直す）
+    | TrapScouts -- 仲間が、罠をザリガニの多い所へ移す（罠の再配置）
     | SizeSurvey -- 捕った個体の大きさの記録から、残りの数を大人と子どもに分けて推定する
     | WinterLowering -- 冬に水位を途中まで下げる
     | DrainingTogether -- 池干しに合わせて捕獲する
@@ -98,10 +98,11 @@ starting site =
                     , StrongerBait
                     , FinerMesh
                     , SundayClass
+                    , WinterLowering
+                    , TrapScouts
                     , SizeSurvey
                     , WeedFence
                     , RefugeTub
-                    , WinterLowering
                     , DrainingTogether
                     ]
     in
@@ -118,18 +119,18 @@ all =
     , BurrowDigging
     , BurrowSquad
     , CageTrapping
-    , TrapSquad
     , MoreCages
     , StrongerBait
+    , TrapSquad
     , ManyCages
     , FinerMesh
     , CageNetwork
     , TwinRooms
     , SundayClass
     , DrainingTogether
-    , SizeSurvey
-    , TrapScouts
     , WinterLowering
+    , TrapScouts
+    , SizeSurvey
     , SheetFence
     , WeedFence
     , RefugeTub
@@ -232,7 +233,7 @@ nodeAt site skill =
             Node Trapping Nothing 2 "🪤" "かご罠" ("かご罠" ++ String.fromInt (cages site CageTrapping) ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。数字は、いま中にいる数。クリックで回収する。15匹でいっぱいになり、それ以上入らない。ドラッグで場所を変えられる。")
 
         MoreCages ->
-            Node Trapping (Just TrapSquad) 3 "➕" "罠を増やす I" (moreCages site skill ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
+            Node Trapping (Just CageTrapping) 3 "➕" "罠を増やす I" (moreCages site skill ++ "罠の性能は変わらないが、池の広い範囲で捕れる。")
 
         ManyCages ->
             Node Trapping (Just MoreCages) 4 "➕" "罠を増やす II" (moreCages site skill ++ "岸のすき間が、さらに埋まる。")
@@ -249,13 +250,13 @@ nodeAt site skill =
                 )
 
         TrapSquad ->
-            Node Trapping (Just CageTrapping) 3 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。"
+            Node Trapping (Just CageTrapping) 4 "🧺" "罠を任せる" "罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。"
 
         TrapScouts ->
-            Node Research (Just SizeSurvey) 3 "🧭" "罠の配置を見直す" "調べた記録をもとに、仲間が週に1度、協力者1人につき1個まで、入りの悪いかご罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。"
+            Node Research (Just WinterLowering) 3 "🧭" "罠の再配置" "仲間が週に1度、協力者1人につき1個まで、入りの悪いかご罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。"
 
         StrongerBait ->
-            Node Trapping (Just TrapSquad) 3 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。中も広げ、30匹まで入る。"
+            Node Trapping (Just CageTrapping) 3 "🔧" "罠の改良 I" "すべての罠の餌を、においの強い魚のあらに変える。ザリガニを誘う力と、罠に入る割合が1.6倍になる。中も広げ、30匹まで入る。"
 
         FinerMesh ->
             Node Trapping (Just StrongerBait) 4 "🔧" "罠の改良 II" "すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。"
@@ -270,7 +271,7 @@ nodeAt site skill =
             Node Searching (Just SkilledNetting) 3 "👥" "網を任せる" ("身につけた技を仲間に教え、いっしょに捕る。" ++ joining NetSquad ++ "そのうち1人が、たも網を持って池に入り、毎日1か所ずつ、あなたと同じ腕前で浅場を探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。")
 
         SizeSurvey ->
-            Node Research Nothing 2 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
+            Node Research (Just TrapScouts) 2 "📊" "大きさを測る調査" "捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。"
 
         WinterLowering ->
             Node Research Nothing 2 "📉" "冬の水位下げ" "農業用水を使わない冬の間、水を途中まで下げて、サギの歩ける浅場を作る。サギがザリガニを食べに来て、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移して続けられる。毎年10月中旬に、行うかを決める。"
@@ -279,7 +280,7 @@ nodeAt site skill =
             Node Community (Just SundayClass) 3 "🚰" "池干しと捕獲" ("地域の行事として池干し（底の泥を出して水をためる量を保つための作業）を行い、残った水たまりでまとめて捕る。水草の種が目をさまし、コイも取り除ける。毎年10月中旬に、行うかを決める。大勢の手が要るので仲間を集め、" ++ joining DrainingTogether)
 
         SheetFence ->
-            Node Research (Just WinterLowering) 2 "🚧" "波板の囲い" "池干しや冬の水位下げで水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
+            Node Research (Just SizeSurvey) 2 "🚧" "波板の囲い" "池干しや冬の水位下げで水を下げるときに、池のまわりを波板で囲う。水がなくなって陸へ逃げるザリガニを、囲いの内側で捕る。囲わないと、逃げたものの多くは、水が戻ったあとで池に帰ってくる。"
 
         WeedFence ->
             Node Restoring Nothing 3 "🥬" "水草の囲い" ("協力者が、浅場の1か所（約" ++ metres Restoring.plotWidth ++ "×" ++ metres Restoring.plotHeight ++ "m）を細かい網で囲い、水草の苗を植える。食べられずに育ち、池じゅうへ広がるもとになる。ドラッグで苗ごと動かせる。")
@@ -487,7 +488,7 @@ evidence skill =
             Just "ため池の水を抜くとき、水域のまわりをシートで囲い、周辺へ広がるのを防いだ例があります。"
 
         TrapScouts ->
-            Just "農林水産省の手引きは、駆除の進み具合に合わせて、罠の場所を見直していく必要があるとしています。実証調査では、水ぎわの植物のそばや、水の出入りがある所でよく捕れました。"
+            Just "農林水産省の手引きは、捕獲の進み具合に合わせて、罠の場所を見直していく必要があるとしています。実証調査では、水ぎわの植物のそばや、水の出入りがある所でよく捕れました。"
 
         SizeSurvey ->
             Just "捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、大きく外れることもあります。農林水産省の手引きでは、捕れる個体が小さくなることも、減ってきた目安の1つです。"
@@ -528,29 +529,26 @@ column skill =
         MoreCages ->
             2.5
 
-        TrapSquad ->
+        StrongerBait ->
             3.5
 
-        StrongerBait ->
+        TrapSquad ->
             4.5
 
         SundayClass ->
-            0
-
-        SizeSurvey ->
-            1
+            0.5
 
         WinterLowering ->
-            2
+            1.5
 
         WeedFence ->
-            3
+            2.5
 
         CarpRelease ->
-            4
+            3.5
 
         CanalNet ->
-            5
+            4.5
 
         _ ->
             -- 残りは、先に習得するスキルの真下

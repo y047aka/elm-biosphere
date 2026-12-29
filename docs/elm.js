@@ -10269,6 +10269,7 @@ var $author$project$Domain$Skill$SizeSurvey = 15;
 var $author$project$Domain$Skill$SkilledNetting = 1;
 var $author$project$Domain$Skill$StrongerBait = 10;
 var $author$project$Domain$Skill$SundayClass = 13;
+var $author$project$Domain$Skill$TrapScouts = 14;
 var $author$project$Domain$Skill$TrapSquad = 9;
 var $author$project$Domain$Skill$WeedFence = 19;
 var $author$project$Domain$Skill$WinterLowering = 16;
@@ -10426,7 +10427,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 				return A6(
 					$author$project$Domain$Skill$Node,
 					1,
-					$elm$core$Maybe$Just(9),
+					$elm$core$Maybe$Just(5),
 					3,
 					'➕',
 					'罠を増やす I',
@@ -10454,7 +10455,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					$author$project$Domain$Skill$Node,
 					1,
 					$elm$core$Maybe$Just(5),
-					3,
+					4,
 					'🧺',
 					'罠を任せる',
 					'罠の見回りを仲間に任せる。仲間が、すべての罠を毎日回収してくれるので、いっぱいになって休む罠がなくなる。罠の場所は、これまでどおり自分で動かす。');
@@ -10462,16 +10463,16 @@ var $author$project$Domain$Skill$nodeAt = F2(
 				return A6(
 					$author$project$Domain$Skill$Node,
 					3,
-					$elm$core$Maybe$Just(15),
+					$elm$core$Maybe$Just(16),
 					3,
 					'🧭',
-					'罠の配置を見直す',
-					'調べた記録をもとに、仲間が週に1度、協力者1人につき1個まで、入りの悪いかご罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。');
+					'罠の再配置',
+					'仲間が週に1度、協力者1人につき1個まで、入りの悪いかご罠をザリガニの多い所へ移してくれる。ほかの罠のすぐ隣は避ける。よく入っている罠は動かさない。これまでどおり、自分でドラッグしても動かせる。');
 			case 10:
 				return A6(
 					$author$project$Domain$Skill$Node,
 					1,
-					$elm$core$Maybe$Just(9),
+					$elm$core$Maybe$Just(5),
 					3,
 					'🔧',
 					'罠の改良 I',
@@ -10514,7 +10515,14 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					'網を任せる',
 					'身につけた技を仲間に教え、いっしょに捕る。' + ($author$project$Domain$Skill$joining(2) + 'そのうち1人が、たも網を持って池に入り、毎日1か所ずつ、あなたと同じ腕前で浅場を探ってくれる。協力者が多いほど、巣穴掘りの準備も速くなる。'));
 			case 15:
-				return A6($author$project$Domain$Skill$Node, 3, $elm$core$Maybe$Nothing, 2, '📊', '大きさを測る調査', '捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。');
+				return A6(
+					$author$project$Domain$Skill$Node,
+					3,
+					$elm$core$Maybe$Just(14),
+					2,
+					'📊',
+					'大きさを測る調査',
+					'捕った個体の大きさと、かけた手間を記録し、残っているザリガニの数を、大人と子どもに分けて推定する。画面の上端とレポートに出て、週に1回更新される。');
 			case 16:
 				return A6($author$project$Domain$Skill$Node, 3, $elm$core$Maybe$Nothing, 2, '📉', '冬の水位下げ', '農業用水を使わない冬の間、水を途中まで下げて、サギの歩ける浅場を作る。サギがザリガニを食べに来て、干上がった巣穴も乾く。罠は、仲間が新しい水ぎわへ移して続けられる。毎年10月中旬に、行うかを決める。');
 			case 17:
@@ -10530,7 +10538,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 				return A6(
 					$author$project$Domain$Skill$Node,
 					3,
-					$elm$core$Maybe$Just(16),
+					$elm$core$Maybe$Just(15),
 					2,
 					'🚧',
 					'波板の囲い',
@@ -10629,7 +10637,7 @@ var $author$project$Domain$Skill$starting = function (site) {
 					[0, 1, 2, 3, 5]);
 			default:
 				return _List_fromArray(
-					[0, 1, 2, 5, 9, 6, 7, 10, 11, 13, 15, 19, 20, 16, 17]);
+					[0, 1, 2, 5, 9, 6, 7, 10, 11, 13, 16, 14, 15, 19, 20, 17]);
 		}
 	}();
 	return {
@@ -18673,7 +18681,6 @@ var $author$project$Domain$World$sundayClass = function (w) {
 		return w;
 	}
 };
-var $author$project$Domain$Skill$TrapScouts = 14;
 var $author$project$Domain$World$worthMoving = 1.5;
 var $author$project$Domain$World$tendTraps = function (w) {
 	if (A2($author$project$Domain$World$knows, 14, w) && ($author$project$Domain$Calendar$isWeekStart(w.iH) && ($author$project$Domain$World$trapsWorking(w) && ($author$project$Domain$Crayfish$activity(
@@ -31894,7 +31901,7 @@ var $author$project$Domain$Skill$evidence = function (skill) {
 		case 18:
 			return $elm$core$Maybe$Just('ため池の水を抜くとき、水域のまわりをシートで囲い、周辺へ広がるのを防いだ例があります。');
 		case 14:
-			return $elm$core$Maybe$Just('農林水産省の手引きは、駆除の進み具合に合わせて、罠の場所を見直していく必要があるとしています。実証調査では、水ぎわの植物のそばや、水の出入りがある所でよく捕れました。');
+			return $elm$core$Maybe$Just('農林水産省の手引きは、捕獲の進み具合に合わせて、罠の場所を見直していく必要があるとしています。実証調査では、水ぎわの植物のそばや、水の出入りがある所でよく捕れました。');
 		case 15:
 			return $elm$core$Maybe$Just('捕るほど、同じ手間で捕れる数が減ることを使う「除去法」です。水温などの条件がそろわないと、大きく外れることもあります。農林水産省の手引きでは、捕れる個体が小さくなることも、減ってきた目安の1つです。');
 		default:
@@ -32047,7 +32054,7 @@ var $author$project$View$SkillTree$detail = F2(
 	});
 var $author$project$Domain$Skill$CageNetwork = 8;
 var $author$project$Domain$Skill$all = _List_fromArray(
-	[0, 1, 2, 3, 4, 5, 9, 6, 10, 7, 11, 8, 12, 13, 17, 15, 14, 16, 18, 19, 20, 23, 24, 25, 26, 21, 22]);
+	[0, 1, 2, 3, 4, 5, 6, 10, 9, 7, 11, 8, 12, 13, 17, 16, 14, 15, 18, 19, 20, 23, 24, 25, 26, 21, 22]);
 var $author$project$View$SkillTree$across = function (x) {
 	return A2(
 		$elm$html$Html$Attributes$style,
@@ -32083,22 +32090,20 @@ var $author$project$Domain$Skill$column = function (skill) {
 			return 3.5;
 		case 6:
 			return 2.5;
-		case 9:
-			return 3.5;
 		case 10:
+			return 3.5;
+		case 9:
 			return 4.5;
 		case 13:
-			return 0;
-		case 15:
-			return 1;
+			return 0.5;
 		case 16:
-			return 2;
+			return 1.5;
 		case 19:
-			return 3;
+			return 2.5;
 		case 23:
-			return 4;
+			return 3.5;
 		case 21:
-			return 5;
+			return 4.5;
 		default:
 			return A2(
 				$elm$core$Maybe$withDefault,
