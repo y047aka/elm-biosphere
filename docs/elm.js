@@ -36376,7 +36376,7 @@ var $author$project$View$PondScene$hitArea = F4(
 						config.jF(t.gv))
 					]),
 				_Utils_ap(
-					((!_Utils_eq(config.p, $elm$core$Maybe$Nothing)) || ((!_Utils_eq(config.a2, $elm$core$Maybe$Nothing)) || (!_Utils_eq(world.ag, $elm$core$Maybe$Nothing)))) ? _List_fromArray(
+					((!_Utils_eq(config.p, $elm$core$Maybe$Nothing)) || (!_Utils_eq(config.a2, $elm$core$Maybe$Nothing))) ? _List_fromArray(
 						[
 							$elm$svg$Svg$Events$onMouseOver(
 							config.jC(
@@ -36794,62 +36794,6 @@ var $author$project$View$PondScene$valueMark = F5(
 			return _List_Nil;
 		}
 	});
-var $author$project$View$PondScene$walkMarks = F3(
-	function (corners, config, world) {
-		var onlyIf = F2(
-			function (ok, c) {
-				return ok(c) ? $elm$core$Maybe$Just(c) : $elm$core$Maybe$Nothing;
-			});
-		var next = _Utils_eq(config.p, $elm$core$Maybe$Nothing) ? A2(
-			$elm$core$Maybe$andThen,
-			onlyIf(
-				function (c) {
-					return _Utils_eq(
-						$author$project$Domain$Pond$siteOf(
-							$author$project$Domain$Pond$cellOf(c)),
-						world.c) && (!A2($author$project$Domain$World$insideFence, c, world));
-				}),
-			A2($elm$core$Maybe$andThen, $author$project$Domain$Pond$water, config.aD)) : $elm$core$Maybe$Nothing;
-		var area = F2(
-			function (name, c) {
-				return A2(
-					$elm$core$List$map,
-					function (i) {
-						return A2(
-							$elm$svg$Svg$polygon,
-							_List_fromArray(
-								[
-									$elm$svg$Svg$Attributes$points(
-									corners(
-										$author$project$Domain$Pond$waterTile(i))),
-									$elm$svg$Svg$Attributes$class(name)
-								]),
-							_List_Nil);
-					},
-					A2($author$project$Domain$World$walkArea, c, world));
-			});
-		var _v0 = world.ag;
-		if (!_v0.$) {
-			var walker = _v0.a;
-			return _Utils_ap(
-				A2(
-					$elm$core$Maybe$withDefault,
-					_List_Nil,
-					A2(
-						$elm$core$Maybe$map,
-						area('walk-now'),
-						walker.ed)),
-				A2(
-					$elm$core$Maybe$withDefault,
-					_List_Nil,
-					A2(
-						$elm$core$Maybe$map,
-						area('walk-next'),
-						next)));
-		} else {
-			return _List_Nil;
-		}
-	});
 var $author$project$View$Scene$Ground$spotOf = function (_v0) {
 	var x = _v0.a;
 	var y = _v0.b;
@@ -36959,10 +36903,6 @@ var $author$project$View$PondScene$pondOverlay = F4(
 							$elm$core$Maybe$map,
 							A2($author$project$View$PondScene$heatmap, corners, world),
 							shades))),
-					A2(
-					$elm$svg$Svg$g,
-					_List_Nil,
-					A3($author$project$View$PondScene$walkMarks, corners, config, world)),
 					A2(
 					$elm$svg$Svg$g,
 					_List_Nil,

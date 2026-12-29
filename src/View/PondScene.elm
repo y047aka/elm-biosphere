@@ -1806,7 +1806,6 @@ pondOverlay shades frame config world =
     Svg.g []
         [ Svg.g [] (List.filterMap (stirred above world) (Pond.waterCells world.site))
         , Svg.g [] (Maybe.map (heatmap corners world) shades |> Maybe.withDefault [])
-        , Svg.g [] (walkMarks corners config world)
         , Svg.g [] (List.concatMap (ripple above) config.popups)
         , Svg.g [] (openPlots corners config world)
 
@@ -1826,37 +1825,6 @@ pondOverlay shades frame config world =
         , Svg.g [] (List.map (popup above) config.popups)
         , Svg.g [] (Maybe.map (valueMark frame above config world) shades |> Maybe.withDefault [])
         ]
-
-
-{-| 自分の人物が探る範囲：いまの行き先と、指しているマスへ行った場合
--}
-walkMarks : (Tile -> String) -> Config msg -> World -> List (Svg msg)
-walkMarks corners config world =
-    let
-        area name c =
-            World.walkArea c world |> List.map (\i -> Svg.polygon [ A.points (corners (Pond.waterTile i)), A.class name ] [])
-
-        next =
-            if config.carrying == Nothing then
-                config.hover |> Maybe.andThen Pond.water |> Maybe.andThen (onlyIf (\c -> Pond.siteOf (Pond.cellOf c) == world.site && not (World.insideFence c world)))
-
-            else
-                Nothing
-
-        onlyIf ok c =
-            if ok c then
-                Just c
-
-            else
-                Nothing
-    in
-    case world.walker of
-        Just walker ->
-            (Maybe.map (area "walk-now") walker.goal |> Maybe.withDefault [])
-                ++ (Maybe.map (area "walk-next") next |> Maybe.withDefault [])
-
-        Nothing ->
-            []
 
 
 {-| 自分の人物の上に、いまの行き先で捕った数を書く
@@ -2036,7 +2004,7 @@ hitArea corners config world t =
          , E.onMouseDown (config.onPress t.cell)
          , E.onMouseUp (config.onRelease t.cell)
          ]
-            ++ (if config.carrying /= Nothing || config.layer /= Nothing || world.walker /= Nothing then
+            ++ (if config.carrying /= Nothing || config.layer /= Nothing then
                     [ E.onMouseOver (config.onHover (Just t.cell)) ]
 
                 else
