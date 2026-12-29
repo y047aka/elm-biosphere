@@ -103,7 +103,7 @@ type Tab
     | SkillTab (Maybe Skill) -- スキルツリーと、説明を見ているスキル
     | ShoreTab -- 在来の生きものと、水草・透明度・コイ
     | EventTab
-    | LibraryTab Library.Topic -- 生態や捕獲についての資料と、読んでいる項目
+    | LibraryTab Library.Place -- 生態や捕獲についての資料と、読んでいる項目
 
 
 {-| 池の見た目の準備。色と地面の画像を季節ごとに作る
@@ -1385,7 +1385,7 @@ menuView model =
                             , tabButton "🌳" "スキル" isSkill (SkillTab Nothing)
                             , tabButton "🌿" "水辺" (tab == ShoreTab) ShoreTab
                             , tabButton "📜" "できごと" (tab == EventTab) EventTab
-                            , tabButton "📖" "資料" isLibrary (LibraryTab LibraryText.first)
+                            , tabButton "📖" "資料" isLibrary (LibraryTab (Library.whole LibraryText.first))
                             ]
                         , button [ class "start menu-close", attribute "aria-label" "池にもどる", onClick (Open NoPanel) ]
                             [ text "▶", span [ class "menu-close-word" ] [ text " 池にもどる" ] ]
@@ -1409,8 +1409,8 @@ menuView model =
                         EventTab ->
                             logView model
 
-                        LibraryTab topic ->
-                            LibraryView.view { onSelect = LibraryTab >> Menu >> Open } topic
+                        LibraryTab place ->
+                            LibraryView.view { onSelect = LibraryTab >> Menu >> Open } place
                     ]
                 ]
 

@@ -1,5 +1,6 @@
 module Domain.Library exposing
-    ( Topic, Fact
+    ( Topic, Section, Fact
+    , Place, whole
     , Source, Reading(..), Citation, cite, note
     )
 
@@ -7,21 +8,41 @@ module Domain.Library exposing
 
 文は docs/research/ にあり、`Domain.Library.Text` はそこから自動で作る（docs/design/library.md）。
 
-@docs Topic, Fact
+@docs Topic, Section, Fact
+@docs Place, whole
 @docs Source, Reading, Citation, cite, note
 
 -}
 
 
-{-| 1つの項目。`facts` は文献で分かっていること、`inGame` はゲームでの扱い、`document` はくわしい調査資料の URL
+{-| 1つの項目。小見出しに分かれる。`document` はくわしい調査資料の URL
 -}
 type alias Topic =
     { icon : String
     , title : String
-    , facts : List Fact
-    , inGame : List String
+    , sections : List Section
     , document : String
     }
+
+
+{-| 項目の中の1つの小見出し。`facts` は文献で分かっていること、`inGame` はゲームでの扱い（どちらかだけのこともある）
+-}
+type alias Section =
+    { title : String
+    , facts : List Fact
+    , inGame : List String
+    }
+
+
+{-| いま読んでいるところ。`section` が Nothing なら、項目の全部を見せる
+-}
+type alias Place =
+    { topic : Topic, section : Maybe Section }
+
+
+whole : Topic -> Place
+whole topic =
+    { topic = topic, section = Nothing }
 
 
 type alias Fact =

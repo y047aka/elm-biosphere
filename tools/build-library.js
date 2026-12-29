@@ -42,17 +42,25 @@ function readTopics(files) {
     const number = file.slice(0, 2);
     for (const { text, at } of linesOf(file)) {
       const label = text.match(/^<!-- ゲームの資料: (\S+) (.+) -->$/);
-      if (label) topics[number] = { number, file, icon: label[1], title: label[2], facts: [], inGame: [] };
-      const line = text.match(/^\s*- (📖|🎮)(\d\d)? (.+)$/u);
-      if (line) marked.push({ kind: line[1], home: number, number: line[2] || number, body: line[3].trim(), at });
-      else if (/📖|🎮/u.test(text) && !label && !/の🎮の文/u.test(text)) errors.push(`${at} 印の書き方が違います（「- 📖 文。[R48]」「- 🎮 文。」）`);
+      if (label) {
+        const [title, ...names] = label[2].split(" | ").map((s) => s.trim());
+        if (names.length === 0) errors.push(`${at} 小見出しがありません（題のあとに「 | 産卵の時期 | …」と並べます）`);
+        if (new Set(names).size !== names.length) errors.push(`${at} 同じ小見出しが2回あります`);
+        topics[number] = { number, file, at, icon: label[1], title, sections: names.map((name) => ({ name, facts: [], inGame: [] })) };
+      }
+      const line = text.match(/^\s*- (📖|🎮)(\d\d)?【([^】]+)】(.+)$/u);
+      if (line) marked.push({ kind: line[1], home: number, number: line[2] || number, section: line[3], body: line[4].trim(), at });
+      else if (/📖|🎮/u.test(text) && !label && !/の🎮の文/u.test(text)) errors.push(`${at} 印の書き方が違います（「- 📖【小見出し】文。[R48]」「- 🎮【小見出し】文。」）`);
     }
   }
   // その項目のファイルに書いた文を先に、ほかのファイルから送った文を後に並べる
   for (const own of [true, false])
     for (const m of marked.filter((m) => (m.home === m.number) === own)) {
-      if (!topics[m.number]) errors.push(`${m.at} 項目 ${m.number} がありません（ファイルの始めに <!-- ゲームの資料: 絵文字 題 --> が要ります）`);
-      else topics[m.number][m.kind === "📖" ? "facts" : "inGame"].push(m);
+      const topic = topics[m.number];
+      const section = topic && topic.sections.find((s) => s.name === m.section);
+      if (!topic) errors.push(`${m.at} 項目 ${m.number} がありません（ファイルの始めに <!-- ゲームの資料: 絵文字 題 | 小見出し --> が要ります）`);
+      else if (!section) errors.push(`${m.at} 小見出し「${m.section}」が、項目 ${m.number} の始めの一覧にありません（${topic.at}）`);
+      else section[m.kind === "📖" ? "facts" : "inGame"].push(m);
     }
   return Object.values(topics).sort((a, b) => a.number.localeCompare(b.number));
 }
@@ -103,18 +111,21 @@ function generate() {
   const topics = readTopics(files);
   const used = new Set();
   const entries = topics.map((t) => {
-    if (t.facts.length + t.inGame.length === 0) errors.push(`docs/research/${t.file} 印の付いた文が1つもありません`);
     const name = "topic" + t.number;
-    const facts = t.facts.map((f) => fact(f, works, used)).filter(Boolean);
-    const inGame = t.inGame.map((g) => sentence(g.body, g.at));
+    const sections = t.sections.map((s) => {
+      if (s.facts.length + s.inGame.length === 0) errors.push(`${t.at} 小見出し「${s.name}」に文が1つもありません`);
+      const facts = s.facts.map((f) => fact(f, works, used)).filter(Boolean);
+      const inGame = s.inGame.map((g) => sentence(g.body, g.at));
+      const indent = "                ";
+      return `{ title = ${string(s.name)}\n          , facts =${list(facts, indent)}\n          , inGame =${list(inGame, indent)}\n          }`;
+    });
     return {
       name,
       code: `${name} : Topic
 ${name} =
     { icon = ${string(t.icon)}
     , title = ${string(t.title)}
-    , facts =${list(facts, "        ")}
-    , inGame =${list(inGame, "        ")}
+    , sections =${list(sections, "        ")}
     , document = ${string(GITHUB + t.file)}
     }`,
     };
