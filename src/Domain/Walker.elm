@@ -1,8 +1,8 @@
-module Domain.Walker exposing (Walker, start, position, cellNear, speed, pause, wadeable)
+module Domain.Walker exposing (Walker, start, advance, searched, position, wadeable)
 
 {-| プレイヤーの人物。キーで歩かせると、歩いている間、進む先のマスを探り続ける。立ち止まっている間は、何も探らない。
 
-@docs Walker, start, position, cellNear, speed, pause, wadeable
+@docs Walker, start, advance, searched, position, wadeable
 
 -}
 
@@ -85,3 +85,80 @@ cellNear site ( x, y ) =
             ( toFloat (round x), toFloat (round y) )
     in
     Pond.waterCells site |> List.filter (\c -> position c == spot) |> List.head
+
+
+{-| `( dx, dy )` の方へ `days` 日分歩く（`( 0, 0 )` なら立ち止まる）。`open` は、入れるマスか。
+戻り値に、いま探るマスを添える
+-}
+advance : Pond.Site -> (WaterCell -> Bool) -> ( Float, Float ) -> Float -> Walker -> ( Walker, Maybe WaterCell )
+advance site open ( dx, dy ) days walker =
+    let
+        size =
+            sqrt (dx * dx + dy * dy)
+
+        waited =
+            { walker | rest = max 0 (walker.rest - days), sinceSwing = min 9 (walker.sinceSwing + days), moving = False }
+    in
+    if size == 0 then
+        ( waited, Nothing )
+
+    else
+        let
+            ( ux, uy ) =
+                ( dx / size, dy / size )
+
+            ( x, y ) =
+                walker.at
+
+            step =
+                days * speed
+
+            -- 岸や深みに当たったら、それに沿って進む
+            next =
+                [ ( x + ux * step, y + uy * step ), ( x + ux * step, y ), ( x, y + uy * step ) ]
+                    |> List.filter (\spot -> spot /= walker.at && (cellNear site spot |> Maybe.map open |> Maybe.withDefault False))
+                    |> List.head
+                    |> Maybe.withDefault walker.at
+
+            turning =
+                min 1 (days * 10)
+
+            ( hx, hy ) =
+                walker.heading
+
+            moved =
+                { waited
+                    | at = next
+                    , heading = ( hx + (ux - hx) * turning, hy + (uy - hy) * turning )
+                    , moving = next /= walker.at
+                    , walked = True
+                }
+
+            ahead =
+                cellNear site ( Tuple.first next + ux, Tuple.second next + uy )
+        in
+        ( moved
+        , if moved.rest > 0 || (not moved.moving && walker.ahead == ahead) then
+            Nothing
+
+          else
+            ahead
+        )
+
+
+{-| そのマスを探ったあと
+-}
+searched : WaterCell -> Walker -> Walker
+searched c walker =
+    { walker
+        | ahead = Just c
+        , rest = pause
+
+        -- 続けて探っている間は、1回おきに振る
+        , sinceSwing =
+            if walker.sinceSwing > 1.5 * pause then
+                0
+
+            else
+                walker.sinceSwing
+    }

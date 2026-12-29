@@ -1,6 +1,5 @@
 module Domain.World exposing
-    ( Patch
-    , Snapshot
+    ( Snapshot
     , World
     , apply
     , recovery
@@ -72,15 +71,16 @@ module Domain.World exposing
 
 -}
 
-import Dict exposing (Dict)
 import Domain.Calendar as Calendar exposing (Date)
 import Domain.CatchMap as CatchMap exposing (CatchMap)
 import Domain.Catches as Catches exposing (Catches, Means(..))
 import Domain.Command exposing (Command(..))
-import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), Crayfish, State(..))
+import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), State(..))
 import Domain.Disturbance as Disturbance exposing (Disturbance)
-import Domain.Management as M exposing (Method(..), Refusal(..), Tool(..), TrapKind(..))
+import Domain.Management as M exposing (Refusal(..), Tool(..), TrapKind(..))
 import Domain.Natives as Natives exposing (Native(..), Natives)
+import Domain.Patch as Patch exposing (Patch)
+import Domain.Plot as Plot
 import Domain.Pond as Pond exposing (Site, Footing(..), Shore(..), Tile, WaterCell)
 import Domain.Progress as Progress exposing (Aim(..), Phase(..))
 import Domain.Report as Report exposing (Report)
@@ -88,19 +88,13 @@ import Domain.Restoring as Restoring
 import Domain.Skill as Skill exposing (Skill(..))
 import Domain.Story as Story exposing (Recurrence(..), Story(..))
 import Domain.Trap as Trap exposing (Trap)
-import Domain.Trouble as Trouble exposing (Trouble)
+import Domain.Trouble as Trouble
 import Domain.Walker as Walker exposing (Walker)
 import Domain.Water as Water exposing (Winter(..), Clarity, Regime(..))
 import Domain.WaterDict as WaterDict exposing (WaterDict)
-import Domain.Waterway as Waterway exposing (Waterway)
 import Domain.WaterMap as WaterMap exposing (WaterMap)
+import Domain.Waterway as Waterway exposing (Waterway)
 import Random
-
-
-type alias Patch =
-    { plant : Float
-    , crayfish : Crayfish
-    }
 
 
 type alias Snapshot =
@@ -201,7 +195,7 @@ type alias SeasonStart =
     }
 
 
--- INIT
+-- RECORDS
 
 
 totalCaught : World -> Float
@@ -340,6 +334,9 @@ haulAll w =
     List.foldl (Tuple.first >> haulAt) w (WaterDict.toList w.traps)
 
 
+-- INIT
+
+
 {-| 侵入から何年も経ち、ザリガニが池を支配している状態から始める。
 まず捕獲なしで3年分シミュレーションを空回しして、
 自然な分布・季節状態（=5月1日）にしてから在来種を初期値に置く。
@@ -434,7 +431,6 @@ init site opening carried seedValue =
         |> (\w -> { w | carp = 0 })
         |> (\w -> { w | seasonStart = seasonStartOf w })
         |> recordSnapshot
-
 
 
 -- QUERIES
@@ -575,7 +571,6 @@ currentPhase w =
 goals : World -> List Progress.Goal
 goals w =
     Progress.recoveryGoals w.site { plantCover = plantCover w, natives = w.natives }
-
 
 
 {-| 目標
@@ -767,23 +762,23 @@ stepEcology world =
 
         -- 1. 巣穴への出入り
         burrowed =
-            WaterMap.indexedMap (\c p -> { p | crayfish = Crayfish.burrow (habitatOf (tileOf c) p) p.crayfish }) (keepOut world.site world.fence world.patches)
+            WaterMap.indexedMap (\c p -> { p | crayfish = Crayfish.burrow (habitatOf (tileOf c) p) p.crayfish }) (Patch.keepOut world.site world.fence world.patches)
 
         -- 1b. 水を下げている間、干上がったマスから陸へ逃げる
         ( remaining, fled ) =
             if draining || falling then
-                fleeing dd burrowed
+                Patch.fleeing dd burrowed
 
             else
                 ( burrowed, Crayfish.empty )
 
         -- 2. 移動（好みの場所・罠の餌に引き寄せられる）
         moved =
-            move world.site tileOf act dd world.fence sunk remaining
+            Patch.move world.site tileOf act dd world.fence sunk remaining
 
         -- 3. 罠
         ( trapped, filled ) =
-            runTraps tileOf (warmthOf >> Crayfish.activity) dd sunk moved
+            Patch.runTraps tileOf (warmthOf >> Crayfish.activity) dd sunk moved
 
         ( traps, landed ) =
             if Water.isDrained water then
@@ -802,34 +797,7 @@ stepEcology world =
 
         -- 3b. 水路を上って入ってくるザリガニ
         canal =
-            case world.waterway of
-                Just way ->
-                    let
-                        { climbed, netted, waterway } =
-                            Waterway.advance
-                                { dayOfYear = doy
-                                , activity = act
-                                , crowd = world.source
-                                , stopping = List.map Skill.stopping world.learned |> List.maximum |> Maybe.withDefault 0
-                                }
-                                way
-
-                        add p =
-                            { p | crayfish = Crayfish.add (Waterway.census doy climbed) p.crayfish }
-                    in
-                    { waterway = Just waterway
-                    , entering =
-                        if List.isEmpty climbed && List.isEmpty netted then
-                            []
-
-                        else
-                            [ { day = Calendar.daysElapsed date, count = List.length climbed, netted = List.length netted } ]
-                    , patches = WaterMap.update (Pond.outfall world.site) add trapped
-                    , caught = Catches.record ByWaterway (Waterway.census doy netted) world.caught
-                    }
-
-                Nothing ->
-                    { waterway = Nothing, entering = [], patches = trapped, caught = world.caught }
+            enterByCanal { date = date, activity = act } trapped world
 
         -- 4. 池干しの一斉捕獲など
         w0 =
@@ -871,7 +839,7 @@ stepEcology world =
                     kaiboriHarvest w0
 
                 Just Water.RefillComplete ->
-                    ( comeBack { w0 | patches = mapWater sprout w0.patches, clarity = Water.consolidate w0.clarity }, [ SeedBankSprouts ] )
+                    ( comeBack { w0 | patches = Patch.mapWater Patch.sprout w0.patches, clarity = Water.consolidate w0.clarity }, [ SeedBankSprouts ] )
 
                 Nothing ->
                     ( w0, [] )
@@ -884,34 +852,8 @@ stepEcology world =
             else
                 world.matedShare
 
-        -- 産卵できる岸のマス（水のある岸）。沖の成体も岸に集まって産卵するとみなし、
-        -- 岸のマスの成体に対する池全体の成体の比だけ、岸のマスでまとめて産む
-        spawnShore t =
-            t.shore /= Offshore && Pond.footing dd t /= Exposed
-
-        freeAdults p =
-            Crayfish.active p.crayfish + Crayfish.burrowed p.crayfish
-
-        ( shoreFree, pondFree ) =
-            WaterMap.foldl
-                (\c p ( sh, all ) ->
-                    ( if spawnShore (tileOf c) then
-                        sh + freeAdults p
-
-                      else
-                        sh
-                    , all + freeAdults p
-                    )
-                )
-                ( 0, 0 )
-                afterEvent.patches
-
         gathering =
-            if shoreFree > 0 then
-                pondFree / shoreFree
-
-            else
-                0
+            shoreGathering (\c -> (tileOf c).shore /= Offshore && Pond.footing dd (tileOf c) /= Exposed) afterEvent.patches
 
         grownAndReleased =
             WaterMap.indexedMap
@@ -927,10 +869,10 @@ stepEcology world =
                             Crayfish.demography h p.crayfish
 
                         byEgrets =
-                            egretsTake h.footing alive
+                            Patch.eatenByEgrets water h.footing alive
 
                         survived =
-                            Crayfish.sub alive byEgrets |> dryOut h.footing
+                            Crayfish.sub alive byEgrets |> Patch.dryOut water h.footing
 
                         ( crayfish, released ) =
                             Crayfish.brood h { mated = mated, gathering = gathering } survived
@@ -943,55 +885,13 @@ stepEcology world =
                             else
                                 0
                     in
-                    ( { plant = growPlant temperature act seeds (Water.isDrained water) (insideFence c world) (carpCrowd afterEvent) world.clarity t h.footing p
+                    ( { plant = Patch.growPlant temperature act seeds (Water.isDrained water) (insideFence c world) (carpCrowd afterEvent) world.clarity t h.footing p
                       , crayfish = crayfish
                       }
                     , { released = released, stranded = stranded, byCarp = byCarp, byEgrets = byEgrets }
                     )
                 )
                 afterEvent.patches
-
-        -- 冬に水位を下げた池と、池干しの池：浅い所では、巣穴の外にいるものがサギに食べられる
-        egretsTake foot =
-            Crayfish.map
-                (\cl v ->
-                    case ( foot, cl ) of
-                        ( _, Adult _ InBurrow ) ->
-                            0
-
-                        ( _, Adult _ Brooding ) ->
-                            0
-
-                        ( Submerged depth, _ ) ->
-                            if Water.drawsEgrets water && depth < wading then
-                                v * egrets
-
-                            else
-                                0
-
-                        _ ->
-                            0
-                )
-
-        -- 干上がった巣穴は乾く
-        dryOut foot =
-            case ( water, foot ) of
-                ( Water.Low _, Exposed ) ->
-                    Crayfish.map
-                        (\cl v ->
-                            case cl of
-                                Adult _ InBurrow ->
-                                    v * (1 - dryBurrows)
-
-                                Adult _ Brooding ->
-                                    v * (1 - dryBurrows)
-
-                                _ ->
-                                    v
-                        )
-
-                _ ->
-                    identity
 
         eatenBy whom =
             WaterMap.foldl (\_ ( _, day ) -> Crayfish.add (whom day)) Crayfish.empty grownAndReleased
@@ -1002,7 +902,7 @@ stepEcology world =
         -- 5b. 稚ザリの誕生：子を放った母親の数からくじでひと腹ずつ決め、巣穴のまわりに加える
         ( ( spawned, broods ), spawnSeed ) =
             Random.step
-                (releaseBroods world.site dd
+                (Patch.releaseBroods world.site dd
                     (WaterMap.map (Tuple.second >> .released) grownAndReleased)
                     (WaterMap.map Tuple.first grownAndReleased)
                 )
@@ -1051,7 +951,6 @@ stepEcology world =
 
             else
                 w3.patches
-
     in
     ( { w3
         | natives = shelter doy { w3 | natives = grown }
@@ -1060,6 +959,77 @@ stepEcology world =
       }
     , eventStories ++ broodStories ++ List.map NativeReturned arrived
     )
+
+
+{-| 水路を上って入ってくるザリガニ。網で捕れた分は、捕獲の記録に入れる
+-}
+enterByCanal :
+    { date : Date, activity : Float }
+    -> WaterMap Patch
+    -> World
+    -> { waterway : Maybe Waterway, entering : List { day : Int, count : Int, netted : Int }, patches : WaterMap Patch, caught : Catches }
+enterByCanal { date, activity } patches world =
+    case world.waterway of
+        Just way ->
+            let
+                doy =
+                    Calendar.dayOfYear date
+
+                { climbed, netted, waterway } =
+                    Waterway.advance
+                        { dayOfYear = doy
+                        , activity = activity
+                        , crowd = world.source
+                        , stopping = List.map Skill.stopping world.learned |> List.maximum |> Maybe.withDefault 0
+                        }
+                        way
+
+                add p =
+                    { p | crayfish = Crayfish.add (Waterway.census doy climbed) p.crayfish }
+            in
+            { waterway = Just waterway
+            , entering =
+                if List.isEmpty climbed && List.isEmpty netted then
+                    []
+
+                else
+                    [ { day = Calendar.daysElapsed date, count = List.length climbed, netted = List.length netted } ]
+            , patches = WaterMap.update (Pond.outfall world.site) add patches
+            , caught = Catches.record ByWaterway (Waterway.census doy netted) world.caught
+            }
+
+        Nothing ->
+            { waterway = Nothing, entering = [], patches = patches, caught = world.caught }
+
+
+{-| 産卵できる岸のマス（`spawns`）の成体に対する、池全体の成体の比。
+沖の成体も岸に集まって産卵するとみなし、この比だけ、岸のマスでまとめて産む
+-}
+shoreGathering : (WaterCell -> Bool) -> WaterMap Patch -> Float
+shoreGathering spawns patches =
+    let
+        freeAdults p =
+            Crayfish.active p.crayfish + Crayfish.burrowed p.crayfish
+
+        ( shoreFree, pondFree ) =
+            WaterMap.foldl
+                (\c p ( sh, all ) ->
+                    ( if spawns c then
+                        sh + freeAdults p
+
+                      else
+                        sh
+                    , all + freeAdults p
+                    )
+                )
+                ( 0, 0 )
+                patches
+    in
+    if shoreFree > 0 then
+        pondFree / shoreFree
+
+    else
+        0
 
 
 {-| 避難ビオトープ：繁殖期に、ヤゴとミズカマキリが少しずつ増える
@@ -1079,86 +1049,6 @@ shelter doy w =
             |> bump WaterScorpion Restoring.tubScorpion
 
 
-{-| その日に子を放った母親の数（マスごとの期待値）から、ひと腹ずつの数をくじで決め、
-母親のマスを選んでひと腹分の稚ザリを加える。ひと腹の半分は母親の巣穴のマスに、
-残りはまわりの水のあるマスに散らばる。戻り値の2番目はそれぞれのひと腹の数。
--}
-releaseBroods : Site -> Float -> WaterMap Float -> WaterMap Patch -> Random.Generator ( WaterMap Patch, List Float )
-releaseBroods site dd mothers patches =
-    let
-        expected =
-            WaterMap.sum identity mothers
-
-        whole =
-            floor expected
-
-        submerged c =
-            Pond.footing dd (Pond.waterTile c) /= Exposed
-
-        nests =
-            Pond.waterCells site
-                |> List.map (\c -> ( WaterMap.get c mothers, c ))
-                |> List.filter (\( wgt, _ ) -> wgt > 0)
-
-        count =
-            Random.float 0 1
-                |> Random.map
-                    (\u ->
-                        if u < expected - toFloat whole then
-                            whole + 1
-
-                        else
-                            whole
-                    )
-
-        oneBrood =
-            case nests of
-                first :: rest ->
-                    Random.map2 Tuple.pair
-                        (Random.weighted first rest)
-                        (Random.float Crayfish.broodSize.low Crayfish.broodSize.high)
-                        |> Random.map Just
-
-                [] ->
-                    Random.constant Nothing
-
-        addJuveniles n c ps =
-            WaterMap.update c (\p -> { p | crayfish = Crayfish.update Juvenile ((+) n) p.crayfish }) ps
-
-        place ( nest, size ) ps =
-            let
-                around =
-                    List.filter submerged (Pond.neighbors nest)
-
-                share =
-                    if List.isEmpty around then
-                        0
-
-                    else
-                        size / 2 / toFloat (List.length around)
-            in
-            List.foldl (addJuveniles share) (addJuveniles (size - share * toFloat (List.length around)) nest ps) around
-    in
-    count
-        |> Random.andThen (\n -> Random.list n oneBrood)
-        |> Random.map
-            (\drawn ->
-                let
-                    broods =
-                        List.filterMap identity drawn
-                in
-                ( List.foldl place patches broods, List.map Tuple.second broods )
-            )
-
-
-{-| 池の中のマスごとに更新する（マスの地形情報つき）
--}
-mapWater : (Tile -> Patch -> Patch) -> WaterMap Patch -> WaterMap Patch
-mapWater f =
-    WaterMap.indexedMap (\c p -> f (Pond.waterTile c) p)
-
-
-
 -- WATER MANAGEMENT
 
 
@@ -1171,7 +1061,7 @@ kaiboriHarvest w =
             drawdownNow w
 
         results =
-            mapWaterWithCatch
+            Patch.mapWaterWithCatch
                 (\t p ->
                     let
                         eff =
@@ -1230,78 +1120,12 @@ kaiboriHarvest w =
                 , natives = natives
                 , carp = 0
                 , caught = Catches.record ByDraining harvested w.caught
-                , catchMap = takenBetween w.patches patches w.catchMap
+                , catchMap = Patch.takenBetween w.patches patches w.catchMap
             }
     in
     ( w_
     , [ KaiboriHarvest { caught = round (Crayfish.total harvested), stranded = round w.kaiboriStranded, hidden = (crayfishTotals w_).total >= 1, carp = w.carp, traps = WaterDict.size w.traps } ]
     )
-
-
-{-| 捕獲の前と後で、マスごとに減った数を記録する
--}
-takenBetween : WaterMap Patch -> WaterMap Patch -> CatchMap -> CatchMap
-takenBetween before after map =
-    WaterMap.foldl (\c p -> CatchMap.add c (Crayfish.total p.crayfish - Crayfish.total (WaterMap.get c after).crayfish)) map before
-
-
-{-| 池の中のマスごとに捕獲し、更新後の記録と捕獲数の合計を返す
--}
-mapWaterWithCatch : (Tile -> Patch -> ( Patch, Crayfish.Census )) -> WaterMap Patch -> ( WaterMap Patch, Crayfish.Census )
-mapWaterWithCatch f patches =
-    let
-        pairs =
-            WaterMap.indexedMap (\c p -> f (Pond.waterTile c) p) patches
-    in
-    ( WaterMap.map Tuple.first pairs
-    , WaterMap.foldl (\_ ( _, caught ) acc -> Crayfish.add caught acc) Crayfish.empty pairs
-    )
-
-
-{-| サギが歩いて食べられる水深（m）と、そこにいる個体が1日に食べられる割合、
-干上がった巣穴で1日に乾いて死ぬ割合。どれも仮定で、数字の根拠はない
--}
-wading : Float
-wading =
-    0.3
-
-
-egrets : Float
-egrets =
-    0.015
-
-
-dryBurrows : Float
-dryBurrows =
-    0.004
-
-
-{-| 水を下げている日に、干上がったマスで活動していた成体の一部が、陸へ逃げる（割合は仮定）
--}
-fleeing : Float -> WaterMap Patch -> ( WaterMap Patch, Crayfish.Census )
-fleeing dd patches =
-    mapWaterWithCatch
-        (\t p ->
-            if Pond.footing dd t == Exposed then
-                let
-                    gone =
-                        Crayfish.map
-                            (\cl v ->
-                                case cl of
-                                    Adult _ Active ->
-                                        0.3 * v
-
-                                    _ ->
-                                        0
-                            )
-                            p.crayfish
-                in
-                ( { p | crayfish = Crayfish.sub p.crayfish gone }, gone )
-
-            else
-                ( p, Crayfish.empty )
-        )
-        patches
 
 
 {-| 陸へ逃げたもののうち、生き延びた分が、水の戻った池の岸へ帰ってくる（割合は仮定）
@@ -1321,76 +1145,7 @@ comeBack w =
     }
 
 
-{-| 埋土種子からの発芽
--}
-sprout : Tile -> Patch -> Patch
-sprout t p =
-    let
-        ceiling =
-            Pond.plantCeiling t
-    in
-    if ceiling >= 0.6 then
-        { p | plant = min ceiling (p.plant + 0.12 * ceiling) }
-
-    else
-        p
-
-
-
 -- PLANTS
-
-
-{-| 水草の1日の増減。囲いの中（`fenced`）はザリガニに食べられない。
-`drained` は池干しの途中。`seeds` は、囲いの中で育った株から池じゅうへ散る種や切れ端が、1日に芽吹く分
--}
-growPlant : Float -> Float -> Float -> Bool -> Bool -> Float -> Clarity -> Tile -> Footing -> Patch -> Float
-growPlant temperature act seeds drained fenced carp clarity t foot p =
-    let
-        v =
-            p.plant
-
-        ceiling =
-            Pond.plantCeiling t
-
-        warmth =
-            clamp 0 1 ((temperature - 12) / 10)
-
-        c =
-            p.crayfish
-
-        grazing =
-            if fenced then
-                0
-
-            else
-                0.006 * act * (Crayfish.active c + 0.25 * Crayfish.immature c) * v / (v + 0.05)
-
-        carpDamage =
-            0.0012 * carp * act * v
-    in
-    case foot of
-        Exposed ->
-            -- 池干しでは底まで乾いて枯れる。水位が下がるだけなら、湿った泥の上で休む（仮定）
-            if drained then
-                max 0 (v - 0.01 * v)
-
-            else
-                max 0 (v - 0.001 * v)
-
-        Submerged _ ->
-            let
-                growth =
-                    Water.light clarity foot * (0.035 * warmth * v * (1 - v / ceiling) + (0.0006 + seeds) * warmth * ceiling)
-
-                dieBack =
-                    if temperature < 10 then
-                        0.003 * v
-
-                    else
-                        0
-            in
-            clamp 0 ceiling (v + growth - grazing - carpDamage - dieBack)
-
 
 
 {-| 濁りを1日分進める（仕組みは `Water.stepClarity`）
@@ -1427,220 +1182,6 @@ sight w =
 turbidity : World -> Float
 turbidity w =
     Water.turbidity w.clarity
-
-
-
--- MOVEMENT
-
-
-zonePreference : Float -> Float
-zonePreference depth =
-    case Pond.zone depth of
-        Pond.Shallows ->
-            1.6
-
-        Pond.Open ->
-            1.0
-
-        Pond.Deep ->
-            0.45
-
-
-shoreBonus : Shore -> Float
-shoreBonus s =
-    case s of
-        DamShore ->
-            1.5
-
-        NaturalShore ->
-            1.3
-
-        Offshore ->
-            1
-
-
-{-| 囲いの中（`fenced`）へは入れず、中にいたものは外へ出ていく
--}
-move : Site -> (WaterCell -> Tile) -> Float -> Float -> List WaterCell -> WaterDict Trap -> WaterMap Patch -> WaterMap Patch
-move site tileOf act dd fenced traps patches =
-    let
-        -- 行きたさの重み。`lured` なら罠の餌にも引き寄せられる
-        weightsFor lured =
-            WaterMap.indexedMap
-                (\c p ->
-                    let
-                        t =
-                            tileOf c
-                    in
-                    case ( List.member c fenced, Pond.footing dd t ) of
-                        ( True, _ ) ->
-                            0
-
-                        ( False, Exposed ) ->
-                            0
-
-                        ( False, Submerged depth ) ->
-                            zonePreference depth
-                                * (1 + 1.5 * p.plant)
-                                * shoreBonus t.shore
-                                * (case ( lured, WaterDict.get c traps ) of
-                                    ( True, Just trap ) ->
-                                        Trap.attraction act { shore = t.shore, depth = depth } trap
-
-                                    _ ->
-                                        1
-                                  )
-                )
-                patches
-
-        fieldFor lured =
-            let
-                weights =
-                    weightsFor lured
-
-                weightOf c =
-                    WaterMap.get c weights
-            in
-            { weightOf = weightOf
-            , neighborWeight = WaterMap.initialize site (\c -> List.sum (List.map weightOf (Pond.neighbors c)))
-            }
-
-        luredField =
-            fieldFor True
-
-        plainField =
-            fieldFor False
-
-        exposedAt c =
-            luredField.weightOf c == 0
-
-        fraction base c =
-            if exposedAt c then
-                0.9
-
-            else
-                base * act
-
-        diffuse { weightOf, neighborWeight } base field_ =
-            WaterMap.initialize site
-                (\c ->
-                    let
-                        here =
-                            WaterMap.get c field_
-
-                        wSum =
-                            WaterMap.get c neighborWeight
-
-                        out =
-                            if wSum > 0 then
-                                fraction base c * here
-
-                            else
-                                0
-
-                        inflow =
-                            Pond.neighbors c
-                                |> List.map
-                                    (\n ->
-                                        let
-                                            wn =
-                                                WaterMap.get n neighborWeight
-                                        in
-                                        if wn > 0 then
-                                            fraction base n * WaterMap.get n field_ * weightOf c / wn
-
-                                        else
-                                            0
-                                    )
-                                |> List.sum
-                    in
-                    here - out + inflow
-                )
-
-        -- 区分ごとの動きやすさ（巣穴の中の個体は動かない）
-        mobility cl =
-            case cl of
-                Juvenile ->
-                    Just 0.2
-
-                Subadult ->
-                    Just 0.2
-
-                Adult _ Active ->
-                    Just 0.6
-
-                Adult _ InBurrow ->
-                    Nothing
-
-                Adult _ Brooding ->
-                    Nothing
-
-        -- Mは罠の餌にほとんど寄ってこない（`Crayfish.Build`）
-        pulledBy cl =
-            case cl of
-                Adult Medium _ ->
-                    plainField
-
-                _ ->
-                    luredField
-
-        moving =
-            Crayfish.allClasses
-                |> List.filterMap (\cl -> mobility cl |> Maybe.map (\base -> ( cl, diffuse (pulledBy cl) base (WaterMap.map (.crayfish >> Crayfish.get cl) patches) )))
-    in
-    WaterMap.indexedMap
-        (\c p ->
-            { p | crayfish = List.foldl (\( cl, field ) cf -> Crayfish.set cl (WaterMap.get c field) cf) p.crayfish moving }
-        )
-        patches
-
-
-
--- TRAPS
-
-
-{-| 1日分の罠。沈んでいる罠に、周りのザリガニが入る。戻り値は、残ったザリガニと、中身の増えた罠
--}
-runTraps : (WaterCell -> Tile) -> (Tile -> Float) -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, WaterDict Trap )
-runTraps tileOf activityOf dd traps patches =
-    WaterDict.foldl
-        (\wc trap ( ps, filled ) ->
-            case Pond.footing dd (Pond.waterTile wc) of
-                Exposed ->
-                    ( ps, filled )
-
-                Submerged depth ->
-                    let
-                        place =
-                            { shore = (tileOf wc).shore, depth = depth }
-
-                        -- 呼び込む範囲の水のあるマスから、置いたマスに近い順に捕る
-                        fishAt cell ( ps1, inside ) =
-                            if Pond.footing dd (Pond.waterTile cell) == Exposed then
-                                ( ps1, inside )
-
-                            else
-                                let
-                                    p =
-                                        WaterMap.get cell ps1
-
-                                    entered =
-                                        Trap.fish (activityOf (Pond.waterTile wc)) place { inside = inside, here = p.crayfish } trap
-                                in
-                                ( WaterMap.set cell { p | crayfish = Crayfish.sub p.crayfish entered } ps1
-                                , Crayfish.add inside entered
-                                )
-
-                        ( ps_, inside_ ) =
-                            Trap.catchment (Trap.kind trap)
-                                |> List.filterMap (\d -> Pond.offset d (Pond.cellOf wc) |> Maybe.andThen Pond.water)
-                                |> List.foldl fishAt ( ps, Trap.holding trap )
-                    in
-                    ( ps_, WaterDict.insert wc (Trap.emptied trap |> Trap.fill inside_ |> Trap.logged trap) filled )
-        )
-        ( patches, traps )
-        traps
-
 
 
 -- WEEKLY
@@ -1688,7 +1229,6 @@ recordSnapshot w =
             }
                 :: w.history
     }
-
 
 
 -- STORIES
@@ -1934,7 +1474,6 @@ signs season days caught w =
     , waterScorpions = Natives.get WaterScorpion w.natives
     , waterScorpionsLost = Natives.get WaterScorpion w.seasonStart.natives - Natives.get WaterScorpion w.natives
     }
-
 
 
 -- COMMANDS
@@ -2639,74 +2178,11 @@ insideFence c w =
     List.member c w.fence
 
 
-{-| 囲いができる所：左上のマスの座標と、中のマス（すべて浅場）
--}
-type alias Plot =
-    { x : Int, y : Int, cells : List WaterCell }
-
-
-plots : Site -> List Plot
-plots site =
-    case site of
-        Pond.ValleyPond ->
-            valleyPlots
-
-        Pond.TerracePond ->
-            terracePlots
-
-        Pond.FringePond ->
-            fringePlots
-
-        Pond.LakePond ->
-            lakePlots
-
-
-valleyPlots : List Plot
-valleyPlots =
-    surveyPlots Pond.ValleyPond
-
-
-terracePlots : List Plot
-terracePlots =
-    surveyPlots Pond.TerracePond
-
-
-fringePlots : List Plot
-fringePlots =
-    surveyPlots Pond.FringePond
-
-
-lakePlots : List Plot
-lakePlots =
-    surveyPlots Pond.LakePond
-
-
-surveyPlots : Site -> List Plot
-surveyPlots site =
-    let
-        across y =
-            List.range 0 (Pond.cols - Restoring.plotWidth) |> List.filterMap (\x -> plot x y)
-
-        plot x y =
-            let
-                cells =
-                    List.range y (y + Restoring.plotHeight - 1)
-                        |> List.concatMap (\cy -> List.range x (x + Restoring.plotWidth - 1) |> List.filterMap (\cx -> Pond.cellAt site cx cy |> Maybe.andThen Pond.water))
-            in
-            if List.length cells == Restoring.plotWidth * Restoring.plotHeight && List.all (\c -> (Pond.waterTile c).baseDepth < Restoring.plotDepth) cells then
-                Just { x = x, y = y, cells = cells }
-
-            else
-                Nothing
-    in
-    List.concatMap across (List.range 0 (Pond.rows - Restoring.plotHeight))
-
-
 {-| 囲いを置ける浅場（動かしている間に明るくする）
 -}
 plotCells : World -> List WaterCell
 plotCells w =
-    Pond.waterCells w.site |> List.filter (\c -> List.any (\p -> List.member c p.cells) (plots w.site))
+    Pond.waterCells w.site |> List.filter (\c -> List.any (\p -> List.member c p.cells) (Plot.plots w.site))
 
 
 {-| 始めの場所：罠のいちばん少ない所。同じなら、浅場のまんなか寄り
@@ -2723,36 +2199,12 @@ buildFence w =
         plant c =
             WaterMap.update c (\p -> { p | plant = max p.plant (min (Pond.plantCeiling (Pond.waterTile c)) (p.plant + Restoring.plantingAmount)) })
     in
-    case List.sortBy (\p -> ( trapsIn p, off p )) (plots w.site) |> List.head of
+    case List.sortBy (\p -> ( trapsIn p, off p )) (Plot.plots w.site) |> List.head of
         Just best ->
-            clearTraps { w | fence = best.cells, patches = List.foldl plant w.patches best.cells |> keepOut w.site best.cells }
+            clearTraps { w | fence = best.cells, patches = List.foldl plant w.patches best.cells |> Patch.keepOut w.site best.cells }
 
         Nothing ->
             w
-
-
-{-| 囲いの中のザリガニを、網のすぐ外のマスへ均等に追い出す。
-囲うときの追い出しと、まわりの巣穴から中へ散らばった稚ザリの分
--}
-keepOut : Site -> List WaterCell -> WaterMap Patch -> WaterMap Patch
-keepOut site fence patches =
-    let
-        outside =
-            Pond.waterCells site |> List.filter (\c -> not (List.member c fence) && List.any (\n -> List.member n fence) (Pond.neighbors c))
-
-        inside =
-            List.foldl (\c acc -> Crayfish.add (WaterMap.get c patches).crayfish acc) Crayfish.empty fence
-
-        share =
-            Crayfish.scale (1 / toFloat (max 1 (List.length outside))) inside
-    in
-    if List.isEmpty fence || List.isEmpty outside then
-        patches
-
-    else
-        patches
-            |> (\ps -> List.foldl (\c -> WaterMap.update c (\p -> { p | crayfish = Crayfish.empty })) ps fence)
-            |> (\ps -> List.foldl (\c -> WaterMap.update c (\p -> { p | crayfish = Crayfish.add share p.crayfish })) ps outside)
 
 
 {-| 囲いの中になった罠を、協力者が外の良い場所へ移す
@@ -2787,14 +2239,14 @@ movedFence from to w =
             max (abs (p.x - now.x - b.x + a.x)) (abs (p.y - now.y - b.y + a.y))
 
         nearest now =
-            plots w.site
+            Plot.plots w.site
                 |> List.map (\p -> ( far now p, p.cells ))
                 |> List.filter (\( d, _ ) -> d <= 2)
                 |> List.sortBy Tuple.first
                 |> List.head
                 |> Maybe.map Tuple.second
     in
-    plots w.site
+    Plot.plots w.site
         |> List.filter (\p -> p.cells == w.fence)
         |> List.head
         |> Maybe.andThen nearest
@@ -2821,7 +2273,7 @@ relocate cells w =
     clearTraps
         { w
             | fence = cells
-            , patches = List.foldl swap w.patches (List.map2 Tuple.pair (only w.fence cells) (only cells w.fence)) |> keepOut w.site cells
+            , patches = List.foldl swap w.patches (List.map2 Tuple.pair (only w.fence cells) (only cells w.fence)) |> Patch.keepOut w.site cells
         }
 
 
@@ -3070,106 +2522,50 @@ gatherAt i w =
 戻り値に、探ったマスと、そこで捕った数を添える
 -}
 walk : ( Float, Float ) -> Float -> World -> ( World, List ( WaterCell, Float ) )
-walk ( dx, dy ) days w =
+walk way days w =
     case w.walker of
         Nothing ->
             ( w, [] )
 
         Just walker ->
             let
-                size =
-                    sqrt (dx * dx + dy * dy)
+                dd =
+                    drawdownNow w
 
-                waited =
-                    { walker | rest = max 0 (walker.rest - days), sinceSwing = min 9 (walker.sinceSwing + days), moving = False }
+                wadeable c =
+                    not (insideFence c w)
+                        && (case Pond.footing dd (Pond.waterTile c) of
+                                Submerged depth ->
+                                    depth < Walker.wadeable
+
+                                Exposed ->
+                                    True
+                           )
+
+                ( moved, target ) =
+                    Walker.advance w.site wadeable way days walker
             in
-            if size == 0 then
-                ( { w | walker = Just waited }, [] )
-
-            else
-                let
-                    ( ux, uy ) =
-                        ( dx / size, dy / size )
-
-                    ( x, y ) =
-                        walker.at
-
-                    step_ =
-                        days * Walker.speed
-
-                    dd =
-                        drawdownNow w
-
-                    open spot =
-                        case Walker.cellNear w.site spot of
-                            Just c ->
-                                not (insideFence c w)
-                                    && (case Pond.footing dd (Pond.waterTile c) of
-                                            Submerged depth ->
-                                                depth < Walker.wadeable
-
-                                            Exposed ->
-                                                True
-                                       )
-
-                            Nothing ->
-                                False
-
-                    -- 岸や深みに当たったら、それに沿って進む
-                    next =
-                        [ ( x + ux * step_, y + uy * step_ ), ( x + ux * step_, y ), ( x, y + uy * step_ ) ]
-                            |> List.filter (\spot -> spot /= walker.at && open spot)
-                            |> List.head
-                            |> Maybe.withDefault walker.at
-
-                    turning =
-                        min 1 (days * 10)
-
-                    ( hx, hy ) =
-                        walker.heading
-
-                    moved =
-                        { waited
-                            | at = next
-                            , heading = ( hx + (ux - hx) * turning, hy + (uy - hy) * turning )
-                            , moving = next /= walker.at
-                            , walked = True
-                        }
-
-                    target =
-                        Walker.cellNear w.site ( Tuple.first next + ux, Tuple.second next + uy )
-                in
-                case target of
-                    Just c ->
-                        if moved.rest > 0 || (not moved.moving && walker.ahead == Just c) || insideFence c w then
-                            ( { w | walker = Just moved }, [] )
-
-                        else
-                            let
-                                searched =
-                                    gatherAt c w |> Result.withDefault w
-
-                                hauled =
-                                    if trapsWorking searched then
-                                        haulAt c searched
-
-                                    else
-                                        searched
-
-                                -- 続けて探っている間は、1回おきに振る
-                                sinceSwing =
-                                    if moved.sinceSwing > 1.5 * Walker.pause then
-                                        0
-
-                                    else
-                                        moved.sinceSwing
-                            in
-                            ( { hauled | walker = Just { moved | ahead = Just c, rest = Walker.pause, sinceSwing = sinceSwing } }
-                            , [ ( c, totalCaught hauled - totalCaught w ) ]
-                            )
-
-                    Nothing ->
+            case target of
+                Just c ->
+                    if insideFence c w then
                         ( { w | walker = Just moved }, [] )
+
+                    else
+                        let
+                            searched =
+                                gatherAt c w |> Result.withDefault w
+
+                            hauled =
+                                if trapsWorking searched then
+                                    haulAt c searched
+
+                                else
+                                    searched
+                        in
+                        ( { hauled | walker = Just (Walker.searched c moved) }, [ ( c, totalCaught hauled - totalCaught w ) ] )
+
+                Nothing ->
+                    ( { w | walker = Just moved }, [] )
 
 
 {-| そのマスで捕獲する
@@ -3207,13 +2603,13 @@ catchAround means tool center w =
         Just eff ->
             let
                 expected =
-                    pick (M.pickCap tool * handiness tool w) (Disturbance.catchability center w.disturbance) (found eff)
+                    Patch.pick (M.pickCap tool * handiness tool w) (Disturbance.catchability center w.disturbance) (found eff)
 
                 ( classes, seed ) =
-                    Random.step (landing expected) w.seed
+                    Random.step (Patch.landing expected) w.seed
 
                 ( patches, got ) =
-                    List.foldl (takeOne center) ( w.patches, Crayfish.empty ) classes
+                    List.foldl (Patch.takeOne center) ( w.patches, Crayfish.empty ) classes
             in
             Ok
                 { w
@@ -3223,88 +2619,6 @@ catchAround means tool center w =
                     , catchMap = CatchMap.add center (Crayfish.total got) w.catchMap
                     , disturbance = Disturbance.disturb [ center ] w.disturbance
                 }
-
-
-{-| 捕れる見こみ（期待値）から、何匹捕れるかと、その大きさをくじで決める。捕れる数はいつも整数で、
-手掴みなら、1匹を捕まえるか、逃げられるか
--}
-landing : Crayfish.Census -> Random.Generator (List Class)
-landing expected =
-    let
-        x =
-            Crayfish.total expected
-
-        sure =
-            floor x
-    in
-    case List.map (\cl -> ( Crayfish.get cl expected, cl )) Crayfish.allClasses |> List.filter (Tuple.first >> (<) 0) of
-        first :: rest ->
-            Random.float 0 1
-                |> Random.andThen
-                    (\u ->
-                        Random.list
-                            (if u < x - toFloat sure then
-                                sure + 1
-
-                             else
-                                sure
-                            )
-                            (Random.weighted first rest)
-                    )
-
-        [] ->
-            Random.constant []
-
-
-{-| その大きさの個体を1匹、池から取り除く。マスごとの数は期待値（小数）なので、
-そのマスで1匹に足りない分は、池じゅうの同じ大きさのものから、あるだけ引く
--}
-takeOne : WaterCell -> Class -> ( WaterMap Patch, Crayfish.Census ) -> ( WaterMap Patch, Crayfish.Census )
-takeOne cell cl ( patches, got ) =
-    let
-        here =
-            Crayfish.get cl (WaterMap.get cell patches).crayfish
-
-        elsewhere =
-            max 0 (WaterMap.sum (.crayfish >> Crayfish.get cl) patches - here)
-
-        near =
-            min 1 here
-
-        far =
-            min (1 - near) elsewhere
-
-        without p =
-            { p | crayfish = Crayfish.update cl (\v -> max 0 (v - near)) p.crayfish }
-
-        thinned =
-            if far > 0 then
-                WaterMap.map (\p -> { p | crayfish = Crayfish.update cl ((*) (1 - far / elsewhere)) p.crayfish }) patches
-                    |> WaterMap.update cell (\p -> { p | crayfish = Crayfish.set cl here p.crayfish })
-
-            else
-                patches
-    in
-    ( WaterMap.update cell without thinned
-    , Crayfish.update cl ((+) 1) got
-    )
-
-
-{-| 見つけた個体を1匹ずつ捕る（飽和型）。1回に捕れる数は `cap` で頭打ちになり、
-警戒（`catchability`）は上限の後にかける（多いマスでも2回目から確実に減る）。
-区分ごとには、見つかる数の比で配分する
--}
-pick : Float -> Float -> Crayfish.Census -> Crayfish.Census
-pick cap catchability found =
-    let
-        x =
-            Crayfish.total found
-    in
-    if x <= 0 then
-        Crayfish.empty
-
-    else
-        Crayfish.scale (cap / (cap + x) * catchability) found
 
 
 {-| 日曜の親子教室：6〜9月に、7日に1度、岸辺で、釣りとたも網で捕る。大きさは問わず、巣穴の中のものは捕れない。
@@ -3322,7 +2636,7 @@ sundayClass w =
                 0.08 * Crayfish.activity (waterTemperature w) * toFloat w.share.here / toFloat (max 1 w.share.among)
 
             ( patches, got ) =
-                mapWaterWithCatch
+                Patch.mapWaterWithCatch
                     (\t p ->
                         if t.shore /= Offshore && Pond.footing dd t /= Exposed then
                             let
@@ -3336,7 +2650,7 @@ sundayClass w =
                     )
                     w.patches
         in
-        { w | patches = patches, caught = Catches.record ByDerby got w.caught, catchMap = takenBetween w.patches patches w.catchMap }
+        { w | patches = patches, caught = Catches.record ByDerby got w.caught, catchMap = Patch.takenBetween w.patches patches w.catchMap }
 
     else
         w

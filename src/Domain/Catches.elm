@@ -1,5 +1,5 @@
 module Domain.Catches exposing
-    ( Catches, Means(..), allMeans, label, icon
+    ( Catches, Means(..), allMeans, label
     , empty, record, haul, eaten, since
     , got, census, total, byPeople, byAnimals
     , effort
@@ -11,7 +11,7 @@ module Domain.Catches exposing
 現実の池では、残っているザリガニの数は数えられない。分かるのは捕った数と、かけた手間だけなので、
 画面にはこの記録を見せる。放したコイや、水位を下げた池に来るサギに食べられた分も、捕獲数に含める（数え方はゲームとしての仮定）。
 
-@docs Catches, Means, allMeans, label, icon
+@docs Catches, Means, allMeans, label
 @docs empty, record, haul, eaten, since
 @docs got, census, total, byPeople, byAnimals
 @docs effort
@@ -74,40 +74,6 @@ label means =
 
         ByEgrets ->
             "サギによる捕食"
-
-
-icon : Means -> String
-icon means =
-    case means of
-        ByHand ->
-            "✋"
-
-        ByNet ->
-            "🥅"
-
-        ByClub ->
-            "👥"
-
-        ByDigging ->
-            "⛏️"
-
-        ByTrap ->
-            "🪤"
-
-        ByDerby ->
-            "🎣"
-
-        ByDraining ->
-            "🚰"
-
-        ByWaterway ->
-            "🕸️"
-
-        ByCarp ->
-            "🐟"
-
-        ByEgrets ->
-            "🐦"
 
 
 {-| 手段ごとの累計
