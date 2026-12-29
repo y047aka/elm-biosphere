@@ -387,8 +387,7 @@ recorded model =
 
         conditionOf w =
             { murk =
-                -- 手つかずの池の濁りは約0.7。地図では、それを始めの色に揃える
-                0.95 * min 1 (World.turbidity w / 0.7)
+                World.turbidity w
             , plants = World.plantCover w
             , crayfish = (World.crayfishTotals w).adults / max 1 w.initialAdults
             , life = World.recovery w
@@ -991,9 +990,6 @@ learnedToast skill =
 
         WeedBundles ->
             "岸ぎわに人工水草を沈めました。2週間に1度、仲間が引き上げます"
-
-        HidingPlaces ->
-            "手や網で、ザリガニを見つけやすくなりました"
 
         TrapLog ->
             "罠の下に、1日あたりに入った数が出ます"
@@ -2005,7 +2001,21 @@ conditionPanel w =
             [ text ("🌡️ 水温 " ++ String.fromInt (round temperature) ++ "℃（ザリガニは" ++ activityText ++ "）") ]
         , div [ class "stat", title "水の透明度。ザリガニやコイが泥をかき回すと濁り、水草が戻ると澄みます。濁ると光が届かず水草が育ちにくくなります" ]
             [ text ("🌊 " ++ Water.label w.water ++ "・水は" ++ clarityText (World.transparency w)) ]
+        , div [ class "stat", title "濁っているほど、手や網で探るときにザリガニを見つけにくくなります" ]
+            [ text ("🔍 透明度 " ++ String.fromInt (round (World.transparency w)) ++ "cm・見つけやすさは" ++ sightText (World.sight w)) ]
         ]
+
+
+sightText : Float -> String
+sightText sight =
+    if sight < 0.9 then
+        "低い"
+
+    else if sight < 1.2 then
+        "ふつう"
+
+    else
+        "高い"
 
 
 clarityText : Float -> String

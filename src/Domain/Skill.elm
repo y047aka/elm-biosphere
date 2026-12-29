@@ -46,7 +46,6 @@ type Skill
     | SundayClass -- 夏の日曜ごとの親子教室
     | SizeSurvey -- 調査：捕った個体の大きさの記録から、残りの数を大人と子どもに分けて推定する
     | WeedBundles -- 対策：人工水草を沈めて、小型の個体を捕る
-    | HidingPlaces -- 応用：人工水草で分かった隠れ方から、手や網で見つけやすくなる
     | TrapLog -- 調査：罠1個ごとの捕れ方
     | TrapScouts -- 対策：仲間が、罠をザリガニの多い所へ移す（罠の再配置）
     | BurrowSurvey -- 調査：岸のどこに巣穴が多いか
@@ -136,7 +135,6 @@ all =
     , DrainingTogether
     , SizeSurvey
     , WeedBundles
-    , HidingPlaces
     , TrapLog
     , TrapScouts
     , BurrowSurvey
@@ -288,9 +286,6 @@ nodeAt site skill =
 
         WeedBundles ->
             Node Research (Just SizeSurvey) 2 "🌿" "人工水草" ("のりの養殖網を束ねた人工水草を、岸ぎわの" ++ String.fromInt (bundles site) ++ "か所に沈める。すき間に隠れた稚ザリやSサイズを、仲間が2週間に1度、網で受けながら引き上げる（「仲間の網」に数える）。いっしょに入った虫やエビは、その場で放す。")
-
-        HidingPlaces ->
-            Node Research (Just WeedBundles) 2 "🔍" "隠れ場所の見分け方" "人工水草に集まった個体を調べ、ザリガニがひそむ場所の見分け方を身につける。手掴みとたも網で、ザリガニを1.5倍見つけやすくなる。網を任せた仲間にも伝わる。"
 
         TrapLog ->
             Node Research (Just SizeSurvey) 1 "📝" "罠ごとの記録" ("罠1個ごとに、1日あたり何匹入ったかを記録する。最近の7日の平均が、"
@@ -496,9 +491,6 @@ evidence skill =
 
         WeedBundles ->
             Just "農林水産省の手引きは、人工水草を、小型の個体（頭から胸までが20mm以下）に効く漁具としています。実証調査でも、罠では大型、人工水草では小型がおもに捕れました。"
-
-        HidingPlaces ->
-            Just "農林水産省の手引きにある罠の実証調査では、水ぎわの植物のそばや、水の出入りがある所でよく捕れました。手や網で、どれだけ見つけやすくなるかは分かっていません。"
 
         TrapLog ->
             Just "農林水産省の手引きは、罠の数や手間あたりに捕れた数を記録し、罠の場所や数を見直しながら続けることが重要だとしています。"

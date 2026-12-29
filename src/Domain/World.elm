@@ -36,6 +36,7 @@ module Domain.World exposing
     , patchAt
     , wariness
     , transparency
+    , sight
     , turbidity
     , plantCover
     , step
@@ -1347,6 +1348,13 @@ murkiness act w =
 transparency : World -> Float
 transparency w =
     Water.transparency w.clarity
+
+
+{-| 手や網で探るときの、ザリガニの見つけやすさ（倍率）
+-}
+sight : World -> Float
+sight w =
+    Water.sight w.clarity
 
 
 turbidity : World -> Float
@@ -2998,21 +3006,14 @@ catchAround means tool center w =
         act =
             Crayfish.activity (waterTemperature w)
 
-        insight =
-            if knows HidingPlaces w then
-                1.5
-
-            else
-                1
-
         found eff =
             let
                 p =
                     patchAt center w
 
-                -- 水草が茂っていると見つけにくい。隠れ場所の見分け方を知っていると見つけやすい
+                -- 水草が茂っていると見つけにくい。水が澄んでいると見つけやすい
                 k =
-                    (1 - 0.5 * p.plant) * (0.5 + 0.5 * act) * insight
+                    (1 - 0.5 * p.plant) * (0.5 + 0.5 * act) * sight w
             in
             case tool of
                 Spade ->

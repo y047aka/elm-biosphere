@@ -17,6 +17,7 @@ module Domain.Water exposing
     , consolidate
     , turbidity
     , transparency
+    , sight
     , light
     )
 
@@ -40,7 +41,7 @@ module Domain.Water exposing
 不透明型 `Clarity` にまとめる。外からは「1日進める」「かいぼりで底泥を締める」
 「透明度・光を読む」ことしかできない。
 
-@docs Clarity, ClarityDrivers, initialClarity, stepClarity, consolidate, turbidity, transparency, light
+@docs Clarity, ClarityDrivers, initialClarity, stepClarity, consolidate, turbidity, transparency, sight, light
 
 -}
 
@@ -382,6 +383,14 @@ turbidity (Clarity c) =
 transparency : Clarity -> Float
 transparency (Clarity c) =
     15 + 135 * (1 - c.turbidity) ^ 1.5
+
+
+{-| 手や網で探るときの、ザリガニの見つけやすさ（倍率、仮定）。
+始めの池（透明度60cm）で1倍。濁ると下がり、澄むほど上がる
+-}
+sight : Clarity -> Float
+sight c =
+    clamp 0.6 1.75 (0.5 + transparency c / 120)
 
 
 {-| 水底に届く光（0〜1）。濁っているほど、深いほど暗い

@@ -54,7 +54,7 @@ type alias Uniforms =
     }
 
 
-{-| 水面。`murk` は濁り（0〜1）、`level` は水面の高さ、`time` は秒
+{-| 水面。`murk` は濁り（`World.turbidity`。澄んだ池で約0.05、手つかずの池の夏で約0.7。この幅いっぱいで見た目を変える）、`level` は水面の高さ、`time` は秒
 -}
 surface : WebGL.Mesh Ground -> Layer -> { view : Mat4, eye : Vec3, level : Float, murk : Float, time : Float, season : Season } -> WebGL.Entity
 surface mesh layer { view, eye, level, murk, time, season } =
@@ -86,7 +86,7 @@ surface mesh layer { view, eye, level, murk, time, season } =
                 Skin ->
                     1
         , eye = eye
-        , level = level, murk = murk, time = time, skyLow = skyLow, skyHigh = skyHigh, trees = trees }
+        , level = level, murk = clamp 0 1 ((murk - 0.05) / 0.65), time = time, skyLow = skyLow, skyHigh = skyHigh, trees = trees }
 
 
 {-| 水面の格子の点。高さは、その下の地面
@@ -172,17 +172,19 @@ surfaceFragment =
             vec3 toEye = normalize(eye - spot);
             vec3 r = reflect(-toEye, n);
 
-            // 水の色：深いほど青緑、濁るほど泥色で底が見えなくなる
+            // 水の色：澄むと、底まで透ける青緑。濁ると、底の見えない泥色で、巻き上がった泥がむらになって流れる
             float deep = 1.0 - exp(-below * 1.3);
-            vec3 clean = mix(vec3(0.30, 0.80, 0.74), vec3(0.02, 0.30, 0.46), deep);
-            vec3 muddy = mix(vec3(0.60, 0.56, 0.28), vec3(0.24, 0.34, 0.20), deep);
+            vec3 clean = mix(vec3(0.42, 0.92, 0.84), vec3(0.05, 0.50, 0.66), deep);
+            vec3 muddy = mix(vec3(0.62, 0.50, 0.27), vec3(0.37, 0.31, 0.15), deep);
+            float silt = noise(p * 0.7 + vec2(time * 0.04, -time * 0.03)) * 0.65 + noise(p * 1.9 - vec2(time * 0.06, 0.0)) * 0.35;
+            muddy *= 0.82 + 0.36 * silt;
             vec3 body = mix(clean, muddy, murk);
-            float cover = clamp(1.0 - exp(-below * (1.4 + 1.8 * murk)), 0.15, 0.92);
+            float cover = clamp(1.0 - exp(-below * mix(1.0, 5.0, murk)), mix(0.1, 0.3, murk), mix(0.8, 0.97, murk));
 
             // 底に揺れる光の網
             float net = 1.0 - abs(noise(p * 2.6 + slope * 0.15 + time * 0.25) * 2.0 - 1.0);
             net *= 1.0 - abs(noise(p * 3.1 - time * 0.2 + 7.0) * 2.0 - 1.0);
-            float caustic = pow(net, 4.0) * exp(-below * 1.4) * (1.0 - murk) * 0.55;
+            float caustic = pow(net, 4.0) * exp(-below * 0.9) * (1.0 - murk) * (1.0 - murk) * 0.42;
 
             if (skin < 0.5) {
                 gl_FragColor = vec4(min(body * cover + vec3(1.0, 0.97, 0.86) * caustic, vec3(1.0)), cover);
@@ -208,7 +210,7 @@ surfaceFragment =
             float foam = smoothstep(0.05, 0.015, lap) * 0.5;
 
             // 泳ぐものにかかる薄い水の色
-            float veil = mix(0.12, 0.3, murk) * smoothstep(0.0, 0.25, below);
+            float veil = mix(0.04, 0.6, murk) * smoothstep(0.0, 0.25, below);
             vec3 color = body * veil;
             float alpha = veil;
             color = color * (1.0 - mirror) + sky * mirror;

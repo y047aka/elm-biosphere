@@ -80,7 +80,7 @@ type alias Condition =
 
 untouched : Condition
 untouched =
-    { murk = 0.95, plants = 0, crayfish = 1, life = 0 }
+    { murk = 0.53, plants = 0, crayfish = 1, life = 0 }
 
 
 {-| カメラが寄っていく池と、どこまで寄ったか（0〜1）
