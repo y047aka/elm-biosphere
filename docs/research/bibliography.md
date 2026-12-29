@@ -110,7 +110,7 @@
 | R40 | 宮城県大崎市のため池における住民主体の低密度管理（令和5年度 生物多様性保全推進支援事業）. <br> https://www.biodic.go.jp/biodiversity/activity/local_gov/hozen/r5images/268_r5_shinaimotsugo_amerikazarigani.pdf <br>（令和6年度 https://www.biodic.go.jp/biodiversity/activity/local_gov/hozen/r6images/268_r6_kyushinainuma.pdf ） | 行政資料（事業報告） | 要旨 | 要旨 | 06, 07 | |
 | R41 | 水田ビオトープでの駆除区・対照区比較によるトンボ類の回復. 日本応用動物昆虫学会 講演要旨 PS02-89. <br> https://pub-files.atlas.jp/fs/public/odokon68/ver_2/abstract/ja/PS02-89.pdf （2026年12月の時点では、閲覧できない） | 学会要旨 | 要旨 | 要旨 | 05, 07 | |
 
-### 回復を手伝う方法（[設計案](../design/recovery-aids.md)で参照）
+### 回復を手伝う方法（[設計](../design/recovery-aids.md)で参照）
 
 | 番号 | 文献 | 種別 | 確認 | 確認範囲 | 章 | 短い名前 |
 |---|---|---|---|---|---|---|
@@ -122,7 +122,7 @@
 | R60 | R パッケージ FSA の文書「depletion: Computes the Leslie or DeLury population estimate」. <br> https://search.r-project.org/CRAN/refmans/FSA/html/depletion.html | 技術文書 | 要約のみ | 検索結果の要約のみ | スキル「生息数の推定」（捕獲数と手間から個体数を推定する方法） | |
 | R61 | 米国地質調査所「Depletion sampling in stream ecosystems: assumptions and techniques」. <br> https://www.usgs.gov/publications/depletion-sampling-stream-ecosystems-assumptions-and-techniques | 論文 | 要旨 | 要旨のみ | 同上（除去法の前提は満たされないことが多い） | |
 
-### 水路でつながる池（[設計案](../design/next-pond.md)の12章で参照）
+### 水路でつながる池（[3つのステージの設計](../design/next-pond.md)で参照）
 
 | 番号 | 文献 | 種別 | 確認 | 確認範囲 | 章 | 短い名前 |
 |---|---|---|---|---|---|---|
