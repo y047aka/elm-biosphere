@@ -19568,7 +19568,7 @@ var $author$project$Domain$World$gatherAt = F2(
 			i,
 			dug);
 	});
-var $author$project$Domain$Walker$pause = 2;
+var $author$project$Domain$Walker$pause = 0.5;
 var $author$project$Domain$Walker$speed = 0.75;
 var $author$project$Domain$Walker$wadeable = 1;
 var $author$project$Domain$World$walk = F3(
@@ -19658,9 +19658,9 @@ var $author$project$Domain$World$walk = F3(
 					});
 				if (!target.$) {
 					var c = target.a;
-					if ((moved.hV > 0) || (_Utils_eq(
+					if ((moved.hV > 0) || (((!moved.hx) && _Utils_eq(
 						walker.gj,
-						$elm$core$Maybe$Just(c)) || A2($author$project$Domain$World$insideFence, c, w))) {
+						$elm$core$Maybe$Just(c))) || A2($author$project$Domain$World$insideFence, c, w))) {
 						return _Utils_Tuple2(
 							_Utils_update(
 								w,
@@ -37208,7 +37208,7 @@ var $author$project$View$PondScene$ownPerson = F2(
 		var _v0 = world.bW;
 		if (!_v0.$) {
 			var walker = _v0.a;
-			var swing = (walker.h3 < 0.9) ? (0.5 * $elm$core$Basics$sin(((walker.h3 / 0.9) * 2) * $elm$core$Basics$pi)) : 0;
+			var swing = (walker.h3 < 0.5) ? (0.5 * $elm$core$Basics$sin(((walker.h3 / 0.5) * 2) * $elm$core$Basics$pi)) : 0;
 			var model = (!$author$project$Domain$World$hand(world)) ? $author$project$View$PondScene$someone(0) : A2(
 				$elm$core$Maybe$withDefault,
 				$author$project$View$Scene$Models$crayfish,

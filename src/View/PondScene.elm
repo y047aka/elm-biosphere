@@ -1464,8 +1464,8 @@ ownPerson frame world =
                     Ground.spotOf walker.at
 
                 swing =
-                    if walker.sinceSearch < 0.9 then
-                        0.5 * sin (walker.sinceSearch / 0.9 * 2 * pi)
+                    if walker.sinceSearch < 0.5 then
+                        0.5 * sin (walker.sinceSearch / 0.5 * 2 * pi)
 
                     else
                         0

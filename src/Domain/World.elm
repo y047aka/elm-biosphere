@@ -3068,7 +3068,7 @@ gatherAt i w =
 
 
 {-| 自分の人物を、`( dx, dy )` の方へ `days` 日分歩かせる（`( 0, 0 )` なら立ち止まる）。
-進む先が別のマスになるたびに、そこを1回探る。先に罠があれば回収する。
+歩いている間は `Walker.pause` ごとに、進む先のマスを探る。先に罠があれば回収する。
 戻り値に、探ったマスと、そこで捕った数を添える
 -}
 walk : ( Float, Float ) -> Float -> World -> ( World, List ( WaterCell, Float ) )
@@ -3143,7 +3143,7 @@ walk ( dx, dy ) days w =
                 in
                 case target of
                     Just c ->
-                        if moved.rest > 0 || walker.ahead == Just c || insideFence c w then
+                        if moved.rest > 0 || (not moved.moving && walker.ahead == Just c) || insideFence c w then
                             ( { w | walker = Just moved }, [] )
 
                         else

@@ -1,6 +1,6 @@
 module Domain.Walker exposing (Walker, start, position, cellNear, speed, pause, wadeable)
 
-{-| プレイヤーの人物。キーで歩かせると、進む先のマスを1回ずつ探る。立ち止まっている間は、何も探らない。
+{-| プレイヤーの人物。キーで歩かせると、歩いている間、進む先のマスを探り続ける。立ち止まっている間は、何も探らない。
 
 @docs Walker, start, position, cellNear, speed, pause, wadeable
 
@@ -13,7 +13,7 @@ type alias Walker =
     { at : ( Float, Float ) -- いまいる所（盤面のマスの座標）
     , heading : ( Float, Float ) -- 向いている方（なめらかに向きを変える）
     , moving : Bool -- 歩いているか
-    , ahead : Maybe WaterCell -- 最後に探ったマス。同じマスを続けては探らない
+    , ahead : Maybe WaterCell -- 最後に探ったマス。岸や深みに当たって進めない間は、同じマスを続けては探らない
     , rest : Float -- 次に探れるまでの日数
     , sinceSearch : Float -- 最後に探ってからの日数（網を振る動きに使う）
     , walked : Bool -- 一度でも歩いたか（始めだけ、操作を示す）
@@ -27,11 +27,11 @@ speed =
     0.75
 
 
-{-| 探ってから、次に探れるまでの日数（仮定）。その場で向きを変え続けても、たくさんは探れない
+{-| 歩きながら探る間隔（日、仮定）
 -}
 pause : Float
 pause =
-    2
+    0.5
 
 
 {-| 歩いて入れる深さ（m、仮定）
