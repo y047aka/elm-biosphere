@@ -10441,7 +10441,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					$author$project$Domain$Skill$Node,
 					1,
 					$elm$core$Maybe$Just(5),
-					4,
+					3,
 					'🔧',
 					'罠の改良 I',
 					'すべての罠の内側に、目の細かい網（5mm目）を張る。逃げていたMサイズ（2.5倍）や、Sサイズと稚ザリ（1.9倍）が、罠に残るようになる。それでも、罠だけで根絶するのはむずかしい。');
@@ -10450,7 +10450,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					$author$project$Domain$Skill$Node,
 					1,
 					$elm$core$Maybe$Just(9),
-					5,
+					4,
 					'🔧',
 					'罠の改良 II',
 					'すべての罠を、2部屋の罠に作り変える。明るい部屋の餌で誘い、暗い部屋へ移った個体は戻れない。入口の部屋がいつも空いているので、続けてたくさん捕れる。（実物の使用には都道府県の特別採捕許可が必要）');
