@@ -13912,6 +13912,15 @@ var $author$project$Domain$Walker$position = function (c) {
 	return _Utils_Tuple2(t.bX, t.bY);
 };
 var $author$project$Domain$Walker$start = function (site) {
+	var cells = $author$project$Domain$Pond$waterCells(site);
+	var middle = $elm$core$List$sum(
+		A2(
+			$elm$core$List$map,
+			A2($elm$core$Basics$composeR, $author$project$Domain$Walker$position, $elm$core$Tuple$first),
+			cells)) / A2(
+		$elm$core$Basics$max,
+		1,
+		$elm$core$List$length(cells));
 	return {
 		gj: $elm$core$Maybe$Nothing,
 		gn: $author$project$Domain$Walker$position(
@@ -13923,10 +13932,10 @@ var $author$project$Domain$Walker$start = function (site) {
 						$elm$core$List$sortBy,
 						function (c) {
 							return $elm$core$Basics$abs(
-								$author$project$Domain$Walker$position(c).a - 14) + (20 * $elm$core$Basics$abs(
-								$author$project$Domain$Pond$waterTile(c).b1 - 0.45));
+								$author$project$Domain$Walker$position(c).a - middle) + (20 * $elm$core$Basics$abs(
+								$author$project$Domain$Pond$waterTile(c).b1 - 0.35));
 						},
-						$author$project$Domain$Pond$waterCells(site))))),
+						cells)))),
 		gP: _Utils_Tuple2(0, 1),
 		hx: false,
 		hV: 0,
@@ -16613,7 +16622,7 @@ var $author$project$Domain$World$init = F4(
 			j5: 0,
 			f0: _List_Nil,
 			$9: $author$project$Domain$WaterDict$empty,
-			bW: (!site) ? $elm$core$Maybe$Just(
+			bW: (!$author$project$Domain$Pond$paired(site)) ? $elm$core$Maybe$Just(
 				$author$project$Domain$Walker$start(site)) : $elm$core$Maybe$Nothing,
 			f9: $author$project$Domain$Water$Full,
 			cT: $author$project$Domain$Pond$climbable(site) ? $elm$core$Maybe$Just($author$project$Domain$Waterway$quiet) : $elm$core$Maybe$Nothing
@@ -19559,8 +19568,8 @@ var $author$project$Domain$World$gatherAt = F2(
 			i,
 			dug);
 	});
-var $author$project$Domain$Walker$pause = 0.5;
-var $author$project$Domain$Walker$speed = 1.5;
+var $author$project$Domain$Walker$pause = 1;
+var $author$project$Domain$Walker$speed = 0.75;
 var $author$project$Domain$Walker$wadeable = 1;
 var $author$project$Domain$World$walk = F3(
 	function (_v0, days, w) {
@@ -24093,7 +24102,7 @@ var $author$project$Domain$Story$body = function (story) {
 						var _v4 = story.a;
 						return '棚田に水を送る、約' + ($elm$core$String$fromInt(
 							10 * $elm$core$Basics$round(
-								$author$project$Domain$Pond$squareMeters(1) / 10)) + ('m²の小さな池です。ここでもアメリカザリガニが増え、水草がすっかりなくなりました。\n\nこの池の目標は根絶です。最後の1匹まで捕りきりましょう。捕まえた数が「スキルポイント」になります。まずは自分の腕を磨く池です。ここで習得したスキルは、次の池でも使えます。\n\nいなくなったことは、目では分かりません。1匹も捕れない日が' + ($elm$core$String$fromInt($author$project$Domain$Progress$quietDays) + '日続いたら、みんなで一斉に調べます。\n\n環境省の手引きによると、根絶に至った例はほとんどありません。その数少ない例の1つは、約230m²のため池です。罠を置き続けて見回り、翌年の春から夏には見つからなくなりました。')));
+								$author$project$Domain$Pond$squareMeters(1) / 10)) + ('m²の小さな池です。ここでもアメリカザリガニが増え、水草がすっかりなくなりました。\n\nこの池の目標は根絶です。最後の1匹まで捕りきりましょう。捕まえた数が「スキルポイント」になります。マスをクリックするか、WASD・矢印キーで自分の人物を歩かせて捕まえます。歩くと、進む先を探ります。\n\nまずは自分の腕を磨く池です。ここで習得したスキルは、次の池でも使えます。\n\nいなくなったことは、目では分かりません。1匹も捕れない日が' + ($elm$core$String$fromInt($author$project$Domain$Progress$quietDays) + '日続いたら、みんなで一斉に調べます。\n\n環境省の手引きによると、根絶に至った例はほとんどありません。その数少ない例の1つは、約230m²のため池です。罠を置き続けて見回り、翌年の春から夏には見つからなくなりました。')));
 				}
 			case 2:
 				return 'ザリガニを捕まえた数が、スキルポイントになりました。「スキル」のツリーを開き、どこから伸ばすかを選びましょう。\n\nすべてを習得するのは大変なので、いま池に要るものから選びましょう。';
@@ -27359,7 +27368,7 @@ var $author$project$Main$mapCard = function (map) {
 						_List_Nil,
 						_List_fromArray(
 							[
-								$elm$html$Html$text('⌨️ 谷あいのため池では、WASD・矢印キーで自分の人物を歩かせて、進む先を探ることもできる')
+								$elm$html$Html$text('⌨️ 1つ目と2つ目の池では、WASD・矢印キーで自分の人物を歩かせて、進む先を探ることもできる')
 							])),
 						A2(
 						$elm$html$Html$p,
@@ -37199,13 +37208,13 @@ var $author$project$View$PondScene$ownPerson = F2(
 		var _v0 = world.bW;
 		if (!_v0.$) {
 			var walker = _v0.a;
-			var swing = (walker.h3 < 0.6) ? (0.5 * $elm$core$Basics$sin(((walker.h3 / 0.6) * 2) * $elm$core$Basics$pi)) : 0;
+			var swing = (walker.h3 < 0.9) ? (0.5 * $elm$core$Basics$sin(((walker.h3 / 0.9) * 2) * $elm$core$Basics$pi)) : 0;
 			var model = (!$author$project$Domain$World$hand(world)) ? $author$project$View$PondScene$someone(0) : A2(
 				$elm$core$Maybe$withDefault,
 				$author$project$View$Scene$Models$crayfish,
 				A2($elm$core$Array$get, 2, $author$project$View$PondScene$netters));
 			var bob = walker.hx ? (0.05 * $elm$core$Basics$abs(
-				$elm$core$Basics$sin(frame.ii * 5))) : 0;
+				$elm$core$Basics$sin(frame.ii * 3.5))) : 0;
 			var _v1 = $author$project$View$Scene$Ground$spotOf(walker.gn);
 			var x = _v1.a;
 			var y = _v1.b;

@@ -391,7 +391,7 @@ init site opening carried seedValue =
             , shifted = []
             , quiet = { days = 0, caught = 0, effort = 0 }
             , walker =
-                if site == Pond.ValleyPond then
+                if not (Pond.paired site) then
                     Just (Walker.start site)
 
                 else

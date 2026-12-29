@@ -24,14 +24,14 @@ type alias Walker =
 -}
 speed : Float
 speed =
-    1.5
+    0.75
 
 
 {-| 探ってから、次に探れるまでの日数（仮定）。その場で向きを変え続けても、たくさんは探れない
 -}
 pause : Float
 pause =
-    0.5
+    1
 
 
 {-| 歩いて入れる深さ（m、仮定）
@@ -45,9 +45,16 @@ wadeable =
 -}
 start : Pond.Site -> Walker
 start site =
+    let
+        cells =
+            Pond.waterCells site
+
+        middle =
+            List.sum (List.map (position >> Tuple.first) cells) / toFloat (max 1 (List.length cells))
+    in
     { at =
-        Pond.waterCells site
-            |> List.sortBy (\c -> abs (Tuple.first (position c) - 14) + 20 * abs ((Pond.waterTile c).baseDepth - 0.45))
+        cells
+            |> List.sortBy (\c -> abs (Tuple.first (position c) - middle) + 20 * abs ((Pond.waterTile c).baseDepth - 0.35))
             |> List.head
             |> Maybe.withDefault (Pond.anyWaterCell site)
             |> position
