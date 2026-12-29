@@ -216,10 +216,10 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | `Crayfish` | `Class = Juvenile \| Subadult \| Adult Build State`（成長段階。画面では稚ザリ・S・M・L）, `Build = Medium \| Large`, `State = Active \| InBurrow \| Brooding`（抱卵は成体の状態なので、抱卵中の稚ザリやSは型として書けない）, `Census`（不透明型：全区分の数を必ず持つ入れ物。`get`/`update`/`map`/`foldl` と、`immature`・`adultsTotal` などの合計）, `Habitat` |
 | `Natives` | `Native`（7種）, `Group`, `Mobility = Swimmer \| Flier \| Crawler`, `CrayfishThreat = Eaten Float \| BroodOnly Float`（成体まで食べられるか、卵・稚魚だけか） |
 | `Management` | `Method = Catch Tool \| SetTrap TrapKind \| Derby \| Kaibori`, `Tool = Hands \| DipNet \| Spade`, `Hand = Bare \| Net`, `Refusal` |
-| `Skill` | `Skill`（31個の列挙）, `Branch`, `parent`・`cost`・`cages`・`carp`・`description`, `Deed = Hold \| Build \| Release`（1度だけ行うこと）, `pointsFrom : Float -> Int` |
+| `Skill` | `Skill`（29個の列挙）, `Branch`, `parent`・`cost`・`cages`・`carp`・`description`, `Deed = Build \| Release`（1度だけ行うこと）, `pointsFrom : Site -> Float -> Int` |
 | `Restoring` | 水辺の手入れの大きさと効き目（囲いの広さ・苗の量・容器の数・コイの数） |
 | `Command` | プレイヤーの操作：`Haul WaterCell`・`Allot Int`・`Learn Skill`・`MoveFence`・`MoveTrap`・`DecideWinter Winter` |
-| `Water` | `Regime = Full \| Draining Int \| Dry Int \| Refilling Int`, `Event = DryReached \| RefillComplete`, `Clarity`（不透明型：濁りと底泥の締まり） |
+| `Water` | `Regime = Full \| Draining Int \| Dry Int \| Refilling Int \| Lowering Int \| Low Int \| Raising Int`, `Event = DryReached \| RefillComplete \| LevelRestored`, `Clarity`（不透明型：濁りと底泥の締まり） |
 | `Disturbance` | `Disturbance`（不透明型：マスごとの警戒） |
 | `Walker` | `Walker`（キーで歩かせる、自分の人物。位置・向き・最後に探ったマス）。歩くのは `advance`、進む先を探って捕るのは `World.walk` |
 | `CatchMap` | `CatchMap`（不透明型：マスごとの捕獲数。この30日と累計） |
@@ -233,30 +233,19 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 | `World` | `step : World -> (World, List Story)`, `apply : Command -> World -> Result Refusal (World, List Story)` |
 | `Trap` | `Trap`（不透明型：罠の種類・改良の段階）, `Crowding = SmallOnesAvoid \| NoEffect`, `fish`（1日分の捕獲） |
 
-プレイヤーの操作は `Command` として表現され、実行できない理由は `Refusal` 型で返ります（例：`NeedsSkill String`、`NoCharge Method Float`、`NotShallow`）。
+プレイヤーの操作は `Command` として表現され、実行できない理由は `Refusal` 型で返ります（例：`NeedsSkill String`、`NotEnoughPoints Int`、`NotShallow`）。
 
 型の設計で心がけていること：
 
 - **ありえない組み合わせを書けないようにする**：捕獲の方法を `Method = Catch Tool | SetTrap TrapKind | Derby | Kaibori` に分けたので、
-  `PlaceTrap` には罠（`TrapKind`）しか渡せません。ザリガニを探って捕るのは `World.walk`（キーで歩かせる）だけで、どの道具で捕るかは習得したスキルが決めます。
-  改造のように「その場で起きる」ものはスキルの習得（`Learn Skill`）、池干しは節目の決定（`DecideKaibori Bool`）なので、マスを指す操作がそもそもありません。
+  `Catch` には道具、`SetTrap` には罠（`TrapKind`）しか入れられません。ザリガニを探って捕るのは `World.walk`（キーで歩かせる）だけで、どの道具で捕るかは習得したスキルが決めます。
+  改造のように「その場で起きる」ものはスキルの習得（`Learn Skill`）、池干しや水位下げは節目の決定（`DecideWinter Winter`）なので、マスを指す操作がそもそもありません。
 - **習得したスキルだけを持ち、残りは計算する**：`World` が持つのは `learned : List Skill` だけです。手の道具（`World.hand`）、罠の改良の段階（`World.gear`）、残りのポイント（`World.pointsLeft`）はそこから計算するので、食い違うことがありません。
 - **1度だけ行うことも、習得したかどうかから決める**：避難ビオトープは `World.knows RefugeTub`、罠の数は習得した「罠を増やす」の段で決まり、「習得したのに置いていない」という状態がありません。
 
-  ```elm
-  type Ware
-      = Goods Goods
-      | Fence
-
-  type Goods
-      = FishingDerby
-      | Carp
-      | Tub
-  ```
-
 - **段の順番を1か所で決める**：何を先に習得するかは `Skill.parent : Skill -> Maybe Skill`、習得できるかは `World.learnable` だけが決め、画面と自動プレイヤーが同じものを使います。罠の改良は `Gear = PlainGear | FineMesh` で表します。
 - **届かないことを値で表す**：`reach : Tool -> Footing -> Maybe Efficiency` は、道具が届かない足場では `Nothing` を返します（効率0の値で代用しない）。
-- **ワイルドカードに頼らない**：捕獲数の記録（`tally`）や使用制限（`usage`）、スキルの内容は、漏れなく場合分けしています。方法を1つ増やすと、決め忘れた箇所がコンパイルエラーで分かります。
+- **ワイルドカードに頼らない**：方法の名前（`methodLabel`）や、道具の届く深さ（`reach`）は、漏れなく場合分けしています。方法を1つ増やすと、決め忘れた箇所がコンパイルエラーで分かります。
 - **フラグや関数フィールドの代わりに意味のある型を使う**：大型個体がいるときの小型個体の反応は `Crowding = SmallOnesAvoid | NoEffect`で表し、`Bool` や匿名関数を持たせていません。
 - **マスを番号で指さない**：マスは不透明型の `Cell`（盤面）と `WaterCell`（池の中）で指します。陸か池かは `water : Cell -> Maybe WaterCell` で一度だけ判定し、
   ザリガニ・水草・罠・捕獲の操作はすべて `WaterCell` しか受け取りません（陸のクリックは画面の側で扱います）。
@@ -292,6 +281,15 @@ elm make src/Main.elm --optimize --output=docs/elm.js
 - 水は「水の色」と「水面の映り込み」の2枚に分け、その間に泳ぐものを描きます。濁った池でもザリガニを見失わないためです。
 - 深さは見やすさのため実際より強調しています。ザリガニや人の大きさも、マス（1辺2.5m）に対する実寸ではありません。
 - 水面などは時間とは別の時計で動きます。OS の「視差効果を減らす」設定のときは、時間が止まっている間は動きません。
+
+### 自動の確認
+
+```bash
+tools/check.sh   # Elm と Node.js が要る（10秒ほど）
+```
+
+前に起きた不具合（人物が動けなくなる、など）が戻っていないか、「資料」の作り直しを忘れていないかを確かめます。問題があれば終了コード 1 です。
+不具合を直したら、それを再現する場合を `tools/src/Check.elm` に足します。
 
 ### バランス調整用のヘッドレス実行
 
@@ -334,7 +332,7 @@ tools/build-linked.sh && node tools/run-linked.js 1 half need 1200    # 3つ目�
 
 ## 参考文献・調査資料
 
-ゲームの設計で参照した文献（約40件、URL付き）と、そこから得た知見は [docs/research/](docs/research/README.md) に整理しています。
+ゲームの設計で参照した文献（93件、URL付き）と、そこから得た知見は [docs/research/](docs/research/README.md) に整理しています。
 
 - [文献一覧](docs/research/bibliography.md)：文献ごとの URL・種別・確認範囲（要旨まで読んだか、要約だけか）
 - テーマ別のページ：[生活史と繁殖](docs/research/01-life-history.md)、[温度・巣穴・乾燥への耐性](docs/research/02-tolerance-and-burrows.md)、[移動](docs/research/03-movement.md)、[水質と水草](docs/research/04-water-and-plants.md)、[在来生物への影響](docs/research/05-native-species.md)、[駆除の方法](docs/research/06-removal-methods.md)、[回復の事例](docs/research/07-recovery-cases.md)、[ため池と水田の位置](docs/research/09-ponds-and-paddies.md)

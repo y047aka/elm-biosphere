@@ -529,6 +529,20 @@ crayfishTotals w =
     }
 
 
+{-| 根絶したかを決める数。水を下げたときに陸へ逃げ、水が戻れば帰ってくる分も含む
+-}
+survivors : World -> Float
+survivors w =
+    (crayfishTotals w).total + returning * Crayfish.total w.ashore
+
+
+{-| 陸へ逃げたもののうち、水が戻ったときに帰ってくる割合（仮定）
+-}
+returning : Float
+returning =
+    0.7
+
+
 {-| 池全体の区分ごとの数
 -}
 crayfishCensus : World -> Crayfish.Census
@@ -558,7 +572,7 @@ currentPhase w =
         t =
             crayfishTotals w
     in
-    case Progress.phase { initialAdults = w.initialAdults, adults = t.adults, total = t.total } of
+    case Progress.phase { initialAdults = w.initialAdults, adults = t.adults, total = survivors w } of
         Progress.Eradicated ->
             -- 下から入り続ける池では、いっとき0匹になっても根絶とは言えない
             if Pond.climbable w.site then
@@ -642,7 +656,7 @@ step world =
             watchQuiet <| monthly <| weekly (tendTraps <| sundayClass <| squadDig <| liftBundles <| clubSearch <| followWater <| readyTraps { w1 | disturbance = Disturbance.calmDown w1.disturbance })
     in
     narrate before w2 ecoStories
-        |> Tuple.mapFirst refreshPlan
+        |> Tuple.mapFirst (refreshPlan >> keepFooting)
 
 
 {-| 人が捕った数。罠に入って、まだ回収していない分も含む（「1匹も捕れない日」を数えるので、コイやサギに食べられた分は入れない）
@@ -941,25 +955,24 @@ stepEcology world =
                 , plantCover = plantCover w3
                 , waterPresent = not draining
                 , nearby = world.nearby
+                , sheltered = sheltered doy w3
                 }
                 w3.natives
                 w3.seed
 
         -- 7. ごく少数になったら0とみなす
-        totals =
-            crayfishTotals w3
-
-        patches =
-            if totals.total < 0.5 then
-                WaterMap.map (\p -> { p | crayfish = Crayfish.empty }) w3.patches
+        ( patches, ashore ) =
+            if survivors w3 < 0.5 then
+                ( WaterMap.map (\p -> { p | crayfish = Crayfish.empty }) w3.patches, Crayfish.empty )
 
             else
-                w3.patches
+                ( w3.patches, w3.ashore )
     in
     ( { w3
-        | natives = shelter doy { w3 | natives = grown }
+        | natives = grown
         , seed = seed
         , patches = patches
+        , ashore = ashore
       }
     , eventStories ++ broodStories ++ List.map NativeReturned arrived
     )
@@ -1036,21 +1049,23 @@ shoreGathering spawns patches =
         0
 
 
-{-| 避難ビオトープ：繁殖期に、ヤゴとミズカマキリが少しずつ増える
+{-| 避難ビオトープ：繁殖期に、1日に増えるヤゴとミズカマキリの数
 -}
-shelter : Int -> World -> Natives
-shelter doy w =
-    let
-        bump native more natives =
-            Natives.set native (Natives.get native natives + more) natives
-    in
+sheltered : Int -> World -> Native -> Float
+sheltered doy w native =
     if not (knows RefugeTub w) || doy < 130 || doy > 230 then
-        w.natives
+        0
 
     else
-        w.natives
-            |> bump Dragonfly Restoring.tubDragonfly
-            |> bump WaterScorpion Restoring.tubScorpion
+        case native of
+            Dragonfly ->
+                Restoring.tubDragonfly
+
+            WaterScorpion ->
+                Restoring.tubScorpion
+
+            _ ->
+                0
 
 
 
@@ -1142,7 +1157,7 @@ comeBack w =
             Pond.waterCells w.site |> List.filter (\c -> (Pond.waterTile c).shore /= Offshore && not (insideFence c w))
 
         each =
-            Crayfish.scale (0.7 / toFloat (max 1 (List.length shore))) w.ashore
+            Crayfish.scale (returning / toFloat (max 1 (List.length shore))) w.ashore
     in
     { w
         | ashore = Crayfish.empty
@@ -1315,13 +1330,13 @@ narrate before w extra =
                         if w.quiet.days < Progress.quietDays || eradicated w then
                             []
 
-                        else if totals.total > 0 then
+                        else if survivors w > 0 then
                             [ StragglersFound ]
 
                         else
                             [ EradicationConfirmed ]
                 , Natives.all
-                    |> List.filter (\n -> Natives.get n before.natives > 0 && Natives.get n after.natives <= 0)
+                    |> List.filter (\n -> Natives.get n before.natives >= 1 && Natives.get n after.natives <= 0)
                     |> List.map NativeLost
                 , seasonReport w
                 ]
@@ -1493,7 +1508,7 @@ signs season days caught w =
 apply : Command -> World -> Result Refusal ( World, List Story )
 apply cmd w =
     applyCommand cmd w
-        |> Result.map (\( w_, stories ) -> narrateCommand w_ stories)
+        |> Result.map (\( w_, stories ) -> narrateCommand (keepFooting w_) stories)
 
 
 {-| 1度しか伝えない出来事を、伝えたことにする
@@ -2531,6 +2546,32 @@ gatherAt i w =
     catchAround (handMeans (hand w)) (M.handTool (hand w)) i dug
 
 
+{-| 自分の人物が入れるマスか（深みと囲いの中には入れない）
+-}
+wadeable : World -> WaterCell -> Bool
+wadeable w =
+    let
+        dd =
+            drawdownNow w
+    in
+    \c ->
+        not (insideFence c w)
+            && (case Pond.footing dd (Pond.waterTile c) of
+                    Submerged depth ->
+                        depth < Walker.wadeable
+
+                    Exposed ->
+                        True
+               )
+
+
+{-| 水位や囲いが変わって、自分の人物が入れないマスに取り残されないようにする
+-}
+keepFooting : World -> World
+keepFooting w =
+    { w | walker = Maybe.map (Walker.keepFooting w.site (wadeable w)) w.walker }
+
+
 {-| 自分の人物を、`( dx, dy )` の方へ `days` 日分歩かせる（`( 0, 0 )` なら立ち止まる）。
 歩いている間は `Walker.pause` ごとに、進む先のマスを探る。先に罠があれば回収する。
 戻り値に、探ったマスと、そこで捕った数を添える
@@ -2543,21 +2584,8 @@ walk way days w =
 
         Just walker ->
             let
-                dd =
-                    drawdownNow w
-
-                wadeable c =
-                    not (insideFence c w)
-                        && (case Pond.footing dd (Pond.waterTile c) of
-                                Submerged depth ->
-                                    depth < Walker.wadeable
-
-                                Exposed ->
-                                    True
-                           )
-
                 ( moved, target ) =
-                    Walker.advance w.site wadeable way days walker
+                    Walker.advance w.site (wadeable w) way days walker
             in
             case target of
                 Just c ->

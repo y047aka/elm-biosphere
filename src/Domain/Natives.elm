@@ -310,6 +310,7 @@ type alias Pressure =
     , carp : Float -- 谷池の広さあたりに直した数
     , plantCover : Float -- 0〜1
     , waterPresent : Bool
+    , sheltered : Native -> Float -- 避難ビオトープから、この日に加わる数
     , nearby : Maybe Natives -- 水路でつながる隣の池の在来種（一緒に手入れしているときだけ）
     }
 
@@ -417,9 +418,10 @@ stepOne p n count seed =
                 ( 0, False, seed )
 
         next =
-            count + growth - predation - baseline + immigrants
+            count + growth - predation - baseline + immigrants + p.sheltered n
     in
-    ( if next < 1 && immigrants <= 0 then
+    -- 少しずつ加わっている間は、1匹に満たなくても消さない
+    ( if next < 1 && immigrants <= 0 && p.sheltered n <= 0 then
         0
 
       else

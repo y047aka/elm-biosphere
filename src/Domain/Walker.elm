@@ -1,8 +1,8 @@
-module Domain.Walker exposing (Walker, start, advance, searched, position, wadeable)
+module Domain.Walker exposing (Walker, start, advance, searched, keepFooting, position, wadeable)
 
 {-| プレイヤーの人物。キーで歩かせると、歩いている間、進む先のマスを探り続ける。立ち止まっている間は、何も探らない。
 
-@docs Walker, start, advance, searched, position, wadeable
+@docs Walker, start, advance, searched, keepFooting, position, wadeable
 
 -}
 
@@ -144,6 +144,33 @@ advance site open ( dx, dy ) days walker =
           else
             ahead
         )
+
+
+{-| 水が戻るか、囲いができて、いるマスに入れなくなったら、いちばん近い入れるマスへ移る
+-}
+keepFooting : Pond.Site -> (WaterCell -> Bool) -> Walker -> Walker
+keepFooting site open walker =
+    if cellNear site walker.at |> Maybe.map open |> Maybe.withDefault False then
+        walker
+
+    else
+        let
+            ( x, y ) =
+                walker.at
+
+            distance c =
+                let
+                    ( cx, cy ) =
+                        position c
+                in
+                (cx - x) ^ 2 + (cy - y) ^ 2
+        in
+        case Pond.waterCells site |> List.filter open |> List.sortBy distance |> List.head of
+            Just c ->
+                { walker | at = position c }
+
+            Nothing ->
+                walker
 
 
 {-| そのマスを探ったあと

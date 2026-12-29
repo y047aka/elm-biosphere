@@ -1,4 +1,4 @@
-module Main exposing (main)
+port module Main exposing (main)
 
 {-| ため池よみがえり大作戦 〜アメリカザリガニ捕獲シミュレーション〜
 -}
@@ -1196,9 +1196,10 @@ subscriptions model =
             Sub.none
         , if model.screen == Playing && model.world.walker /= Nothing then
             Sub.batch
-                [ Browser.Events.onKeyDown (wayKey KeyDown)
+                [ Browser.Events.onKeyDown walkKey
                 , Browser.Events.onKeyUp (wayKey KeyUp)
                 , Browser.Events.onVisibilityChange (always LostFocus)
+                , windowBlurred (always LostFocus)
                 ]
 
           else
@@ -1211,6 +1212,29 @@ subscriptions model =
                 -- 池の外で離したらドラッグをやめる
                 Browser.Events.onMouseUp (Json.Decode.succeed DropOutside)
         ]
+
+
+{-| ほかの窓へ移った（docs/index.html から届く）
+-}
+port windowBlurred : (() -> msg) -> Sub msg
+
+
+{-| 歩くキーを押した。Ctrl・Cmd・Alt と一緒なら、ブラウザの操作なので歩かない。
+Cmd を押している間は、離したキーが知らされないことがあるので、歩いていれば止まる
+-}
+walkKey : Json.Decode.Decoder Msg
+walkKey =
+    [ "ctrlKey", "metaKey", "altKey" ]
+        |> List.map (\name -> Json.Decode.field name Json.Decode.bool)
+        |> List.foldl (Json.Decode.map2 (||)) (Json.Decode.succeed False)
+        |> Json.Decode.andThen
+            (\combined ->
+                if combined then
+                    Json.Decode.succeed LostFocus
+
+                else
+                    wayKey KeyDown
+            )
 
 
 {-| WASDと矢印キー。日本語入力や配列によらないよう、キーの場所（`code`）で見分ける。
