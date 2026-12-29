@@ -3029,14 +3029,21 @@ catchAround means tool center w =
         act =
             Crayfish.activity (waterTemperature w)
 
+        insight =
+            if knows HidingPlaces w then
+                1.5
+
+            else
+                1
+
         found eff =
             let
                 p =
                     patchAt center w
 
-                -- 水草が茂っていると見つけにくい
+                -- 水草が茂っていると見つけにくい。隠れ場所の見分け方を知っていると見つけやすい
                 k =
-                    (1 - 0.5 * p.plant) * (0.5 + 0.5 * act)
+                    (1 - 0.5 * p.plant) * (0.5 + 0.5 * act) * insight
             in
             case tool of
                 Spade ->

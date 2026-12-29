@@ -992,6 +992,9 @@ learnedToast skill =
         WeedBundles ->
             "岸ぎわに人工水草を沈めました。2週間に1度、仲間が引き上げます"
 
+        HidingPlaces ->
+            "手や網で、ザリガニを見つけやすくなりました"
+
         TrapLog ->
             "罠の下に、1日あたりに入った数が出ます"
 
