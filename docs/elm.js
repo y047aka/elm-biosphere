@@ -10393,7 +10393,7 @@ var $author$project$Domain$Skill$nodeAt = F2(
 					3,
 					'🧑‍🌾',
 					'巣穴掘りを任せる',
-					'掘り方を仲間に教える。シャベルを持った1人が、水の引いた所があるときに、巣穴の多い所を毎日1か所ずつ掘ってくれる（池干しの間は休む）。');
+					'掘り方を仲間に教える。シャベルを持った1人が、水の引いた所があるときに、巣穴の多い所を毎日1か所ずつ掘ってくれる。');
 			case 5:
 				return A6(
 					$author$project$Domain$Skill$Node,
@@ -19115,12 +19115,12 @@ var $author$project$Domain$World$diggable = F2(
 	});
 var $author$project$Domain$Skill$BurrowSquad = 4;
 var $author$project$Domain$World$digsNow = function (w) {
-	return A2($author$project$Domain$World$knows, 4, w) && ($author$project$Domain$World$trapsWorking(w) && A2(
+	return A2($author$project$Domain$World$knows, 4, w) && A2(
 		$elm$core$List$any,
 		function (c) {
 			return A2($author$project$Domain$World$diggable, c, w);
 		},
-		$author$project$Domain$Pond$waterCells(w.b)));
+		$author$project$Domain$Pond$waterCells(w.b));
 };
 var $author$project$Domain$World$wariness = F2(
 	function (c, w) {

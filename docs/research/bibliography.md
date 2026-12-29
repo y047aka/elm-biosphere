@@ -144,6 +144,11 @@
 | R82 | 林紀男「ため池の水位攪乱による池水環境の保全：アメリカザリガニ低密度管理とその波及効果」*日本水処理生物学会誌* 58(3):107-114 (2022)、「池水位の撹乱がアメリカザリガニに及ぼす影響」*Cancer* 27:143-147 (2018). <br> https://cir.nii.ac.jp/crid/1390011949319764864 | 論文 | 原文は未読。[R62] のコラム⑪（100ページ）による紹介を読んだ | 02, 06 |
 | R83 | Krieg, R., King, A. & Zenker, A. Measures to Control Invasive Crayfish Species in Switzerland: A Success Story? *Frontiers in Environmental Science* 8 (2020). <br> https://www.frontiersin.org/articles/10.3389/fenvs.2020.609129/full | 論文 | 一時的な排水の節と結果の表 | 06, 07 |
 | R84 | 愛知県農業総合試験場「田んぼを守れ！アメリカザリガニ対策の最前線」（2026年の10大成果）. <br> https://www.pref.aichi.jp/uploaded/attachment/640640.pdf | 行政資料 | 全文 | 09 |
+| R85 | 長谷川政智「アメリカザリガニの繁殖抑制」シナイモツゴ郷の会 発表要旨 (2018年10月). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2018_10/332.pdf | 学会要旨 | 全文（図1を含む） | 06 |
+| R86 | 高橋清孝・長谷川政智・内藤朝陽「アメリカザリガニ捕獲ツールの開発と防除戦略」発表要旨 (2019年10月). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2019_10/42_taka.pdf | 学会要旨 | 天然巣穴と人工巣穴の節 | 06 |
+| R87 | 長谷川政智・高橋清孝「アメリカザリガニ防除技術開発と実践」発表要旨 (2020年10月). <br> https://www.shinaimotsugo.com/ivent/yousi/yousi_2020_10/322_.pdf | 学会要旨 | 捕獲方法の経過の節 | 06 |
+| R88 | Buřič ほか "Difficult to deal with: attempts for eradication of marbled crayfish from a small urban pond" *Management of Biological Invasions* (2025). <br> https://www.reabic.net/journals/mbi/2025/2/MBI_2025_Buric_etal.pdf | 論文 | 排水後の手探りと巣穴の節（別の種のザリガニ） | 06 |
+| R89 | "Investigation of Crayfish Control Technology" Final Report（米国開拓局のサイトに掲載）. <br> https://www.usbr.gov/lc/phoenix/biology/azfish/pdf/CrayfishFinal.pdf | 報告書 | 手作業での除去の節 | 06 |
 | R70 | 中村友和ほか「ため池の低水位管理と田んぼダムの相乗効果」2023年度（第72回）農業農村工学会大会講演会講演要旨集 [2-3]. <br> https://soil.en.a.u-tokyo.ac.jp/jsidre/search/PDFs/23/2-3.pdf | 学会要旨 | ため池の立地に触れた部分 | 09 |
 
 ## H. 今後確認したい文献（ゲームには未反映）

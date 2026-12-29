@@ -2073,9 +2073,7 @@ diggers w =
 
 digsNow : World -> Bool
 digsNow w =
-    knows BurrowSquad w
-        && trapsWorking w
-        && List.any (\c -> diggable c w) (Pond.waterCells w.site)
+    knows BurrowSquad w && List.any (\c -> diggable c w) (Pond.waterCells w.site)
 
 
 netSpots : Int

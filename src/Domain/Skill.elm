@@ -245,7 +245,7 @@ nodeAt site skill =
                 )
 
         BurrowSquad ->
-            Node Searching (Just BurrowDigging) 3 "🧑‍🌾" "巣穴掘りを任せる" "掘り方を仲間に教える。シャベルを持った1人が、水の引いた所があるときに、巣穴の多い所を毎日1か所ずつ掘ってくれる（池干しの間は休む）。"
+            Node Searching (Just BurrowDigging) 3 "🧑‍🌾" "巣穴掘りを任せる" "掘り方を仲間に教える。シャベルを持った1人が、水の引いた所があるときに、巣穴の多い所を毎日1か所ずつ掘ってくれる。"
 
         CageTrapping ->
             Node Trapping Nothing 2 "🪤" "かご罠" ("かご罠" ++ String.fromInt (cages site CageTrapping) ++ "個を、協力者が岸辺に置く。餌で誘って捕り、大きな個体ほどよく入る。数字は、いま中にいる数。クリックで回収する。15匹でいっぱいになり、それ以上入らない。ドラッグで場所を変えられる。")
