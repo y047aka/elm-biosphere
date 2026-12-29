@@ -56,6 +56,7 @@ module Domain.World exposing
     , burrowCounts
     , burrowedAt
     , waterTemperature
+    , temperatureAt
     )
 
 {-| ため池全体の状態と、1日ごとの更新。
@@ -71,6 +72,7 @@ module Domain.World exposing
 
 import Dict exposing (Dict)
 import Domain.Calendar as Calendar exposing (Date)
+import Domain.CatchMap as CatchMap exposing (CatchMap)
 import Domain.Catches as Catches exposing (Catches, Means(..))
 import Domain.Command exposing (Command(..))
 import Domain.Crayfish as Crayfish exposing (Build(..), Class(..), Crayfish, State(..))
@@ -131,6 +133,7 @@ type alias World =
     , disturbance : Disturbance
     , clarity : Clarity
     , matedShare : Float
+    , catchMap : CatchMap -- どのマスで何匹捕獲したか
     , lifted : List ( WaterCell, Float ) -- 最後の1日に、引き上げた人工水草ごとに捕れた数（画面の表示用）
     , landed : List ( WaterCell, Float ) -- 最後の1日に、罠ごとに捕れた数（時計回り。画面の表示用）
     , brought : Int -- 前の池までに得て、持ってきたポイント（習得に使った分も含む）
@@ -322,7 +325,7 @@ haulAt : WaterCell -> World -> World
 haulAt c w =
     case WaterDict.get c w.traps of
         Just trap ->
-            { w | traps = WaterDict.insert c (Trap.emptied trap) w.traps, caught = Catches.haul (Trap.holding trap) w.caught }
+            { w | traps = WaterDict.insert c (Trap.emptied trap) w.traps, caught = Catches.haul (Trap.holding trap) w.caught, catchMap = CatchMap.add c (Trap.held trap) w.catchMap }
 
         Nothing ->
             w
@@ -371,6 +374,7 @@ init site opening carried seedValue =
             , clarity = Water.initialClarity
             , matedShare = Crayfish.matedShare 1000
             , landed = []
+            , catchMap = CatchMap.empty
             , lifted = []
             , learned = []
             , brought = carried.points
@@ -464,6 +468,42 @@ tileAt dd water c =
 waterTemperature : World -> Float
 waterTemperature w =
     Calendar.waterTemperature w.date
+
+
+{-| そのマスの水温
+-}
+temperatureAt : WaterCell -> World -> Float
+temperatureAt c w =
+    warmthAt w.site (drawdownNow w) w.date (Pond.waterTile c)
+
+
+{-| `dd` だけ水位が下がった池の、そのマスの水温。干上がったマスは、池の平均とみなす
+-}
+warmthAt : Site -> Float -> Date -> Tile -> Float
+warmthAt site dd =
+    let
+        depths =
+            Pond.waterCells site
+                |> List.filterMap
+                    (\c ->
+                        case Pond.footing dd (Pond.waterTile c) of
+                            Submerged d ->
+                                Just d
+
+                            Exposed ->
+                                Nothing
+                    )
+
+        mean =
+            List.sum depths / toFloat (max 1 (List.length depths))
+    in
+    \date t ->
+        case Pond.footing dd t of
+            Submerged d ->
+                Calendar.waterTemperatureAt (d - mean) date
+
+            Exposed ->
+                Calendar.waterTemperature date
 
 
 crayfishTotals : World -> { immature : Float, adults : Float, active : Float, burrowed : Float, total : Float }
@@ -680,10 +720,17 @@ stepEcology world =
         pondAdults =
             (crayfishTotals world).adults
 
+        warmthOf =
+            warmthAt world.site dd date
+
         habitatOf : Tile -> Patch -> Crayfish.Habitat
         habitatOf t p =
-            { temperature = temperature
-            , activity = act
+            let
+                warmth =
+                    warmthOf t
+            in
+            { temperature = warmth
+            , activity = Crayfish.activity warmth
             , dayOfYear = doy
             , footing = Pond.footing dd t
             , shore = t.shore
@@ -726,7 +773,7 @@ stepEcology world =
 
         -- 3. 罠
         ( trapped, filled ) =
-            runTraps tileOf act dd sunk moved
+            runTraps tileOf (warmthOf >> Crayfish.activity) dd sunk moved
 
         ( traps, landed ) =
             if Water.isDrained water then
@@ -798,6 +845,7 @@ stepEcology world =
 
                     else
                         Crayfish.add world.ashore fled
+                , catchMap = List.foldl (\( c, got ) -> CatchMap.add c (Crayfish.total got)) (CatchMap.nextDay world.catchMap) landed
                 , landed = landed |> List.map (Tuple.mapSecond Crayfish.total) |> List.sortBy (Tuple.first >> Pond.bearing)
             }
 
@@ -965,6 +1013,7 @@ stepEcology world =
                     , matedShare = mated
                     , kaiboriStranded = afterEvent.kaiboriStranded + strandedToday
                     , caught = Catches.eaten { carp = eatenBy .byCarp, egrets = eatenBy .byEgrets } afterEvent.caught
+                    , catchMap = WaterMap.foldl (\c ( _, day ) -> CatchMap.add c (Crayfish.total day.byCarp + Crayfish.total day.byEgrets)) afterEvent.catchMap grownAndReleased
                 }
 
         -- 6. 在来種
@@ -1171,11 +1220,19 @@ kaiboriHarvest w =
                 , natives = natives
                 , carp = 0
                 , caught = Catches.record ByDraining harvested w.caught
+                , catchMap = takenBetween w.patches patches w.catchMap
             }
     in
     ( w_
     , [ KaiboriHarvest { caught = round (Crayfish.total harvested), stranded = round w.kaiboriStranded, hidden = (crayfishTotals w_).total >= 1, carp = w.carp, traps = WaterDict.size w.traps } ]
     )
+
+
+{-| 捕獲の前と後で、マスごとに減った数を記録する
+-}
+takenBetween : WaterMap Patch -> WaterMap Patch -> CatchMap -> CatchMap
+takenBetween before after map =
+    WaterMap.foldl (\c p -> CatchMap.add c (Crayfish.total p.crayfish - Crayfish.total (WaterMap.get c after).crayfish)) map before
 
 
 {-| 池の中のマスごとに捕獲し、更新後の記録と捕獲数の合計を返す
@@ -1534,8 +1591,8 @@ move site tileOf act dd fenced traps patches =
 
 {-| 1日分の罠。沈んでいる罠に、周りのザリガニが入る。戻り値は、残ったザリガニと、中身の増えた罠
 -}
-runTraps : (WaterCell -> Tile) -> Float -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, WaterDict Trap )
-runTraps tileOf act dd traps patches =
+runTraps : (WaterCell -> Tile) -> (Tile -> Float) -> Float -> WaterDict Trap -> WaterMap Patch -> ( WaterMap Patch, WaterDict Trap )
+runTraps tileOf activityOf dd traps patches =
     WaterDict.foldl
         (\wc trap ( ps, filled ) ->
             case Pond.footing dd (Pond.waterTile wc) of
@@ -1558,7 +1615,7 @@ runTraps tileOf act dd traps patches =
                                         WaterMap.get cell ps1
 
                                     entered =
-                                        Trap.fish act place { inside = inside, here = p.crayfish } trap
+                                        Trap.fish (activityOf (Pond.waterTile wc)) place { inside = inside, here = p.crayfish } trap
                                 in
                                 ( WaterMap.set cell { p | crayfish = Crayfish.sub p.crayfish entered } ps1
                                 , Crayfish.add inside entered
@@ -2389,6 +2446,7 @@ liftBundles w0 =
             { acc
                 | patches = List.foldl take acc.patches around
                 , caught = Catches.record ByClub (Crayfish.scale room_ all) acc.caught
+                , catchMap = CatchMap.add c (room_ * Crayfish.total all) acc.catchMap
                 , lifted = ( c, room_ * Crayfish.total all ) :: acc.lifted
             }
     in
@@ -3004,7 +3062,7 @@ catchAround means tool center w =
             drawdownNow w
 
         act =
-            Crayfish.activity (waterTemperature w)
+            Crayfish.activity (temperatureAt center w)
 
         found eff =
             let
@@ -3043,6 +3101,7 @@ catchAround means tool center w =
                     | patches = patches
                     , seed = seed
                     , caught = Catches.record means got w.caught
+                    , catchMap = CatchMap.add center (Crayfish.total got) w.catchMap
                     , disturbance = Disturbance.disturb [ center ] w.disturbance
                 }
 
@@ -3158,7 +3217,7 @@ sundayClass w =
                     )
                     w.patches
         in
-        { w | patches = patches, caught = Catches.record ByDerby got w.caught }
+        { w | patches = patches, caught = Catches.record ByDerby got w.caught, catchMap = takenBetween w.patches patches w.catchMap }
 
     else
         w

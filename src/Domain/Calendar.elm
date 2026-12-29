@@ -21,6 +21,7 @@ module Domain.Calendar exposing
     , seasonLabel
     , start
     , waterTemperature
+    , waterTemperatureAt
     , within
     )
 
@@ -247,12 +248,20 @@ within ( from, to ) date =
 {-| 表層水温（℃）
 -}
 waterTemperature : Date -> Float
-waterTemperature date =
+waterTemperature =
+    waterTemperatureAt 0
+
+
+{-| 池の平均の水深より `deeper` m 深い所の水温（浅い所は負の数）。
+浅い所は早く温まって早く冷え、夏と冬の差も大きい。遅れ（1mで12日）と差の縮み方（1mで15%）は仮定
+-}
+waterTemperatureAt : Float -> Date -> Float
+waterTemperatureAt deeper date =
     let
         doy =
             toFloat (dayOfYear date)
     in
-    16 - 11 * cos (2 * pi * (doy - 25) / 365)
+    16 - 11 * (1 - 0.15 * deeper) * cos (2 * pi * (doy - 25 - 12 * deeper) / 365)
 
 
 format : Date -> String

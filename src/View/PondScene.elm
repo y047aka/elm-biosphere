@@ -44,6 +44,7 @@ import Svg exposing (Svg)
 import Svg.Attributes as A
 import Svg.Events as E
 import Vector3d
+import View.Layer as Layer exposing (Layer)
 import View.Scene.Ground as Ground
 import View.Scene.Lens as Lens
 import View.Scene.Models as Models exposing (Model)
@@ -81,6 +82,7 @@ type alias Config msg =
     , hover : Maybe Cell -- 動かしている間、移動先の候補になっているマス
     , popups : List Popup
     , plates : List ( Site, Html msg ) -- 池のそばに立てる名札
+    , layer : Maybe Layer -- 重ねて見ている情報
     , dayProgress : Float -- 1日のうちどこまで進んだか（0〜1）。捕れた数の表示に使う
     }
 
@@ -496,7 +498,7 @@ view scene config given =
                 Winter ->
                     [ Water.drift Water.Snow viewpoint.projection time ]
     in
-    Html.div [ H.classList [ ( "pond-3d", True ), ( seasonClass season, True ) ] ]
+    Html.div [ H.classList [ ( "pond-3d", True ), ( "layered", config.layer /= Nothing ), ( seasonClass season, True ) ] ]
         [ Html.div [ H.class "scene" ]
             [ WebGL.toHtmlWith
                 [ WebGL.depth 1, WebGL.stencil 0, WebGL.alpha True, WebGL.antialias, WebGL.clearColor 0.35 0.5 0.38 1 ]
@@ -1698,6 +1700,11 @@ trapRound frame world =
 -}
 overlay : Stage -> Config msg -> List ( Frame, Config msg, World ) -> List Frame -> Html msg
 overlay st config ponds resting =
+    let
+        -- 2つの池があるときは、比べられるよう、同じ色の幅で塗る
+        shades =
+            Maybe.map (\layer -> { layer = layer, scale = Layer.scale layer (List.map (\( _, _, world ) -> world) ponds) }) config.layer
+    in
     Svg.svg
         ([ A.viewBox ("0 0 " ++ f st.width ++ " " ++ f st.height)
          , A.style ("--label:" ++ f st.label)
@@ -1720,7 +1727,7 @@ overlay st config ponds resting =
                 ]
             ]
             :: List.map (restingArea config) resting
-            ++ List.map (\( frame, own, world ) -> pondOverlay frame own world) ponds
+            ++ List.map (\( frame, own, world ) -> pondOverlay shades frame own world) ponds
         )
 
 
@@ -1752,8 +1759,8 @@ outline frame t =
         |> String.join " "
 
 
-pondOverlay : Frame -> Config msg -> World -> Svg msg
-pondOverlay frame config world =
+pondOverlay : Maybe Shades -> Frame -> Config msg -> World -> Svg msg
+pondOverlay shades frame config world =
     let
         corners =
             outline frame
@@ -1767,6 +1774,7 @@ pondOverlay frame config world =
     in
     Svg.g []
         [ Svg.g [] (List.filterMap (stirred above world) (Pond.waterCells world.site))
+        , Svg.g [] (Maybe.map (heatmap corners world) shades |> Maybe.withDefault [])
         , Svg.g [] (List.concatMap (ripple above) config.popups)
         , Svg.g [] (openPlots corners config world)
 
@@ -1783,7 +1791,57 @@ pondOverlay frame config world =
         , Svg.g [] (gains above config.dayProgress world)
         , Svg.g [] (tallies frame config.dayProgress world)
         , Svg.g [] (List.map (popup above) config.popups)
+        , Svg.g [] (Maybe.map (valueMark frame above config world) shades |> Maybe.withDefault [])
         ]
+
+
+type alias Shades =
+    { layer : Layer, scale : { low : Float, mid : Float, high : Float } }
+
+
+{-| 情報レイヤー：水のマスを、値の色で塗る
+-}
+heatmap : (Tile -> String) -> World -> Shades -> List (Svg msg)
+heatmap corners world { layer, scale } =
+    Pond.waterCells world.site
+        |> List.filterMap
+            (\c ->
+                Layer.reading layer world c
+                    |> Maybe.map (\v -> Svg.polygon [ A.points (corners (Pond.waterTile c)), A.class "heat", A.fill (Layer.color layer scale v) ] [])
+            )
+
+
+{-| 指しているマスの値
+-}
+valueMark : Frame -> Above -> Config msg -> World -> Shades -> List (Svg msg)
+valueMark frame above config world { layer } =
+    case ( config.carrying, config.hover |> Maybe.andThen Pond.water ) of
+        ( Nothing, Just c ) ->
+            if Pond.siteOf (Pond.cellOf c) /= world.site then
+                []
+
+            else
+                let
+                    words =
+                        Layer.reading layer world c |> Maybe.map (Layer.format layer) |> Maybe.withDefault "なし"
+
+                    k =
+                        frame.stage.label
+
+                    ( x, y ) =
+                        above (Pond.waterTile c) 0.9
+
+                    wide =
+                        (16 + 9 * toFloat (String.length words)) * k
+                in
+                [ Svg.g [ A.class "heat-value" ]
+                    [ Svg.rect [ A.x (f (x - wide / 2)), A.y (f (y - 22 * k)), A.width (f wide), A.height (f (20 * k)), A.rx (f (6 * k)) ] []
+                    , Svg.text_ [ A.x (f x), A.y (f (y - 7.5 * k)), A.textAnchor "middle" ] [ Svg.text words ]
+                    ]
+                ]
+
+        _ ->
+            []
 
 
 f : Float -> String
@@ -1875,7 +1933,7 @@ hitArea corners config world t =
          , E.onMouseDown (config.onPress t.cell)
          , E.onMouseUp (config.onRelease t.cell)
          ]
-            ++ (if config.carrying /= Nothing then
+            ++ (if config.carrying /= Nothing || config.layer /= Nothing then
                     [ E.onMouseOver (config.onHover (Just t.cell)) ]
 
                 else

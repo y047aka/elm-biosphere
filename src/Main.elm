@@ -34,6 +34,7 @@ import Json.Decode
 import Process
 import Task
 import View.Charts as Charts
+import View.Layer as Layer exposing (Layer)
 import View.MapScene as MapScene exposing (Condition)
 import View.PondScene as PondScene exposing (Carrying(..))
 import View.Scene.Ground as Ground
@@ -177,6 +178,8 @@ type alias Model =
     , place : Maybe PondScene.Place -- 谷の風景（まだ作っていなければ Nothing）
     , stage : PondScene.Stage
     , panel : Panel -- 開いている画面（開いている間は時間が止まる）
+    , layer : Maybe Layer -- 池に重ねて見ている情報
+    , choosingLayer : Bool -- 情報レイヤーの一覧を開いているか
     , focus : Site -- メニューで見ている池（2つの池を手入れしているとき）
     , scenery : Float -- 眺めの時計（秒）。水面の揺れなどに使う
     }
@@ -247,6 +250,8 @@ titled map opening place site kit flags =
     , place = place
     , stage = stage
     , panel = NoPanel
+    , layer = Nothing
+    , choosingLayer = False
     , focus = site
     , scenery = 0
     }
@@ -496,6 +501,8 @@ type Msg
     | CloseDialog
     | ReadStory Site Story -- 知らせや履歴を押して、解説を開く
     | Open Panel
+    | ChooseLayer Bool -- 情報レイヤーの一覧を開け閉めする
+    | ShowLayer (Maybe Layer)
     | PressPause -- Esc・Pキー：メニューを開け閉めする
     | LearnSkill Skill
     | Resized Int Int
@@ -644,6 +651,12 @@ update msg model =
               }
             , Cmd.none
             )
+
+        ChooseLayer open ->
+            ( { model | choosingLayer = open }, Cmd.none )
+
+        ShowLayer layer ->
+            ( { model | layer = layer, choosingLayer = False, hover = Nothing }, Cmd.none )
 
         HoverCell cell ->
             ( { model | hover = cell }, Cmd.none )
@@ -1197,8 +1210,8 @@ view model =
                 , div [ class "top" ]
                     [ -- 左：いちばん見てほしいもの（いま・できること）と、新しいできごと
                       div [ class "top-main" ]
-                        [ div [ class "top-row" ] [ dateView model.world, treeButton model.world ]
-                        , newsView model
+                        [ div [ class "top-row" ] [ dateView model.world, treeButton model.world, layerButton model ]
+                        , div [ class "under" ] [ layerView model, newsView model ]
                         ]
                     , -- 右：補助の情報
                       catchesView (tended model)
@@ -1525,6 +1538,86 @@ treeButton w =
         ]
 
 
+{-| 情報レイヤーの一覧を開くボタン
+-}
+layerButton : Model -> Html Msg
+layerButton model =
+    button
+        [ classList [ ( "layer-button", True ), ( "on", model.layer /= Nothing ) ]
+        , title "池を、水温や捕獲数などで塗り分けて見る"
+        , attribute "aria-label" "情報レイヤー"
+        , attribute "aria-expanded"
+            (if model.choosingLayer then
+                "true"
+
+             else
+                "false"
+            )
+        , onClick (ChooseLayer (not model.choosingLayer))
+        ]
+        [ text "🎨", span [ class "layer-word" ] [ text " 情報" ] ]
+
+
+{-| 情報レイヤーの一覧か、いま見ているレイヤーの凡例
+-}
+layerView : Model -> Html Msg
+layerView model =
+    let
+        choice layer =
+            let
+                name =
+                    [ span [] [ text (Layer.icon layer) ], span [] [ text (Layer.label layer) ] ]
+            in
+            case Layer.access model.world layer of
+                Layer.Open ->
+                    [ button
+                        [ classList [ ( "layer-choice", True ), ( "current", model.layer == Just layer ) ]
+                        , title (Layer.note layer)
+                        , onClick (ShowLayer (Just layer))
+                        ]
+                        name
+                    ]
+
+                Layer.Needs skill ->
+                    [ button [ class "layer-choice", Html.Attributes.disabled True ]
+                        (name ++ [ span [ class "layer-need" ] [ text ("🔒 " ++ Skill.label skill) ] ])
+                    ]
+
+                Layer.Absent ->
+                    []
+    in
+    if model.choosingLayer then
+        div [ class "layer-box" ]
+            (List.concatMap choice Layer.all
+                ++ (if model.layer /= Nothing then
+                        [ button [ class "layer-choice layer-off", onClick (ShowLayer Nothing) ] [ text "✕ ふつうの表示にもどす" ] ]
+
+                    else
+                        []
+                   )
+            )
+
+    else
+        case model.layer of
+            Just layer ->
+                let
+                    { low, mid, high } =
+                        Layer.scale layer (tended model)
+                in
+                div [ class "layer-box legend" ]
+                    [ div [ class "legend-head" ]
+                        [ span [] [ text (Layer.icon layer ++ " " ++ Layer.label layer) ]
+                        , button [ attribute "aria-label" "ふつうの表示にもどす", onClick (ShowLayer Nothing) ] [ text "✕" ]
+                        ]
+                    , div [ class "legend-ramp", style "background" ("linear-gradient(to right," ++ String.join "," (Layer.stops layer) ++ ")") ] []
+                    , div [ class "legend-ends" ] (List.map (\v -> span [] [ text (Layer.format layer v) ]) [ low, mid, high ])
+                    , div [ class "legend-note" ] [ text (Layer.note layer) ]
+                    ]
+
+            Nothing ->
+                text ""
+
+
 pond : Model -> Html Msg
 pond model =
     let
@@ -1553,6 +1646,7 @@ pond model =
 
                     Nothing ->
                         []
+            , layer = model.layer
             , dayProgress = model.accumulator
             }
 
@@ -2128,13 +2222,13 @@ pct ratio =
 
 {-| 積み上げグラフの1層。色と名前と、週ごとの記録から値を取り出す関数
 -}
-type alias Layer record =
+type alias Stack record =
     { name : String, color : String, pick : record -> Float }
 
 
 {-| 手段の色。隣り合う色が、色覚の違いによらず見分けられる並びにしてある（順番を変えたら、確かめなおす）
 -}
-meansLayers : List (Layer Catches)
+meansLayers : List (Stack Catches)
 meansLayers =
     let
         color means =
@@ -2172,7 +2266,7 @@ meansLayers =
     List.map (\means -> { name = Catches.label means, color = color means, pick = Catches.got means >> Crayfish.total }) Catches.allMeans
 
 
-sizeLayers : List (Layer Crayfish.Census)
+sizeLayers : List (Stack Crayfish.Census)
 sizeLayers =
     [ { name = "稚ザリ", color = "#eda092", pick = Crayfish.get Juvenile }
     , { name = "S", color = "#df6f5e", pick = Crayfish.get Subadult }
@@ -2183,7 +2277,7 @@ sizeLayers =
 
 {-| 積み上げグラフと凡例（いまの数と割合）。`records` は古い順。凡例は、グラフの積み上げと同じく上から並べる
 -}
-layeredChart : String -> List (Layer record) -> List ( String, Int ) -> List record -> Html Msg
+layeredChart : String -> List (Stack record) -> List ( String, Int ) -> List record -> Html Msg
 layeredChart name layers counts records =
     let
         used =
@@ -2198,7 +2292,7 @@ layeredChart name layers counts records =
 
 {-| 1匹でも数えた層だけ
 -}
-present : List ( String, Int ) -> List (Layer record) -> List (Layer record)
+present : List ( String, Int ) -> List (Stack record) -> List (Stack record)
 present counts =
     List.filter (\layer -> countOf layer.name counts > 0)
 
@@ -2210,7 +2304,7 @@ countOf name counts =
 
 {-| 凡例：層の名前・数・割合。グラフの積み上げと同じく上から並べる
 -}
-legend : List (Layer record) -> List ( String, Int ) -> Html Msg
+legend : List (Stack record) -> List ( String, Int ) -> Html Msg
 legend layers counts =
     let
         whole =

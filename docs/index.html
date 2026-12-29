@@ -98,7 +98,37 @@
     .pill .num { font-size: 16px; }
     .pill-more { margin-left: -4px; opacity: .45; }
     .pill-note { font-size: 12px; color: #1f6a8c; }
-    .news-list { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+    .under { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+    /* 情報レイヤー：ボタン・一覧・凡例と、マスの塗り分け */
+    .layer-button { pointer-events: auto; border: 0; border-radius: 999px; padding: 8px 13px; font-size: 12px; font-weight: bold; color: inherit; background: rgba(255,253,247,.88); box-shadow: 0 2px 10px rgba(40,34,26,.18); white-space: nowrap; }
+    .layer-button:hover { background: #fffdf7; }
+    .layer-button.on { background: var(--accent); color: var(--accent-ink); }
+    /* 低い画面では、上の段が池の名札に届かないよう、日付の下に置く */
+    .low .layer-button { position: absolute; left: 0; top: 36px; padding: 5px 11px; }
+    .low .under { padding-top: 30px; }
+    .tall .layer-word { display: none; }
+    .layer-box { width: 236px; max-width: 100%; box-sizing: border-box; padding: 7px; border-radius: 14px; background: rgba(255,253,247,.95); box-shadow: 0 2px 10px rgba(40,34,26,.18); pointer-events: auto; font-size: 12.5px; }
+    .layer-choice { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 9px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-size: 12.5px; font-weight: bold; text-align: left; }
+    .layer-choice:not(:disabled):hover { background: #efe7d3; }
+    .layer-choice.current { background: #dcebdf; }
+    .layer-choice:disabled { opacity: .62; cursor: default; }
+    .layer-need { margin-left: auto; font-size: 10.5px; font-weight: normal; }
+    .layer-off { color: var(--muted); }
+    .low .layer-box:not(.legend) { width: 420px; display: grid; grid-template-columns: 1fr 1fr; }
+    .legend { padding: 8px 12px 9px; }
+    .legend-head { display: flex; justify-content: space-between; align-items: center; font-weight: bold; }
+    .legend-head button { width: 28px; height: 28px; margin: -4px -6px -2px 0; border: 0; border-radius: 50%; background: transparent; color: var(--muted); font-size: 13px; }
+    .legend-head button:hover { background: #efe7d3; }
+    .legend-ramp { height: 11px; margin: 4px 0 2px; border-radius: 4px; }
+    .legend-ends { display: flex; justify-content: space-between; font-size: 11px; font-variant-numeric: tabular-nums; }
+    .legend-note { margin-top: 3px; font-size: 11px; line-height: 1.45; color: var(--muted); }
+    .low .legend-note { display: none; }
+    .pond-svg .heat { fill-opacity: .84; stroke: rgba(255,255,255,.35); stroke-width: .7; stroke-linejoin: round; pointer-events: none; }
+    .pond-svg .heat-value { pointer-events: none; }
+    .pond-svg .heat-value rect { fill: #2e2618; fill-opacity: .92; }
+    .pond-svg .heat-value text { fill: #fffdf6; font-size: calc(12px * var(--label)); font-weight: bold; }
+    .pond-3d.layered .scene-canvas { filter: saturate(.35) brightness(.92); }
+    .news-list { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
     /* 捕獲のまとめ：棒は左へ行くほど古く、右端が先週 */
     .catches { grid-column: 2; grid-row: 1 / span 2; border: 0; padding: 6px 13px 8px; border-radius: 14px; background: rgba(255,253,247,.88); box-shadow: 0 2px 10px rgba(40,34,26,.18); color: inherit; font-family: inherit; font-size: 13px; font-weight: bold; line-height: 1.5; text-align: left; white-space: nowrap; cursor: pointer; pointer-events: auto; }
     .catches:hover { background: #fffdf7; }
