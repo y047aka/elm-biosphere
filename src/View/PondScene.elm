@@ -1450,7 +1450,7 @@ netWork frame world =
         []
 
 
-{-| 行き先を指示して探らせる、自分の人物。ほかの人と違い、`World.walk` が動かした、いまの位置に立つ
+{-| キーで歩かせる、自分の人物。ほかの人と違い、`World.walk` が動かした、いまの位置に立つ。探ったときに網をひと振りする
 -}
 ownPerson : Frame -> World -> List (Entity Space)
 ownPerson frame world =
@@ -1460,12 +1460,22 @@ ownPerson frame world =
                 ( hx, hy ) =
                     walker.heading
 
-                sway =
-                    if walker.goal == Nothing then
-                        0
+                ( x, y ) =
+                    Ground.spotOf walker.at
+
+                swing =
+                    if walker.sinceSearch < 0.3 then
+                        0.5 * sin (walker.sinceSearch / 0.3 * 2 * pi)
 
                     else
-                        0.35 * sin (frame.time * 6)
+                        0
+
+                bob =
+                    if walker.moving then
+                        0.05 * abs (sin (frame.time * 9))
+
+                    else
+                        0
 
                 model =
                     if World.hand world == Management.Bare then
@@ -1474,7 +1484,7 @@ ownPerson frame world =
                     else
                         Array.get 2 netters |> Maybe.withDefault Models.crayfish
             in
-            [ wader frame model (Ground.spotOf walker.at) (atan2 -hy hx + sway) ]
+            [ put frame model { x = x, y = y, z = swimZ frame 0.36 x y + bob, heading = atan2 -hy hx + swing, size = 1.25 } ]
 
         Nothing ->
             []
@@ -1827,40 +1837,34 @@ pondOverlay shades frame config world =
         ]
 
 
-{-| 自分の人物の上に、いまの行き先で捕った数を書く
+{-| まだ一度も歩いていないうちは、自分の人物の上に操作を書く
 -}
 walkerNote : Frame -> World -> List (Svg msg)
 walkerNote frame world =
     case world.walker of
         Just walker ->
-            let
-                words =
-                    if walker.goal == Nothing then
-                        "行き先を押す"
+            if walker.walked then
+                []
 
-                    else if List.isEmpty walker.week then
-                        "移動中"
+            else
+                let
+                    ( gx, gy ) =
+                        Ground.spotOf walker.at
 
-                    else
-                        String.fromInt (List.length walker.week) ++ "日で" ++ String.fromInt (round (List.sum walker.week)) ++ "匹"
+                    ( x, y ) =
+                        projectIn frame.origin frame.stage gx gy (frame.level + 1.7)
 
-                ( gx, gy ) =
-                    Ground.spotOf walker.at
+                    k =
+                        frame.stage.label
 
-                ( x, y ) =
-                    projectIn frame.origin frame.stage gx gy (frame.level + 1.55)
-
-                k =
-                    frame.stage.label
-
-                wide =
-                    (14 + 10.5 * toFloat (String.length words)) * k
-            in
-            [ Svg.g [ A.class "walker-note" ]
-                [ Svg.rect [ A.x (f (x - wide / 2)), A.y (f (y - 18 * k)), A.width (f wide), A.height (f (17 * k)), A.rx (f (8.5 * k)) ] []
-                , Svg.text_ [ A.x (f x), A.y (f (y - 5.6 * k)), A.textAnchor "middle" ] [ Svg.text words ]
+                    wide =
+                        142 * k
+                in
+                [ Svg.g [ A.class "walker-note" ]
+                    [ Svg.rect [ A.x (f (x - wide / 2)), A.y (f (y - 20 * k)), A.width (f wide), A.height (f (19 * k)), A.rx (f (9.5 * k)) ] []
+                    , Svg.text_ [ A.x (f x), A.y (f (y - 6.4 * k)), A.textAnchor "middle" ] [ Svg.text "WASD・矢印キーで歩く" ]
+                    ]
                 ]
-            ]
 
         Nothing ->
             []

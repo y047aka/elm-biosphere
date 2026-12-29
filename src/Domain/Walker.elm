@@ -1,9 +1,8 @@
-module Domain.Walker exposing (Walker, start, send, nextDay, note, position, perDay, speed)
+module Domain.Walker exposing (Walker, start, position, cellNear, speed, pause, wadeable)
 
-{-| プレイヤーの人物。行き先を指示すると、そこまで歩き、着いたら、まわりのマスを順に探り続ける。
-自分からは、別の場所へ移らない。
+{-| プレイヤーの人物。キーで歩かせると、進む先のマスを1回ずつ探る。立ち止まっている間は、何も探らない。
 
-@docs Walker, start, send, nextDay, note, position, perDay, speed
+@docs Walker, start, position, cellNear, speed, pause, wadeable
 
 -}
 
@@ -12,59 +11,53 @@ import Domain.Pond as Pond exposing (WaterCell)
 
 type alias Walker =
     { at : ( Float, Float ) -- いまいる所（盤面のマスの座標）
-    , heading : ( Float, Float ) -- 向いている方
-    , goal : Maybe WaterCell -- 指示された行き先（まだなければ、立って待っている）
-    , wait : Float -- 次に探るまでの日数
-    , turn : Int -- 行き先に着いてから探った回数
-    , week : List Float -- いまの行き先で、1日ごとに捕った数（新しい順に7日。先頭がきょう）
+    , heading : ( Float, Float ) -- 向いている方（なめらかに向きを変える）
+    , moving : Bool -- 歩いているか
+    , ahead : Maybe WaterCell -- 最後に探ったマス。同じマスを続けては探らない
+    , rest : Float -- 次に探れるまでの日数
+    , sinceSearch : Float -- 最後に探ってからの日数（網を振る動きに使う）
+    , walked : Bool -- 一度でも歩いたか（始めだけ、操作を示す）
     }
 
 
-{-| 着いてから、1日に探るマスの数（仮定）
--}
-perDay : Float
-perDay =
-    4
-
-
-{-| 1日に歩くマスの数（仮定。歩いている間は捕れないので、遠くへ移るほど手が止まる）
+{-| 1日に歩くマスの数（仮定）
 -}
 speed : Float
 speed =
-    4
+    3
 
 
-start : WaterCell -> Walker
-start c =
-    { at = position c, heading = ( 0, 1 ), goal = Nothing, wait = 0, turn = 0, week = [] }
+{-| 探ってから、次に探れるまでの日数（仮定）。その場で向きを変え続けても、たくさんは探れない
+-}
+pause : Float
+pause =
+    0.25
 
 
-send : WaterCell -> Walker -> Walker
-send c walker =
-    if walker.goal == Just c then
-        walker
-
-    else
-        { walker | goal = Just c, wait = 0, turn = 0, week = [] }
+{-| 歩いて入れる深さ（m、仮定）
+-}
+wadeable : Float
+wadeable =
+    1
 
 
-note : Float -> Walker -> Walker
-note n walker =
-    case walker.week of
-        today :: before ->
-            { walker | week = (today + n) :: before }
-
-        [] ->
-            { walker | week = [ n ] }
-
-
-nextDay : Walker -> Walker
-nextDay walker =
-    if List.isEmpty walker.week then
-        walker
-
-    else
-        { walker | week = 0 :: List.take 6 walker.week }
+{-| 岸から少し離れた、浅い所から始める
+-}
+start : Pond.Site -> Walker
+start site =
+    { at =
+        Pond.waterCells site
+            |> List.sortBy (\c -> abs (Tuple.first (position c) - 14) + 20 * abs ((Pond.waterTile c).baseDepth - 0.45))
+            |> List.head
+            |> Maybe.withDefault (Pond.anyWaterCell site)
+            |> position
+    , heading = ( 0, 1 )
+    , moving = False
+    , ahead = Nothing
+    , rest = 0
+    , sinceSearch = 9
+    , walked = False
+    }
 
 
 position : WaterCell -> ( Float, Float )
@@ -74,3 +67,14 @@ position c =
             Pond.waterTile c
     in
     ( toFloat t.x, toFloat t.y )
+
+
+{-| その座標のあるマス（池の外なら Nothing）
+-}
+cellNear : Pond.Site -> ( Float, Float ) -> Maybe WaterCell
+cellNear site ( x, y ) =
+    let
+        spot =
+            ( toFloat (round x), toFloat (round y) )
+    in
+    Pond.waterCells site |> List.filter (\c -> position c == spot) |> List.head

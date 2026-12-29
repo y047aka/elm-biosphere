@@ -150,9 +150,6 @@ apply cmd pair =
             -- 捕獲は、仲間と罠に任せる
             Ok ( pair, [] )
 
-        SendTo _ ->
-            Ok ( pair, [] )
-
         Allot n ->
             Ok ( allot n pair, [] )
 

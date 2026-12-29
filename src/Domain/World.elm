@@ -41,7 +41,6 @@ module Domain.World exposing
     , plantCover
     , step
     , walk
-    , walkArea
     , totalCaught
     , weeklyCatches
     , Harvest
@@ -154,7 +153,7 @@ type alias World =
     , entering : List { day : Int, count : Int, netted : Int } -- この数日に、水路から池へ入った数と、網で捕れた数（新しい順。画面の表示用）
     , allied : Float -- 一緒に手入れする、もう1つの池で捕った数（ポイントは合わせて数える）
     , share : Share -- 仲間と罠のうち、この池に回す分
-    , walker : Maybe Walker -- 行き先を指示して探らせる、自分の人物（いない池では、マスを押して自分で探る）
+    , walker : Maybe Walker -- キーで歩かせる、自分の人物（いない池もある）
     , nearby : Maybe Natives -- もう1つの池の在来種（虫はそこからも飛んでくる）
     , source : Float -- 下の池の成体の多さ（始めを1とした割合）。水路を上ってくる数を決める
     }
@@ -393,7 +392,7 @@ init site opening carried seedValue =
             , quiet = { days = 0, caught = 0, effort = 0 }
             , walker =
                 if site == Pond.ValleyPond then
-                    Just (Walker.start (Pond.outfall site))
+                    Just (Walker.start site)
 
                 else
                     Nothing
@@ -642,7 +641,7 @@ step world =
         w2 =
             watchQuiet <| monthly <| weekly (tendTraps <| sundayClass <| squadDig <| liftBundles <| clubSearch <| followWater <| readyTraps { w1 | disturbance = Disturbance.calmDown w1.disturbance })
     in
-    narrate before { w2 | walker = Maybe.map Walker.nextDay w2.walker } ecoStories
+    narrate before w2 ecoStories
         |> Tuple.mapFirst refreshPlan
 
 
@@ -2979,13 +2978,6 @@ applyCommand cmd w =
         Gather i ->
             gatherAt i w |> Result.map (\w_ -> ( w_, [] ))
 
-        SendTo c ->
-            if List.isEmpty (walkArea c w) then
-                Err OutOfReach
-
-            else
-                Ok ( { w | walker = Maybe.map (Walker.send c) w.walker }, [] )
-
         Learn s ->
             learnable s w
                 |> Result.map (\_ -> ( learn s w, when (Skill.carp s > 0 && not (List.member CarpReleased w.told)) CarpReleased ))
@@ -3075,121 +3067,103 @@ gatherAt i w =
     catchAround (handMeans (hand w)) (M.handTool (hand w)) i dug
 
 
-{-| そのマスへ行ったときに探る範囲：まわり9マスのうち、いまの道具の届くマス。まんなかから始め、ぐるりと回る順に並べる
--}
-walkArea : WaterCell -> World -> List WaterCell
-walkArea c w =
-    let
-        ( x0, y0 ) =
-            Walker.position c
-
-        dd =
-            drawdownNow w
-
-        offset i =
-            Walker.position i |> Tuple.mapBoth (\x -> x - x0) (\y -> y - y0)
-
-        near i =
-            let
-                ( dx, dy ) =
-                    offset i
-            in
-            abs dx <= 1 && abs dy <= 1
-
-        order i =
-            if i == c then
-                -10
-
-            else
-                let
-                    ( dx, dy ) =
-                        offset i
-                in
-                atan2 dy dx
-    in
-    Pond.waterCells w.site
-        |> List.filter (\i -> near i && not (insideFence i w) && M.reach (M.handTool (hand w)) (Pond.footing dd (Pond.waterTile i)) /= Nothing)
-        |> List.sortBy order
-
-
-{-| 自分の人物を `days` 日分動かす。行き先まで歩き、着いたら、まわりのマスを順に探る。範囲の中の罠は、そのマスの番に回収する。
+{-| 自分の人物を、`( dx, dy )` の方へ `days` 日分歩かせる（`( 0, 0 )` なら立ち止まる）。
+進む先が別のマスになるたびに、そこを1回探る。先に罠があれば回収する。
 戻り値に、探ったマスと、そこで捕った数を添える
 -}
-walk : Float -> World -> ( World, List ( WaterCell, Float ) )
-walk days w =
-    case Maybe.map2 Tuple.pair w.walker (Maybe.andThen .goal w.walker) of
+walk : ( Float, Float ) -> Float -> World -> ( World, List ( WaterCell, Float ) )
+walk ( dx, dy ) days w =
+    case w.walker of
         Nothing ->
             ( w, [] )
 
-        Just ( walker, goal ) ->
+        Just walker ->
             let
-                ( x, y ) =
-                    walker.at
+                size =
+                    sqrt (dx * dx + dy * dy)
 
-                ( gx, gy ) =
-                    Walker.position goal
-
-                far =
-                    sqrt ((gx - x) ^ 2 + (gy - y) ^ 2)
-
-                here =
-                    { walker | at = ( gx, gy ) }
+                waited =
+                    { walker | rest = max 0 (walker.rest - days), sinceSearch = min 9 (walker.sinceSearch + days), moving = False }
             in
-            if far > days * Walker.speed then
-                let
-                    k =
-                        days * Walker.speed / far
-                in
-                ( { w | walker = Just { walker | at = ( x + (gx - x) * k, y + (gy - y) * k ), heading = ( gx - x, gy - y ) } }, [] )
-
-            else if far > 0.001 then
-                walk (days - far / Walker.speed) { w | walker = Just here }
-
-            else if walker.wait > days then
-                ( { w | walker = Just { walker | wait = walker.wait - days } }, [] )
+            if size == 0 then
+                ( { w | walker = Just waited }, [] )
 
             else
                 let
-                    area =
-                        walkArea goal w
+                    ( ux, uy ) =
+                        ( dx / size, dy / size )
 
-                    tired =
-                        { here | wait = 1 / Walker.perDay, turn = walker.turn + 1 }
+                    ( x, y ) =
+                        walker.at
 
-                    onward found next =
-                        walk (days - walker.wait) next |> Tuple.mapSecond (\more -> found ++ more)
+                    step_ =
+                        days * Walker.speed
+
+                    dd =
+                        drawdownNow w
+
+                    open spot =
+                        case Walker.cellNear w.site spot of
+                            Just c ->
+                                not (insideFence c w)
+                                    && (case Pond.footing dd (Pond.waterTile c) of
+                                            Submerged depth ->
+                                                depth < Walker.wadeable
+
+                                            Exposed ->
+                                                True
+                                       )
+
+                            Nothing ->
+                                False
+
+                    -- 岸や深みに当たったら、それに沿って進む
+                    next =
+                        [ ( x + ux * step_, y + uy * step_ ), ( x + ux * step_, y ), ( x, y + uy * step_ ) ]
+                            |> List.filter (\spot -> spot /= walker.at && open spot)
+                            |> List.head
+                            |> Maybe.withDefault walker.at
+
+                    turning =
+                        min 1 (days * 10)
+
+                    ( hx, hy ) =
+                        walker.heading
+
+                    moved =
+                        { waited
+                            | at = next
+                            , heading = ( hx + (ux - hx) * turning, hy + (uy - hy) * turning )
+                            , moving = next /= walker.at
+                            , walked = True
+                        }
+
+                    target =
+                        Walker.cellNear w.site ( Tuple.first next + ux, Tuple.second next + uy )
                 in
-                case List.drop (modBy (max 1 (List.length area)) walker.turn) area |> List.head of
+                case target of
                     Just c ->
-                        let
-                            searched =
-                                gatherAt c w |> Result.withDefault w
+                        if moved.rest > 0 || walker.ahead == Just c || insideFence c w then
+                            ( { w | walker = Just moved }, [] )
 
-                            got =
-                                totalCaught searched - totalCaught w
+                        else
+                            let
+                                searched =
+                                    gatherAt c w |> Result.withDefault w
 
-                            hauled =
-                                if trapsWorking searched then
-                                    haulAt c searched
+                                hauled =
+                                    if trapsWorking searched then
+                                        haulAt c searched
 
-                                else
-                                    searched
-
-                            ( cx, cy ) =
-                                Walker.position c
-
-                            facing =
-                                if c == goal then
-                                    walker.heading
-
-                                else
-                                    ( cx - gx, cy - gy )
-                        in
-                        onward [ ( c, totalCaught hauled - totalCaught w ) ]
-                            { hauled | walker = Just (Walker.note got { tired | heading = facing }) }
+                                    else
+                                        searched
+                            in
+                            ( { hauled | walker = Just { moved | ahead = Just c, rest = Walker.pause, sinceSearch = 0 } }
+                            , [ ( c, totalCaught hauled - totalCaught w ) ]
+                            )
 
                     Nothing ->
-                        onward [] { w | walker = Just tired }
+                        ( { w | walker = Just moved }, [] )
 
 
 {-| クリックしたマスで捕獲する

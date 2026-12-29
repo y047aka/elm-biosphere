@@ -82,6 +82,15 @@ type Panel
     | Leaving -- 地図にもどるか、確かめる
 
 
+{-| 自分の人物を歩かせる向き（画面の上下左右）
+-}
+type Way
+    = Up
+    | Down
+    | Leftward
+    | Rightward
+
+
 {-| ポーズメニューのタブ
 -}
 type Tab
@@ -180,6 +189,7 @@ type alias Model =
     , panel : Panel -- 開いている画面（開いている間は時間が止まる）
     , layer : Maybe Layer -- 池に重ねて見ている情報
     , choosingLayer : Bool -- 情報レイヤーの一覧を開いているか
+    , ways : List Way -- 押している、歩く向きのキー
     , focus : Site -- メニューで見ている池（2つの池を手入れしているとき）
     , scenery : Float -- 眺めの時計（秒）。水面の揺れなどに使う
     }
@@ -252,6 +262,7 @@ titled map opening place site kit flags =
     , panel = NoPanel
     , layer = Nothing
     , choosingLayer = False
+    , ways = []
     , focus = site
     , scenery = 0
     }
@@ -503,6 +514,9 @@ type Msg
     | Open Panel
     | ChooseLayer Bool -- 情報レイヤーの一覧を開け閉めする
     | ShowLayer (Maybe Layer)
+    | KeyDown Way
+    | KeyUp Way
+    | LostFocus -- 画面を離れた：押したままのキーを忘れる
     | PressPause -- Esc・Pキー：メニューを開け閉めする
     | LearnSkill Skill
     | Resized Int Int
@@ -633,6 +647,15 @@ update msg model =
 
                 _ ->
                     ( now |> age dt |> advance dt, Cmd.none )
+
+        KeyDown way ->
+            ( { model | ways = way :: List.filter ((/=) way) model.ways }, Cmd.none )
+
+        KeyUp way ->
+            ( { model | ways = List.filter ((/=) way) model.ways }, Cmd.none )
+
+        LostFocus ->
+            ( { model | ways = [] }, Cmd.none )
 
         GotLooks valley result ->
             ( if Maybe.map .valley model.place /= Just valley then
@@ -898,9 +921,6 @@ click cell model =
                 if World.insideFence c model.world then
                     ( { model | toast = Just { text = "水草の囲いです。ドラッグで動かせます", age = 0 } }, Cmd.none )
 
-                else if model.world.walker /= Nothing then
-                    ( command (SendTo c) Nothing model, Cmd.none )
-
                 else
                     ( command (Gather c) (Just cell) model, Cmd.none )
 
@@ -1118,26 +1138,40 @@ advance dt model =
 
 
 
-{-| 自分の人物を動かし、探ったマスに波紋と捕った数を出す
+{-| 自分の人物を動かし、捕れたマスに波紋と数を出す
 -}
 walkOn : Float -> Model -> Model
 walkOn days model =
     let
         ( world, found ) =
-            World.walk days model.world
+            World.walk (direction model.ways) days model.world
 
         popup ( c, n ) =
             { cell = Pond.cellOf c
-            , text =
-                if n >= 0.5 then
-                    "+" ++ String.fromInt (round n) ++ "匹"
-
-                else
-                    ""
+            , text = "+" ++ String.fromInt (round n) ++ "匹"
             , age = 0
             }
     in
-    { model | world = world, popups = List.map popup found ++ model.popups }
+    { model | world = world, popups = List.map popup (List.filter (Tuple.second >> (<) 0.5) found) ++ model.popups }
+
+
+{-| 押しているキーを合わせた向き。盤面の y は、画面の手前ほど大きい
+-}
+direction : List Way -> ( Float, Float )
+direction ways =
+    let
+        axis plus minus =
+            case ( List.member plus ways, List.member minus ways ) of
+                ( True, False ) ->
+                    1
+
+                ( False, True ) ->
+                    -1
+
+                _ ->
+                    0
+    in
+    ( axis Rightward Leftward, axis Down Up )
 
 
 {-| 1日進める
@@ -1178,6 +1212,15 @@ subscriptions model =
 
           else
             Sub.none
+        , if model.screen == Playing && model.world.walker /= Nothing then
+            Sub.batch
+                [ Browser.Events.onKeyDown (wayKey KeyDown)
+                , Browser.Events.onKeyUp (wayKey KeyUp)
+                , Browser.Events.onVisibilityChange (always LostFocus)
+                ]
+
+          else
+            Sub.none
         , case model.carrying of
             Nothing ->
                 Sub.none
@@ -1187,6 +1230,43 @@ subscriptions model =
                 Browser.Events.onMouseUp (Json.Decode.succeed DropOutside)
         ]
 
+
+
+{-| WASDと矢印キー。日本語入力や配列によらないよう、キーの場所（`code`）で見分ける。
+-}
+wayKey : (Way -> Msg) -> Json.Decode.Decoder Msg
+wayKey toMsg =
+    let
+        way code =
+            case code of
+                "KeyW" ->
+                    Json.Decode.succeed Up
+
+                "ArrowUp" ->
+                    Json.Decode.succeed Up
+
+                "KeyS" ->
+                    Json.Decode.succeed Down
+
+                "ArrowDown" ->
+                    Json.Decode.succeed Down
+
+                "KeyA" ->
+                    Json.Decode.succeed Leftward
+
+                "ArrowLeft" ->
+                    Json.Decode.succeed Leftward
+
+                "KeyD" ->
+                    Json.Decode.succeed Rightward
+
+                "ArrowRight" ->
+                    Json.Decode.succeed Rightward
+
+                _ ->
+                    Json.Decode.fail "ほかのキー"
+    in
+    Json.Decode.field "code" Json.Decode.string |> Json.Decode.andThen way |> Json.Decode.map toMsg
 
 
 {-| 押しっぱなしでは、開け閉めを繰り返さない
@@ -1957,7 +2037,8 @@ mapCard map =
             p [ class "hint" ] [ text "始めると、地域は最初の様子に戻ります。" ]
         , Html.details []
             [ Html.summary [] [ text "遊びかた" ]
-            , p [] [ text "🖱️ 小さな池では、マスを押してザリガニを捕まえる。谷あいのため池では、押した所へ自分の人物が歩き、まわりのマスを探り続ける" ]
+            , p [] [ text "🖱️ 池をクリックしてザリガニを捕まえる" ]
+            , p [] [ text "⌨️ 谷あいのため池では、WASD・矢印キーで自分の人物を歩かせて、進む先を探ることもできる" ]
             , p [] [ text "🌳 スキルツリーで、できることを増やす" ]
             , p [] [ text "📋 日付や捕獲した数を押すと、季節のレポートや水辺の記録が開く（時間が止まります）" ]
             ]
@@ -2197,7 +2278,7 @@ belongingsPanel w =
         handChip =
             chip (M.handIcon hand) (M.handLabel hand) (Catch (M.handTool hand))
                 (if w.walker /= Nothing then
-                    "行き先のまわりを探る"
+                    "歩く先かクリックで探る"
 
                  else if Pond.paired w.site then
                     "仲間が使う"
