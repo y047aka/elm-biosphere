@@ -1,4 +1,6 @@
 elm-stuff/
 node_modules/
 tools/headless.js
-tools/cardvalue.js
+tools/tempo.js
+tools/linked.js
+tools/check.js

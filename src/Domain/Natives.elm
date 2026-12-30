@@ -68,15 +68,17 @@ type alias Natives =
     }
 
 
-initial : Natives
-initial =
-    { medaka = 60
-    , funa = 70
-    , loach = 40
+{-| 始めの数。`room` は、谷池を1としたときの池の広さ（下の `target`・`step` でも同じ）
+-}
+initial : Float -> Natives
+initial room =
+    { medaka = 60 * room
+    , funa = 70 * room
+    , loach = 40 * room
     , divingBeetle = 0
-    , waterScorpion = 6
-    , dragonfly = 80
-    , snail = 150
+    , waterScorpion = 6 * room
+    , dragonfly = 80 * room
+    , snail = 150 * room
     }
 
 
@@ -174,7 +176,7 @@ note n =
             "水草につかまって獲物を待つ水生カメムシ。水草が消えると暮らせない。"
 
         Dragonfly ->
-            "ヤゴは底を歩くものほどザリガニに食べられやすい。駆除後に真っ先に回復する指標生物。"
+            "ヤゴは底を歩くものほどザリガニに食べられやすい。ザリガニが減ると真っ先に回復する指標生物。"
 
         Snail ->
             "ザリガニにもコイにも食べられる。"
@@ -220,29 +222,33 @@ mobility n =
 
 {-| 生態系回復の目安とする個体数
 -}
-target : Native -> Float
-target n =
-    case n of
-        Medaka ->
-            300
+target : Float -> Native -> Float
+target room n =
+    let
+        inValleyPond =
+            case n of
+                Medaka ->
+                    300
 
-        Funa ->
-            150
+                Funa ->
+                    150
 
-        Loach ->
-            150
+                Loach ->
+                    150
 
-        DivingBeetle ->
-            6
+                DivingBeetle ->
+                    6
 
-        WaterScorpion ->
-            20
+                WaterScorpion ->
+                    20
 
-        Dragonfly ->
-            1000
+                Dragonfly ->
+                    1000
 
-        Snail ->
-            600
+                Snail ->
+                    600
+    in
+    toFloat (ceiling (inValleyPond * room))
 
 
 {-| ザリガニがどの成長段階を食べるか。
@@ -259,7 +265,7 @@ type CrayfishThreat
 
 type alias Params =
     { growth : Float -- 繁殖期の内的増加率（1日あたり）
-    , capacity : Float -- 水草が十分にあるときの環境収容力
+    , capacity : Float -- 水草が十分にあるときの環境収容力（谷池の広さで）
     , plantDependence : Float -- 0〜1
     , breeding : ( Int, Int ) -- 繁殖期（通日）
     , byCrayfish : CrayfishThreat
@@ -282,7 +288,7 @@ params n =
             { growth = 0.02, capacity = 600, plantDependence = 0.3, breeding = ( 130, 220 ), byCrayfish = Eaten 0.0025, byCarp = 0.002, refuge = 15, immigration = 0 }
 
         DivingBeetle ->
-            { growth = 0.015, capacity = 60, plantDependence = 0.9, breeding = ( 130, 230 ), byCrayfish = Eaten 0.006, byCarp = 0.003, refuge = 3, immigration = 0.004 }
+            { growth = 0.025, capacity = 60, plantDependence = 0.9, breeding = ( 130, 230 ), byCrayfish = Eaten 0.006, byCarp = 0.003, refuge = 3, immigration = 0.034 }
 
         WaterScorpion ->
             { growth = 0.02, capacity = 150, plantDependence = 0.95, breeding = ( 130, 230 ), byCrayfish = Eaten 0.004, byCarp = 0.002, refuge = 5, immigration = 0.006 }
@@ -297,12 +303,15 @@ params n =
 {-| 在来種が受ける池全体の環境条件
 -}
 type alias Pressure =
-    { dayOfYear : Int
+    { room : Float -- 谷池を1としたときの池の広さ
+    , dayOfYear : Int
     , activity : Float
     , crayfishDensity : Float -- 1マスあたりの活動中ザリガニ（稚ザリは0.3換算）
-    , carp : Float
+    , carp : Float -- 谷池の広さあたりに直した数
     , plantCover : Float -- 0〜1
     , waterPresent : Bool
+    , sheltered : Native -> Float -- 避難ビオトープから、この日に加わる数
+    , nearby : Maybe Natives -- 水路でつながる隣の池の在来種（一緒に手入れしているときだけ）
     }
 
 
@@ -345,7 +354,7 @@ stepOne p n count seed =
             (1 - pr.plantDependence) + pr.plantDependence * min 1 (p.plantCover / 0.35)
 
         capacity =
-            max 1 (pr.capacity * habitat)
+            max 1 (pr.capacity * p.room * habitat)
 
         breeding =
             p.waterPresent && inWindow pr.breeding p.dayOfYear
@@ -369,7 +378,7 @@ stepOne p n count seed =
                 0
 
         exposure =
-            count * count / (count + pr.refuge)
+            count * count / (count + pr.refuge * p.room)
 
         predation =
             (adultRate * p.crayfishDensity + pr.byCarp * p.carp) * p.activity * exposure
@@ -380,19 +389,27 @@ stepOne p n count seed =
         ( immigrants, arrived, seed_ ) =
             if mobility n == Flier && breeding then
                 if pr.immigration >= 1 then
-                    ( pr.immigration * habitat, False, seed )
+                    ( pr.immigration * p.room * habitat, False, seed )
 
                 else
-                    -- ゲンゴロウ・ミズカマキリ：環境が良くなると、まれに飛来する
+                    -- ゲンゴロウ・ミズカマキリ：水草が戻りザリガニが減った池に、目安の数になるまで、ときどき飛来して居つく（確率は仮定）
                     let
                         ( roll, s ) =
                             Random.step (Random.float 0 1) seed
 
                         welcoming =
                             habitat > 0.6 && p.crayfishDensity < 1.5
+
+                        -- 隣の池にいれば、そこから飛んでくるので、来やすい（倍率は仮定）
+                        chance =
+                            if Maybe.withDefault 0 (Maybe.map (get n) p.nearby) >= 2 then
+                                8 * pr.immigration
+
+                            else
+                                pr.immigration
                     in
-                    if welcoming && count < 3 && roll < pr.immigration then
-                        ( 2, True, s )
+                    if welcoming && count < target p.room n && roll < chance then
+                        ( 2, count < 1, s )
 
                     else
                         ( 0, False, s )
@@ -401,9 +418,10 @@ stepOne p n count seed =
                 ( 0, False, seed )
 
         next =
-            count + growth - predation - baseline + immigrants
+            count + growth - predation - baseline + immigrants + p.sheltered n
     in
-    ( if next < 1 && immigrants <= 0 then
+    -- 少しずつ加わっている間は、1匹に満たなくても消さない
+    ( if next < 1 && immigrants <= 0 && p.sheltered n <= 0 then
         0
 
       else

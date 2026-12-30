@@ -2,19 +2,70 @@ module Domain.Progress exposing
     ( Goal
     , Phase(..)
     , phase
-    , phaseDescription
-    , phaseLabel
     , recovered
     , recoveryGoals
+    , Aim(..)
+    , aim
+    , years
+    , quietDays
     )
 
-{-| 駆除の段階とクリア条件。
+{-| 捕獲の段階とクリア条件。
 -}
 
 import Domain.Natives as Natives exposing (Native(..), Natives)
+import Domain.Pond as Pond exposing (Site(..))
 
 
-{-| 駆除の段階（成体数が当初の何割か）
+{-| 池ごとの目標
+-}
+type Aim
+    = Recover -- 低密度に抑えて、生態系を回復させる（根絶でも達成）
+    | Eradicate -- 根絶し、いなくなったことを確かめる
+
+
+aim : Site -> Aim
+aim site =
+    case site of
+        ValleyPond ->
+            Recover
+
+        TerracePond ->
+            Eradicate
+
+        FringePond ->
+            Recover
+
+        LakePond ->
+            Recover
+
+
+{-| 総合評価までの年数
+-}
+years : Site -> Int
+years site =
+    case site of
+        ValleyPond ->
+            5
+
+        TerracePond ->
+            3
+
+        FringePond ->
+            5
+
+        LakePond ->
+            5
+
+
+{-| 根絶したかを一斉に調べるまでに要る、1匹も捕れない日の数（ザリガニの動く季節だけ数える。日数は仮定）
+-}
+quietDays : Int
+quietDays =
+    30
+
+
+{-| 捕獲の段階（成体数が当初の何割か）
 -}
 type Phase
     = HighDensity
@@ -42,38 +93,6 @@ phase { initialAdults, adults, total } =
         HighDensity
 
 
-phaseLabel : Phase -> String
-phaseLabel p =
-    case p of
-        HighDensity ->
-            "高密度"
-
-        Declining ->
-            "減少中"
-
-        LowDensity ->
-            "低密度"
-
-        Eradicated ->
-            "根絶"
-
-
-phaseDescription : Phase -> String
-phaseDescription p =
-    case p of
-        HighDensity ->
-            "ザリガニが池を支配している"
-
-        Declining ->
-            "成体が当初の半分以下"
-
-        LowDensity ->
-            "成体が当初の1割以下"
-
-        Eradicated ->
-            "ザリガニがいなくなった"
-
-
 type alias Goal =
     { label : String
     , current : Float
@@ -84,13 +103,13 @@ type alias Goal =
 
 {-| 生態系回復のクリア条件
 -}
-recoveryGoals : { plantCover : Float, natives : Natives } -> List Goal
-recoveryGoals { plantCover, natives } =
+recoveryGoals : Site -> { plantCover : Float, natives : Natives } -> List Goal
+recoveryGoals site { plantCover, natives } =
     let
         nativeGoal n =
             { label = Natives.label n
             , current = Natives.get n natives
-            , target = Natives.target n
+            , target = Natives.target (Pond.roominess site) n
             , unit = "匹"
             }
     in

@@ -1,52 +1,40 @@
 module Domain.Trap exposing
     ( Trap
-    , Held
     , set
     , regear
     , upgrade
     , kind
+    , holding
     , held
-    , count
-    , soakDays
-    , bait
-    , room
-    , isFull
+    , fullness
+    , fill
+    , logged
+    , perDay
+    , moved
+    , emptied
     , catchment
     , attraction
     , Siting
     , siting
     , fish
-    , soak
-    , haul
     )
 
 {-| 池に沈めた罠1個。
 
-捕れたザリガニは、人が引き上げるまで罠の中にたまる（`held`）。
-現実の罠と同じように、
+入ったザリガニは、回収するまで中に残る。いっぱいになると、それ以上入らない。
+回収はプレイヤーがクリックでする。「罠を任せる」を習得すると、協力者が毎日すませる。
 
-  - 餌は日がたつと効かなくなる（24時間で引き上げた方が48時間・7日より1日あたりの捕獲が多い：
-    LSU 修士論文、カリフォルニアの研究）。
-  - 中がいっぱいになると、それ以上は入らない。
-
-引き上げ（`haul`）で中身を回収し、餌を入れ替える。
-罠の状態は不透明型にして、中身や餌の日数を外から勝手に書き換えられないようにしている。
+回収すれば餌も入れ替わるものとし、餌の古さや、中での共食い・逃げ出しは扱わない（現実の罠は、日がたつと餌が効かなくなる）。
 
 -}
 
 import Domain.Crayfish as Crayfish exposing (Census)
-import Domain.Management exposing (Gear, TrapKind(..))
+import Domain.Management exposing (Gear(..), TrapKind(..))
 import Domain.Pond exposing (Shore(..))
 
 
-{-| 罠の中にいるザリガニ（区分ごとの数）
--}
-type alias Held =
-    Census
-
-
 type Trap
-    = Trap { kind : TrapKind, held : Held, soak : Int, gear : Gear }
+    = Trap { kind : TrapKind, gear : Gear, inside : Census, log : List Float } -- log：最近の7日に入った数（新しい順）。いっぱいで休んだ日は除く
 
 
 {-| 中に大きな個体がいるとき、小さな個体がどうするか
@@ -56,22 +44,14 @@ type Crowding
     | NoEffect
 
 
-{-| 餌の入れ方
--}
-type Feeder
-    = ByHand -- 引き上げのときに入れ替える。日がたつと効かなくなる
-    | SlowRelease Int -- 穴を開けた容器から少しずつ出る。この日数のあいだは新しい餌と同じに効く
-
-
 type alias Spec =
     { adultQ : Float
     , juvenileQ : Float
-    , adultCap : Float -- 1日に入る成体の上限
-    , juvenileCap : Float -- 1日に入る稚ザリの上限
-    , capacity : Float -- 罠に入りきる数（成体換算。稚ザリは0.3匹分）
+    , adultCap : Float -- 1日に入る成体（M・L）の上限
+    , juvenileCap : Float -- 1日に入る稚ザリガニ・Sの上限
+    , capacity : Float -- 入りきる数（匹）
     , crowding : Crowding
-    , feeder : Feeder
-    , pull : Float -- 周りから呼び寄せる強さ（活発で餌が新しいとき）
+    , pull : Float -- 周りから呼び寄せる強さ（活発なとき）
     , reach : Int -- 何マス先の個体まで呼び込んで捕るか（0なら置いたマスだけ）
     }
 
@@ -91,104 +71,121 @@ spec : TrapKind -> Spec
 spec k =
     case k of
         CageTrap ->
-            { adultQ = 0.6, juvenileQ = 0.04, adultCap = 20, juvenileCap = 10, capacity = 30, crowding = SmallOnesAvoid, feeder = ByHand, pull = 2.5, reach = 0 }
+            { adultQ = 1.0, juvenileQ = 0.06, adultCap = 20, juvenileCap = 10, capacity = 15, crowding = SmallOnesAvoid, pull = 5, reach = 0 }
 
         ContinuousTrap ->
-            { adultQ = 0.5, juvenileQ = 0.01, adultCap = 60, juvenileCap = 40, capacity = 200, crowding = NoEffect, feeder = SlowRelease 7, pull = 8, reach = 1 }
+            { adultQ = 0.8, juvenileQ = 0.015, adultCap = 60, juvenileCap = 40, capacity = 200, crowding = NoEffect, pull = 12, reach = 1 }
 
 
 
-{-| 新しい餌を入れて、空の罠を置く
+{-| 罠を置く
 -}
 set : Gear -> TrapKind -> Trap
 set gear k =
-    Trap { kind = k, held = Crayfish.empty, soak = 0, gear = gear }
+    Trap { kind = k, gear = gear, inside = Crayfish.empty, log = [] }
 
 
-{-| 道具の改良を、置いてある罠にも反映する（中身と餌の日数はそのまま）
+{-| 道具の改良を、置いてある罠にも反映する
 -}
 regear : Gear -> Trap -> Trap
 regear gear (Trap t) =
     Trap { t | gear = gear }
 
 
-{-| かご罠を連続捕獲装置に改造する（中身はそのまま移し、新しい餌を入れる）
+{-| かご罠を連続捕獲装置に改造する
 -}
 upgrade : Trap -> Trap
 upgrade (Trap t) =
-    Trap { t | kind = ContinuousTrap, soak = 0 }
+    Trap { t | kind = ContinuousTrap }
 
 
-{-| 細かい網目の改良による、区分ごとの捕れやすさの倍率。
-網目から逃げていた小さな成体（1段ごとに＋0.5倍）と稚ザリ（＋0.3倍）が罠に残る。
+{-| 細かい網目による、区分ごとの捕れやすさの倍率。
+網目から逃げていたM（2.5倍）と、稚ザリガニ・S（1.9倍）が罠に残る。
 5mm目の網を足すと、罠で捕れる大きさの個体が全体の2.3%から10.1%に増えたが、それでも罠では駆除できない
-とされた（Chadwick ほか 2021）。倍率は仮定で、3段にしても罠だけでは根絶しにくい強さにしてある
+とされた（Chadwick ほか 2021）。倍率は仮定で、罠だけでは根絶しにくい強さにしてある
 -}
 meshFactor : Trap -> Crayfish.Class -> Float
 meshFactor (Trap t) cl =
-    let
-        m =
-            toFloat t.gear.mesh
-    in
-    case cl of
-        Crayfish.Adult Crayfish.Smaller _ ->
-            1 + 0.5 * m
+    case ( t.gear, cl ) of
+        ( FineMesh, Crayfish.Adult Crayfish.Medium _ ) ->
+            2.5
 
-        Crayfish.Young _ ->
-            1 + 0.3 * m
+        ( FineMesh, Crayfish.Juvenile ) ->
+            1.9
+
+        ( FineMesh, Crayfish.Subadult ) ->
+            1.9
 
         _ ->
             1
 
 
-{-| 餌の改良による、誘う力の倍率（1段ごとに＋2割、仮定）
+{-| いま中にいるザリガニ
 -}
-lureBoost : Trap -> Float
-lureBoost (Trap t) =
-    1 + 0.2 * toFloat t.gear.bait
+holding : Trap -> Census
+holding (Trap t) =
+    t.inside
+
+
+{-| いま中にいる数
+-}
+held : Trap -> Float
+held =
+    holding >> Crayfish.total
+
+
+{-| どれだけ埋まっているか（0〜1）
+-}
+fullness : Trap -> Float
+fullness trap =
+    held trap / capacity trap
+
+
+{-| 新しく入った分を足す
+-}
+fill : Census -> Trap -> Trap
+fill entered (Trap t) =
+    Trap { t | inside = Crayfish.add t.inside entered }
+
+
+{-| その日に入った数を書きとめる。`before` は、その日の始めの罠。
+ほとんどいっぱいで休んでいた日は、場所の良し悪しが分からないので書かない
+-}
+logged : Trap -> Trap -> Trap
+logged before ((Trap t) as after) =
+    if fullness before > 0.9 then
+        after
+
+    else
+        Trap { t | log = List.take 7 (held after - held before :: t.log) }
+
+
+{-| 最近の7日の、1日あたりに入った数。いまの場所に置いてから3日たつまでは、まだ分からない
+-}
+perDay : Trap -> Maybe Float
+perDay (Trap t) =
+    if List.length t.log < 3 then
+        Nothing
+
+    else
+        Just (List.sum t.log / toFloat (List.length t.log))
+
+
+{-| 別の場所へ移した：記録をつけ直す
+-}
+moved : Trap -> Trap
+moved (Trap t) =
+    Trap { t | log = [] }
+
+
+emptied : Trap -> Trap
+emptied (Trap t) =
+    Trap { t | inside = Crayfish.empty }
 
 
 kind : Trap -> TrapKind
 kind (Trap t) =
     t.kind
-
-
-held : Trap -> Held
-held (Trap t) =
-    t.held
-
-
-{-| 中にいる数（成体＋稚ザリ）
--}
-count : Trap -> Float
-count (Trap t) =
-    Crayfish.total t.held
-
-
-{-| 最後に餌を入れてからの日数
--}
-soakDays : Trap -> Int
-soakDays (Trap t) =
-    t.soak
-
-
-{-| 餌の効き（0〜1）。餌を入れた日が1で、1日ごとに0.7倍
-（2日目0.7、3日目0.5、1週間で約0.1）。
-餌を少しずつ出す罠は、決まった日数のあいだ1のままで、その後は同じように減る。
-餌の改良1段ごとに、1日ごとの落ち方が0.75・0.8・0.85倍になり、少しずつ出す罠は2日ずつ長くもつ
--}
-bait : Trap -> Float
-bait (Trap t) =
-    let
-        keep =
-            0.7 + 0.05 * toFloat t.gear.bait
-    in
-    case (spec t.kind).feeder of
-        ByHand ->
-            keep ^ toFloat t.soak
-
-        SlowRelease days ->
-            keep ^ toFloat (max 0 (t.soak - (days + 2 * t.gear.bait) + 1))
 
 
 {-| 罠が個体を呼び込んで捕る範囲（置いたマスからの相対位置。置いたマスが先頭）
@@ -207,32 +204,29 @@ catchment k =
     ( 0, 0 ) :: others
 
 
-{-| 罠の空き（0〜1）。いっぱいなら0
+capacity : Trap -> Float
+capacity (Trap t) =
+    (spec t.kind).capacity
+
+
+{-| あと何匹入るか
 -}
-room : Trap -> Float
-room ((Trap t) as trap) =
-    clamp 0 1 (1 - (Crayfish.adultsTotal t.held + 0.3 * Crayfish.juveniles t.held) / ((spec t.kind).capacity))
-
-
-isFull : Trap -> Bool
-isFull trap =
-    room trap < 0.05
+space : Census -> Trap -> Float
+space inside trap =
+    max 0 (capacity trap - Crayfish.total inside)
 
 
 {-| 周囲からザリガニを引き寄せる強さ（移動の重み）。
-餌のにおいで誘うので、活発な時期ほど強く効き、餌が古くなると弱まる。
-岸際を歩き回る個体を呼び込むので、岸から離れた所ほど弱い
+餌のにおいで誘うので、活発な時期ほど強く効く。
+岸際を歩き回る個体を呼び込むので、岸から離れた所ほど弱い。いっぱいの罠は誘わない
 -}
 attraction : Float -> Siting -> Trap -> Float
 attraction act place ((Trap t) as trap) =
-    1 + (spec t.kind).pull * act * bait trap * lureBoost trap * siting place
+    if space t.inside trap < 0.5 then
+        1
 
-
-{-| 罠への入りやすさ
--}
-readiness : Float -> Trap -> Float
-readiness act trap =
-    act * bait trap * lureBoost trap * room trap
+    else
+        1 + (spec t.kind).pull * act * siting place
 
 
 {-| 罠を置いた場所
@@ -267,16 +261,20 @@ siting { shore, depth } =
             1
 
 
-{-| 1日分の捕獲。マスにいる成体・稚ザリから罠に入った数を返し、罠の中身に足す
+{-| 1日分の捕獲。マスにいる個体から、罠に入る数。
+`inside` は、もう中にいる数（呼び込む範囲が広い罠は、何マスかから順に捕るので、その日にほかのマスから入った分も含む）
 -}
-fish : Float -> Siting -> Held -> Trap -> ( Held, Trap )
-fish activity place here ((Trap t) as trap) =
+fish : Float -> Siting -> { inside : Census, here : Census } -> Trap -> Census
+fish activity place { inside, here } ((Trap t) as trap) =
     let
         s =
             spec t.kind
 
         k =
-            readiness activity trap * siting place
+            activity * siting place
+
+        left =
+            space inside trap
 
         -- 区分ごとに、入ろうとする数
         willing =
@@ -288,56 +286,37 @@ fish activity place here ((Trap t) as trap) =
             Crayfish.adultsTotal willing
 
         ca =
-            min (s.adultCap * room trap) willingAdults
+            min (min s.adultCap left) willingAdults
 
         deterrence =
             case s.crowding of
                 SmallOnesAvoid ->
                     -- その日に入った成体と、すでに中にいる成体の両方を怖がる
-                    e ^ (-(ca + Crayfish.adultsTotal t.held) / 3)
+                    e ^ (-(ca + Crayfish.adultsTotal inside) / 3)
 
                 NoEffect ->
                     1
 
         willingYoung =
-            Crayfish.juveniles willing * deterrence
+            Crayfish.immature willing * deterrence
 
         cj =
-            min (s.juvenileCap * room trap) willingYoung
+            min (min s.juvenileCap (left - ca)) willingYoung
 
-        -- 入れる数に上限があるので、成体・稚ザリそれぞれの中で区分の比に配分する
+        -- 入れる数に上限があるので、成体（M・L）と成熟前（稚ザリガニ・S）それぞれの中で区分の比に配分する
         share part whole =
             if whole > 0 then
                 part / whole
 
             else
                 0
-
-        entered =
-            Crayfish.map
-                (\cl v ->
-                    if Crayfish.isAdult cl then
-                        v * share ca willingAdults
-
-                    else
-                        v * deterrence * share cj willingYoung
-                )
-                willing
     in
-    ( entered
-    , Trap { t | held = Crayfish.add t.held entered }
-    )
+    Crayfish.map
+        (\cl v ->
+            if Crayfish.isAdult cl then
+                v * share ca willingAdults
 
-
-{-| 1日たつ（餌が古くなる）
--}
-soak : Trap -> Trap
-soak (Trap t) =
-    Trap { t | soak = t.soak + 1 }
-
-
-{-| 引き上げて中身を回収し、餌を入れ替えて沈め直す
--}
-haul : Trap -> ( Held, Trap )
-haul (Trap t) =
-    ( t.held, set t.gear t.kind )
+            else
+                v * deterrence * share cj willingYoung
+        )
+        willing

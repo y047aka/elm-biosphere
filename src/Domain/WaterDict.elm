@@ -17,7 +17,7 @@ module Domain.WaterDict exposing
 
 Elm の `Dict` のキーは比較できる型（数値・文字列など）に限られ、
 不透明型の `WaterCell` はそのままキーにできない。そこで池の中の通し番号をキーにした
-`Dict` を包み、外からは `WaterCell` だけで読み書きできるようにしている。
+`Dict` を包み（値と一緒に元のマスも持つ）、外からは `WaterCell` だけで読み書きできるようにしている。
 並び順は池の中の通し番号順（左上から右下）。
 
 -}
@@ -27,7 +27,7 @@ import Domain.Pond as Pond exposing (WaterCell)
 
 
 type WaterDict a
-    = WaterDict (Dict Int a)
+    = WaterDict (Dict Int ( WaterCell, a ))
 
 
 empty : WaterDict a
@@ -37,7 +37,7 @@ empty =
 
 get : WaterCell -> WaterDict a -> Maybe a
 get c (WaterDict d) =
-    Dict.get (Pond.ordinal c) d
+    Dict.get (Pond.ordinal c) d |> Maybe.map Tuple.second
 
 
 member : WaterCell -> WaterDict a -> Bool
@@ -47,12 +47,12 @@ member c (WaterDict d) =
 
 insert : WaterCell -> a -> WaterDict a -> WaterDict a
 insert c v (WaterDict d) =
-    WaterDict (Dict.insert (Pond.ordinal c) v d)
+    WaterDict (Dict.insert (Pond.ordinal c) ( c, v ) d)
 
 
 update : WaterCell -> (Maybe a -> Maybe a) -> WaterDict a -> WaterDict a
 update c f (WaterDict d) =
-    WaterDict (Dict.update (Pond.ordinal c) f d)
+    WaterDict (Dict.update (Pond.ordinal c) (Maybe.map Tuple.second >> f >> Maybe.map (Tuple.pair c)) d)
 
 
 remove : WaterCell -> WaterDict a -> WaterDict a
@@ -67,27 +67,17 @@ size (WaterDict d) =
 
 map : (a -> b) -> WaterDict a -> WaterDict b
 map f (WaterDict d) =
-    WaterDict (Dict.map (\_ v -> f v) d)
+    WaterDict (Dict.map (\_ ( c, v ) -> ( c, f v )) d)
 
 
 filter : (a -> Bool) -> WaterDict a -> WaterDict a
 filter f (WaterDict d) =
-    WaterDict (Dict.filter (\_ v -> f v) d)
+    WaterDict (Dict.filter (\_ ( _, v ) -> f v) d)
 
 
 foldl : (WaterCell -> a -> b -> b) -> b -> WaterDict a -> b
 foldl f acc (WaterDict d) =
-    Dict.foldl
-        (\k v a ->
-            case Pond.waterCellAt k of
-                Just c ->
-                    f c v a
-
-                Nothing ->
-                    a
-        )
-        acc
-        d
+    Dict.foldl (\_ ( c, v ) a -> f c v a) acc d
 
 
 toList : WaterDict a -> List ( WaterCell, a )

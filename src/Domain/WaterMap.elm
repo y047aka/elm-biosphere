@@ -16,31 +16,31 @@ module Domain.WaterMap exposing
 どの `WaterCell` で `get` しても値がある（`Maybe` を返さない）。
 
 内部は「池の中の通し番号」で引く配列。配列の取り出しは型の上では `Maybe` になるため、
-ありえない分岐のための既定値（最初のマスの値）を一緒に持っている。
+ありえない分岐のための既定値（最初のマスの値）を、どの池のものかと一緒に持っている。
 
 -}
 
 import Array exposing (Array)
-import Domain.Pond as Pond exposing (WaterCell)
+import Domain.Pond as Pond exposing (Site, WaterCell)
 
 
 type WaterMap a
-    = WaterMap a (Array a)
+    = WaterMap Site a (Array a)
 
 
-initialize : (WaterCell -> a) -> WaterMap a
-initialize f =
-    WaterMap (f Pond.anyWaterCell) (Array.fromList (List.map f Pond.waterCells))
+initialize : Site -> (WaterCell -> a) -> WaterMap a
+initialize site f =
+    WaterMap site (f (Pond.anyWaterCell site)) (Array.fromList (List.map f (Pond.waterCells site)))
 
 
 get : WaterCell -> WaterMap a -> a
-get c (WaterMap fallback values) =
+get c (WaterMap _ fallback values) =
     Array.get (Pond.ordinal c) values |> Maybe.withDefault fallback
 
 
 set : WaterCell -> a -> WaterMap a -> WaterMap a
-set c v (WaterMap fallback values) =
-    WaterMap fallback (Array.set (Pond.ordinal c) v values)
+set c v (WaterMap site fallback values) =
+    WaterMap site fallback (Array.set (Pond.ordinal c) v values)
 
 
 update : WaterCell -> (a -> a) -> WaterMap a -> WaterMap a
@@ -49,21 +49,21 @@ update c f m =
 
 
 map : (a -> b) -> WaterMap a -> WaterMap b
-map f (WaterMap fallback values) =
-    WaterMap (f fallback) (Array.map f values)
+map f (WaterMap site fallback values) =
+    WaterMap site (f fallback) (Array.map f values)
 
 
 indexedMap : (WaterCell -> a -> b) -> WaterMap a -> WaterMap b
-indexedMap f (WaterMap fallback values) =
-    WaterMap (f Pond.anyWaterCell fallback)
+indexedMap f (WaterMap site fallback values) =
+    WaterMap site (f (Pond.anyWaterCell site) fallback)
         (Array.indexedMap
             (\k v ->
-                case Pond.waterCellAt k of
+                case Pond.waterCellAt site k of
                     Just c ->
                         f c v
 
                     Nothing ->
-                        f Pond.anyWaterCell v
+                        f (Pond.anyWaterCell site) v
             )
             values
         )
@@ -72,10 +72,10 @@ indexedMap f (WaterMap fallback values) =
 {-| 左上から右下の順にたたみ込む
 -}
 foldl : (WaterCell -> a -> b -> b) -> b -> WaterMap a -> b
-foldl f acc (WaterMap _ values) =
+foldl f acc (WaterMap site _ values) =
     Array.foldl
         (\v ( k, a ) ->
-            case Pond.waterCellAt k of
+            case Pond.waterCellAt site k of
                 Just c ->
                     ( k + 1, f c v a )
 

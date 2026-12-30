@@ -1,9 +1,13 @@
 module Domain.Water exposing
     ( Regime(..)
     , Event(..)
+    , Winter(..)
     , advance
-    , drawdown
+    , level
     , isLowered
+    , isDrained
+    , drawsEgrets
+    , startDraining
     , kaiboriSeason
     , label
     , Clarity
@@ -13,6 +17,7 @@ module Domain.Water exposing
     , consolidate
     , turbidity
     , transparency
+    , sight
     , light
     )
 
@@ -25,7 +30,9 @@ module Domain.Water exposing
 各段階の経過日数を持たせた直和型にすることで、「水抜き中なのに池干しの日数がある」
 といったありえない状態を表現できないようにしている。
 
-@docs Regime, Event, advance, drawdown, isLowered, kaiboriSeason, label
+冬の水位下げは「満水 → 下げる → 低いまま → 戻す → 満水」と進む。池干しと違って水は残り、2月の終わりまで続く。
+
+@docs Regime, Event, Winter, advance, level, isLowered, isDrained, drawsEgrets, startDraining, kaiboriSeason, label
 
 
 # 濁り
@@ -34,12 +41,12 @@ module Domain.Water exposing
 不透明型 `Clarity` にまとめる。外からは「1日進める」「かいぼりで底泥を締める」
 「透明度・光を読む」ことしかできない。
 
-@docs Clarity, ClarityDrivers, initialClarity, stepClarity, consolidate, turbidity, transparency, light
+@docs Clarity, ClarityDrivers, initialClarity, stepClarity, consolidate, turbidity, transparency, sight, light
 
 -}
 
 import Domain.Calendar as Calendar exposing (Date)
-import Domain.Pond as Pond exposing (Footing(..))
+import Domain.Pond as Pond exposing (Footing(..), Site(..))
 
 
 
@@ -53,6 +60,17 @@ type Regime
     | Draining Int
     | Dry Int
     | Refilling Int
+    | Lowering Int
+    | Low Int
+    | Raising Int
+
+
+{-| この冬の水位をどうするか
+-}
+type Winter
+    = LowerWater -- 途中まで下げる
+    | DrainPond -- 池干しをする
+    | KeepWater -- 今年は見送る
 
 
 {-| 段階が切り替わった日に起こる出来事
@@ -60,6 +78,7 @@ type Regime
 type Event
     = DryReached
     | RefillComplete
+    | LevelRestored
 
 
 drainDays : Int
@@ -77,10 +96,29 @@ refillDays =
     25
 
 
+{-| 冬の水位下げで、下げる・戻すのにかかる日数
+-}
+lowerDays : Int
+lowerDays =
+    10
+
+
+raiseDays : Int
+raiseDays =
+    20
+
+
+{-| 冬の水位下げで下げる量（池干しで下げる量を1とした割合。仮定）
+-}
+partway : Float
+partway =
+    0.5
+
+
 {-| 1日進める
 -}
-advance : Regime -> ( Regime, Maybe Event )
-advance regime =
+advance : Date -> Regime -> ( Regime, Maybe Event )
+advance date regime =
     case regime of
         Full ->
             ( Full, Nothing )
@@ -106,23 +144,84 @@ advance regime =
             else
                 ( Refilling (d + 1), Nothing )
 
+        Lowering d ->
+            if d + 1 >= lowerDays then
+                ( Low 0, Nothing )
 
-{-| 現在の水位低下量（m）
+            else
+                ( Lowering (d + 1), Nothing )
+
+        Low d ->
+            if kaiboriSeason date then
+                ( Low (d + 1), Nothing )
+
+            else
+                ( Raising 0, Nothing )
+
+        Raising d ->
+            if d + 1 >= raiseDays then
+                ( Full, Just LevelRestored )
+
+            else
+                ( Raising (d + 1), Nothing )
+
+
+{-| 水の管理で下げている量（m）
 -}
-drawdown : Regime -> Float
-drawdown regime =
+drawdown : Site -> Regime -> Float
+drawdown site regime =
     case regime of
         Full ->
             0
 
         Draining d ->
-            Pond.maxDrawdown * toFloat d / toFloat drainDays
+            Pond.maxDrawdown site * toFloat d / toFloat drainDays
 
         Dry _ ->
-            Pond.maxDrawdown
+            Pond.maxDrawdown site
 
         Refilling d ->
-            Pond.maxDrawdown * (1 - toFloat d / toFloat refillDays)
+            Pond.maxDrawdown site * (1 - toFloat d / toFloat refillDays)
+
+        Lowering d ->
+            partway * Pond.maxDrawdown site * toFloat d / toFloat lowerDays
+
+        Low _ ->
+            partway * Pond.maxDrawdown site
+
+        Raising d ->
+            partway * Pond.maxDrawdown site * (1 - toFloat d / toFloat raiseDays)
+
+
+{-| その日の水位低下量（m）。水の管理で下げた分か、夏に農業用水で減った分
+-}
+level : Site -> Date -> Regime -> Float
+level site date regime =
+    max (drawdown site regime) (irrigated site date)
+
+
+{-| 夏に、田んぼへ水を送って減る分（m）。どの池も下に田んぼがあるので、毎年起こる。
+6月中旬から減り、8月にいちばん低くなり、9月下旬までに戻る（量と時期は仮定）
+-}
+irrigated : Site -> Date -> Float
+irrigated site date =
+    let
+        doy =
+            toFloat (Calendar.dayOfYear date)
+    in
+    summerDrop site * clamp 0 1 (min ((doy - 165) / 40) ((265 - doy) / 30))
+
+
+{-| いちばん減ったときの量（m、仮定）。棚田の小さな池は浅いので、少なくする
+-}
+summerDrop : Site -> Float
+summerDrop site =
+    case site of
+        TerracePond ->
+            0.1
+
+        _ ->
+            0.25
 
 
 {-| 水を抜いている・干している最中（生きものが干上がる期間）
@@ -138,6 +237,42 @@ isLowered regime =
 
         _ ->
             False
+
+
+{-| サギが来るか：冬の水位下げで浅くしている間と、池干しの水抜きから注水まで
+-}
+drawsEgrets : Regime -> Bool
+drawsEgrets regime =
+    case regime of
+        Low _ ->
+            True
+
+        _ ->
+            isDrained regime
+
+
+{-| 池干しの途中か（水抜きから、満水に戻るまで）。罠は引き上げてあり、池では作業ができない
+-}
+isDrained : Regime -> Bool
+isDrained regime =
+    case regime of
+        Refilling _ ->
+            True
+
+        _ ->
+            isLowered regime
+
+
+{-| 池干しを始める。冬の水位下げの途中なら、下がった所から続ける
+-}
+startDraining : Regime -> Regime
+startDraining regime =
+    case regime of
+        Low _ ->
+            Draining (ceiling (partway * toFloat drainDays))
+
+        _ ->
+            Draining 0
 
 
 {-| 池干しができるのは農業用水を使わない10月中旬〜2月
@@ -161,6 +296,15 @@ label regime =
 
         Refilling d ->
             "注水中 (" ++ String.fromInt d ++ "/" ++ String.fromInt refillDays ++ "日)"
+
+        Lowering d ->
+            "水位を下げ中 (" ++ String.fromInt d ++ "/" ++ String.fromInt lowerDays ++ "日)"
+
+        Low _ ->
+            "水位を下げている（2月末まで）"
+
+        Raising d ->
+            "水位を戻し中 (" ++ String.fromInt d ++ "/" ++ String.fromInt raiseDays ++ "日)"
 
 
 
@@ -207,7 +351,7 @@ stepClarity d (Clarity c) =
                 Refilling _ ->
                     0.7
 
-                Full ->
+                _ ->
                     clamp 0.05
                         1
                         (0.35 * (1 - 0.6 * c.settled)
@@ -239,6 +383,14 @@ turbidity (Clarity c) =
 transparency : Clarity -> Float
 transparency (Clarity c) =
     15 + 135 * (1 - c.turbidity) ^ 1.5
+
+
+{-| 手や網で探るときの、ザリガニの見つけやすさ（倍率、仮定）。
+始めの池（透明度60cm）で1倍。濁ると下がり、澄むほど上がる
+-}
+sight : Clarity -> Float
+sight c =
+    clamp 0.6 1.75 (0.5 + transparency c / 120)
 
 
 {-| 水底に届く光（0〜1）。濁っているほど、深いほど暗い
